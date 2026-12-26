@@ -251,3 +251,143 @@
 #quantityPassed .icon {
   vertical-align: middle;
 }
+
+.debugCase {
+  container-type: inline-size;
+  margin: 36px 0;
+  padding: 22px clamp(15px, 2vw, 24px);
+  border-radius: 14px;
+  border: 1px solid #d8d1ed;
+  background: #f1eff9;
+}
+.debugCase > .row {
+  justify-content: space-between;
+}
+.debugCase > .row small,
+.debugCase h3,
+#repairPassed {
+  color: #503776;
+}
+#repairPassed {
+  font-size: 15px;
+  font-weight: 640;
+}
+#repairPassed svg {
+  vertical-align: text-bottom;
+}
+.reader #chapter-debug {
+  margin: 8px 0 14px;
+  scroll-margin-top: 114px;
+}
+.debugCase .code {
+  border-radius: 10px;
+  overflow: hidden;
+}
+.debugCase .code pre {
+  padding: 14px 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.debugCase mark {
+  color: inherit;
+  background: #59477d;
+  box-shadow: 0 0 0 2px #59477d;
+  border-radius: 2px;
+}
+.debugCase mark span {
+  color: white;
+}
+.debugValues {
+  display: grid;
+  gap: 6px;
+  background: white;
+  padding: 14px 16px;
+  border: 1px solid #d8d1ed;
+  border-radius: 9px;
+  margin: 10px 0 22px;
+}
+.debugValues div {
+  display: grid;
+  grid-template-columns: 6em 1fr;
+  align-items: baseline;
+  font-size: 15px;
+}
+.debugValues dt {
+  color: #503776;
+  font-weight: 630;
+}
+.debugValues dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.debugCase :is(dd, button) code {
+  font: 14px/1.6 var(--mono);
+}
+.reader .debugHint {
+  margin: 7px 0 12px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.patchChoices {
+  display: grid;
+  gap: 8px;
+}
+.patchChoices button {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  text-align: left;
+  background: white;
+  border: 1px solid #c2b5db;
+  border-radius: 9px;
+  justify-content: start;
+  gap: 12px;
+  align-items: baseline;
+  color: #282032;
+}
+.patchChoices code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.patchChoices span {
+  font-size: 14px;
+  font-weight: 700;
+  color: #66469b;
+}
+.patchChoices button:hover,
+.patchChoices button[aria-pressed="true"] {
+  border-color: #674596;
+  box-shadow: 0 0 0 1px #674596;
+}
+.patchChoices button[aria-pressed="true"] {
+  background: #e4dcf7;
+}
+.repairFeedback:not(:empty) {
+  margin-top: 15px;
+  border-left: 3px solid #943711;
+  padding-left: 13px;
+}
+.repairFeedback[data-correct="true"] {
+  border-color: #126443;
+}
+@container (max-width: 27rem) {
+  .debugValues div {
+    grid-template-columns: 1fr;
+  }
+  .debugCase .code pre {
+    padding: 12px;
+    font-size: 13px;
+  }
+  .debugCase .code .row {
+    padding: 12px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .debugCase .code small {
+    font-size: 11px;
+  }
+  .patchChoices button {
+    padding-inline: 10px;
+    gap: 8px;
+  }
+}

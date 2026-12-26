@@ -103,6 +103,7 @@ try {
   for (const [query, part] of [
     ["calibration change", "experiment"],
     ["Move a single reading", "figure"],
+    ["A crop changes the stored image", "debug"],
     ["edge_filter.py", "lab"],
   ]) {
     await page.keyboard.press("/");
@@ -110,7 +111,7 @@ try {
     const link = await page.getAttribute("#hits a", "href");
     assert.equal(
       link,
-      `#lesson/${part === "lab" ? "kernels" : "shapes"}/${part}`,
+      `#lesson/${part === "lab" ? "kernels" : part === "debug" ? "strides" : "shapes"}/${part}`,
     );
     await page.keyboard.press("Enter");
     await page.waitForSelector("#chapter-" + part + ":focus");
@@ -181,6 +182,26 @@ try {
     recordings.shapes,
   );
   assert.match(await page.innerText(".runExperiment"), /PyTorch/);
+  await page.click('.lessonMap a[href$="/debug"]');
+  await page.waitForSelector("#chapter-debug:focus");
+  await page.click('[data-patch="1"]');
+  assert.match(await page.innerText(".repairFeedback"), /Still different/);
+  assert(await page.isHidden("#repairPassed"));
+  await page.click('[data-patch="0"]');
+  assert.match(await page.innerText(".repairFeedback"), /Matches the target/);
+  assert(await page.isVisible("#repairPassed"));
+  const repairDownload = page.waitForEvent("download");
+  await page.click(".debugCase a[download]");
+  const repairFile = await repairDownload;
+  assert.equal(repairFile.suggestedFilename(), "shapes_debug.py");
+  assert.match(
+    await readFile(await repairFile.path(), "utf8"),
+    /centered = x - x\.mean\(1, keepdim=True\)/,
+  );
+  await page.click("#restoreBug");
+  assert.equal(await page.innerText(".repairFeedback"), "");
+  await page.click('[data-patch="0"]');
+  await audit();
   await page.click('.lessonMap a[href$="/challenge"]');
   await page.reload();
   await page.waitForSelector("#chapter-challenge:focus");
@@ -233,6 +254,7 @@ try {
   await page.waitForSelector(".note");
   assert.equal(await page.innerText(".note"), "Run <one> & compare");
   assert.match(await page.innerText(".progressMath"), /1 \/ 112/);
+  assert.match(await page.innerText(".progressRepairs"), /1 \/ 112/);
   await page.setInputFiles("input[type=file]", {
     name: "bad.json",
     mimeType: "application/json",
@@ -444,6 +466,7 @@ try {
   assert.match(await page.innerText(".progressExercises"), /0 \/ 28/);
   assert.match(await page.innerText(".path-progress"), /48 \/ 48/);
   assert.match(await page.innerText(".progressMath"), /0 \/ 112/);
+  assert.match(await page.innerText(".progressRepairs"), /0 \/ 112/);
   assert.match(await page.innerText(".summary"), /2 bookmarks/);
   await page.click(".summary .primary");
   await page.waitForSelector('[data-mark="scalar_graph"]');
@@ -888,7 +911,40 @@ try {
   for (const l of lessons) {
     await go("lesson/" + l.id, '[data-mark="' + l.id + '"]');
     assert.equal(await page.innerText("h1"), l.title);
-    assert.equal(await page.locator(".lessonMap a").count(), 7);
+    assert.equal(await page.locator(".lessonMap a").count(), 8);
+    const variants = await page.evaluate(() => {
+      const root = document.querySelector(".debugCase");
+      const inspect = () => {
+        if (root.scrollWidth > root.clientWidth + 1)
+          throw Error(location.hash + " overflows");
+        return {
+          output: root.querySelector("#observed").textContent,
+          source: decodeURIComponent(
+            root.querySelector("a[download]").href.split(",")[1],
+          ),
+          feedback: root.querySelector(".repairFeedback").textContent,
+          marked: root.querySelector("mark").textContent,
+        };
+      };
+      root.querySelector("#restoreBug").click();
+      const results = [inspect()];
+      for (const index of [1, 0]) {
+        root.querySelector(`[data-patch="${index}"]`).click();
+        results.push(inspect());
+      }
+      return results;
+    });
+    assert.equal(variants[0].output, l.repair.observed);
+    assert.equal(variants[0].source, l.repair.code + "\n");
+    for (const [i, opt] of l.repair.options.entries()) {
+      const visible = variants[2 - i];
+      const rendered = l.repair.code.split("\n");
+      rendered[l.repair.line] = opt.line + "  # edit";
+      assert.equal(visible.source, rendered.join("\n") + "\n");
+      assert.equal(visible.output, opt.output);
+      assert(visible.feedback.endsWith(opt.reason));
+      assert.equal(visible.marked, rendered[l.repair.line]);
+    }
     assert.equal(await page.locator(".part-worked table").count(), 1);
     {
       const { frames, start, inputs } = l.figure;
@@ -936,9 +992,11 @@ try {
     );
     await fits();
   }
+  await go("progress", ".progressRepairs");
+  assert.match(await page.innerText(".progressRepairs"), /112 \/ 112/);
   assert.deepEqual(errors, []);
   console.log(
-    `${lessons.length} lessons, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, 28 coding exercises, quizzes, spaced review, backups, 5 widths and axe checks passed`,
+    `${lessons.length} lessons and debugging exercises, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, 28 coding exercises, quizzes, spaced review, backups, 5 widths and axe checks passed`,
   );
 } finally {
   await browser.close();

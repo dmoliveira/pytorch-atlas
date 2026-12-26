@@ -4,9 +4,10 @@ const sections = {
   idea: "Concept",
   worked: "Example",
   figure: "Figure",
-  lab: "Python lab",
+  lab: "Python",
   walkthrough: "Code tour",
   experiment: "Experiment",
+  debug: "Debug",
   challenge: "Practice",
 };
 

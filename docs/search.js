@@ -38,6 +38,15 @@ function index(lesson, module) {
     ],
     ["walkthrough", "Code tour", chapter.walkthrough],
     ["experiment", "Experiment", chapter.experiment],
+    [
+      "debug",
+      "Debugging exercise",
+      {
+        title: lesson.repair.title,
+        text: lesson.repair.prompt,
+        code: lesson.repair.code.split("\n").slice(0, -4).join("\n"),
+      },
+    ],
     ["challenge", "Practice", chapter.challenge],
   ].map(([part, label, item]) => ({
     part,
