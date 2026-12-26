@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node tests/browser.js",
-    "serve": "python3 -m http.server 8080 --directory docs --bind 127.0.0.1"
+    "serve": "node scripts/serve.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
@@ -12,6 +12,7 @@
     "@fontsource/newsreader": "^5.2.5",
     "lucide-static": "^1.96.0",
     "playwright": "^1.52.0",
-    "prettier": "^3.5.0"
+    "prettier": "^3.5.0",
+    "sirv": "^3.0.2"
   }
 }

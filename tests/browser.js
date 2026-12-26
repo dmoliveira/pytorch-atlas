@@ -1,29 +1,23 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { preview } from "../scripts/serve.js";
 import { readFile, mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { demos } from "../docs/playground.js";
 import { films } from "../docs/films.js";
-const root = process.env.ATLAS_URL || "http://127.0.0.1:8917/";
+const { server, url: root } = process.env.ATLAS_URL
+  ? { url: process.env.ATLAS_URL }
+  : await preview();
 const capture = Boolean(process.env.ATLAS_CAPTURE);
-const server = process.env.ATLAS_URL
-  ? null
-  : spawn(
-      "python3",
-      [
-        "-m",
-        "http.server",
-        "8917",
-        "--bind",
-        "127.0.0.1",
-        "--directory",
-        "docs",
-      ],
-      { stdio: "ignore" },
-    );
 const browser = await chromium.launch();
 try {
+  if (server) {
+    const sample = await fetch(root + "media/descent.webm", {
+      headers: { Range: "bytes=0-1023" },
+    });
+    assert.equal(sample.status, 206);
+    assert.equal((await sample.arrayBuffer()).byteLength, 1024);
+  }
   const ctx = await browser.newContext({
     viewport: { width: 1440, height: 960 },
   });
@@ -180,7 +174,13 @@ try {
         v.pause();
         return [v.duration, v.currentTime, v.textTracks[0]?.cues?.length];
       } catch (e) {
-        return [e.message];
+        return [
+          e.message,
+          v.error?.message,
+          v.currentSrc,
+          v.readyState,
+          v.networkState,
+        ];
       }
     });
     console.log(id, media);
@@ -218,5 +218,5 @@ try {
   );
 } finally {
   await browser.close();
-  server?.kill();
+  server?.close();
 }

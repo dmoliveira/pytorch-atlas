@@ -185,7 +185,7 @@ function listen(label = "Listen") {
 }
 function film(id) {
   const [title, cues] = films[id];
-  return `<section class="film"><h3>${title}</h3><video preload="metadata" controls playsinline><source src="media/${id}.mp4" type="video/mp4"><source src="media/${id}.webm" type="video/webm"><track default src="media/${id}.vtt" kind="captions" srclang="en" label="English"></video>
+  return `<section class="film"><h3>${title}</h3><video preload="metadata" controls playsinline><source src="media/${id}.mp4" type='video/mp4; codecs="avc1.64001F"'><source src="media/${id}.webm" type='video/webm; codecs="vp9"'><track default src="media/${id}.vtt" kind="captions" srclang="en" label="English"></video>
  <div class="row">${listen("Narrated replay")}<a href="media/${id}.mp4" download>${icon("download", 16)} MP4</a></div>
  <details><summary>Transcript · 24 seconds</summary>${cues.map((c, i) => `<p><b>0:${String(i * 6).padStart(2, "0")}</b> ${c}</p>`).join("")}</details></section>`;
 }

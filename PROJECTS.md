@@ -39,4 +39,3 @@ Copy this table into your report. Use the same split and metric for competitors.
 5. Explain what failed, who might be affected, where the model should not be used and what would change the conclusion.
 
 Award 0 for missing evidence, 1 for partial evidence and 2 for independently reproduced evidence in each of data separation, baseline fairness, correctness, uncertainty and communication. Return a score out of ten with a concrete suggested improvement. Share a public-safe summary in [Show and tell](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/show-and-tell). Remove private records, credentials and proprietary logs before sharing.
-
