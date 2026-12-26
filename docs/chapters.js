@@ -216,12 +216,3 @@ export function spokenPart(section) {
     .filter((p) => p && !p.startsWith("|"))
     .flatMap((p) => p.replaceAll("`", "").split(/(?<=[.!?]) (?=[A-Z])/));
 }
-
-export function searchableText(chapter) {
-  if (!chapter) return "";
-  return Object.values(chapter)
-    .map((s) =>
-      [s.title, s.text, s.question, s.code, s.after].filter(Boolean).join(" "),
-    )
-    .join(" ");
-}

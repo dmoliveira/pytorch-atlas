@@ -100,6 +100,22 @@ try {
   assert.match(page.url(), /faiss_search/);
   await go("lesson/shapes", '[data-mark="shapes"]');
   const shapeText = lessons.find((l) => l.id === "shapes").chapter;
+  for (const [query, part] of [
+    ["calibration change", "experiment"],
+    ["Move a single reading", "figure"],
+    ["edge_filter.py", "lab"],
+  ]) {
+    await page.keyboard.press("/");
+    await page.fill("dialog input", query);
+    const link = await page.getAttribute("#hits a", "href");
+    assert.equal(
+      link,
+      `#lesson/${part === "lab" ? "kernels" : "shapes"}/${part}`,
+    );
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#chapter-" + part + ":focus");
+  }
+  await go("lesson/shapes", '[data-mark="shapes"]');
   await page.click('.lessonMap a[href$="/worked"]');
   await page.waitForSelector("#chapter-worked:focus");
   const numeric = page.locator("#quantityForm input");

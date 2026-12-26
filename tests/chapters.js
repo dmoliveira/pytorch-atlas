@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { gradeQuantity, spokenPart, searchableText } from "../docs/chapters.js";
+import { normalize, lessonSearch } from "../docs/search.js";
+import { gradeQuantity, spokenPart } from "../docs/chapters.js";
 
 const course = JSON.parse(await readFile("docs/course.json", "utf8"));
 const chapters = Object.fromEntries(
@@ -15,7 +16,6 @@ for (const [id, chapter] of Object.entries(chapters)) {
     id,
   );
   assert(spokenPart(check).every((s) => !s.startsWith("|")));
-  assert(searchableText(chapter).includes(chapter.experiment.title));
 }
 for (const [id, answer] of [
   ["shapes", " 42 / 2 "],
@@ -52,4 +52,26 @@ assert.equal(gradeQuantity("0.1119", chapters.bigrams.worked), false);
 assert.equal(gradeQuantity("0.74", chapters.posterior.worked), false);
 console.log(
   "Every lesson accepts its key, rejects a wrong value and handles fractions, signs and explicit rounding.",
+);
+
+const lessons = course.flatMap((m, i) => m.lessons.map((l) => ({ ...l, i })));
+const find = lessonSearch(lessons, course);
+for (const lesson of lessons) {
+  const entries = {
+    ...lesson.chapter,
+    figure: lesson.figure,
+    lab: { title: lesson.file },
+  };
+  for (const [id, section] of Object.entries(entries)) {
+    const first = find(normalize(section.title).split(" "))[0];
+    assert.equal(first?.lesson.id, lesson.id, section.title);
+    assert.equal(first.section?.part, id, section.title);
+  }
+}
+assert.equal(find(["karpathy", "micrograd"])[0].lesson.id, "scalar_graph");
+assert.equal(find(["faiss"])[0].lesson.id, "faiss_search");
+assert.equal(find(["definitelyabsentinput"]).length, 0);
+assert.equal(find([]).length, lessons.length);
+console.log(
+  "Search finds each of the seven sections in all lessons by its title or filename.",
 );

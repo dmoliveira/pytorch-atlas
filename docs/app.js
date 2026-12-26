@@ -4,8 +4,8 @@ import {
   wireOutline,
   jumpToSection,
   spokenPart,
-  searchableText,
 } from "./chapters.js";
+import { normalize, lessonSearch } from "./search.js";
 import { renderFigure, setFrame } from "./figures.js";
 import { speak, stopSpeech, wireNarration } from "./narration.js";
 import { exerciseList, exercise } from "./coding.js";
@@ -672,43 +672,14 @@ function progress() {
     }
   };
 }
+let findLessons;
 function search() {
-  dialog.innerHTML = `<div class="row finder">${icon("search", 22)}<input type="search" aria-label="Search course" placeholder="Search lessons, authors and libraries…"><button class="square" aria-label="Close">${icon("x")}</button></div><div id="hits"></div>`;
+  findLessons ??= lessonSearch(lessons, modules);
+  dialog.innerHTML = `<div class="row finder">${icon("search", 22)}<input type="search" aria-label="Search course" maxlength="160" placeholder="Search concepts, figures, authors…"><button class="square" aria-label="Close">${icon("x")}</button></div><div id="hits"></div>`;
   const input = $("dialog input");
   const update = () => {
-    const normalize = (text) =>
-      text
-        .normalize("NFKD")
-        .replace(/\p{M}/gu, "")
-        .toLowerCase()
-        .replace(/[_\-·]+/g, " ");
-    const terms = normalize(input.value).trim().split(/\s+/).filter(Boolean);
-    const hit = lessons
-      .map((l) => {
-        const fields = [
-          l.id,
-          l.title,
-          l.credit || "",
-          modules[l.i].title,
-          modules[l.i].level,
-          l.lead,
-          l.detail,
-          l.exercise,
-          l.predict || "",
-          l.code,
-          searchableText(l.chapter),
-        ].map(normalize);
-        const ranks = terms.map((q) =>
-          fields.findIndex((text) => text.includes(q)),
-        );
-        const score = ranks.includes(-1)
-          ? -1
-          : ranks.reduce((s, r) => s + fields.length - r, 0);
-        return { lesson: l, score };
-      })
-      .filter((row) => row.score >= 0)
-      .sort((a, b) => b.score - a.score)
-      .map((row) => row.lesson);
+    const terms = normalize(input.value).split(" ").filter(Boolean);
+    const hit = findLessons(terms);
     const modelLinks = [
       [
         "train",
@@ -764,14 +735,18 @@ function search() {
           .join("")
       : "";
     const preferCoding = terms.some((q) => ["exercise", "coding"].includes(q));
+    $("#hits").scrollTop = 0;
     $("#hits").innerHTML =
       modelLinks +
         (preferCoding ? codingLinks : "") +
         hit
-          .map(
-            (l) =>
-              `<a href="#lesson/${l.id}"><small>${num(l.i)} / ${modules[l.i].title}</small>${esc(l.title)}${l.credit && terms.length ? `<span class="byline">${esc(l.credit)}</span>` : ""}</a>`,
-          )
+          .map(({ lesson: l, section }) => {
+            const path = section ? "/" + section.part : "";
+            const detail = section
+              ? `${section.label} · ${esc(section.title)}`
+              : esc(l.credit);
+            return `<a href="#lesson/${l.id}${path}"><small>${num(l.i)} / ${modules[l.i].title}</small>${esc(l.title)}${terms.length ? `<span class="byline">${detail}</span>` : ""}</a>`;
+          })
           .join("") +
         (preferCoding ? "" : codingLinks) ||
       "<p>No lessons found. Try “vision” or “GPU”.</p>";
