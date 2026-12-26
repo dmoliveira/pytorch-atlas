@@ -17,6 +17,12 @@ assert (
     [m["lessons"][0]["id"] for m in course[:12]]
     == "shapes autograd tables regression baseline kernels spectrum factors tokens devices sampler sweep".split()
 )
+assert (
+    {p.name for p in (docs / "exercises").glob("*.py")}
+    == {p.name for p in (docs.parent / "solutions").glob("*.py")}
+    == {f"{n:02}.py" for n in range(1, len(course) + 1)}
+)
+assert len({m["challenge"]["name"] for m in course}) == len(course)
 for i, m in enumerate(course, 1):
     notebook = json.loads((docs / "notebooks" / f"{i:02}.ipynb").read_text())
     assert notebook["nbformat"] == 4 and len(m["lessons"]) == 4
@@ -24,6 +30,15 @@ for i, m in enumerate(course, 1):
         "".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"
     )
     workbook = "".join("".join(cell["source"]) for cell in notebook["cells"])
+    challenge = m["challenge"]
+    starter = (docs / "exercises" / f"{i:02}.py").read_text()
+    answer = (docs.parent / "solutions" / f"{i:02}.py").read_text()
+    last_cell = "".join(notebook["cells"][-2]["source"])
+    assert challenge["stub"] in last_cell and last_cell in starter
+    assert challenge["prompt"] in workbook and challenge["prompt"] in starter
+    assert challenge["answer"] in workbook and challenge["answer"] in answer
+    assert challenge["answer"] not in starter and challenge["answer"] not in source
+    assert "def check(fn)" in starter
     for lab in m["lessons"]:
         slug = lab["id"]
         assert lab["code"] in source, slug
@@ -103,6 +118,8 @@ routes = {
     "play",
     "progress",
     "practice",
+    "exercises",
+    *(f"exercise/{i + 1:02}" for i in range(len(course))),
     *(f"practice/{i + 1:02}" for i in range(len(course))),
     "projects",
     "study/digits",

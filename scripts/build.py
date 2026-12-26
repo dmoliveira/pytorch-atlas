@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from classics import TRACKS
+from exercises import challenge, exercise_index
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -306,9 +307,12 @@ def build():
                     ),
                 ]
             )
+        problem, final_cells = challenge(ROOT, i + 1, cell, emit)
+        cells.extend(final_cells)
         course.append(
             dict(
                 title=title,
+                challenge=problem,
                 intro=intro,
                 level=level,
                 lessons=lessons,
@@ -336,6 +340,7 @@ def build():
     }
     emit(DOCS / "course.json", json.dumps(course, ensure_ascii=False, indent=2) + "\n")
     emit(ROOT / "CLASSICS.md", reading_guide(course))
+    emit(ROOT / "EXERCISES.md", exercise_index(course))
     print(f"{len(course)} modules, {len(used)} validated Python lessons")
 
 

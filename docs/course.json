@@ -1,6 +1,15 @@
 [
   {
     "title": "Tensor fundamentals",
+    "challenge": {
+      "title": "Center a batch of sensor sequences",
+      "prompt": "Given a floating tensor x of shape [batch, time, channel], subtract each sequence’s own time average for every channel. Return the same shape and dtype. Leave the input untouched and keep the result connected to autograd.",
+      "hint": "The time axis has index 1. Think about which singleton dimension would let broadcasting work for a batch of any size.",
+      "why": "The mean has shape [B, 1, C]. Each slice x[b, :, c] loses the same scalar at each time. One time step therefore becomes zero. The gradient of a single centered sample includes a small contribution from every sample sharing its mean.",
+      "name": "center",
+      "stub": "def center(x):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def center(x):\n    return x - x.mean(dim=1, keepdim=True)"
+    },
     "intro": "Index, reshape and combine multidimensional data.",
     "level": "Foundations",
     "lessons": [
@@ -97,6 +106,15 @@
   },
   {
     "title": "Gradients & optimization",
+    "challenge": {
+      "title": "Stabilize the log of a probability",
+      "prompt": "Write log_probs(scores) for a two-dimensional floating tensor of logits. Return the log probability of each class in each row. Use elementary tensor operations without softmax, log_softmax or logsumexp. Preserve autograd even when scores are near 10,000.",
+      "hint": "Subtract the largest score in each row before exponentiating. Compute the logarithm of the denominator before doing any division.",
+      "why": "Subtracting the same constant from a row preserves its probabilities. The largest shifted term contributes exp(0) = 1. Taking the log of the sum and subtracting it from each shifted logit avoids ever taking the log of a probability rounded to zero.",
+      "name": "log_probs",
+      "stub": "def log_probs(scores):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def log_probs(scores):\n    shifted = scores - scores.amax(dim=1, keepdim=True)\n    return shifted - shifted.exp().sum(dim=1, keepdim=True).log()"
+    },
     "intro": "Trace derivatives and steer a training loop.",
     "level": "Foundations",
     "lessons": [
@@ -193,6 +211,15 @@
   },
   {
     "title": "Data pipelines",
+    "challenge": {
+      "title": "Pack variable-length requests",
+      "prompt": "Write pad_requests(rows). Each row is a nonempty one-dimensional CPU tensor of integer IDs with dtype torch.long. Return a zero-padded batch and a boolean mask. Mark every original position True, including occurrences of the genuine ID 0. Keep the input order. The batch itself is nonempty.",
+      "hint": "Lengths are available before padding. Compare a row of positions against a column of lengths.",
+      "why": "Padding changes the contents without changing the number of original tokens. For lengths [1, 3], position 1 is invalid in row zero and valid in row one, even if both cells contain zero. Separating validity from contents avoids losing a legitimate token.",
+      "name": "pad_requests",
+      "stub": "def pad_requests(rows):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def pad_requests(rows):\n    lengths = torch.tensor([len(row) for row in rows])\n    batch = torch.nn.utils.rnn.pad_sequence(rows, batch_first=True)\n    return batch, torch.arange(batch.size(1))[None, :] < lengths[:, None]"
+    },
     "intro": "Read tables, batch samples and stream records.",
     "level": "Foundations",
     "lessons": [
@@ -289,6 +316,15 @@
   },
   {
     "title": "Neural networks",
+    "challenge": {
+      "title": "Freeze a model snapshot",
+      "prompt": "Write snapshot(model) to return an independent dictionary of detached PyTorch state tensors on the CPU. Include buffers. After another training update or an edit to your snapshot, the other side must stay unchanged. Preserve tensor names and the model’s training mode.",
+      "hint": "A state dictionary includes more than named parameters. A detached tensor can still alias the same storage.",
+      "why": "state_dict includes running statistics and counters from batch normalization. Converting an existing CPU tensor to the CPU can leave it sharing storage. A final clone owns a separate allocation. This snapshot covers model state, while resuming optimizer updates would also require optimizer state.",
+      "name": "snapshot",
+      "stub": "def snapshot(model):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def snapshot(model):\n    return {name: t.detach().cpu().clone() for name, t in model.state_dict().items()}"
+    },
     "intro": "Fit, evaluate and restore your first models.",
     "level": "Foundations",
     "lessons": [
@@ -385,6 +421,15 @@
   },
   {
     "title": "Prediction & decision trees",
+    "challenge": {
+      "title": "Choose a cost-sensitive threshold",
+      "prompt": "A false alarm costs 1 and a missed event costs 4. Given equally long nonempty lists of validation probabilities in [0, 1] and binary labels, return the best pair (threshold, total_cost). Predict 1 when a score is at least the threshold. Evaluate every unique score and 1.01, which predicts no positives. Break ties in favor of the highest threshold.",
+      "hint": "Scores that are equal must switch class together. Give each candidate a sorting key with its cost first and the negative threshold second.",
+      "why": "Between adjacent scores the decisions never change. Trying the scores themselves includes the all-positive case. Adding 1.01 covers the all-negative case. This direct enumeration is quadratic in the worst case. A sorted sweep can update both counts more efficiently. Freeze the threshold before evaluating on new test data.",
+      "name": "best_cut",
+      "stub": "def best_cut(scores, labels):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def best_cut(scores, labels):\n    def cost(t):\n        return sum(4 if y else 1 for p, y in zip(scores, labels) if (p >= t) != bool(y))\n\n    thresholds = set(scores) | {1.01}\n    selected = min(thresholds, key=lambda t: (cost(t), -t))\n    return selected, cost(selected)"
+    },
     "intro": "Compare statistical, neural and tree baselines.",
     "level": "Applied",
     "lessons": [
@@ -481,6 +526,15 @@
   },
   {
     "title": "Computer vision",
+    "challenge": {
+      "title": "Find an edge without a convolution layer",
+      "prompt": "Implement valid_xcorr(image, kernel) for a two-dimensional floating image and a rectangular filter no larger than the image. Compute stride-one cross-correlation with no padding or kernel flip. Return a 2D tensor. Use slicing or unfold and elementary arithmetic. Preserve gradients to both arguments.",
+      "hint": "For a filter of height h and width w, unfolding axis 0 over h and then axis 1 over w places each window on the last two axes.",
+      "why": "The window at output (r, c) starts at input (r, c). Multiplication broadcasts the kernel over all window positions. Summing only the last two axes preserves the output coordinates. An asymmetric filter detects an accidental 180-degree rotation.",
+      "name": "valid_xcorr",
+      "stub": "def valid_xcorr(image, kernel):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def valid_xcorr(image, kernel):\n    h, w = kernel.shape\n    windows = image.unfold(0, h, 1).unfold(1, w, 1)\n    return (windows * kernel).sum((-2, -1))"
+    },
     "intro": "Detect edges, classify digits and score masks.",
     "level": "Applied",
     "lessons": [
@@ -577,6 +631,15 @@
   },
   {
     "title": "Signals & sequences",
+    "challenge": {
+      "title": "Split a time series at the target",
+      "prompt": "Given a Python list of observations, a positive history width, a positive horizon and a cut index, return (train, validation). Each list contains (history, target) tuples in chronological order. A history ending at index t predicts index t + horizon. Use targets before cut for training and all later targets for validation. Earlier context may cross the boundary. Incomplete windows are ignored.",
+      "hint": "Start at the first possible target index and count backward to find the exclusive end of the history.",
+      "why": "The first full window ends at width − 1. Its target lies horizon positions ahead. For target index j, the history stops just before j − horizon + 1. Assigning each example by its target time keeps a future observation from becoming a training label.",
+      "name": "split_windows",
+      "stub": "def split_windows(values, width, horizon, cut):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def split_windows(values, width, horizon, cut):\n    train, valid = [], []\n    for j in range(width - 1 + horizon, len(values)):\n        end = j - horizon + 1\n        sample = values[end - width : end], values[j]\n        (train if j < cut else valid).append(sample)\n    return train, valid"
+    },
     "intro": "Analyze frequencies, forecast and remove noise.",
     "level": "Applied",
     "lessons": [
@@ -673,6 +736,15 @@
   },
   {
     "title": "Recommender systems",
+    "challenge": {
+      "title": "Rank only unseen items",
+      "prompt": "Implement recommend(user, items, seen, k). The user vector has shape [D], the item matrix has shape [N, D] and seen is a set of zero-based item IDs. Rank unseen items by descending dot product. Return a Python list of up to k IDs, preferring the lower ID on a tie. Accept k = 0 and empty candidate sets. All inputs are finite and k is nonnegative.",
+      "hint": "Filtering the catalogue first prevents an excluded item from taking up a top-k slot. Negate the score in an ascending tuple sort.",
+      "why": "A score of zero may beat a negative match, so replacing seen scores with zero is unsafe. The item ID provides a deterministic secondary key. This exhaustive scan is a useful oracle when evaluating approximate retrieval on a small catalogue.",
+      "name": "recommend",
+      "stub": "def recommend(user, items, seen, k):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def recommend(user, items, seen, k):\n    scores = (items @ user).tolist()\n    candidates = [i for i in range(len(scores)) if i not in seen]\n    return sorted(candidates, key=lambda i: (-scores[i], i))[:k]"
+    },
     "intro": "Learn embeddings, retrieve candidates and rank.",
     "level": "Applied",
     "lessons": [
@@ -769,6 +841,15 @@
   },
   {
     "title": "Transformers",
+    "challenge": {
+      "title": "Combine causal attention and padding",
+      "prompt": "Write masked_weights(scores, lengths). scores is a finite floating tensor [B, T, T] with queries on rows. lengths is a long tensor [B] on the same device, between 0 and T. Each valid query may attend only to real keys up to and including itself. Return probabilities of the same shape. Padded query rows must be all zeros. Keep gradients finite even for an empty sequence.",
+      "hint": "Construct the allowed cells with position comparisons. Before the softmax, treat rows with no allowed keys separately. The softmax of all negative infinity is undefined.",
+      "why": "Use a triangle for causality and a per-batch query mask for length. For a valid query, all earlier positions are necessarily real keys. Applying softmax to a safe temporary row and then zeroing that row prevents invalid values in both passes.",
+      "name": "masked_weights",
+      "stub": "def masked_weights(scores, lengths):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def masked_weights(scores, lengths):\n    t = scores.size(1)\n    p = torch.arange(t, device=scores.device)\n    valid = p[None, :, None] < lengths[:, None, None]\n    future = p[None, :] > p[:, None]\n    masked = scores.masked_fill(future, -torch.inf)\n    safe = torch.where(valid, masked, 0.0)\n    return safe.softmax(-1) * valid"
+    },
     "intro": "Build attention, mask tokens and train a BERT head.",
     "level": "Advanced",
     "lessons": [
@@ -865,6 +946,15 @@
   },
   {
     "title": "GPUs & neural engines",
+    "challenge": {
+      "title": "Budget the input batch",
+      "prompt": "Write capacity(free_bytes, reserved_bytes, shape, dtype) to choose the largest number of complete dense input examples that fit. shape is the tuple of positive dimensions for one sample. Determine bytes per element from torch.dtype without allocating a full sample. Return zero when the reserve exceeds the available bytes. Support a scalar shape ().",
+      "hint": "Query element_size() on a zero-length tensor. Use integer division to avoid rounding a fraction up to a batch you cannot store.",
+      "why": "Multiply the number of elements by the actual width of the dtype. A scalar has the empty product 1. This is an upper bound on input storage. The reserve must cover model parameters, intermediate activations, optimizer state and allocator overhead for a real training run.",
+      "name": "capacity",
+      "stub": "def capacity(free_bytes, reserved_bytes, shape, dtype):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def capacity(free_bytes, reserved_bytes, shape, dtype):\n    import math\n\n    cost = math.prod(shape) * torch.empty(0, dtype=dtype).element_size()\n    return max(0, free_bytes - reserved_bytes) // cost"
+    },
     "intro": "Profile devices, precision and Core ML inference.",
     "level": "Advanced",
     "lessons": [
@@ -961,6 +1051,15 @@
   },
   {
     "title": "Distributed learning",
+    "challenge": {
+      "title": "Weight uneven distributed batches",
+      "prompt": "Each worker uses the mean per-row loss, and DDP will average gradients over all ranks. Implement rank_scales(counts) for a list of positive local example counts. Return the factors by which each rank should multiply its mean loss before backward to obtain the exact global per-example mean. Raise ValueError for an empty list or a nonpositive count.",
+      "hint": "A worker with n rows contributes a derivative proportional to 1/n. After reduction there is another factor of 1 divided by the number of workers.",
+      "why": "With R ranks and N total examples, the local factor Rn/N cancels both divisors. This assumes every worker participates in the same synchronized update. An empty rank needs its own coordination protocol. Returning zero would leave its local mean undefined.",
+      "name": "rank_scales",
+      "stub": "def rank_scales(counts):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def rank_scales(counts):\n    if not counts or min(counts) <= 0:\n        raise ValueError(\"Every rank needs at least one example\")\n    total = sum(counts)\n    return [len(counts) * n / total for n in counts]"
+    },
     "intro": "Partition data and synchronize training replicas.",
     "level": "Advanced",
     "lessons": [
@@ -1057,6 +1156,15 @@
   },
   {
     "title": "Experiments & deployment",
+    "challenge": {
+      "title": "Compare experiments by seed",
+      "prompt": "Implement paired_gain(baseline, candidate) for two dictionaries mapping random seed to validation error. A positive gain means the candidate reduced error. Return the mean gain and its estimated standard error using the sample variance of the paired differences. Reject unmatched keys or fewer than two pairs with ValueError. The insertion orders may differ.",
+      "hint": "Form one baseline minus candidate difference for each seed. statistics.stdev uses the sample variance correction. Divide by the square root of the number of pairs.",
+      "why": "Pairing allows shared seed difficulty to cancel. If each candidate is better by exactly one point, the estimated spread of the gains is zero even if individual errors vary widely. These measurements describe seed variation at this fixed dataset split.",
+      "name": "paired_gain",
+      "stub": "def paired_gain(baseline, candidate):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def paired_gain(baseline, candidate):\n    import statistics\n\n    if baseline.keys() != candidate.keys() or len(baseline) < 2:\n        raise ValueError(\"Need at least two matched seeds\")\n    gains = [baseline[s] - candidate[s] for s in baseline]\n    return statistics.mean(gains), statistics.stdev(gains) / math.sqrt(len(gains))"
+    },
     "intro": "Visualize runs, quantify uncertainty and test inputs.",
     "level": "Advanced",
     "lessons": [
@@ -1153,6 +1261,15 @@
   },
   {
     "title": "Backprop by hand",
+    "challenge": {
+      "title": "Send gradients down every edge",
+      "prompt": "Implement reverse(parents) for a scalar expression graph with nodes numbered in forward order. parents[i] lists pairs (j, local_slope) for edges from j into i, with j < i. A parent may appear twice. Return one derivative of the final node with respect to each node, in the original order. A source node has no parents. The graph is nonempty.",
+      "hint": "Seed the output derivative with one. Visit node indices from last to first. What should happen if two paths reach the same source?",
+      "why": "Each edge carries its local slope multiplied by its child’s accumulated derivative. Adding these contributions handles reuse. For u = x × x and y = u + x at x = 3, the two product edges each carry 3 and the direct path adds 1. A disconnected node stays at zero. The pass takes time linear in the number of nodes and edges.",
+      "name": "reverse",
+      "stub": "def reverse(parents):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def reverse(parents):\n    grad = [0.0] * len(parents)\n    grad[-1] = 1.0\n    for child in reversed(range(len(parents))):\n        for parent, slope in parents[child]:\n            grad[parent] += grad[child] * slope\n    return grad"
+    },
     "intro": "Trace a scalar graph, check matrix derivatives and teach a network XOR.",
     "level": "From scratch",
     "lessons": [
@@ -1258,6 +1375,15 @@
   },
   {
     "title": "Character models",
+    "challenge": {
+      "title": "Train a smoothed name generator",
+      "prompt": "Write next_probs(names, alphabet, alpha). The first symbol in the alphabet is a reserved start and stop token. For every name add that token to both ends, count adjacent pairs, then add positive alpha to every possible transition. Return a float64 CPU tensor with source characters on rows and next characters on columns in alphabet order. Names use only nonreserved symbols.",
+      "hint": "A name of length n has n + 1 transitions after padding. An empty name contributes a direct boundary-to-boundary transition.",
+      "why": "A shared boundary character lets the same table generate the first letter and decide when to stop. Divide each row by its own count after smoothing. Even a character absent from the sample then has a normalized uniform row.",
+      "name": "next_probs",
+      "stub": "def next_probs(names, alphabet, alpha):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def next_probs(names, alphabet, alpha):\n    ids = {c: i for i, c in enumerate(alphabet)}\n    counts = torch.full((len(ids), len(ids)), float(alpha), dtype=torch.float64)\n    for name in names:\n        text = alphabet[0] + name + alphabet[0]\n        for a, b in zip(text, text[1:]):\n            counts[ids[a], ids[b]] += 1\n    return counts / counts.sum(dim=1, keepdim=True)"
+    },
     "intro": "Count transitions and give a robot name generator a longer memory.",
     "level": "From scratch",
     "lessons": [
@@ -1363,6 +1489,15 @@
   },
   {
     "title": "A pocket GPT",
+    "challenge": {
+      "title": "Pack overlapping GPT training windows",
+      "prompt": "Implement windows(ids, context, stride) for a one-dimensional PyTorch long tensor, a positive context width and positive stride. Return two long tensors on the input device, each with shape [number_of_windows, context]. Pair each input token with the actual next token in the stream. Start at zero and discard any incomplete input-target pair. An undersized stream must return two empty matrices with the right width.",
+      "hint": "Every training example consumes context + 1 consecutive tokens. All but the last are inputs. All but the first are targets.",
+      "why": "Unfold once and slice twice to guarantee that inputs and targets stay aligned. A width of three requires four tokens for one training example. A circular shift of the whole stream would incorrectly invent a successor for the final token.",
+      "name": "windows",
+      "stub": "def windows(ids, context, stride):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def windows(ids, context, stride):\n    if ids.numel() <= context:\n        return ids.new_empty((0, context)), ids.new_empty((0, context))\n    chunks = ids.unfold(0, context + 1, stride)\n    return chunks[:, :-1], chunks[:, 1:]"
+    },
     "intro": "Merge bytes, split attention heads and learn to recall a distant bit.",
     "level": "From scratch",
     "lessons": [
@@ -1468,6 +1603,15 @@
   },
   {
     "title": "Training diagnostics",
+    "challenge": {
+      "title": "Measure update size by layer",
+      "prompt": "Implement relative_step(before, after) on two matching dictionaries of floating CPU tensors. Return a dictionary mapping each parameter name to the Python float ratio of the L2 norm of the change to the L2 norm of the original weights. For zero original norm, return 0.0 if unchanged and positive infinity otherwise. Reject mismatched parameter names or shapes with ValueError. Leave inputs and accumulated gradients alone.",
+      "hint": "A matrix needs the Euclidean norm of all entries together. Compare the norm of the difference with what you would get by subtracting the two norms.",
+      "why": "A pure rotation of a vector leaves its length unchanged even though the parameters moved. Taking the vector norm after subtraction catches this. Zero-initialized biases need an explicit policy because division by their initial norm is undefined.",
+      "name": "relative_step",
+      "stub": "def relative_step(before, after):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def relative_step(before, after):\n    if before.keys() != after.keys():\n        raise ValueError(\"Parameter names differ\")\n    ratios = {}\n    with torch.no_grad():\n        for key, x in before.items():\n            if after[key].shape != x.shape:\n                raise ValueError(\"Parameter shapes differ\")\n            base = torch.linalg.vector_norm(x).item()\n            delta = torch.linalg.vector_norm(after[key] - x).item()\n            ratios[key] = delta / base if base else (math.inf if delta else 0.0)\n    return ratios"
+    },
     "intro": "Find impossible batches, fading signals and subtle optimizer differences.",
     "level": "From scratch",
     "lessons": [
@@ -1573,6 +1717,15 @@
   },
   {
     "title": "Decision boundaries",
+    "challenge": {
+      "title": "Classify rings in one more dimension",
+      "prompt": "Write radial_rule(points, weights) for a floating tensor [N, 2] and four floating weights [a, b, c, bias]. Lift each point to (x, y, x² + y²), apply the affine rule, and return a pair (scores, positive). Both outputs are vectors of length N. A zero score belongs to the positive class. Use tensor arithmetic that keeps scores differentiable with respect to the input coordinates.",
+      "hint": "Separate the linear term from the squared radius. Pay attention to which dimension you sum over.",
+      "why": "With a = b = 0, c = 1 and bias = −4, the zero set is a circle of radius two in the original plane. The same set is a horizontal slice through a paraboloid in the lifted space. The gradient of the score is (a + 2cx, b + 2cy).",
+      "name": "radial_rule",
+      "stub": "def radial_rule(points, weights):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def radial_rule(points, weights):\n    scores = points @ weights[:2] + weights[2] * points.square().sum(1) + weights[3]\n    return scores, scores >= 0"
+    },
     "intro": "Compare neighbors, perceptrons and support vectors on small datasets.",
     "level": "Classical ML",
     "lessons": [
@@ -1678,6 +1831,15 @@
   },
   {
     "title": "Unsupervised structure",
+    "challenge": {
+      "title": "Repair an empty cluster in Lloyd’s algorithm",
+      "prompt": "Perform one assignment and update step for 1D k-means. Input points and centers are nonempty one-dimensional floating NumPy arrays. Return the integer assignment vector using the old centers and the updated center vector. On a tie choose the lower center index. If a cluster has no members, keep its old center. Do not modify the inputs.",
+      "hint": "Form the pairwise distances by giving points and centers different singleton axes. An empty slice has no well-defined mean.",
+      "why": "Every coordinate update must use the same frozen assignment. Otherwise the result depends on loop order. Retaining an empty center gives a deterministic policy for this exercise. On a larger dataset, measuring how often this happens may motivate a separate reseeding policy.",
+      "name": "step",
+      "stub": "def step(points, centers):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def step(points, centers):\n    labels = np.abs(points[:, None] - centers[None, :]).argmin(axis=1)\n    updated = centers.copy()\n    for i in range(len(centers)):\n        members = points[labels == i]\n        if members.size:\n            updated[i] = members.mean()\n    return labels, updated"
+    },
     "intro": "Compress, cluster and separate curved groups with a graph.",
     "level": "Classical ML",
     "lessons": [
@@ -1783,6 +1945,15 @@
   },
   {
     "title": "Trees & ensembles",
+    "challenge": {
+      "title": "Choose the first branch of a decision tree",
+      "prompt": "Implement split_gini(xs, ys) for equally long nonempty lists of small finite feature values and binary labels. Try midpoints between consecutive distinct sorted feature values. Return (threshold, weighted_child_gini) for the minimum impurity. Choose the smaller threshold on ties. If no split exists, return None. Compare the children using their sample sizes.",
+      "hint": "The binary Gini value is 2p(1 − p), where p is the fraction of ones. Multiply by the child’s share of samples before adding.",
+      "why": "Trying adjacent distinct values covers every attainable partition without splitting identical inputs. The parent impurity is fixed, so minimizing the weighted child score maximizes the gain. This direct implementation recomputes both children. Sorting once and updating prefix counts makes a faster version.",
+      "name": "split_gini",
+      "stub": "def split_gini(xs, ys):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def split_gini(xs, ys):\n    from fractions import Fraction\n\n    values = sorted(set(xs))\n    if len(values) < 2:\n        return None\n\n    def score(group):\n        p = Fraction(sum(group), len(group))\n        return len(group) * 2 * p * (1 - p)\n\n    options = []\n    for a, b in zip(values, values[1:]):\n        cut = (a + b) / 2\n        left = [y for x, y in zip(xs, ys) if x <= cut]\n        right = [y for x, y in zip(xs, ys) if x > cut]\n        options.append(((score(left) + score(right)) / len(ys), cut))\n    impurity, cut = min(options)\n    return cut, float(impurity)"
+    },
     "intro": "Grow a split, vote with trees and correct residuals step by step.",
     "level": "Classical ML",
     "lessons": [
@@ -1888,6 +2059,15 @@
   },
   {
     "title": "Reliable predictions",
+    "challenge": {
+      "title": "Find a conservative calibration radius",
+      "prompt": "Given a list of nonnegative residual magnitudes and an integer coverage percentage from 1 through 99, compute the split-conformal radius. Use the one-based rank ceil((n + 1) × coverage / 100). Return positive infinity if it lies beyond the observations. Leave the input untouched. Reject an invalid percentage with ValueError.",
+      "hint": "Use integer ceiling division to avoid a floating-point boundary. Sorted index zero holds the first order statistic.",
+      "why": "Including the extra future example produces the n + 1 correction. If the required rank exceeds n, even the largest observed error cannot provide the conservative rule. With exchangeable calibration and new examples, coverage is marginal and may vary sharply across subgroups.",
+      "name": "radius",
+      "stub": "def radius(errors, coverage):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def radius(errors, coverage):\n    if type(coverage) is not int or not 1 <= coverage <= 99:\n        raise ValueError(\"Use a whole percentage from 1 to 99\")\n    rank = ((len(errors) + 1) * coverage + 99) // 100\n    return sorted(errors)[rank - 1] if rank <= len(errors) else math.inf"
+    },
     "intro": "Measure probability quality, calibrate scores and build intervals.",
     "level": "Classical ML",
     "lessons": [
@@ -1993,6 +2173,15 @@
   },
   {
     "title": "From LeNet to ViT",
+    "challenge": {
+      "title": "Turn an image batch into transformer patches",
+      "prompt": "Write patchify(images, side) for a tensor [batch, channels, height, width]. Return [batch, number_of_patches, channels × side²]. Read nonoverlapping square patches from left to right, then top to bottom. Within one patch flatten each channel in row-major order before the next. Raise ValueError if side is nonpositive or any spatial axis is not divisible by it.",
+      "hint": "Split each spatial dimension into two axes, one for the patch’s location and one for the pixel’s offset. Move the two location axes together before flattening.",
+      "why": "Reshaping into [B, C, rows, side, cols, side] separates positions from offsets. Permuting to [B, rows, cols, C, side, side] places the patch index before the flattened channel and pixel axes. A raw reshape alone groups adjacent memory locations and may mix patches.",
+      "name": "patchify",
+      "stub": "def patchify(images, side):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def patchify(images, side):\n    b, c, h, w = images.shape\n    if side <= 0 or h % side or w % side:\n        raise ValueError(\"The patch grid must tile both image axes\")\n    grid = images.reshape(b, c, h // side, side, w // side, side)\n    return grid.permute(0, 2, 4, 1, 3, 5).reshape(\n        b, (h // side) * (w // side), c * side**2\n    )"
+    },
     "intro": "Classify digits, trace skip paths, localize evidence and tokenize images.",
     "level": "Architectures",
     "lessons": [
@@ -2098,6 +2287,15 @@
   },
   {
     "title": "Memory & alignment",
+    "challenge": {
+      "title": "Read the last real recurrent state",
+      "prompt": "Implement last_valid(states, lengths) for a floating tensor [batch, time, hidden] with time ≥ 1 and a matching vector of long lengths from zero to time on the same device. Return [batch, hidden] containing each sequence’s last unpadded state. For a zero-length sequence, return zeros. Ignore the contents of the padded cells, which may include NaN. Preserve gradients.",
+      "hint": "Index each sequence with its own time coordinate. Use a conditional instead of multiplying a possibly invalid value by a zero mask.",
+      "why": "A length of three ends at index two. Clamping length minus one keeps empty rows in bounds until torch.where replaces their contents. Only selected real states contribute to the derivative. Reading the final allocated time step would let padding contaminate short sequences.",
+      "name": "last_valid",
+      "stub": "def last_valid(states, lengths):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def last_valid(states, lengths):\n    rows = torch.arange(len(lengths), device=states.device)\n    selected = states[rows, (lengths - 1).clamp_min(0)]\n    return torch.where(lengths[:, None] > 0, selected, 0.0)"
+    },
     "intro": "Follow recurrent gradients, open an LSTM cell and align two sequences.",
     "level": "Architectures",
     "lessons": [
@@ -2203,6 +2401,15 @@
   },
   {
     "title": "Learning embeddings",
+    "challenge": {
+      "title": "Keep duplicate positives out of the negative pool",
+      "prompt": "Implement multi_positive(logits, ids). The square [N, N] floating tensor contains query-to-item scores for a nonempty batch. The long vector ids gives the matching item ID for each query and column. For each query, sum the softmax probability of every column with the same ID. Return the mean negative log of that mass. Stay finite under extreme logits and preserve gradients.",
+      "hint": "The desired quantity is log of the full partition function minus log of the partition function restricted to the positive columns. Use logsumexp twice.",
+      "why": "When an item appears twice, both occurrences earn credit. Diagonal-only cross-entropy would ask each query to suppress another correct occurrence. Every row has at least its diagonal positive. Masking the other columns with negative infinity therefore leaves a finite positive partition for finite scores.",
+      "name": "multi_positive",
+      "stub": "def multi_positive(logits, ids):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def multi_positive(logits, ids):\n    same = ids[:, None] == ids[None, :]\n    positive = logits.masked_fill(~same, -torch.inf).logsumexp(dim=1)\n    return (logits.logsumexp(dim=1) - positive).mean()"
+    },
     "intro": "Train with negative examples, pairwise ranks and contrastive views.",
     "level": "Architectures",
     "lessons": [
@@ -2308,6 +2515,15 @@
   },
   {
     "title": "Graph networks",
+    "challenge": {
+      "title": "Aggregate directed messages without a dense matrix",
+      "prompt": "Write mean_messages(features, edges) for an [N, D] floating tensor of node features and a long tensor [2, E] of source and destination indices on the same device. Return the mean of incoming source features for each destination. Count every edge, including duplicates and self-loops. Return zero for an isolated node. Use O(ND + ED) storage or less and keep gradients.",
+      "hint": "Sum messages by destination into a fresh tensor. Count destination occurrences separately. Prevent a division by zero without inventing extra messages.",
+      "why": "index_add combines repeated destinations. Each directed edge contributes one copy of its source, so two parallel edges count twice. A denominator of one for an empty destination leaves its zero sum intact. The same source can receive multiple gradient contributions when it sends several messages.",
+      "name": "mean_messages",
+      "stub": "def mean_messages(features, edges):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def mean_messages(features, edges):\n    src, dst = edges\n    total = torch.zeros_like(features).index_add(0, dst, features[src])\n    counts = torch.bincount(dst, minlength=features.size(0))\n    return total / counts.clamp_min(1)[:, None]"
+    },
     "intro": "Mix neighboring features, permute labels and learn where to attend.",
     "level": "Architectures",
     "lessons": [
@@ -2413,6 +2629,15 @@
   },
   {
     "title": "Reinforcement learning",
+    "challenge": {
+      "title": "Stop the return at a terminal transition",
+      "prompt": "Write targets(rewards, ended, next_q, gamma) for one-step Q-learning. rewards is a vector of floating rewards, ended is a boolean vector and next_q has one row of possible next-action values per transition. Return detached training targets of shape [batch]. An ended episode has no future reward. A time-limit truncation with a valid successor is encoded as False for this exercise. An ended row may contain NaN in next_q.",
+      "hint": "Choose the best action independently per successor. Select a safe value for terminal rows before adding the discounted estimate. Run the entire calculation with gradient tracking off.",
+      "why": "A terminal state contributes just its last reward. The target network supplies a fixed learning target for this update. Differentiating through the maximum would change the objective. Selecting zeros avoids propagating a NaN from an unused successor.",
+      "name": "targets",
+      "stub": "def targets(rewards, ended, next_q, gamma):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def targets(rewards, ended, next_q, gamma):\n    with torch.no_grad():\n        future = next_q.amax(dim=1)\n        return rewards + gamma * torch.where(ended, 0.0, future)"
+    },
     "intro": "Explore a bandit and teach two agents to find a reward.",
     "level": "Modern methods",
     "lessons": [
@@ -2518,6 +2743,15 @@
   },
   {
     "title": "Latent generators",
+    "challenge": {
+      "title": "Make a Gaussian sample differentiable",
+      "prompt": "Implement sample_and_kl(mu, logvar, eps) for [batch, latent] floating tensors of means, log variances and supplied standard-normal draws. Return the sample z and a vector containing the analytic KL divergence of each diagonal Gaussian to a standard normal. Sum over latent dimensions only. Use the supplied noise and preserve gradients to mu and logvar.",
+      "hint": "The standard deviation is exp(logvar / 2). For one dimension the divergence is half of mean squared plus variance minus one minus log variance.",
+      "why": "A fixed random draw moves deterministically with the learned parameters. The derivative of z with respect to log variance is half the noise multiplied by the standard deviation. Independent latent dimensions add their divergences and the batch examples stay distinct.",
+      "name": "sample_and_kl",
+      "stub": "def sample_and_kl(mu, logvar, eps):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def sample_and_kl(mu, logvar, eps):\n    z = mu + (logvar * 0.5).exp() * eps\n    kl = 0.5 * (mu.square() + logvar.exp() - 1 - logvar).sum(-1)\n    return z, kl"
+    },
     "intro": "Differentiate through samples and train miniature VAEs and GANs.",
     "level": "Modern methods",
     "lessons": [
@@ -2623,6 +2857,15 @@
   },
   {
     "title": "Diffusion models",
+    "challenge": {
+      "title": "Take a deterministic denoising step",
+      "prompt": "Write move(x_t, eps_hat, current, previous) for a deterministic DDIM step with no clipping. x_t and the predicted noise have identical shapes. The scalar cumulative signal fractions obey 0 < current ≤ previous ≤ 1. Return the predicted clean sample and the sample at the earlier time. Reject an invalid schedule with ValueError. Introduce no fresh noise.",
+      "hint": "Solve x_t = √current × x_clean + √(1 − current) × eps_hat. Recombine the recovered clean estimate and the same noise using previous.",
+      "why": "The square roots convert signal and noise fractions into amplitudes. With previous = current, reconstruction is the identity. With previous = 1, the noise term disappears. An accurate algebraic inversion with the supplied noise does not establish how well a trained network will estimate it.",
+      "name": "move",
+      "stub": "def move(x_t, eps_hat, current, previous):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def move(x_t, eps_hat, current, previous):\n    import math\n\n    if not 0 < current <= previous <= 1:\n        raise ValueError(\"Invalid cumulative signal fractions\")\n    clean = (x_t - math.sqrt(1 - current) * eps_hat) / math.sqrt(current)\n    earlier = math.sqrt(previous) * clean + math.sqrt(1 - previous) * eps_hat\n    return clean, earlier"
+    },
     "intro": "Corrupt a signal, learn its noise and generate points in reverse.",
     "level": "Modern methods",
     "lessons": [
@@ -2728,6 +2971,15 @@
   },
   {
     "title": "Efficient inference",
+    "challenge": {
+      "title": "Size a grouped-query attention cache",
+      "prompt": "Implement cache_bytes(layers, batch, length, query_heads, kv_heads, head_dim, dtype). Return the integer bytes for all keys and values kept across decoder layers. Each group of query heads shares one key head and one value head. Ignore allocation overhead, padding and quantization metadata. Allow zero sequence length. Raise ValueError for a negative length, nonpositive dimensions or a nonintegral grouping. Do not allocate the cache.",
+      "hint": "A cache stores keys and values for each past token. After checking divisibility, which head count should enter the memory product?",
+      "why": "For each token in each layer a sequence stores two arrays of shape [kv_heads, head_dim]. Multiplying by the element width gives bytes. Grouping 32 query heads into eight key-value heads divides storage by four at fixed head width. This estimate says nothing about the time spent reading the cache or computing attention.",
+      "name": "cache_bytes",
+      "stub": "def cache_bytes(layers, batch, length, query_heads, kv_heads, head_dim, dtype):\n    raise PendingExercise  # Replace this line with your implementation.",
+      "answer": "def cache_bytes(layers, batch, length, query_heads, kv_heads, head_dim, dtype):\n    if (\n        length < 0\n        or min(layers, batch, query_heads, kv_heads, head_dim) <= 0\n        or query_heads % kv_heads\n    ):\n        raise ValueError(\"Invalid dimensions or grouping\")\n    width = torch.empty(0, dtype=dtype).element_size()\n    return 2 * layers * batch * length * kv_heads * head_dim * width"
+    },
     "intro": "Distill, adapt, quantize and cache a decoder’s keys and values.",
     "level": "Modern methods",
     "lessons": [
