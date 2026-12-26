@@ -19,7 +19,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - run: python3 scripts/build.py --check && python3 tests/content.py
+      - run: |
+          python3 scripts/build.py --check
+          python3 tests/content.py
+          python3 tests/calculations.py
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test
