@@ -25,7 +25,7 @@ def slide(images, offsets):
     return padded.gather(3, x[:, None, None, :].expand_as(images))
 
 
-def train_one(x, y, train, test, seed, augment):
+def train_one(x, y, train, test, seed, augment, *, on_fit=None):
     torch.manual_seed(seed)
     aug_rng = torch.Generator().manual_seed(seed + 100)
     model = nn.Sequential(
@@ -60,10 +60,12 @@ def train_one(x, y, train, test, seed, augment):
             pred = model(shifted).argmax(1)
             counts.append((pred == y[test]).sum().item())
             predictions.append(pred[:12].tolist())
+    if on_fit is not None:
+        on_fit(model, seed, augment, x[test[:12]])
     return dict(seed=seed, augmented=augment, correct=counts, predictions=predictions)
 
 
-def study(seeds=(17, 31, 53)):
+def study(seeds=(17, 31, 53), *, on_fit=None):
     torch.set_num_threads(1)
     digits = load_digits()
     x = torch.tensor(digits.images, dtype=torch.float32).unsqueeze(1) / 16
@@ -78,7 +80,7 @@ def study(seeds=(17, 31, 53)):
     print("Seed   training       left   clean   right")
     for seed in seeds:
         for augment in (False, True):
-            row = train_one(x, y, train, test, seed, augment)
+            row = train_one(x, y, train, test, seed, augment, on_fit=on_fit)
             scores = [v / len(test) for v in row["correct"]]
             mode = "translated" if augment else "original"
             print(

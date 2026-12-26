@@ -85,7 +85,7 @@ def loss(logits, target):
     return F.cross_entropy(logits.transpose(1, 2), target, ignore_index=0)
 
 
-def run(steps=400, seed=13):
+def run(steps=400, seed=13, *, on_fit=None):
     torch.set_num_threads(1)
     torch.manual_seed(seed)
     training, validation = make_examples()
@@ -177,6 +177,8 @@ def run(steps=400, seed=13):
         nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
 
+    if on_fit is not None:
+        on_fit(model, alphabet, [p for p, _ in validation])
     samples = [dict(prompt=p, target=r, generated=complete(p)) for p, r in validation]
     hits = sum(s["target"] == s["generated"] for s in samples)
     print("exact greedy completions", hits, "/", len(samples))
