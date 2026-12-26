@@ -1,0 +1,240 @@
+"""Publish the lab docstrings and Python examples as web content and notebooks."""
+
+import ast
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs"
+MODULES = [
+    (
+        "Tensor fundamentals",
+        "Index, reshape and combine multidimensional data.",
+        "shapes strides broadcast matmul",
+        "tensors",
+        "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
+    ),
+    (
+        "Gradients & optimization",
+        "Trace derivatives and steer a training loop.",
+        "autograd descent accumulate stability",
+        "descent",
+        "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
+    ),
+    (
+        "Data pipelines",
+        "Read tables, batch samples and stream records.",
+        "tables splits batches streams",
+        "shards",
+        "https://docs.pytorch.org/docs/stable/data.html",
+    ),
+    (
+        "Neural networks",
+        "Fit, evaluate and restore your first models.",
+        "regression nonlinear modes checkpoints",
+        "fit",
+        "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
+    ),
+    (
+        "Prediction & decision trees",
+        "Compare statistical, neural and tree baselines.",
+        "baseline trees threshold anomalies",
+        "threshold",
+        "https://scikit-learn.org/stable/model_selection.html",
+    ),
+    (
+        "Computer vision",
+        "Detect edges, classify digits and score masks.",
+        "kernels digits segment transfer",
+        "kernels",
+        "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
+    ),
+    (
+        "Signals & sequences",
+        "Analyze frequencies, forecast and remove noise.",
+        "spectrum forecast recurrent denoise",
+        "signals",
+        "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
+    ),
+    (
+        "Recommender systems",
+        "Learn embeddings, retrieve candidates and rank.",
+        "factors cosine faiss_search ranking",
+        "cosine",
+        "https://github.com/facebookresearch/faiss/wiki/Getting-started",
+    ),
+    (
+        "Transformers",
+        "Build attention, mask tokens and train a BERT head.",
+        "tokens attention encoder tiny_bert",
+        "attention",
+        "https://huggingface.co/docs/transformers/model_doc/bert",
+    ),
+    (
+        "GPUs & neural engines",
+        "Profile devices, precision and Core ML inference.",
+        "devices timing precision coreml",
+        "memory",
+        "https://docs.pytorch.org/docs/stable/notes/cuda.html",
+    ),
+    (
+        "Distributed learning",
+        "Partition data and synchronize training replicas.",
+        "sampler shards parallel metrics",
+        "shards",
+        "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
+    ),
+    (
+        "Experiments & deployment",
+        "Visualize runs, quantify uncertainty and test inputs.",
+        "sweep plots uncertainty serving",
+        "fit",
+        "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html",
+    ),
+]
+SOURCES = {
+    "tables": "https://pandas.pydata.org/docs/user_guide/io.html",
+    "trees": "https://xgboost.readthedocs.io/en/stable/python/sklearn_estimator.html",
+    "attention": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html",
+    "devices": "https://docs.pytorch.org/docs/stable/notes/mps.html",
+    "precision": "https://docs.pytorch.org/docs/stable/amp.html",
+    "coreml": "https://apple.github.io/coremltools/docs-guides/source/convert-pytorch-workflow.html",
+    "parallel": "https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html",
+    "plots": "https://matplotlib.org/stable/users/explain/quick_start.html",
+    "serving": "https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html",
+    "sweep": "https://docs.pytorch.org/docs/stable/notes/randomness.html",
+    "recurrent": "https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html",
+    "ranking": "https://scikit-learn.org/stable/modules/model_evaluation.html",
+}
+EXTENDED = {
+    "trees": "xgboost",
+    "tiny_bert": "transformers>=4.48,<5",
+    "faiss_search": "faiss-cpu",
+}
+
+
+def emit(path, content):
+    if "--check" in sys.argv:
+        assert path.read_text() == content, (
+            f"Rebuild {path.name} with python scripts/build.py"
+        )
+    else:
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(content)
+
+
+def cell(kind, text):
+    extra = dict(execution_count=None, outputs=[]) if kind == "code" else {}
+    return dict(
+        cell_type=kind, metadata={}, source=text.splitlines(keepends=True), **extra
+    )
+
+
+def build():
+    course = []
+    used = set()
+    for i, (title, intro, ids, demo, url) in enumerate(MODULES):
+        level = ["Foundations", "Applied", "Advanced"][i // 4]
+        lessons = []
+        cells = [
+            cell(
+                "markdown",
+                f"# {title}\n\n{intro} Run cells in order. Each experiment can also run as a standalone Python file.\n\n[Installation and course guide](https://github.com/dmoliveira/pytorch-atlas#readme)",
+            )
+        ]
+        for slug in ids.split():
+            assert slug not in used
+            used.add(slug)
+            source = (DOCS / "labs" / (slug + ".py")).read_text()
+            module = ast.parse(source)
+            heading, lead, detail, exercise, answer, check, why = ast.get_docstring(
+                module
+            ).split("\n\n")
+            question, correct, other, last = check.split("|")
+            code = "\n".join(source.splitlines()[module.body[0].end_lineno :]).strip()
+            compile(code, slug, "exec")
+            ref = SOURCES.get(slug, url)
+            req = "coremltools==9.0" if slug == "coreml" else EXTENDED.get(slug)
+            minutes = (15, 25, 35)[i // 4] + (5 if len(code) > 600 else 0)
+            lessons.append(
+                dict(
+                    id=slug,
+                    title=heading,
+                    lead=lead,
+                    detail=detail,
+                    exercise=exercise,
+                    answer=answer,
+                    question=question,
+                    choices=[correct, other, last],
+                    why=why,
+                    code=code,
+                    ref=ref,
+                    minutes=minutes,
+                    req=req,
+                )
+            )
+            cells.append(
+                cell(
+                    "markdown",
+                    f"## {heading}\n\n{lead}\n\n{detail}\n\n[Further reading]({ref})",
+                )
+            )
+            if req:
+                info = "Local Apple silicon Mac only. " if slug == "coreml" else ""
+                cells.append(
+                    cell(
+                        "markdown",
+                        f"{info}Extra package for this example, install with `%pip install '{req}'`",
+                    )
+                )
+            if slug in {"streams", "parallel"}:
+                cells.append(cell("code", f"%%writefile atlas_{slug}.py\n{code}"))
+                cells.append(
+                    cell(
+                        "code",
+                        f"import subprocess, sys\nsubprocess.run([sys.executable, 'atlas_{slug}.py'], check=True)",
+                    )
+                )
+            else:
+                cells.append(cell("code", code))
+            cells.extend(
+                [
+                    cell(
+                        "markdown",
+                        f"### Experiment\n{exercise}\n\n**Check** — {question}",
+                    ),
+                    cell(
+                        "code",
+                        "# Record your hypothesis, change one variable and compare.",
+                    ),
+                    cell(
+                        "markdown",
+                        f"<details><summary>Worked answer</summary>\n\n{answer}\n\n{correct}. {why}\n</details>",
+                    ),
+                ]
+            )
+        course.append(
+            dict(title=title, intro=intro, level=level, lessons=lessons, demo=demo)
+        )
+        nb = dict(
+            nbformat=4,
+            nbformat_minor=2,
+            metadata=dict(
+                kernelspec=dict(
+                    display_name="Python 3", language="python", name="python3"
+                )
+            ),
+            cells=cells,
+        )
+        emit(
+            DOCS / "notebooks" / f"{i + 1:02}.ipynb",
+            json.dumps(nb, ensure_ascii=False, indent=1) + "\n",
+        )
+    assert used == {p.stem for p in (DOCS / "labs").glob("*.py")}
+    emit(DOCS / "course.json", json.dumps(course, ensure_ascii=False, indent=2) + "\n")
+    print(f"{len(course)} modules, {len(used)} validated Python lessons")
+
+
+if __name__ == "__main__":
+    build()

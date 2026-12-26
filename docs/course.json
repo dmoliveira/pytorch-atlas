@@ -1,0 +1,1010 @@
+[
+  {
+    "title": "Tensor fundamentals",
+    "intro": "Index, reshape and combine multidimensional data.",
+    "level": "Foundations",
+    "lessons": [
+      {
+        "id": "shapes",
+        "title": "Read a tensor like a table",
+        "lead": "Imagine two sensors sending three readings each. A tensor stores those six values and a shape. Choose a meaning for every axis before writing code. Here the first index picks a sensor, the second picks a time.",
+        "detail": "A reduction removes the axis it consumes. To compare sensors, average across time with dim=1. To compare moments, average across sensors with dim=0. Keeping a size-one axis makes it possible to subtract a different mean from each row.",
+        "exercise": "Change the readings to [[2, 4, 6], [1, 3, 5]]. Find the mean at each time, then subtract it from both sensors.",
+        "answer": "Use x - x.mean(dim=0, keepdim=True). The means are 1.5, 3.5 and 5.5. Every column now sums to zero.",
+        "question": "Which shape does x.mean(1) return for a 2 × 3 tensor?",
+        "choices": [
+          "[2]",
+          "[3]",
+          "[2, 1]"
+        ],
+        "why": "The time dimension disappears, leaving one number per sensor. To retain it, pass keepdim=True.",
+        "code": "import torch\n\nx = torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])\nprint(x.shape, x.dtype, x.device)\nprint(\"Second sensor\", x[1])\nprint(\"Sensor means\", x.mean(dim=1))\ncentered = x - x.mean(dim=1, keepdim=True)\nprint(centered)\nassert torch.allclose(centered.mean(1), torch.zeros(2), atol=1e-6)",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "strides",
+        "title": "Views, strides and memory",
+        "lead": "A camera streams eight samples in a row. Reshape them into two channels of four samples. The underlying storage can stay flat. A stride tells PyTorch how many storage elements to skip when an index advances by one.",
+        "detail": "Transposing swaps the indexing rules. A write through a shared view affects the source. A contiguous copy of this transpose rearranges the bytes. Calling contiguous on an already contiguous input may return that input, so use clone when independence is essential.",
+        "exercise": "Predict both stride pairs. Change y[1, 0] to 99 after creating z. Which earlier tensors change?",
+        "answer": "x has strides (4, 1) and y has (1, 4). The write reaches x[0, 1]. The copy z keeps its old value.",
+        "question": "Which operation guarantees independent storage here?",
+        "choices": [
+          "clone()",
+          "transpose(0, 1)",
+          "view(-1) on x"
+        ],
+        "why": "A clone allocates its own storage. Shape alone cannot tell you whether two tensors share memory.",
+        "code": "import torch\n\nx = torch.arange(8).reshape(2, 4)\ny = x.T\nz = y.contiguous()\nprint(x.stride(), y.stride(), z.stride())\ny[1, 0] = 99\nprint(x, z)\nassert x[0, 1] == 99 and z[1, 0] == 1",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "broadcast",
+        "title": "Broadcast without a loop",
+        "lead": "A batch of RGB images has axes batch, channel, height and width. To normalize red, green and blue separately, the channel constants must line up with axis one. Broadcasting compares dimensions from the right.",
+        "detail": "Two sizes are compatible when equal or when one is one. A plain vector of length three will silently target columns if the image happens to be three pixels wide. Make singleton dimensions explicit and test one pixel by hand.",
+        "exercise": "Set width to three. Compare x - means with x - means.view(1, 3, 1, 1) at pixel [0, :, 0, 0].",
+        "answer": "The first expression subtracts 1 from every channel of column zero. The second subtracts 1, 2 and 3 respectively. Both shapes look correct.",
+        "question": "Which trailing shape applies a constant per channel to NCHW?",
+        "choices": [
+          "[C, 1, 1]",
+          "[C]",
+          "[1, 1, C]"
+        ],
+        "why": "Right alignment puts the two singleton axes over the spatial dimensions.",
+        "code": "import torch\n\nx = torch.ones(2, 3, 4, 5)\nmeans = torch.tensor([1.0, 2.0, 3.0])\nout = x - means.view(1, 3, 1, 1)\nprint(out.shape, out[0, :, 0, 0])\nassert torch.equal(out[0, :, 0, 0], 1 - means)",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "matmul",
+        "title": "Build a linear layer by hand",
+        "lead": "Each row describes a device by two measurements. Compute a score by multiplying the measurements by learned coefficients and adding a bias. Stacking three coefficient vectors produces three scores per device.",
+        "detail": "PyTorch stores Linear weights as outputs by inputs. Multiplying X by the transpose of W contracts the feature dimension. Each bias is reused across rows. With B examples, D inputs and K outputs the product takes roughly B × D × K multiply-adds.",
+        "exercise": "Append a fourth output with weights [1, -1] and bias 0. Predict its values before running.",
+        "answer": "Concatenate a row to w and an element to b. The new column is [-1, -1] because both second measurements exceed the first by one.",
+        "question": "How many trainable scalars are in Linear(2, 3) with bias?",
+        "choices": [
+          "9",
+          "6",
+          "8"
+        ],
+        "why": "Six weights plus one bias per output gives nine.",
+        "code": "import torch\nfrom torch.nn.functional import linear\n\nx = torch.tensor([[1.0, 2.0], [3.0, 4.0]])\nw = torch.tensor([[1.0, 0.0], [0.0, 1.0], [2.0, -1.0]])\nb = torch.tensor([0.0, 0.0, 1.0])\nscores = x @ w.T + b\nprint(scores)\ntorch.testing.assert_close(scores, linear(x, w, b))",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
+        "minutes": 15,
+        "req": null
+      }
+    ],
+    "demo": "tensors"
+  },
+  {
+    "title": "Gradients & optimization",
+    "intro": "Trace derivatives and steer a training loop.",
+    "level": "Foundations",
+    "lessons": [
+      {
+        "id": "autograd",
+        "title": "Trace a derivative",
+        "lead": "A one-parameter model predicts 3w. For target 6 its squared error is (3w − 6)². A small change in w passes through a multiplication and then a square. The chain rule multiplies those local slopes.",
+        "detail": "At w = 1, the residual is −3. Multiply twice the residual by 3 to obtain −18. PyTorch builds a graph while evaluating the expression and propagates derivatives back to leaves. Compare its result to a central difference using two nearby function values.",
+        "exercise": "Repeat for w = 3. Does moving in the positive direction still help?",
+        "answer": "The gradient is +18. A small negative step now lowers the loss. Both cases point toward w = 2 after subtracting the gradient.",
+        "question": "What does loss.backward() store on w?",
+        "choices": [
+          "The derivative of loss with respect to w",
+          "The updated weight",
+          "A prediction"
+        ],
+        "why": "Backward accumulates gradients. An optimizer performs the update separately.",
+        "code": "import torch\n\n\ndef loss(w):\n    return (3 * w - 6) ** 2\n\n\nw = torch.tensor(1.0, dtype=torch.float64, requires_grad=True)\nloss(w).backward()\nh = 1e-5\nestimate = (loss(w.detach() + h) - loss(w.detach() - h)) / (2 * h)\nprint(w.grad, estimate)\ntorch.testing.assert_close(w.grad, estimate)",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "descent",
+        "title": "Choose a learning rate",
+        "lead": "Suppose a motor controller needs a gain w close to 3. On the loss (w − 3)² the derivative is 2(w − 3). Subtracting the derivative times a step size η leaves the new error equal to (1 − 2η) times the old error.",
+        "detail": "A factor between zero and one shrinks error monotonically. A negative factor alternates sides. Its absolute value decides whether the sequence converges. This exact boundary belongs to this particular curvature.",
+        "exercise": "Compare rates 0.25, 0.75, 1 and 1.1 for six updates. Find a rate that reaches the minimum in one step.",
+        "answer": "At 0.5 the factor is zero. At 0.25 and 0.75 the error halves in magnitude. At 1 it oscillates forever and at 1.1 the magnitude grows.",
+        "question": "At which rate does this quadratic alternate while converging?",
+        "choices": [
+          "0.75",
+          "0.25",
+          "1.1"
+        ],
+        "why": "The multiplier is −0.5, so each step crosses the minimum with a smaller error.",
+        "code": "import torch\n\nfor rate in (0.25, 0.75, 1.0, 1.1):\n    w = torch.tensor(0.0, requires_grad=True)\n    opt = torch.optim.SGD([w], lr=rate)\n    path = []\n    for _ in range(6):\n        opt.zero_grad()\n        loss = (w - 3).square()\n        loss.backward()\n        opt.step()\n        path.append(round(w.item(), 4))\n    print(rate, path)",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "accumulate",
+        "title": "Accumulate small batches",
+        "lead": "A batch may exceed available memory. Split it into smaller chunks, evaluate each chunk separately and accumulate its contribution to a shared gradient. Release the intermediate graph after each backward pass.",
+        "detail": "A mean over four samples is the sum of all four losses divided by four. Giving each chunk the same weight fails if the chunks have different lengths. Divide each sum by the total number of examples and update once. Batch-dependent layers can still behave differently.",
+        "exercise": "Change the split to lengths 1 and 3. Replace sum divided by four with mean divided by two and explain the discrepancy.",
+        "answer": "The first observation then gets weight 1/2 instead of 1/4. Scale each chunk mean by its share of the full batch to restore equivalence.",
+        "question": "When should gradients be cleared?",
+        "choices": [
+          "Before the first chunk of each update",
+          "After every chunk",
+          "Only at the end of training"
+        ],
+        "why": "Clearing inside the accumulation window discards earlier contributions.",
+        "code": "import torch\n\nx = torch.arange(1.0, 5.0)\nw = torch.tensor(0.0, requires_grad=True)\n((w * x - 1) ** 2).mean().backward()\nfull = w.grad.clone()\nw.grad = None\nfor chunk in x.split([1, 3]):\n    (((w * chunk - 1) ** 2).sum() / len(x)).backward()\nprint(full, w.grad)\ntorch.testing.assert_close(full, w.grad)",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "stability",
+        "title": "Keep softmax finite",
+        "lead": "Class scores are unbounded. Exponentiating a large positive logit can overflow, even when the final probability is ordinary. Adding a constant to every score in a row should leave the answer unchanged.",
+        "detail": "Subtracting the maximum cancels a common factor in numerator and denominator. The largest exponent becomes one. For training with integer class labels, cross entropy combines a stable log-softmax with negative log likelihood. Feed it raw scores.",
+        "exercise": "Add 1000 to both scores, then compare direct exponentiation to softmax. Compute the loss if the lower score is the target.",
+        "answer": "The direct ratio becomes undefined in float32. Stable probabilities remain about 0.269 and 0.731. Target zero costs about 1.313.",
+        "question": "What happens when both logits increase by 12?",
+        "choices": [
+          "The probabilities stay fixed",
+          "Both double",
+          "The first becomes zero"
+        ],
+        "why": "Softmax depends on score differences. A shared shift cancels algebraically.",
+        "code": "import torch\nimport torch.nn.functional as F\n\ns = torch.tensor([[1000.0, 1001.0]])\nstable = (s - s.amax(1, keepdim=True)).exp()\np = stable / stable.sum(1, keepdim=True)\nprint(p, F.cross_entropy(s, torch.tensor([0])))\ntorch.testing.assert_close(p, s.softmax(1))",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
+        "minutes": 15,
+        "req": null
+      }
+    ],
+    "demo": "descent"
+  },
+  {
+    "title": "Data pipelines",
+    "intro": "Read tables, batch samples and stream records.",
+    "level": "Foundations",
+    "lessons": [
+      {
+        "id": "tables",
+        "title": "Read CSV and Parquet",
+        "lead": "In a telemetry table, an identifier with leading zeros is a string. A missing measurement needs a policy. Declare the schema at ingestion, inspect missing counts and decide which columns belong in the feature matrix.",
+        "detail": "CSV stores text. Parquet stores typed columns that can be selected independently. This tiny round trip lets you inspect values before and after conversion without downloading a dataset. Converting to float32 matches a default dense PyTorch layer.",
+        "exercise": "Select only rows with recorded temperatures and construct a tensor with one feature per row. Keep the IDs for auditing.",
+        "answer": "Use valid = df.dropna(subset=[\"temp\"]) then valid[[\"temp\"]].to_numpy(dtype=\"float32\"). The double brackets preserve the feature axis.",
+        "question": "What is lost if 001 is inferred as an integer?",
+        "choices": [
+          "The leading zeros",
+          "The row order",
+          "The decimal point of temp"
+        ],
+        "why": "An identifier represents identity. Numeric parsing can erase part of its representation.",
+        "code": "from io import BytesIO, StringIO\n\nimport pandas as pd\nimport torch\n\ndf = pd.read_csv(\n    StringIO(\"id,temp,rpm\\n001,18,500\\n002,,700\\n003,22,600\\n\"), dtype={\"id\": \"string\"}\n)\nprint(df.isna().sum())\ndata = BytesIO()\ndf.to_parquet(data, index=False)\nfeatures = pd.read_parquet(data, columns=[\"rpm\"])\nx = torch.from_numpy(features.to_numpy(dtype=\"float32\", copy=True))\nprint(df.id.tolist(), x)\nassert df.id.iloc[0] == \"001\" and x.shape == (3, 1)",
+        "ref": "https://pandas.pydata.org/docs/user_guide/io.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "splits",
+        "title": "Prevent leakage",
+        "lead": "A validation example should act like a future arrival. If its value influenced the imputation median or the scaling mean, the evaluation already contains information about that future. Assign rows to partitions before fitting transformations.",
+        "detail": "A scikit-learn pipeline records training statistics during fit. Transform reuses them. This example sends an extreme reading through the fitted pipeline. A large standardized value is a useful warning that the new distribution differs.",
+        "exercise": "Replace 100 with 10000. Check the scaler mean before and after transform. Then deliberately fit on all rows and measure the change.",
+        "answer": "Training values become 1, 2, 3 after median imputation and the mean stays 2. A combined fit shifts the median and drags the mean toward the outlier.",
+        "question": "Which rows may estimate the imputation median for a validation fold?",
+        "choices": [
+          "Its training rows",
+          "Its validation rows",
+          "All available rows"
+        ],
+        "why": "Each fold must learn its own preprocessing inside the training boundary.",
+        "code": "import numpy as np\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\n\ntrain = np.array([[1.0], [np.nan], [3.0]])\npipe = make_pipeline(SimpleImputer(strategy=\"median\"), StandardScaler())\nprint(pipe.fit_transform(train))\nprint(pipe.transform([[100.0]]))\nassert pipe[-1].mean_[0] == 2",
+        "ref": "https://docs.pytorch.org/docs/stable/data.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "batches",
+        "title": "Collate variable sequences",
+        "lead": "A map-style dataset answers requests for individual samples. A sampler chooses indices, and a collator turns the selected samples into a batch. Variable-length text breaks simple stacking.",
+        "detail": "Reserve zero for padding and pad only to the longest sequence in this batch. A Boolean mask distinguishes actual tokens. Counting padded slots lets you estimate wasted work before experimenting with length-based buckets.",
+        "exercise": "Add a sample of length eight. Count wasted slots when all four samples share one batch and compare two batches sorted by length.",
+        "answer": "One batch uses 32 slots for 14 tokens. Pairing lengths 1 and 2, then 3 and 8, uses 20 slots. Grouping saves twelve slots here.",
+        "question": "What does collate_fn receive with automatic batching?",
+        "choices": [
+          "A list of selected samples",
+          "An optimizer",
+          "An entire epoch"
+        ],
+        "why": "The collator merges samples after index selection and before the training loop consumes them.",
+        "code": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\nfrom torch.utils.data import DataLoader\n\n\ndef collate(rows):\n    ids = pad_sequence(rows, batch_first=True, padding_value=0)\n    return ids, ids.ne(0)\n\n\nrows = [torch.arange(1, n + 1) for n in (1, 2, 3)]\nids, mask = next(iter(DataLoader(rows, batch_size=3, collate_fn=collate)))\nprint(ids, mask, \"waste\", (~mask).sum())\nassert mask.sum() == 6",
+        "ref": "https://docs.pytorch.org/docs/stable/data.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "streams",
+        "title": "Stream without duplicates",
+        "lead": "An iterable dataset yields samples in order and can read more data than fits in memory. Worker processes each receive a replica of the iterable. If each starts at record zero and reads to the end, training sees duplicate observations.",
+        "detail": "Assign records using an offset and stride. For real object storage, partition file names before opening them to avoid reading discarded bytes. Track counts and identifiers during development. Multiple processes can cost more than they save on tiny inputs.",
+        "exercise": "Run once with zero workers and once with two. Compare sorted IDs and wall time. Why is the main guard useful on macOS?",
+        "answer": "The guard keeps newly spawned interpreters from recursively starting loaders. Both runs should yield IDs 0 through 10 exactly once.",
+        "question": "Worker one of three owns which stream with stride three?",
+        "choices": [
+          "1, 4, 7, 10",
+          "1, 2, 3, 4",
+          "0, 3, 6, 9"
+        ],
+        "why": "Assign the worker ID as the initial offset and the worker count as the stride.",
+        "code": "from torch.utils.data import DataLoader, IterableDataset, get_worker_info\n\n\nclass Records(IterableDataset):\n    def __iter__(self):\n        info = get_worker_info()\n        start, step = (info.id, info.num_workers) if info else (0, 1)\n        yield from range(start, 11, step)\n\n\nif __name__ == \"__main__\":\n    ids = list(DataLoader(Records(), batch_size=None, num_workers=2))\n    print(ids)\n    assert sorted(ids) == list(range(11))",
+        "ref": "https://docs.pytorch.org/docs/stable/data.html",
+        "minutes": 15,
+        "req": null
+      }
+    ],
+    "demo": "shards"
+  },
+  {
+    "title": "Neural networks",
+    "intro": "Fit, evaluate and restore your first models.",
+    "level": "Foundations",
+    "lessons": [
+      {
+        "id": "regression",
+        "title": "Fit a calibration line",
+        "lead": "A sensor reports a voltage x. A reference instrument gives y = 2x + 1. A linear layer can model a gain and an offset. Before training, write down the expected values of both parameters.",
+        "detail": "For every update, evaluate the mean squared residual, erase old gradients, backpropagate and let stochastic gradient descent change the parameters. Here every update uses the full dataset. Matching shapes prevents an accidental matrix of pairwise residuals.",
+        "exercise": "Remove the bias and predict the smallest attainable mean squared error on this symmetric grid.",
+        "answer": "The best slope is still 2 because x has mean zero. A constant residual of one remains at every point, so the MSE is one.",
+        "question": "Why keep the target shaped [N, 1]?",
+        "choices": [
+          "It aligns each prediction with one label",
+          "It disables autograd",
+          "It makes the model nonlinear"
+        ],
+        "why": "An [N] target and [N, 1] prediction can broadcast to [N, N].",
+        "code": "import torch\n\ntorch.manual_seed(7)\nx = torch.linspace(-1, 1, 32)[:, None]\ny = 2 * x + 1\nmodel = torch.nn.Linear(1, 1)\nopt = torch.optim.SGD(model.parameters(), lr=0.2)\nfor _ in range(100):\n    loss = (model(x) - y).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(model.weight.item(), model.bias.item(), loss.item())\nassert loss.item() < 1e-6",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "nonlinear",
+        "title": "Learn the XOR boundary",
+        "lead": "A device raises an alert when exactly one of two switches is on. The positive corners of the unit square lie across a diagonal. No straight line can separate both from the two negative corners.",
+        "detail": "A hidden layer projects the input into several directions. ReLU clips each negative activation to zero and creates bends in the decision boundary. A final linear layer combines those responses into a logit. Binary cross entropy with logits handles the probability conversion internally.",
+        "exercise": "Remove ReLU. Explain the failure even if the hidden layer grows to 256 units.",
+        "answer": "Composing affine maps yields one affine map, since C(Ax + b) + d = CAx + Cb + d. Width alone cannot bend the boundary.",
+        "question": "Which logit corresponds to probability 0.5?",
+        "choices": [
+          "0",
+          "0.5",
+          "1"
+        ],
+        "why": "The sigmoid of zero is one half, so sign gives the decision at this threshold.",
+        "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(3)\nx = torch.tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])\ny = torch.tensor([[0.0], [1.0], [1.0], [0.0]])\nnet = nn.Sequential(nn.Linear(2, 16), nn.ReLU(), nn.Linear(16, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.05)\nfor _ in range(200):\n    loss = nn.BCEWithLogitsLoss()(net(x), y)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(net(x).sigmoid().detach().flatten())\nassert ((net(x) > 0) == y.bool()).all()",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "modes",
+        "title": "Separate training from inference",
+        "lead": "A validation result changes each time the same batch runs. Check dropout and batch normalization before blaming random sampling. During training dropout zeros random elements and scales survivors to preserve the expected activation.",
+        "detail": "Calling eval changes the behavior of modules such as dropout. Inference mode disables gradient bookkeeping. These operations control different mechanisms. A validation loop normally uses both and restores training mode before optimization resumes.",
+        "exercise": "Run the training-mode layer inside inference_mode twice. Then try eval outside inference_mode with a learnable linear layer.",
+        "answer": "Training dropout still draws masks inside inference_mode. An eval linear layer still creates a gradient graph when its weights require gradients and recording is enabled.",
+        "question": "What switches off standard dropout?",
+        "choices": [
+          "model.eval()",
+          "optimizer.zero_grad()",
+          "torch.manual_seed(1)"
+        ],
+        "why": "Evaluation mode makes the dropout module an identity. Seeding only controls the random sequence.",
+        "code": "import torch\n\ntorch.manual_seed(9)\nmodel = torch.nn.Dropout(0.5)\nx = torch.ones(12)\nwith torch.inference_mode():\n    print(model(x), model(x))\n    model.eval()\n    print(model(x))\n    torch.testing.assert_close(model(x), x)",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
+        "minutes": 15,
+        "req": null
+      },
+      {
+        "id": "checkpoints",
+        "title": "Restore model state",
+        "lead": "Saving a model means preserving its learned tensors and enough information to reconstruct the computation. A state dictionary names parameters and persistent buffers. An architecture definition gives those names meaning.",
+        "detail": "This round trip uses memory as a file. It loads into a fresh model on CPU and compares outputs for a known input. For resumable training, also save optimizer and scheduler state, step, random generators and data position. Only load trusted artifacts.",
+        "exercise": "Change the destination to Linear(3, 1). Read the size mismatch. Which extra information would make a file self-describing?",
+        "answer": "Save input and output dimensions, feature order, normalization statistics and a schema version alongside weights. Construct the correct destination before loading.",
+        "question": "Which test catches a silent change to the forward computation?",
+        "choices": [
+          "Compare predictions on fixed inputs",
+          "Check the file extension",
+          "Count bytes"
+        ],
+        "why": "Parameter names can match even when a different activation changes the function.",
+        "code": "from io import BytesIO\n\nimport torch\n\ntorch.manual_seed(4)\nnet = torch.nn.Linear(2, 1)\nbuf = BytesIO()\ntorch.save(net.state_dict(), buf)\nbuf.seek(0)\nrestored = torch.nn.Linear(2, 1)\nrestored.load_state_dict(torch.load(buf, map_location=\"cpu\", weights_only=True))\nx = torch.tensor([[3.0, 4.0]])\nprint(restored(x))\ntorch.testing.assert_close(net(x), restored(x))",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
+        "minutes": 15,
+        "req": null
+      }
+    ],
+    "demo": "fit"
+  },
+  {
+    "title": "Prediction & decision trees",
+    "intro": "Compare statistical, neural and tree baselines.",
+    "level": "Applied",
+    "lessons": [
+      {
+        "id": "baseline",
+        "title": "Beat a constant predictor",
+        "lead": "A model trained to estimate delivery time needs a point of reference. Mean absolute error measures minutes missed per trip and penalizes a ten-minute error twice as much as a five-minute one. Its best constant on the training data is a median.",
+        "detail": "Use a fixed validation set for comparison. A line that depends on distance should improve over the median if distance carries information. Inspect residuals by distance before adding complexity. Reserve a separate test set for any final claim.",
+        "exercise": "Insert one very large delay into training and compare the mean and median constants on the same validation rows.",
+        "answer": "A large outlier moves the mean by its size divided by the training count. The median moves only to a nearby order statistic. Linear regression can also be sensitive to delays.",
+        "question": "Which constant minimizes training squared error?",
+        "choices": [
+          "Mean",
+          "Median in every case",
+          "Maximum"
+        ],
+        "why": "Differentiating the sum of squared deviations gives zero at the arithmetic mean.",
+        "code": "import numpy as np\nfrom sklearn.dummy import DummyRegressor\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\nfrom sklearn.model_selection import train_test_split\n\nrng = np.random.default_rng(5)\nx = rng.uniform(1, 20, (200, 1))\ny = 4 + 2 * x[:, 0] + rng.normal(size=200)\na, b, c, d = train_test_split(x, y, test_size=0.25, random_state=1)\nfor model in (DummyRegressor(strategy=\"median\"), LinearRegression()):\n    pred = model.fit(a, c).predict(b)\n    print(type(model).__name__, \"validation MAE\", mean_absolute_error(d, pred))",
+        "ref": "https://scikit-learn.org/stable/model_selection.html",
+        "minutes": 25,
+        "req": null
+      },
+      {
+        "id": "trees",
+        "title": "Compare trees with a neural net",
+        "lead": "Trees partition a feature axis at a threshold. Gradient boosting sequentially adds trees to improve the current prediction. A dense neural net updates many weights together. A fair comparison shares observations, splits and a scoring rule.",
+        "detail": "Generate a nonlinear target with a jump at zero. Standardize inputs using training statistics only. Compare an XGBoost gbtree model and a small PyTorch network on validation MAE. One split and one seed illustrate a protocol, not a universal ranking.",
+        "exercise": "Repeat with five seeds and an equal tuning budget. Record both training time and MAE. What does a paired comparison buy you?",
+        "answer": "Subtract model scores within each seed before computing the mean and spread. A difficult split then affects both models, reducing one source of unrelated variation.",
+        "question": "What must remain identical across the two validation scores?",
+        "choices": [
+          "Row IDs and metric",
+          "Number of layers",
+          "Optimizer"
+        ],
+        "why": "A comparison loses meaning if one system sees an easier set of examples.",
+        "code": "import torch\nfrom sklearn.metrics import mean_absolute_error\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom torch import nn\nfrom xgboost import XGBRegressor\n\ntorch.manual_seed(8)\nx = torch.randn(600, 4)\ny = (x[:, 0] > 0).float() * 3 + x[:, 1].square()\na, b, c, d = train_test_split(x.numpy(), y.numpy(), random_state=8)\nscale = StandardScaler().fit(a)\na, b = scale.transform(a), scale.transform(b)\ntree = XGBRegressor(\n    booster=\"gbtree\", max_depth=3, n_estimators=60, n_jobs=1, random_state=8\n)\nprint(\"tree\", mean_absolute_error(d, tree.fit(a, c).predict(b)))\nnet = nn.Sequential(nn.Linear(4, 24), nn.ReLU(), nn.Linear(24, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.03)\nfor _ in range(120):\n    loss = (net(torch.from_numpy(a)).flatten() - torch.from_numpy(c)).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.inference_mode():\n    print(\"net\", mean_absolute_error(d, net(torch.from_numpy(b)).flatten().numpy()))",
+        "ref": "https://xgboost.readthedocs.io/en/stable/python/sklearn_estimator.html",
+        "minutes": 30,
+        "req": "xgboost"
+      },
+      {
+        "id": "threshold",
+        "title": "Price a false alarm",
+        "lead": "An inspection model returns a score per part. A threshold turns each score into a decision. Precision asks how many flagged parts were defective. Recall asks how many defective parts were flagged.",
+        "detail": "Lowering a threshold may catch more defects and create more inspections. Assign each missed defect a cost of five and each unnecessary inspection a cost of one. Tune on validation scores and lock the rule before evaluating fresh parts.",
+        "exercise": "Calculate the cost at thresholds 0.3, 0.5 and 0.8. Which of the three would you ship under these costs?",
+        "answer": "At 0.3 there are two false alarms and no misses, cost 2. At 0.5 one false alarm and one miss cost 6. At 0.8 two misses cost 10. Use 0.3 on this validation sample.",
+        "question": "If a missed defect becomes much more expensive, which direction tends to help?",
+        "choices": [
+          "Lower the threshold",
+          "Raise the threshold",
+          "Discard all positive predictions"
+        ],
+        "why": "A lower cutoff includes more cases and cannot reduce recall on a fixed scored sample.",
+        "code": "import numpy as np\nfrom sklearn.metrics import confusion_matrix\n\nscores = np.array([0.1, 0.31, 0.4, 0.6, 0.7, 0.9])\ntruth = [0, 1, 0, 0, 1, 1]\nfor t in (0.3, 0.5, 0.8):\n    tn, fp, fn, tp = confusion_matrix(truth, scores >= t, labels=[0, 1]).ravel()\n    print(t, \"cost\", fp + 5 * fn, \"precision\", tp / (tp + fp), \"recall\", tp / (tp + fn))",
+        "ref": "https://scikit-learn.org/stable/model_selection.html",
+        "minutes": 25,
+        "req": null
+      },
+      {
+        "id": "anomalies",
+        "title": "Detect unusual observations",
+        "lead": "A sensor occasionally emits large spikes. A robust center and scale can expose those spikes without fitting a classifier. The median absolute deviation is the median distance to the median.",
+        "detail": "Estimate center and scale on a reference period, then score new observations by distance in scale units. SciPy can rescale MAD to estimate standard deviation under a normal distribution. The cutoff is an engineering choice to validate against actual incidents.",
+        "exercise": "Replace the reference period with a constant. What should a production system do when the scale vanishes?",
+        "answer": "An explicit guard should trigger a diagnostic. A justified physical noise floor or a separate exact-change rule can replace division by zero. A silent tiny denominator exaggerates harmless changes.",
+        "question": "Why keep a separate reference period?",
+        "choices": [
+          "Anomalies can distort a fitted baseline",
+          "It guarantees no false alarms",
+          "It removes the need for validation"
+        ],
+        "why": "Even robust statistics can drift when many unusual readings enter the reference.",
+        "code": "import numpy as np\nfrom scipy.stats import median_abs_deviation\n\nreference = np.array([8, 9, 9, 10, 11, 11, 12])\nincoming = np.array([10, 12, 35])\nscale = median_abs_deviation(reference, scale=\"normal\")\nif scale == 0:\n    raise ValueError(\"Review the sensor noise floor\")\nz = abs(incoming - np.median(reference)) / scale\nprint(z, incoming[z > 3])\nassert (z > 3).tolist() == [False, False, True]",
+        "ref": "https://scikit-learn.org/stable/model_selection.html",
+        "minutes": 25,
+        "req": null
+      }
+    ],
+    "demo": "threshold"
+  },
+  {
+    "title": "Computer vision",
+    "intro": "Detect edges, classify digits and score masks.",
+    "level": "Applied",
+    "lessons": [
+      {
+        "id": "kernels",
+        "title": "Find edges with a kernel",
+        "lead": "A small filter slides across an image and emits a weighted sum at every location. PyTorch Conv2d uses cross-correlation, so the kernel appears in the same orientation as written. A filter with opposite signs on the left and right responds to a vertical edge.",
+        "detail": "A five-pixel input with a three-pixel filter, unit stride and no padding yields three locations per axis. Inspect the output for a synthetic step before trying a complicated photograph. Constant patches cancel because the weights sum to zero.",
+        "exercise": "Transpose the kernel and run it again. Then rotate the image by a quarter turn and repeat.",
+        "answer": "The transposed kernel compares rows and gives zeros on a vertical step. Rotating the image creates a horizontal edge and restores a response, with sign determined by orientation.",
+        "question": "What spatial size results from padding by one at stride one here?",
+        "choices": [
+          "5 × 5",
+          "3 × 3",
+          "7 × 7"
+        ],
+        "why": "Each border adds one pixel, leaving 7 − 3 + 1 windows.",
+        "code": "import torch\nfrom torch.nn.functional import conv2d\n\nx = torch.zeros(1, 1, 5, 5)\nx[:, :, :, 2:] = 1\nk = torch.tensor([[-1.0, 0.0, 1.0]]).repeat(3, 1)[None, None]\nedges = conv2d(x, k)\nprint(edges[0, 0])\nassert edges.shape == (1, 1, 3, 3) and edges.max() == 3",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
+        "minutes": 25,
+        "req": null
+      },
+      {
+        "id": "digits",
+        "title": "Train a digit recognizer",
+        "lead": "The scikit-learn digits bundle includes small grayscale images and integer labels. Divide pixel intensities by 16, add a channel axis and preserve class proportions in a stratified validation split. The images require no network download.",
+        "detail": "A convolution shares the same local pattern detector across locations. Pooling halves each spatial dimension. Eight maps of four by four become 128 features. Inspect a confusion matrix to learn which pairs of digits need attention.",
+        "exercise": "Replace the convolutional model with Flatten and Linear(64, 10). Compare validation accuracy and parameter count over three seeds.",
+        "answer": "The linear baseline has 650 parameters. The CNN has 80 convolutional and 1290 classifier parameters. Accuracy depends on initialization and the optimization budget, so show all paired runs.",
+        "question": "Which shape goes into this convolution?",
+        "choices": [
+          "[N, 1, 8, 8]",
+          "[N, 8, 8, 1]",
+          "[N, 64]"
+        ],
+        "why": "By default Conv2d interprets a batch as NCHW, with the channel before height and width.",
+        "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.metrics import confusion_matrix\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(2)\ndata = load_digits()\nx = torch.tensor(data.images, dtype=torch.float32)[:, None] / 16\ny = torch.tensor(data.target, dtype=torch.long)\na, b = train_test_split(range(len(y)), stratify=y, random_state=2)\nnet = nn.Sequential(\n    nn.Conv2d(1, 8, 3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(128, 10),\n)\nopt = torch.optim.Adam(net.parameters(), lr=0.01)\nfor epoch in range(5):\n    for ids in torch.tensor(a)[torch.randperm(len(a))].split(64):\n        loss = nn.functional.cross_entropy(net(x[ids]), y[ids])\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\nwith torch.inference_mode():\n    pred = net.eval()(x[b]).argmax(1)\n    print(\"accuracy\", (pred == y[b]).float().mean().item())\n    print(confusion_matrix(y[b], pred))",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
+        "minutes": 30,
+        "req": null
+      },
+      {
+        "id": "segment",
+        "title": "Score a segmentation mask",
+        "lead": "In semantic segmentation each pixel gets a class. A model that predicts only background may have impressive pixel accuracy on a nearly empty image. Compute intersection over union to focus on the region of interest.",
+        "detail": "Count pixels in both masks and divide by pixels in either. A one-pixel shift matters more for small objects. Decide how to handle two empty masks before aggregating results and disclose whether large images dominate the score.",
+        "exercise": "Shift a two-by-two square one column. Work out IoU and accuracy for the eight-by-eight image. Compare with predicting empty.",
+        "answer": "The shifted overlap is two pixels and the union is six. IoU is 1/3 and accuracy is 60/64. Empty predictions also score 60/64 accuracy but zero IoU.",
+        "question": "What is the denominator in IoU?",
+        "choices": [
+          "Size of the union",
+          "All pixels",
+          "Size of the intersection"
+        ],
+        "why": "The union counts all locations claimed by the reference, prediction or both, once each.",
+        "code": "import torch\n\ntarget = torch.zeros(8, 8, dtype=torch.bool)\ntarget[2:4, 2:4] = True\nfor p in (target.roll(1, 1), torch.zeros_like(target)):\n    union = (target | p).sum()\n    iou = (target & p).sum() / union if union else torch.tensor(1.0)\n    print((p == target).float().mean().item(), iou.item())",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
+        "minutes": 25,
+        "req": null
+      },
+      {
+        "id": "transfer",
+        "title": "Freeze a feature extractor",
+        "lead": "Transfer learning reuses a representation while adapting the final mapping. A linear probe asks how much class information a fixed representation already contains. This experiment uses a random stand-in so you can test freezing mechanics without downloading weights.",
+        "detail": "Disable gradients for the backbone, keep it in evaluation mode and pass the head parameters to the optimizer. Otherwise running statistics can drift even with frozen weights. Compare the full backbone state before and after the update.",
+        "exercise": "Set the backbone to train mode with the same frozen parameters. Which state entries will move?",
+        "answer": "Batch normalization changes its running mean, running variance and batch counter. Frozen trainable parameters alone do not freeze those buffers.",
+        "question": "What does the linear probe update?",
+        "choices": [
+          "Only the classification head",
+          "Every batch norm buffer by design",
+          "The input labels"
+        ],
+        "why": "The optimizer holds only head parameters and the backbone stays in eval mode.",
+        "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(1)\nbody = nn.Sequential(nn.Linear(4, 8), nn.BatchNorm1d(8), nn.ReLU())\nbody.requires_grad_(False).eval()\nbefore = {k: v.clone() for k, v in body.state_dict().items()}\nhead = nn.Linear(8, 2)\nopt = torch.optim.SGD(head.parameters(), lr=0.1)\nx = torch.randn(16, 4)\nloss = nn.functional.cross_entropy(head(body(x)), (x[:, 0] > 0).long())\nloss.backward()\nopt.step()\nprint(loss.item())\nfor key, value in body.state_dict().items():\n    torch.testing.assert_close(value, before[key])",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
+        "minutes": 25,
+        "req": null
+      }
+    ],
+    "demo": "kernels"
+  },
+  {
+    "title": "Signals & sequences",
+    "intro": "Analyze frequencies, forecast and remove noise.",
+    "level": "Applied",
+    "lessons": [
+      {
+        "id": "spectrum",
+        "title": "Read a signal in frequency",
+        "lead": "A vibration sensor records 256 samples per second. Two oscillations can overlap in time yet appear as separate peaks in a frequency representation. A real-valued Fourier transform retains only nonnegative frequencies.",
+        "detail": "With a one-second window the bins are one hertz apart. For signals that fail to complete whole cycles, the window boundary produces leakage. A Hann taper reduces sidelobes at the cost of a wider main peak.",
+        "exercise": "Change 20 Hz to 20.4 Hz. Compare the five strongest bins with and without a Hann window.",
+        "answer": "The fractional tone spreads across bins. Compare sidelobes relative to the strongest bin, since tapering also changes overall gain. Longer observations reduce bin spacing.",
+        "question": "What is the highest representable frequency at this sample rate?",
+        "choices": [
+          "128 Hz",
+          "256 Hz",
+          "512 Hz"
+        ],
+        "why": "The Nyquist frequency is half the sampling rate. Frequencies above it alias without appropriate filtering.",
+        "code": "import numpy as np\nimport torch\nfrom scipy.fft import rfft, rfftfreq\nfrom scipy.signal.windows import hann\n\nt = np.arange(256) / 256\nx = np.sin(2 * np.pi * 20 * t) + 0.5 * np.sin(2 * np.pi * 60 * t)\nf = rfftfreq(len(t), d=1 / 256)\nfor window in (np.ones(256), hann(256, sym=False)):\n    amp = abs(rfft(x * window))\n    print(f[amp.argsort()[-5:][::-1]])\n    np.testing.assert_allclose(\n        amp, torch.fft.rfft(torch.from_numpy(x * window)).abs().numpy(), atol=1e-10\n    )",
+        "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
+        "minutes": 25,
+        "req": null
+      },
+      {
+        "id": "forecast",
+        "title": "Forecast without looking ahead",
+        "lead": "A one-step forecast can use every reading available up to the prediction time. Build sliding windows of eight past readings and one target. Split by target time so a later label never appears in a training window.",
+        "detail": "Fit an autoregressive line with least squares and compare to predicting the latest reading. This is a rolling evaluation with actual history revealed at each step. A multi-step forecast made at a single cutoff cannot use those later measurements.",
+        "exercise": "Change the forecast horizon to four. Identify the last permitted feature and the first target in a window beginning at zero.",
+        "answer": "Use unfold(0, 12, 1), take columns 0 through 7 as input and column 11 as target. Adjust target times and keep the persistence baseline at column 7.",
+        "question": "Why can a random split inflate validation performance?",
+        "choices": [
+          "Overlapping windows can expose future values",
+          "It removes periodicity",
+          "It prevents gradient computation"
+        ],
+        "why": "Adjacent windows often share almost all readings and a later training window can contain an earlier test target.",
+        "code": "import torch\n\ntorch.manual_seed(6)\nseries = torch.sin(torch.arange(160) * 0.22) + 0.05 * torch.randn(160)\nwindows = series.unfold(0, 9, 1)\nx, y = windows[:, :8], windows[:, 8]\ntrain = torch.arange(8, len(series)) < 120\nw = torch.linalg.lstsq(x[train], y[train]).solution\nfor p in (x[~train, -1], x[~train] @ w):\n    print(\"MAE\", (p - y[~train]).abs().mean().item())",
+        "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
+        "minutes": 25,
+        "req": null
+      },
+      {
+        "id": "recurrent",
+        "title": "Carry state through a stream",
+        "lead": "A recurrent model summarizes the prefix of a sequence in a hidden vector. A gated recurrent unit learns how much past state to keep and how much candidate state to write. Each new sample can update a fixed-size memory.",
+        "detail": "A forward-only GRU should agree when run on a full stream or on consecutive chunks linked by the hidden state. With batch_first=True, the input is batch by time by features. The hidden state still begins with the layer and direction axis.",
+        "exercise": "Remove h from the second call. Compare the maximum discrepancy. When training across chunks, what would h.detach() change?",
+        "answer": "Resetting state discards history. Detaching preserves its numerical value while cutting the gradient path into earlier chunks, a form of truncated backpropagation.",
+        "question": "Which dimension indexes time in this input?",
+        "choices": [
+          "Axis 1",
+          "Axis 0",
+          "Axis 2"
+        ],
+        "why": "The batch-first input has dimensions [2, 10, 3]. The hidden state has shape [1, 2, 5].",
+        "code": "import torch\n\ntorch.manual_seed(2)\ngru = torch.nn.GRU(3, 5, batch_first=True)\nx = torch.randn(2, 10, 3)\nfull, _ = gru(x)\nleft, h = gru(x[:, :4])\nright, _ = gru(x[:, 4:], h)\nprint(h.shape, (full[:, 4:] - right).abs().max())\ntorch.testing.assert_close(full, torch.cat((left, right), dim=1))",
+        "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html",
+        "minutes": 25,
+        "req": null
+      },
+      {
+        "id": "denoise",
+        "title": "Compress and reconstruct",
+        "lead": "An autoencoder learns to reconstruct an input through a bottleneck. A denoising variant sees corrupted measurements and is scored against clean targets. Useful structure is easier to retain than independent noise when the clean signal has low dimension.",
+        "detail": "Generate eight sensor readings from two latent variables. Train a linear encoder and decoder on paired data. Compare reconstruction error with raw noise on held-out rows. This controlled setting gives a strong low-rank assumption that may fail on real signals.",
+        "exercise": "Try bottleneck widths one, two and eight. Compare MSE across seeds and explain why width one can underfit.",
+        "answer": "A rank-one product cannot represent two independent directions. Two units can span the clean subspace. Extra width permits fitting noise and needs validation.",
+        "question": "What should serve as the target in this paired denoising task?",
+        "choices": [
+          "The clean signal",
+          "The injected noise alone",
+          "A random row"
+        ],
+        "why": "The network is optimized to return clean readings from corrupted observations.",
+        "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(7)\nclean = torch.randn(320, 2) @ torch.randn(2, 8)\nnoisy = clean + 0.3 * torch.randn_like(clean)\nnet = nn.Sequential(nn.Linear(8, 2), nn.Linear(2, 8))\nopt = torch.optim.Adam(net.parameters(), lr=0.04)\nfor _ in range(250):\n    loss = (net(noisy[:256]) - clean[:256]).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nfor pred in (noisy[256:], net(noisy[256:])):\n    print(\"validation MSE\", (pred - clean[256:]).square().mean().item())",
+        "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
+        "minutes": 25,
+        "req": null
+      }
+    ],
+    "demo": "signals"
+  },
+  {
+    "title": "Recommender systems",
+    "intro": "Learn embeddings, retrieve candidates and rank.",
+    "level": "Applied",
+    "lessons": [
+      {
+        "id": "factors",
+        "title": "Train a recommender",
+        "lead": "An interaction table has mostly missing entries. Give each user and item a short learned vector. Their dot product predicts an observed rating. Optimizing only observed pairs avoids treating every missing rating as a zero.",
+        "detail": "Many different embeddings can produce the same dot products. A small penalty discourages extreme vector lengths. With little data an excellent training fit says very little about a new pair. Hold out later interactions for a realistic ranking test.",
+        "exercise": "Remove one observed pair from training and measure its error independently. Which problem occurs when the removed row is the only example for an item?",
+        "answer": "The item loses its direct supervision. For a cold item, start with content features or a documented fallback and evaluate that group separately.",
+        "question": "How many embedding parameters for 100 users, 50 items and width 8?",
+        "choices": [
+          "1200",
+          "5000",
+          "40000"
+        ],
+        "why": "Storage scales with the sum of the two table sizes times the embedding width.",
+        "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(4)\nusers, items = nn.Embedding(3, 2), nn.Embedding(4, 2)\nu = torch.tensor([0, 0, 1, 1, 2, 2])\ni = torch.tensor([0, 1, 1, 2, 2, 3])\nr = torch.tensor([5.0, 2.0, 4.0, 1.0, 5.0, 3.0])\nopt = torch.optim.Adam([users.weight, items.weight], lr=0.05)\nfor _ in range(150):\n    pred = (users(u) * items(i)).sum(1)\n    loss = (pred - r).square().mean() + 0.01 * (\n        users.weight.square().mean() + items.weight.square().mean()\n    )\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(\"Estimated scores\", (users.weight @ items.weight.T).detach())",
+        "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
+        "minutes": 30,
+        "req": null
+      },
+      {
+        "id": "cosine",
+        "title": "Choose a similarity metric",
+        "lead": "A query vector points toward an item in embedding space. Dot product rewards both alignment and length. Cosine similarity divides out length. The choice changes which items surface when norms reflect popularity or confidence.",
+        "detail": "For unit vectors, squared Euclidean distance is 2 − 2 times their dot product. Sorting by smallest squared distance then agrees with sorting by largest similarity. Check zero vectors explicitly when a missing representation is possible.",
+        "exercise": "Scale the second candidate by ten. Compare both rankings and identify the winner.",
+        "answer": "The first candidate stays best by cosine. The second wins by raw dot product and its lead grows with scale.",
+        "question": "What makes cosine and dot product equal for each pair?",
+        "choices": [
+          "Unit normalization of both vectors",
+          "Adding the same offset",
+          "Doubling both norms"
+        ],
+        "why": "When both norms are one, dividing by their product leaves the dot product unchanged.",
+        "code": "import torch\nfrom torch.nn.functional import normalize\n\nq = torch.tensor([[1.0, 0.0]])\nx = torch.tensor([[1.0, 0.0], [2.0, 3.0], [-1.0, 0.0]])\nprint(\"dot\", (q @ x.T).argsort(descending=True))\nu, v = normalize(q), normalize(x)\ns = u @ v.T\nprint(\"cosine\", s.argsort(descending=True))\ntorch.testing.assert_close(torch.cdist(u, v).square(), 2 - 2 * s)",
+        "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
+        "minutes": 25,
+        "req": null
+      },
+      {
+        "id": "faiss_search",
+        "title": "Index vectors with FAISS",
+        "lead": "Exhaustive search compares a query with every embedding. FAISS IndexFlatIP stores dense vectors and returns exact top inner products. A flat index is a useful correctness reference before trading recall for latency.",
+        "detail": "Use contiguous float32 rows and keep a mapping from row numbers to stable product IDs. Normalize both sides for cosine. Test scores against direct matrix multiplication. Equal scores can have different valid tie orders.",
+        "exercise": "Increase the catalog to 10000 and time build separately from query. Estimate raw storage for one million 128-dimensional vectors.",
+        "answer": "One million times 128 times four bytes is 512 MB in decimal units, before IDs and index overhead. Measure a warm query batch separately from construction.",
+        "question": "Which result should an exact cosine index match?",
+        "choices": [
+          "Top normalized dot products",
+          "Largest vector norms",
+          "First inserted rows"
+        ],
+        "why": "IndexFlatIP computes inner products, so unit vectors give cosine scores.",
+        "code": "import faiss\nimport numpy as np\n\nrng = np.random.default_rng(9)\nx = rng.normal(size=(1000, 16)).astype(\"float32\")\nq = rng.normal(size=(2, 16)).astype(\"float32\")\nfaiss.normalize_L2(x)\nfaiss.normalize_L2(q)\nindex = faiss.IndexFlatIP(16)\nindex.add(x)\nscores, ids = index.search(q, 3)\nprint(ids, scores)\nnp.testing.assert_allclose(scores, np.sort(q @ x.T)[:, -3:][:, ::-1], atol=1e-5)",
+        "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
+        "minutes": 25,
+        "req": "faiss-cpu"
+      },
+      {
+        "id": "ranking",
+        "title": "Evaluate top-k retrieval",
+        "lead": "After removing previously seen items, rank the remaining catalog. For each user, recall at k measures what fraction of relevant held-out items appear in the first k positions. Precision at k measures the relevant fraction of those slots.",
+        "detail": "Two rankings may have equal recall even if one buries its best match. Reciprocal rank gives one over the position of the first hit, or zero for no hit. Report how many users have no held-out positives and how you handle them.",
+        "exercise": "Swap the first and second eligible items. Which measures change for k = 3?",
+        "answer": "The top-three set stays fixed so precision and recall stay at 2/3. The first hit moves from second to first and reciprocal rank doubles.",
+        "question": "Why exclude seen items in a discovery task?",
+        "choices": [
+          "They would occupy slots meant for new items",
+          "They have zero embeddings",
+          "They always reduce precision"
+        ],
+        "why": "Eligibility must reflect the product objective. Repeat-consumption products may need a different evaluation.",
+        "code": "ranked = [1, 3, 5, 4, 2, 6]\nseen = {1}\nrelevant = {5, 4, 6}\nk = 3\ntop = [i for i in ranked if i not in seen][:k]\nhits = [j for j, i in enumerate(top, 1) if i in relevant]\nprint(\"precision\", len(hits) / k, \"recall\", len(hits) / len(relevant))\nprint(\"reciprocal rank\", 1 / hits[0] if hits else 0)\nassert top == [3, 5, 4]",
+        "ref": "https://scikit-learn.org/stable/modules/model_evaluation.html",
+        "minutes": 25,
+        "req": null
+      }
+    ],
+    "demo": "cosine"
+  },
+  {
+    "title": "Transformers",
+    "intro": "Build attention, mask tokens and train a BERT head.",
+    "level": "Advanced",
+    "lessons": [
+      {
+        "id": "tokens",
+        "title": "Encode text and position",
+        "lead": "A token ID is a lookup key. Adjacent integers need not represent related words. Learn a vector per vocabulary entry and add a position vector so two occurrences of the same token can play different roles.",
+        "detail": "This whitespace tokenizer reserves zero for padding and one for unknown words. A real subword tokenizer must match the model vocabulary and special-token convention. Adding positions at padded locations can reintroduce nonzero values, so retain the mask.",
+        "exercise": "Reverse the input. Compare the word vectors for the two occurrences of blue before and after adding positions.",
+        "answer": "Both word lookups are identical. Positions zero and two add distinct vectors. Reversing this palindrome leaves the sequence unchanged, so also try blue sky.",
+        "question": "Why pass padding_idx to the token embedding?",
+        "choices": [
+          "Suppress updates to the padding row",
+          "Mask every attention layer automatically",
+          "Sort tokens by length"
+        ],
+        "why": "The embedding controls one lookup table. Later operations still need a padding policy.",
+        "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(3)\nvocab = {\"blue\": 2, \"sky\": 3}\nids = torch.tensor([vocab.get(t, 1) for t in \"blue sky blue\".split()] + [0])\nword = nn.Embedding(4, 8, padding_idx=0)\nposition = nn.Embedding(4, 8)\nx = word(ids) + position(torch.arange(len(ids)))\nx = x.masked_fill(ids.eq(0)[:, None], 0)\nprint(ids, x)\nassert x[-1].abs().sum() == 0",
+        "ref": "https://huggingface.co/docs/transformers/model_doc/bert",
+        "minutes": 35,
+        "req": null
+      },
+      {
+        "id": "attention",
+        "title": "Compute attention by hand",
+        "lead": "A query scores each key by a dot product. Divide by the square root of the key width to control score scale, then normalize across keys. The resulting weights mix value vectors, so each output has the value width.",
+        "detail": "For autoregressive prediction a token must never use future keys. Before softmax, assign forbidden entries negative infinity. The diagonal remains visible so every row has at least one allowed key. Inspect the first output to verify causality.",
+        "exercise": "Replace the final value vector with a huge number. Which earlier outputs should move?",
+        "answer": "None of the earlier rows can access the last column. The last output changes according to its self-attention weight.",
+        "question": "Which dimension should sum to one in a query-by-key matrix?",
+        "choices": [
+          "Keys within each query",
+          "Queries within each key",
+          "Embedding features"
+        ],
+        "why": "Softmax over the last dimension creates one probability distribution per query.",
+        "code": "import torch\nfrom torch.nn.functional import scaled_dot_product_attention\n\ntorch.manual_seed(7)\nq, k, v = torch.randn(3, 1, 1, 4, 8)\nscores = q @ k.transpose(-1, -2) / 8**0.5\nallowed = torch.ones(4, 4, dtype=torch.bool).tril()\np = scores.masked_fill(~allowed, -torch.inf).softmax(-1)\nprint(p[0, 0])\ntorch.testing.assert_close(p @ v, scaled_dot_product_attention(q, k, v, is_causal=True))",
+        "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html",
+        "minutes": 35,
+        "req": null
+      },
+      {
+        "id": "encoder",
+        "title": "Assemble a transformer block",
+        "lead": "Self-attention exchanges information among tokens. A feed-forward network transforms each token independently. Residual connections add the input back after each sublayer, so the main stream keeps a fixed width.",
+        "detail": "Two attention heads split width eight into four features per head. Here the input already represents positioned tokens. The encoder padding mask marks ignored keys with True. This convention differs from the Boolean allowed mask in functional scaled dot product attention.",
+        "exercise": "Change only the padded token and verify the two real outputs remain unchanged. Why discard the final output before pooling?",
+        "answer": "A masked key cannot influence the real queries. The padded query can still read real keys, so its own output need not be zero. Average only valid positions.",
+        "question": "Which head count divides a width of eight evenly?",
+        "choices": [
+          "4",
+          "3",
+          "5"
+        ],
+        "why": "Each head gets an equal slice of the model dimension in this implementation.",
+        "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(2)\nblock = nn.TransformerEncoderLayer(\n    8, 2, dim_feedforward=16, batch_first=True, dropout=0.0\n).eval()\nx = torch.randn(1, 3, 8)\npad = torch.tensor([[False, False, True]])\ny = block(x, src_key_padding_mask=pad)\nchanged = x.clone()\nchanged[:, 2] += 50\nz = block(changed, src_key_padding_mask=pad)\nprint(y[:, :2].mean(1))\ntorch.testing.assert_close(y[:, :2], z[:, :2])",
+        "ref": "https://huggingface.co/docs/transformers/model_doc/bert",
+        "minutes": 35,
+        "req": null
+      },
+      {
+        "id": "tiny_bert",
+        "title": "Fine-tune a tiny BERT head",
+        "lead": "Hugging Face Transformers separates architecture configuration from weights. This offline lab starts a miniature BERT classifier from random weights to rehearse the mechanics of fine-tuning. It has no pretrained language knowledge.",
+        "detail": "Token 2 stands in for a classification sentinel. Reserve zero for padding and pass a keep mask. Freeze the encoder and fit the classification head. For actual transfer, use a compatible pretrained checkpoint and tokenizer, then compare frozen and unfrozen validation results.",
+        "exercise": "Count trainable parameters before and after freezing. Why can the small head struggle on random features?",
+        "answer": "The two-class head has 16 × 2 + 2 = 34 parameters. Random contextual features may carry little useful class signal. A successful forward pass alone says nothing about language understanding.",
+        "question": "What does BertConfig supply?",
+        "choices": [
+          "Architecture settings",
+          "Pretrained knowledge",
+          "Training examples"
+        ],
+        "why": "Constructing from configuration initializes fresh parameters. Loading weights is a separate operation.",
+        "code": "import torch\nfrom transformers import BertConfig, BertForSequenceClassification\n\ntorch.manual_seed(7)\ncfg = BertConfig(\n    vocab_size=24,\n    hidden_size=16,\n    num_hidden_layers=1,\n    num_attention_heads=2,\n    intermediate_size=32,\n    num_labels=2,\n)\nmodel = BertForSequenceClassification(cfg)\nmodel.bert.requires_grad_(False).eval()\nids = torch.tensor([[2, 5, 3, 0], [2, 9, 7, 3]])\nopt = torch.optim.AdamW(model.classifier.parameters(), lr=0.01)\nfor _ in range(4):\n    out = model(\n        input_ids=ids, attention_mask=ids.ne(0).long(), labels=torch.tensor([0, 1])\n    )\n    opt.zero_grad()\n    out.loss.backward()\n    opt.step()\nprint(\n    out.logits.detach(), sum(p.numel() for p in model.parameters() if p.requires_grad)\n)",
+        "ref": "https://huggingface.co/docs/transformers/model_doc/bert",
+        "minutes": 40,
+        "req": "transformers>=4.48,<5"
+      }
+    ],
+    "demo": "attention"
+  },
+  {
+    "title": "GPUs & neural engines",
+    "intro": "Profile devices, precision and Core ML inference.",
+    "level": "Advanced",
+    "lessons": [
+      {
+        "id": "devices",
+        "title": "Select CPU, CUDA or MPS",
+        "lead": "A tensor has a device in addition to a shape and dtype. GPU kernels generally require the inputs and model parameters on the same device. Move the module before creating its optimizer and inspect the output device.",
+        "detail": "CUDA builds target supported NVIDIA GPUs. PyTorch also exposes ROCm devices through the cuda interface. On a supported Mac, the MPS backend targets the GPU through Metal. An unavailable accelerator should leave a usable CPU path. Small batches often favor CPU because transfers and launch overhead dominate.",
+        "exercise": "Force the device to cpu. Compare against the automatic choice on identical weights and inputs. Why use approximate equality?",
+        "answer": "Parallel reductions, precision settings and kernel implementations can change rounding. Use tolerances justified by the application and report maximum absolute differences.",
+        "question": "Which processor does PyTorch MPS target?",
+        "choices": [
+          "Apple-compatible GPU",
+          "Apple Neural Engine",
+          "A remote CPU"
+        ],
+        "why": "Metal Performance Shaders is a GPU path. Core ML provides a separate route to eligible Neural Engine inference.",
+        "code": "import os\n\nimport torch\n\ntorch.manual_seed(3)\nauto = (\n    \"cuda\"\n    if torch.cuda.is_available()\n    else \"mps\"\n    if torch.backends.mps.is_available()\n    else \"cpu\"\n)\ndevice = torch.device(os.getenv(\"ATLAS_DEVICE\", auto))\nx = torch.randn(16, 4)\nmodel = torch.nn.Linear(4, 2).eval()\nwith torch.inference_mode():\n    reference = model(x)\n    out = model.to(device)(x.to(device))\n    print(torch.__version__, out.device, out.shape)\n    torch.testing.assert_close(out.cpu(), reference, atol=1e-3, rtol=1e-3)",
+        "ref": "https://docs.pytorch.org/docs/stable/notes/mps.html",
+        "minutes": 35,
+        "req": null
+      },
+      {
+        "id": "timing",
+        "title": "Time completed GPU work",
+        "lead": "A host timer can stop while a GPU is still executing queued kernels. Warm up first, synchronize immediately before timing, execute a group of operations and synchronize before reading elapsed time. Divide by the number of operations.",
+        "detail": "This benchmark measures warm matrix multiplication with inputs already on the chosen device. It excludes loading, host transfers and preprocessing. Report median and spread across repetitions and benchmark the end-to-end path separately.",
+        "exercise": "Measure widths 64 and 1024 on CPU and any available accelerator. Add a CPU copy on every iteration. Where does it hurt most?",
+        "answer": "A copy forces results to become available to the host and moves data. The slowdown depends on transfer volume, launch cost and device. Report both timings with units.",
+        "question": "What does a final synchronization include?",
+        "choices": [
+          "Completion of pending device work",
+          "Only Python dispatch time",
+          "The next epoch"
+        ],
+        "why": "Without the synchronization a host stopwatch can miss queued work.",
+        "code": "import os\nimport statistics\nimport time\n\nimport torch\n\nauto = (\n    \"cuda\"\n    if torch.cuda.is_available()\n    else \"mps\"\n    if torch.backends.mps.is_available()\n    else \"cpu\"\n)\ndevice = torch.device(os.getenv(\"ATLAS_DEVICE\", auto))\n\n\ndef sync():\n    if device.type == \"cuda\":\n        torch.cuda.synchronize(device)\n    elif device.type == \"mps\":\n        torch.mps.synchronize()\n\n\nx = torch.randn(256, 256, device=device)\nfor _ in range(5):\n    out = x @ x\ntimes = []\nfor _ in range(7):\n    sync()\n    start = time.perf_counter()\n    for _ in range(20):\n        out = x @ x\n    sync()\n    times.append((time.perf_counter() - start) * 1000 / 20)\nprint(device, \"ms per product\", statistics.median(times), min(times), max(times))",
+        "ref": "https://docs.pytorch.org/docs/stable/notes/cuda.html",
+        "minutes": 40,
+        "req": null
+      },
+      {
+        "id": "precision",
+        "title": "Audit mixed precision",
+        "lead": "A smaller numerical format can reduce bandwidth and unlock specialized matrix units. Float16 has limited exponent range. Bfloat16 retains a wider range with fewer fraction bits. Kernel support and speed vary by device.",
+        "detail": "Autocast chooses operation-specific precision. Keep reference weights in float32 and compare the error against a float32 result. During CUDA float16 training a gradient scaler helps avoid underflow. This experiment is inference only, with CPU bfloat16 as the non-CUDA branch.",
+        "exercise": "Compare the maximum and mean absolute error for inputs at scales 1 and 100. Count nonfinite outputs as well.",
+        "answer": "Scaling both inputs by 100 scales exact products by 10000. Absolute error may grow dramatically and float16 can overflow. Check torch.isfinite before accepting speed measurements.",
+        "question": "Why keep a float32 reference?",
+        "choices": [
+          "Measure accuracy changes",
+          "Guarantee identical execution time",
+          "Eliminate memory traffic"
+        ],
+        "why": "A throughput improvement matters only if the output remains useful.",
+        "code": "import torch\n\ntorch.manual_seed(11)\ndevice = \"cuda\" if torch.cuda.is_available() else \"cpu\"\ndtype = torch.float16 if device == \"cuda\" else torch.bfloat16\nx = torch.randn(64, 64, device=device)\nref = x @ x.T\nwith torch.autocast(device_type=device, dtype=dtype):\n    out = x @ x.T\nerr = (out.float() - ref).abs()\nprint(device, out.dtype, err.max().item(), err.mean().item())\nassert torch.isfinite(out).all()",
+        "ref": "https://docs.pytorch.org/docs/stable/amp.html",
+        "minutes": 35,
+        "req": null
+      },
+      {
+        "id": "coreml",
+        "title": "Route inference through Core ML",
+        "lead": "On Apple silicon, convert a fixed-shape PyTorch inference graph into a Core ML model. The CPU_AND_NE policy permits CPU and Neural Engine execution. The runtime decides placement by operation, shape and hardware. Successful conversion never proves a particular unit executed the graph.",
+        "detail": "This optional Mac lab compares the converted prediction with a PyTorch reference. Use the Core ML instrument in Instruments or an Xcode performance report to investigate placement on a target device. Compare a warmed CPU_ONLY run under the same input and thermal conditions.",
+        "exercise": "Switch to CPU_ONLY. Compare numerical error and repeated timings. What evidence would support a claim of Neural Engine use?",
+        "answer": "Record a device trace showing execution on that unit, along with hardware, OS and model versions. Wall time and a compute policy alone cannot establish placement.",
+        "question": "Which component selects eligible operations for the Neural Engine?",
+        "choices": [
+          "Core ML runtime",
+          "torch.device(\"mps\")",
+          "A PyTorch DataLoader"
+        ],
+        "why": "The selected compute units constrain Core ML scheduling. Unsupported operations may still use CPU.",
+        "code": "import platform\n\nimport torch\n\nif platform.system() != \"Darwin\" or platform.machine() != \"arm64\":\n    raise SystemExit(\"Optional lab requires an Apple silicon Mac and coremltools\")\nimport coremltools as ct\n\ntorch.manual_seed(2)\nx = torch.randn(1, 16)\nnet = torch.nn.Sequential(\n    torch.nn.Linear(16, 32), torch.nn.ReLU(), torch.nn.Linear(32, 4)\n).eval()\nprogram = torch.export.export(net, (x,)).run_decompositions()\nconverted = ct.convert(\n    program,\n    inputs=[ct.TensorType(name=\"features\", shape=x.shape)],\n    convert_to=\"mlprogram\",\n    compute_units=ct.ComputeUnit.CPU_AND_NE,\n)\npred = next(iter(converted.predict({\"features\": x.numpy()}).values()))\nprint(pred)\ntorch.testing.assert_close(torch.tensor(pred).float(), net(x), atol=0.005, rtol=0.005)",
+        "ref": "https://apple.github.io/coremltools/docs-guides/source/convert-pytorch-workflow.html",
+        "minutes": 40,
+        "req": "coremltools==9.0"
+      }
+    ],
+    "demo": "memory"
+  },
+  {
+    "title": "Distributed learning",
+    "intro": "Partition data and synchronize training replicas.",
+    "level": "Advanced",
+    "lessons": [
+      {
+        "id": "sampler",
+        "title": "Partition a shuffled dataset",
+        "lead": "Data-parallel training gives each rank a model replica. A distributed sampler decides which records each replica sees. All ranks must start with the same dataset ordering and shuffle seed, then choose disjoint positions in a shared permutation when evenly divisible.",
+        "detail": "Call set_epoch before creating the loader iterator each epoch. For uneven sizes the default sampler pads by repeating some examples. Dropping the tail trades duplication for omitted rows. Either choice can bias validation if ignored.",
+        "exercise": "Simulate three ranks over ten rows. Compare drop_last=True and False and count unique and repeated IDs.",
+        "answer": "Padding gives four rows per rank and two repeats globally. Dropping gives three rows per rank and one omitted example. Deduplicate evaluation records by stable ID or use an exact evaluation partition.",
+        "question": "What should be different across ranks?",
+        "choices": [
+          "Rank ID",
+          "Shuffle seed for the same sampler epoch",
+          "Dataset order before sampling"
+        ],
+        "why": "Different ranks take different slices of a common order.",
+        "code": "from torch.utils.data import DistributedSampler\n\ndata = list(range(10))\nfor epoch in (0, 1):\n    shards = []\n    for rank in range(3):\n        sampler = DistributedSampler(data, num_replicas=3, rank=rank, seed=5)\n        sampler.set_epoch(epoch)\n        shards.append(list(sampler))\n    print(shards)\n    assert len(set().union(*shards)) == 10",
+        "ref": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
+        "minutes": 35,
+        "req": null
+      },
+      {
+        "id": "shards",
+        "title": "Shard files across ranks and workers",
+        "lead": "A large dataset often arrives as numbered files. First assign files to training ranks, then partition each rank among its loader workers. With equal worker counts, a combined ID can identify each reader uniquely.",
+        "detail": "Reader r × W + w visits every R × W files, where R is rank count and W is workers per rank. A real reader opens only its assigned files. A single shared shuffled manifest per epoch prevents inconsistent permutations. File sizes may still create stragglers.",
+        "exercise": "Try 19 files, three ranks and two workers. Verify complete coverage. Why might equal file counts lead to unequal training times?",
+        "answer": "One reader gets four files and five get three. If file sizes vary widely, balance by estimated rows or bytes and ensure each rank participates in matching training collectives.",
+        "question": "When should the file assignment happen?",
+        "choices": [
+          "Before opening file contents",
+          "After every rank reads all bytes",
+          "Only after decoding images"
+        ],
+        "why": "Partitioning at the file boundary saves network and decoding work.",
+        "code": "from itertools import chain\n\nfiles = [f\"part-{n:02}.parquet\" for n in range(19)]\nranks, workers = 3, 2\nparts = []\nfor r in range(ranks):\n    for w in range(workers):\n        reader = r * workers + w\n        part = files[reader :: ranks * workers]\n        parts.append(part)\n        print(reader, part)\nassert sorted(chain.from_iterable(parts)) == sorted(files)",
+        "ref": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
+        "minutes": 35,
+        "req": null
+      },
+      {
+        "id": "parallel",
+        "title": "Run two real DDP processes",
+        "lead": "DistributedDataParallel synchronizes gradients during backward. Each process runs an optimizer step on its own parameters. Equal local batch sizes and mean losses make the average rank gradient equal to the full-batch mean gradient.",
+        "detail": "This CPU lab uses two Gloo processes and a temporary file for rendezvous. Each rank sees two rows. At weight zero the mean derivative over x = 1, 2, 3, 4 for target 2x is −30. A step of 0.01 should yield 0.3 on both replicas.",
+        "exercise": "Change the local targets to 3x on both ranks. Derive the new one-step weight and update the assertion.",
+        "answer": "The mean of x squared is 7.5. The gradient is −6 × 7.5 = −45 and the new weight is 0.45. For GPUs use one local process per device, the local rank and an appropriate backend such as NCCL.",
+        "question": "What does DDP communicate during ordinary backward?",
+        "choices": [
+          "Gradients",
+          "All raw input examples",
+          "The Python source code"
+        ],
+        "why": "Each replica evaluates its own input and participates in matching gradient reductions.",
+        "code": "from pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nimport torch\nimport torch.distributed as dist\nfrom torch.nn.parallel import DistributedDataParallel\n\n\ndef train(rank, uri):\n    dist.init_process_group(\"gloo\", init_method=uri, rank=rank, world_size=2)\n    try:\n        net = torch.nn.Linear(1, 1, bias=False)\n        torch.nn.init.zeros_(net.weight)\n        ddp = DistributedDataParallel(net)\n        x = torch.arange(1.0, 5.0).view(-1, 1).chunk(2)[rank]\n        opt = torch.optim.SGD(ddp.parameters(), lr=0.01)\n        (ddp(x) - 2 * x).square().mean().backward()\n        opt.step()\n        print(rank, net.weight.item())\n        torch.testing.assert_close(net.weight, torch.tensor([[0.3]]))\n    finally:\n        dist.destroy_process_group()\n\n\nif __name__ == \"__main__\":\n    with TemporaryDirectory() as tmp:\n        uri = (Path(tmp) / \"init\").as_uri()\n        torch.multiprocessing.spawn(train, args=(uri,), nprocs=2)",
+        "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html",
+        "minutes": 40,
+        "req": null
+      },
+      {
+        "id": "metrics",
+        "title": "Reduce metrics correctly",
+        "lead": "A validation rank with two correct predictions out of two should not count as much as a rank with 40 correct out of 100. Compute additive sufficient statistics on each rank, sum them globally and divide once.",
+        "detail": "For accuracy, reduce the correct count and total count. For F1, aggregate true positives, false positives and false negatives before taking the ratio. Ranking metrics may require gathering predictions. Make sure the sampler has not padded the dataset with duplicate rows.",
+        "exercise": "Compute the unweighted mean of the two local accuracies and compare to the global value.",
+        "answer": "The simple mean is 70 percent. The actual accuracy is 42 divided by 102, about 41.18 percent. The small perfect shard was overweighted.",
+        "question": "Which pair should ranks sum for global MAE?",
+        "choices": [
+          "Absolute error sum and count",
+          "Local medians and rank IDs",
+          "Local means and variances only"
+        ],
+        "why": "Sum absolute residuals and divide by the number of evaluated observations.",
+        "code": "import torch\nimport torch.distributed as dist\n\n\ndef aggregate(counts):\n    total = counts.clone()\n    if dist.is_initialized():\n        dist.all_reduce(total, op=dist.ReduceOp.SUM)\n    return total[0] / total[1]\n\n\nparts = torch.tensor([[2, 2], [40, 100]])\nprint(\"Unweighted\", (parts[:, 0] / parts[:, 1]).mean())\nprint(\"Global\", aggregate(parts.sum(0)))",
+        "ref": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
+        "minutes": 35,
+        "req": null
+      }
+    ],
+    "demo": "shards"
+  },
+  {
+    "title": "Experiments & deployment",
+    "intro": "Visualize runs, quantify uncertainty and test inputs.",
+    "level": "Advanced",
+    "lessons": [
+      {
+        "id": "sweep",
+        "title": "Run a reproducible sweep",
+        "lead": "A single lucky initialization can look like an architectural improvement. Compare learning rates across matched seeds. Keep the split and number of updates fixed. Within a seed, recreate the same starting weights for every candidate.",
+        "detail": "Write one structured record per run with the metric, configuration and library version. A seed controls particular random streams within an environment. It does not promise identical outcomes across devices or releases. Add a data fingerprint and a source revision in a real project.",
+        "exercise": "Add a third learning rate of 0.5. Summarize validation MSE by rate using both mean and spread. Which split is still needed?",
+        "answer": "Use pandas groupby on lr and aggregate mean and std. After selecting a rate, assess it on a fresh test set that never informed the choice.",
+        "question": "Why reset the seed inside the rate loop?",
+        "choices": [
+          "Match initial weights across rates",
+          "Change the validation labels",
+          "Make every rate converge"
+        ],
+        "why": "A paired design reduces variation due to different starting parameters.",
+        "code": "import json\nfrom pathlib import Path\n\nimport torch\n\nout = Path(\"runs\")\nout.mkdir(exist_ok=True)\nx = torch.linspace(-1, 1, 100)[:, None]\ntrain = torch.arange(100) % 5 != 0\ny = 2 * x + 1\nrows = []\nfor seed in range(5):\n    for lr in (0.01, 0.1):\n        torch.manual_seed(seed)\n        m = torch.nn.Linear(1, 1)\n        opt = torch.optim.SGD(m.parameters(), lr=lr)\n        for step in range(30):\n            opt.zero_grad()\n            (m(x[train]) - y[train]).square().mean().backward()\n            opt.step()\n        mse = (m(x[~train]) - y[~train]).square().mean().item()\n        rows.append(dict(seed=seed, lr=lr, mse=mse, torch=torch.__version__))\n(out / \"sweep.json\").write_text(json.dumps(rows, indent=2))\nprint(rows)",
+        "ref": "https://docs.pytorch.org/docs/stable/notes/randomness.html",
+        "minutes": 40,
+        "req": null
+      },
+      {
+        "id": "plots",
+        "title": "Visualize generalization",
+        "lead": "A training curve can improve while validation performance deteriorates. Plot both on the same axes using the same loss definition. Synthetic data with only twelve noisy observations lets you see a flexible model begin to fit accidental fluctuations.",
+        "detail": "Evaluate after each update and record Python numbers so the history does not retain computation graphs. Select a checkpoint by validation error. If that choice is repeated many times the validation result becomes optimistic, so keep an untouched test set.",
+        "exercise": "Increase noise to 0.6 and repeat with several seeds. Save the best parameters instead of just their step.",
+        "answer": "When validation improves, save a deep copy of the state dictionary. Reload it before testing. An ordinary state_dict alone can keep references to changing tensors.",
+        "question": "Why use item() for a scalar loss history?",
+        "choices": [
+          "Avoid retaining autograd graphs",
+          "Increase the batch size",
+          "Guarantee higher accuracy"
+        ],
+        "why": "A Python float is sufficient for plotting and carries no backward graph.",
+        "code": "from pathlib import Path\n\nimport matplotlib\n\nmatplotlib.use(\"Agg\")\nimport matplotlib.pyplot as plt\nimport torch\nfrom torch import nn\n\ntorch.manual_seed(5)\nx = torch.linspace(-1, 1, 12)[:, None]\ny = (4 * x).sin() + 0.3 * torch.randn_like(x)\nv = torch.linspace(-1, 1, 101)[:, None]\nnet = nn.Sequential(nn.Linear(1, 32), nn.Tanh(), nn.Linear(32, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.03)\ntraining, valid = [], []\nfor _ in range(300):\n    opt.zero_grad()\n    (net(x) - y).square().mean().backward()\n    opt.step()\n    with torch.no_grad():\n        training.append((net(x) - y).square().mean().item())\n        valid.append((net(v) - (4 * v).sin()).square().mean().item())\nplt.plot(range(1, 301), training, label=\"Noisy training\")\nplt.plot(range(1, 301), valid, label=\"Clean validation\")\nplt.xlabel(\"Update\")\nplt.ylabel(\"MSE\")\nplt.legend()\nPath(\"runs\").mkdir(exist_ok=True)\nplt.savefig(\"runs/curves.png\")\nprint(\"Best validation update\", 1 + valid.index(min(valid)))",
+        "ref": "https://matplotlib.org/stable/users/explain/quick_start.html",
+        "minutes": 40,
+        "req": null
+      },
+      {
+        "id": "uncertainty",
+        "title": "Bootstrap a paired difference",
+        "lead": "A model wins on average. Could a few examples explain the difference? Compute one absolute-error difference for every held-out case and repeatedly resample those paired differences with replacement.",
+        "detail": "The middle 95 percent of resampled means gives a percentile interval. The exercise assumes independent cases and fixed trained models. Correlated readings need a block or group bootstrap. Training randomness requires repeated fits. A small sample makes the estimate especially rough.",
+        "exercise": "Add one large regression for model B. Check the interval and inspect individual differences. What does a negative sign mean?",
+        "answer": "With error B minus error A, negative favors B. A large positive outlier shifts the mean upward and can widen the interval to include zero. Report the raw cases alongside it.",
+        "question": "Why resample paired differences?",
+        "choices": [
+          "Preserve per-example difficulty",
+          "Force an interval below zero",
+          "Increase the test set size"
+        ],
+        "why": "Each resampled case contributes both models’ errors on exactly the same target.",
+        "code": "import numpy as np\nfrom scipy.stats import bootstrap\n\na = np.array([2.0, 3, 2, 4, 2, 7, 1, 4, 2, 3])\nb = np.array([1.0, 2, 2, 3, 1, 5, 2, 3, 1, 2])\ndelta = b - a\nresult = bootstrap(\n    (delta,), np.mean, method=\"percentile\", n_resamples=5000, random_state=3\n)\nprint(\"B minus A\", delta.mean(), result.confidence_interval)",
+        "ref": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html",
+        "minutes": 35,
+        "req": null
+      },
+      {
+        "id": "serving",
+        "title": "Test an inference contract",
+        "lead": "An exported model sits behind a contract specifying feature order, shape, type, allowed values and output meaning. A finite input with two reversed columns can pass a shape check while giving an absurd prediction.",
+        "detail": "Bundle a schema with the weights and build tensors from named fields in canonical order. Reject missing and extra fields. Log aggregate failure counts and latency without collecting raw user data. Compare a small set of reference predictions after any runtime change.",
+        "exercise": "Pass reversed fields, an extra field and NaN. Identify which requests should succeed. Add a physical range check for distance.",
+        "answer": "Reordering named fields is safe because the schema controls construction. Reject extra keys and nonfinite values. For distance, validate a nonnegative number in the documented unit before inference.",
+        "question": "Which test detects a silent feature swap?",
+        "choices": [
+          "A known input and expected prediction",
+          "A file-size comparison",
+          "A count of layer names"
+        ],
+        "why": "A reference case with distinct feature values and weights tests the whole preprocessing path.",
+        "code": "import torch\n\nschema = (\"distance_km\", \"stops\")\n\n\n@torch.inference_mode()\ndef predict(row):\n    if set(row) != set(schema):\n        raise ValueError(\"Wrong features\")\n    x = torch.tensor([row[k] for k in schema], dtype=torch.float32)\n    if x.shape != (2,) or not torch.isfinite(x).all():\n        raise ValueError(\"Expected two finite scalars\")\n    return (x @ torch.tensor([2.0, 3.0]) + 1).item()\n\n\nprint(predict({\"stops\": 1, \"distance_km\": 5}))\nassert predict({\"stops\": 1, \"distance_km\": 5}) == 14\nfor bad in ({\"stops\": 1}, {\"stops\": 1, \"distance_km\": float(\"nan\")}):\n    try:\n        predict(bad)\n    except ValueError:\n        continue\n    raise AssertionError(\"Bad input accepted\")",
+        "ref": "https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html",
+        "minutes": 40,
+        "req": null
+      }
+    ],
+    "demo": "fit"
+  }
+]
