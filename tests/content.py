@@ -23,6 +23,8 @@ assert (
     == {f"{n:02}.py" for n in range(1, len(course) + 1)}
 )
 assert len({m["challenge"]["name"] for m in course}) == len(course)
+programs = set()
+cases = set()
 for i, m in enumerate(course, 1):
     notebook = json.loads((docs / "notebooks" / f"{i:02}.ipynb").read_text())
     assert notebook["nbformat"] == 4 and len(m["lessons"]) == 4
@@ -42,6 +44,21 @@ for i, m in enumerate(course, 1):
     for lab in m["lessons"]:
         slug = lab["id"]
         assert lab["code"] in source, slug
+        if "chapter" in lab:
+            chapter = lab["chapter"]
+            for part in chapter.values():
+                assert all(value in workbook for value in part.values()), slug
+            program = chapter["experiment"]["code"]
+            assert (
+                program in source and program != lab["code"] and program not in programs
+            ), slug
+            programs.add(program)
+            case = chapter["challenge"]["text"]
+            assert case not in cases and case != lab["exercise"], slug
+            cases.add(case)
+            assert chapter["worked"]["question"] != lab["question"]
+            assert chapter["challenge"]["solution"] not in source
+            assert len(chapter["walkthrough"]["text"].split()) >= 70, slug
         assert (docs / "labs" / lab["file"]).is_file()
         if slug == "tiny_bert":
             assert outputs[slug].count("tensor(") == 1 and outputs[slug].endswith("34")
@@ -64,6 +81,7 @@ for i, m in enumerate(course, 1):
         assert outputs[slug].strip() and not re.search(
             r"/Users/|Traceback|FAILED|/home/|[A-Za-z]:\\\\", outputs[slug]
         ), slug
+print(f"{len(cases)} chapter and notebook pairs with distinct experiments checked")
 films = (
     "descent",
     "kernels",

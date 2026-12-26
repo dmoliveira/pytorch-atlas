@@ -96,6 +96,44 @@ try {
   await page.waitForSelector("#copy");
   assert.match(page.url(), /faiss_search/);
   await go("lesson/shapes", '[data-mark="shapes"]');
+  const shapeText = lessons.find((l) => l.id === "shapes").chapter;
+  await page.click('.lessonMap a[href$="/worked"]');
+  await page.waitForSelector("#chapter-worked:focus");
+  const numeric = page.locator("#quantityForm input");
+  for (const [value, expected] of [
+    ["2x", "Enter a number"],
+    ["-1", "Try again"],
+    [shapeText.worked.answer, "Correct."],
+  ]) {
+    await numeric.fill(value);
+    await numeric.press("Enter");
+    assert((await page.innerText(".quantityStatus")).startsWith(expected));
+  }
+  await page.click(".quickCheck summary");
+  assert(
+    (await page.innerText(".quickCheck details")).includes(
+      "The total increases",
+    ),
+  );
+  await page.click('.lessonMap a[href$="/experiment"]');
+  await page.waitForSelector("#chapter-experiment:focus");
+  assert.equal(await numeric.inputValue(), shapeText.worked.answer);
+  const experimentDownload = page.waitForEvent("download");
+  await page.click(".secondProgram a[download]");
+  const downloadedProgram = await experimentDownload;
+  assert.equal(downloadedProgram.suggestedFilename(), "shapes_experiment.py");
+  assert.equal(
+    await readFile(await downloadedProgram.path(), "utf8"),
+    shapeText.experiment.code + "\n",
+  );
+  await page.click('.lessonMap a[href$="/challenge"]');
+  await page.reload();
+  await page.waitForSelector("#chapter-challenge:focus");
+  assert((await page.locator("#chapter-challenge").boundingBox()).y < 60);
+  assert.equal(await page.locator(".part-challenge details[open]").count(), 0);
+  await page.click(".part-challenge details:last-child summary");
+  assert.match(await page.innerText(".part-challenge"), /21\.6/);
+  await page.click('.lessonMap a[href$="/lab"]');
   await page.click("#example summary");
   await page.waitForFunction(() =>
     document.querySelector("#example pre").textContent.includes("torch.Size"),
@@ -770,6 +808,21 @@ try {
   for (const l of lessons) {
     await go("lesson/" + l.id, '[data-mark="' + l.id + '"]');
     assert.equal(await page.innerText("h1"), l.title);
+    if (l.chapter) {
+      assert.equal(await page.locator(".lessonMap a").count(), 6);
+      assert.equal(await page.locator(".part-worked table").count(), 1);
+      assert.equal(
+        await page.innerText("#chapter-walkthrough"),
+        l.chapter.walkthrough.title,
+      );
+      assert.equal(
+        await page.textContent(".secondProgram pre code"),
+        l.chapter.experiment.code,
+      );
+      await page.fill("#quantityForm input", l.chapter.worked.answer);
+      await page.locator("#quantityForm input").press("Enter");
+      assert.match(await page.innerText(".quantityStatus"), /^Correct/);
+    }
     assert.equal(
       await page.getAttribute(".code a[download]", "href"),
       "labs/" + l.file,

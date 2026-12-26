@@ -30,10 +30,40 @@
         "why": "The time dimension disappears, leaving one number per sensor. To retain it, pass keepdim=True.",
         "code": "import torch\n\nx = torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])\nprint(x.shape, x.dtype, x.device)\nprint(\"Second sensor\", x[1])\nprint(\"Sensor means\", x.mean(dim=1))\ncentered = x - x.mean(dim=1, keepdim=True)\nprint(centered)\nassert torch.allclose(centered.mean(1), torch.zeros(2), atol=1e-6)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "What shape will the row means have with keepdim=True? Write the second sensor’s three centered readings.",
-        "resolution": "Averaging across columns leaves one number per sensor. Keeping the axis gives shape [2, 1], so each mean can be subtracted across its own row. The second mean is (4 + 5 + 6) / 3 = 5. The centered readings are −1, 0 and 1."
+        "resolution": "Averaging across columns leaves one number per sensor. Keeping the axis gives shape [2, 1], so each mean can be subtracted across its own row. The second mean is (4 + 5 + 6) / 3 = 5. The centered readings are −1, 0 and 1.",
+        "chapter": {
+          "idea": {
+            "title": "Can two instruments agree while reporting different numbers?",
+            "text": "Two probes sit in the same wind tunnel. One consistently reads several degrees higher. A student concludes that the air is heating faster on that side. Before moving any equipment, separate two questions. How warm is each location on average? How much does each reading move around its own average? Those questions need different pieces of information, even though both start with the same six numbers.\n\nA tensor is an array indexed along one or more axes. A single reading is a scalar with shape `[]`. Stacking three readings in time order gives a vector with shape `[3]`. Stacking two such vectors gives a matrix with shape `[2, 3]`. The shape says how many positions each index can take. Record a separate convention, `x[probe, time]`, to say what those positions mean. Reversing the order changes the meaning of every reduction.\n\nA reduction combines several values into one. For a mean, picture sliding a finger along the axis you want to consume, adding the numbers you pass, then dividing by the number of stops. Every index that stays still labels an entry of the result."
+          },
+          "worked": {
+            "title": "Separate the baseline from the change",
+            "text": "Readings arrive at equal time intervals. Work in degrees Celsius and start with a calculation you can check on paper.\n\n| Probe | 0 s | 5 s | 10 s | Row mean |\n| --- | --- | --- | --- | --- |\n| A | 16 | 19 | 22 | 19 |\n| B | 23 | 26 | 29 | 26 |\n\nFix probe A and move along time. The sum is 57, so its mean is 19. Subtract 19 from each measurement to get `[−3, 0, 3]`. Repeat with B and its own mean of 26. The two centered rows coincide. Both probes gained 6 degrees over 10 seconds, an average rate of 0.6 degrees per second. The persistent offset has disappeared from the centered data.\n\nNow fix the first instant and move down the probe axis. The average is 19.5. The other two column averages are 22.5 and 25.5. Removing these averages gives constant rows of −3.5 and +3.5. This calculation isolates the spatial difference while erasing the common increase. Neither result can tell you whether the offset came from calibration or a real temperature gradient. You would need an independent measurement, perhaps after swapping the probes.",
+            "question": "The last reading of probe A rises from 22 to 28. What is the new mean of probe A in degrees Celsius?",
+            "hint": "Only one reading changes. Spread its increase across all three time points.",
+            "answer": "21",
+            "reason": " degrees. The total increases by 6, so the row mean increases by 2. The three centered readings become −5, −2 and 7."
+          },
+          "walkthrough": {
+            "title": "Follow one reading through the program",
+            "text": "The decimal points in `torch.tensor` make the readings floating point. A mean can land between integers, and PyTorch expects floating or complex input for this operation. If a file produced an integer tensor, convert it with `x.float()` before averaging. The first print also gives the device where the values live.\n\nIndexing with `x[1]` selects the second row because counting starts at zero. Trace `x[1, 2]` through the next lines. Its contribution enters the second row’s sum. When `keepdim=True` preserves a slot for time, the subtraction can reuse that row’s mean at all three positions. The final assertion checks the defining property of centering, allowing a tiny rounding error. It would also pass if a bug replaced every reading with zero. A second test should check that real variation survives."
+          },
+          "experiment": {
+            "title": "Test a calibration change",
+            "text": "Predict what adding 10 degrees to one entire row will do to the centered signal. Test two properties independently. The baseline should move by a known amount, and differences over time should survive.",
+            "after": "The means become 19 and 36. Both output rows still read `[−3, 0, 3]`. Algebra explains the cancellation. Adding a constant to every entry adds that same constant to the mean. A drifting offset would survive because it varies within the row. Try changing only the last reading by 10 and trace which check fails.",
+            "code": "import torch\n\nraw = torch.tensor([[16., 19., 22.], [23., 26., 29.]])\nshift = torch.tensor([[0.], [10.]])\nadjusted = raw + shift\n\ndef center_time(values):\n    return values - values.mean(dim=1, keepdim=True)\n\nsignal = center_time(adjusted)\nprint(adjusted.mean(1).tolist(), signal.tolist())\ntorch.testing.assert_close(signal, center_time(raw))\ntorch.testing.assert_close(signal.diff(dim=1), raw.diff(dim=1))"
+          },
+          "challenge": {
+            "title": "Recover a missing minute",
+            "text": "A logger reports the mean for each of two consecutive minutes. The first minute contains 60 valid samples with mean 20. The second contains only 15 valid samples with mean 28. A dashboard displays 24 for the combined period. Decide whether this is the mean of all observed samples and specify what a distributed logger should transmit.",
+            "hint": "Reconstruct the sum hidden behind each mean. Give each observed sample one vote.",
+            "solution": "The two sums are `60 × 20 = 1200` and `15 × 28 = 420`. The observed-sample mean is `1620 / 75 = 21.6`. The dashboard gave each minute equal weight. That answers a different question and assumes each minute’s available observations represent that minute fairly. Transmitting a sum and a valid count per interval lets a receiver combine any grouping without averaging the averages. If missingness depends on temperature, even 21.6 may give a biased picture of the complete two minutes. Keep the counts visible."
+          }
+        }
       },
       {
         "id": "strides",
@@ -52,10 +82,40 @@
         "why": "A clone allocates its own storage. Shape alone cannot tell you whether two tensors share memory.",
         "code": "import torch\n\nx = torch.arange(8).reshape(2, 4)\ny = x.T\nz = y.contiguous()\nprint(x.stride(), y.stride(), z.stride())\ny[1, 0] = 99\nprint(x, z)\nassert x[0, 1] == 99 and z[1, 0] == 1",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "When you assign 99 to the transposed view at [1, 0], which element of the original changes? Will the contiguous copy follow?",
-        "resolution": "The transposed strides are (1, 4), so index [1, 0] refers to storage offset 1. That is x[0, 1]. Here the transpose is noncontiguous and contiguous() made a separate copy before the write. Its value stays 1."
+        "resolution": "The transposed strides are (1, 4), so index [1, 0] refers to storage offset 1. That is x[0, 1]. Here the transpose is noncontiguous and contiguous() made a separate copy before the write. Its value stays 1.",
+        "chapter": {
+          "idea": {
+            "title": "Why did cropping one frame change another variable?",
+            "text": "A camera service keeps the latest frame in memory. A second routine crops out a license-free test pattern, paints the crop black and saves the original frame for comparison. The black patch appears in both. The two Python variables describe different rectangles, yet both point into the same storage.\n\nStart with storage as a long numbered row of elements. The tensor adds a shape, a starting position called the storage offset and a stride for each axis. A stride answers a physical question. If I increase this index by one and leave all others fixed, how many elements do I move in storage? Measure the jump in elements. Multiply by `element_size()` to convert it to bytes.\n\nFor a matrix called `a`, the element at `a[i, j]` lives at position `offset + i × stride(0) + j × stride(1)`. Two names can describe the same element through different index calculations. A view changes the instructions for locating data while sharing the underlying storage. This saves memory and makes some transformations almost free. It also gives writes through either name an audience."
+          },
+          "worked": {
+            "title": "Address a small crop by hand",
+            "text": "Lay out the integers 0 through 11 as three rows of four. Moving down skips four elements and moving right skips one. Cut out the lower-right rectangle with `crop = a[1:, 1:3]`. Its first element occupies position 5 and its strides are still 4 and 1.\n\n| Crop index | Address calculation | Parent index | Value |\n| --- | --- | --- | --- |\n| (0, 0) | 5 + 0 + 0 | (1, 1) | 5 |\n| (0, 1) | 5 + 0 + 1 | (1, 2) | 6 |\n| (1, 0) | 5 + 4 + 0 | (2, 1) | 9 |\n| (1, 1) | 5 + 4 + 1 | (2, 2) | 10 |\n\nThe jump from 6 to 9 skips two elements outside the crop. Flattening this rectangle in row order requires jumps of 1, 3 and 1. A vector has just one stride, so `crop.view(-1)` cannot express that ordering. `reshape(-1)` can allocate a new contiguous buffer when necessary. Use `clone()` when an independent snapshot is part of the requirement.",
+            "question": "Keep the same two rows, but select columns 0 and 2 with `a[1:, ::2]`. What storage position does the new crop use for index (1, 1)?",
+            "hint": "Its offset is 4. Each column step now skips two elements.",
+            "answer": "10",
+            "reason": ". Start at 4, move down one row by 4, then right one column by 2. This also describes the original entry at (2, 2)."
+          },
+          "walkthrough": {
+            "title": "Read the transpose as a change of coordinates",
+            "text": "In the lab, `arange(8)` places the values in a single line. Reshaping to two rows of four gives `x` strides of `(4, 1)`. Transposing swaps the two sizes and their strides. Walking down `y` now moves one element at a time. Verify that coordinate `(1, 0)` in the new view and coordinate `(0, 1)` in the parent both compute address 1.\n\nThe call to `y.contiguous()` lays this transposed order out as four ordinary rows of length two. Its strides become `(2, 1)`. Watch the placement of the assignment relative to that call. Moving the assignment earlier would change the value captured in the new buffer. A snapshot can be correct and still describe the wrong instant."
+          },
+          "experiment": {
+            "title": "Catch a copy that never happened",
+            "text": "Suppose a function calls `contiguous()` defensively before drawing on a tensor. Predict the effect on an already contiguous argument and a transposed argument. Use the same line of code in both cases.",
+            "after": "The print gives −5, 6 and 6. The input already satisfied the first layout request, so `plain` shares its data. The transpose required new storage. A test suite using only transposed inputs could miss the bug for months. For an editing routine, clone the region to edit and keep the original read-only by convention.",
+            "code": "import torch\n\na = torch.arange(12).reshape(3, 4)\nsnapshot = a.clone()\nplain = a.contiguous()\nturned = a.T.contiguous()\nplain[1, 2] = -5\nprint(a[1, 2].item(), turned[2, 1].item(), snapshot[1, 2].item())\nassert a[1, 2].item() == -5\nassert turned[2, 1].item() == snapshot[1, 2].item() == 6"
+          },
+          "challenge": {
+            "title": "Budget a batch of overlapping windows",
+            "text": "A trace contains 1,000 single-precision samples. You need every length-100 window, starting one sample later each time, with no padding. Compute the number of windows and the data bytes required if you materialize every window. Can you safely subtract each window’s own mean in place through a shared view?",
+            "hint": "Count the possible starting indices. Track sample 50 in the first two windows.",
+            "solution": "The final start is 900, giving 901 windows. A dense copy takes `901 × 100 × 4 = 360400` bytes, versus 4,000 bytes for the trace, excluding metadata. A view made with `trace.unfold(0, 100, 1)` uses strides of one along both axes. Sample 50 appears at positions 50 and 49 in the first two windows. In-place writes demand potentially different results at the same address. Compute centered windows out of place, in blocks if memory is tight, and leave the shared trace intact."
+          }
+        }
       },
       {
         "id": "broadcast",
@@ -74,10 +134,40 @@
         "why": "Right alignment puts the two singleton axes over the spatial dimensions.",
         "code": "import torch\n\nx = torch.ones(2, 3, 4, 5)\nmeans = torch.tensor([1.0, 2.0, 3.0])\nout = x - means.view(1, 3, 1, 1)\nprint(out.shape, out[0, :, 0, 0])\nassert torch.equal(out[0, :, 0, 0], 1 - means)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "How many entries does each channel mean affect? Predict the three values at batch 0, row 0, column 0.",
-        "resolution": "Each of the three means applies to 2 batches × 4 rows × 5 columns = 40 entries. The input is one everywhere, so subtracting 1, 2 and 3 leaves 0, −1 and −2."
+        "resolution": "Each of the three means applies to 2 batches × 4 rows × 5 columns = 40 entries. The input is one everywhere, so subtracting 1, 2 and 3 leaves 0, −1 and −2.",
+        "chapter": {
+          "idea": {
+            "title": "Which pixels receive a calibration value?",
+            "text": "Imagine correcting a color cast in a batch of photographs. The calibration file gives three offsets, one for red, one for green and one for blue. An image tensor might have millions of entries. The useful information in the offsets is still only three numbers. To reuse them correctly, write down which pixel coordinates should change the choice of offset.\n\nCall the image axes batch, channel, height and width, in that order. The desired result is `corrected[b, c, h, w] = image[b, c, h, w] − offset[c]`. Notice that the rightmost term depends only on `c`. Translate this fact into a shape by writing a singleton, a dimension of size one, for each index you want to ignore.\n\nPyTorch compares shapes from the right. Imagine filling missing leading axes with ones. In each position the sizes must match or one must be 1. Along an expanded axis the same input position supplies every required value. This is broadcasting. It avoids an explicit repeated input tensor, though the result of the subtraction still needs room for every output element."
+          },
+          "worked": {
+            "title": "Audit a calibration on a tiny image",
+            "text": "Take a single image with three channels, two rows and four columns. Prepare offsets `[2, 5, 9]`. Compare two layouts before doing any arithmetic.\n\n| Quantity | Batch | Channel | Height | Width |\n| --- | --- | --- | --- | --- |\n| Image | 1 | 3 | 2 | 4 |\n| Raw vector, aligned | 1 | 1 | 1 | 3 |\n| Reshaped offsets | 1 | 3 | 1 | 1 |\n\nThe raw vector meets width 4 with size 3. This fails early, which is useful. The reshaped version matches the channel dimension and reuses each entry over eight positions. Suppose one pixel reads `[41, 52, 63]`. After subtracting offsets its values are `[39, 47, 54]`. In the same image, every other blue reading also decreases by 9.\n\nChange the file format to channels last, `[batch, height, width, channel]`. Now a length-three vector aligns directly. Carrying the earlier reshape into this new pipeline could introduce a mismatch. Name the layout in any function that accepts images from another library.",
+            "question": "A new batch contains five images of height 6 and width 8. How many entries receive the green calibration offset?",
+            "hint": "Hold the channel fixed, then count the choices of image, row and column.",
+            "answer": "240",
+            "reason": " entries. Each of the five images has 48 green values. Multiplying by three again would count all channels."
+          },
+          "walkthrough": {
+            "title": "Locate the axes in the lab",
+            "text": "The program deliberately fills `x` with ones so that a color difference can only come from the correction. Read `means.view(1, 3, 1, 1)` as four instructions. Reuse across photographs, select by channel, reuse down rows and reuse across columns. Each offset reaches `2 × 4 × 5` entries.\n\nThe expression `out[0, :, 0, 0]` freezes all indices except channel. It exposes the three corrected intensities for a single pixel. Comparing with `1 - means` checks that the expected channel differences appear there. To guard against a spatially varying mistake, sample a distant pixel too, or check an identity over the complete difference tensor."
+          },
+          "experiment": {
+            "title": "Find a silent error in a square batch",
+            "text": "The same trap appears in regression. A model returns one value per example as a column, while targets arrive as a vector. Predict the shapes of the two errors below. What would a single-example test miss?",
+            "after": "The first subtraction produces all nine pairwise differences. The first row is `[0, −5, −6]`. The sum of squared differences is twice `25 + 36 + 1`, even though every prediction matches its own target. Adding a trailing axis gives three paired errors and a mean square of zero. With one example both paths produce a one-by-one array, so include a batch with several distinct labels in the test.",
+            "code": "import torch\n\npred = torch.tensor([[2.], [7.], [8.]])\ntarget = torch.tensor([2., 7., 8.])\npairwise = pred - target\npaired = pred - target[:, None]\nprint(pairwise, paired.square().mean().item())\nassert pairwise.shape == (3, 3)\nassert pairwise.square().sum().item() == 124\nassert paired.shape == (3, 1) and paired.count_nonzero().item() == 0"
+          },
+          "challenge": {
+            "title": "Mask an irregular sequence",
+            "text": "A speech encoder produces `[batch, time, feature] = [2, 4, 3]`. The first recording has four valid frames and the second has only two. A mask of shape `[2, 4]` contains ones for valid frames. Design an average over time for each recording and feature. Explain the denominator and handle a possible empty recording.",
+            "hint": "Align the mask with the axes it describes. Count valid frames before dividing.",
+            "solution": "Use `m = mask.unsqueeze(-1)` to get `[2, 4, 1]`. Assuming finite padding, `(x * m).sum(1)` has shape `[2, 3]`. Divide by `m.sum(1).clamp_min(1)`, a `[2, 1]` column holding 4 and 2. The singleton broadcasts each count across three features. Dividing both rows by four would halve the second recording’s valid mean. For empty rows, report a validity flag alongside the zero result and exclude them from downstream averages. If padding contains NaNs, replace invalid entries with zero using `where` before summing because multiplication by zero leaves a NaN unchanged."
+          }
+        }
       },
       {
         "id": "matmul",
@@ -96,10 +186,40 @@
         "why": "Six weights plus one bias per output gives nine.",
         "code": "import torch\nfrom torch.nn.functional import linear\n\nx = torch.tensor([[1.0, 2.0], [3.0, 4.0]])\nw = torch.tensor([[1.0, 0.0], [0.0, 1.0], [2.0, -1.0]])\nb = torch.tensor([0.0, 0.0, 1.0])\nscores = x @ w.T + b\nprint(scores)\ntorch.testing.assert_close(scores, linear(x, w, b))",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "For input [3, 4], compute the third score before and after adding the bias. Why is w transposed?",
-        "resolution": "The last weight row [2, −1] gives 2 × 3 − 4 = 2. The last bias adds one, giving 3. Transposing turns the three weight rows into columns so that a batch with two features yields three scores per row."
+        "resolution": "The last weight row [2, −1] gives 2 × 3 − 4 = 2. The last bias adds one, giving 3. Transposing turns the three weight rows into columns so that a batch with two features yields three scores per row.",
+        "chapter": {
+          "idea": {
+            "title": "How does one layer produce several predictions?",
+            "text": "A fabrication shop records the number of panels and brackets in each order. Estimates for cutting time and assembly time depend on both counts. Write the estimation rule for one station first. Multiply each count by its minutes per item, add those contributions and include a fixed setup time. The weighted sum is called a dot product. Adding a fixed offset, the bias, makes the complete rule an affine function.\n\nWhich quantities should stay fixed when another order arrives? The counts change. The minutes per item and setup time belong to the station. Store the new order in a new row of the input and keep one row of coefficients per station. This separation is the pattern behind a fully connected layer. Learning will eventually tune the coefficients. Here we set them by hand so we can audit the computation.\n\nWrite `B` for the batch size, `I` for the number of input features and `O` for the number of outputs. A single score is `y[b, o] = Σᵢ x[b, i] w[o, i] + bias[o]`. Index `i` disappears into the sum. The free indices `b` and `o` determine the shape of the answer."
+          },
+          "worked": {
+            "title": "Price two orders in minutes",
+            "text": "Cutting takes two minutes per panel and one per bracket, plus five minutes to set up. Assembly takes one minute per panel and three per bracket, plus two minutes of preparation. Compute all contributions before looking at the matrix expression.\n\n| Order | Panels | Brackets | Cutting | Assembly |\n| --- | --- | --- | --- | --- |\n| A | 4 | 2 | 8 + 2 + 5 = 15 | 4 + 6 + 2 = 12 |\n| B | 1 | 5 | 2 + 5 + 5 = 12 | 1 + 15 + 2 = 18 |\n\nThe weight rows are `[2, 1]` and `[1, 3]`. The input row for A must meet both rows. Matrix multiplication pairs a row of the left operand with a column of the right operand, so transpose the weights first. This particular matrix is symmetric. Accidentally dropping the transpose would still pass every numerical check on these two orders. Break the symmetry by changing the cutting cost of a bracket to four minutes. Order A then takes 21 minutes to cut, and its assembly time stays at 12.",
+            "question": "With the original costs, how many minutes does assembly take for an order of three panels and two brackets?",
+            "hint": "Use only the assembly row and charge setup once.",
+            "answer": "11",
+            "reason": " minutes. Three panels contribute 3 minutes and two brackets contribute 6. The final 2 minutes belong to the whole order."
+          },
+          "walkthrough": {
+            "title": "Explain each column of the lab output",
+            "text": "The lab uses a rectangular weight matrix to make orientation visible. Inputs have two features and the weight matrix has three rows. In `x @ w.T` the two inner dimensions are both 2. Each of the two examples now receives three scores. The first two rows of weights pick out one input coordinate each, which lets you check the orientation immediately.\n\nThe third row instead computes twice the first coordinate minus the second. Its bias shifts every score in that column up by one. Look at the difference between the two output rows. The constant bias cancels when you subtract them. Comparing against `linear(x, w, b)` checks the convention used by the library, including its expectation that the original weight matrix has outputs first."
+          },
+          "experiment": {
+            "title": "Recover the weights by probing a layer",
+            "text": "Treat a layer as a sealed instrument with accessible inputs and outputs. Query it at zero and at each coordinate vector. Predict which measurement gives the bias and where the first column of the weights will appear.",
+            "after": "The observations are `[5, 2, 0]`, `[7, 3, −1]` and `[9, 5, 2]`. Subtracting the first row removes the setup cost. Each remaining probe activates exactly one feature, exposing its contribution to every output. A nonlinear activation such as a clamp could hide negative values and break this reconstruction. Test the recovered rule on an input outside the probe set.",
+            "code": "import torch\nfrom torch.nn.functional import linear\n\nweights = torch.tensor([[2., 4.], [1., 3.], [-1., 2.]])\noffset = torch.tensor([5., 2., 0.])\nprobes = torch.cat([torch.zeros(1, 2), torch.eye(2)])\nobserved = linear(probes, weights, offset)\nrecovered = (observed[1:] - observed[0]).T\nprint(observed.tolist())\ntorch.testing.assert_close(observed[0], offset)\ntorch.testing.assert_close(recovered, weights)"
+          },
+          "challenge": {
+            "title": "Redesign the input units",
+            "text": "A model takes two features, elapsed seconds and distance in meters. Its score is `0.5 × seconds − 2 × meters + 7`. A new sensor reports elapsed minutes and distance in centimeters. Derive a replacement weight row and bias that preserve every score. Give a numerical test that would expose a conversion in the wrong direction.",
+            "hint": "Express the old measurements in terms of the new readings, then substitute them into the equation.",
+            "solution": "Seconds equal 60 times minutes and meters equal centimeters divided by 100. Substitution gives the weight row `[30, −0.02]` with bias 7. For two minutes and 300 centimeters, both versions give `60 − 6 + 7 = 61`. An all-zero test would verify only the bias. To diagnose each scale independently, follow it with two probes that change one measurement at a time. Save the units and feature order alongside the trained parameters so the same contract survives deployment."
+          }
+        }
       }
     ],
     "demo": "tensors"

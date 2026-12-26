@@ -7,6 +7,7 @@ from pathlib import Path
 
 from classics import TRACKS
 from exercises import challenge, exercise_index
+from lesson_text import after_lab, before_lab, practice, read_chapter
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -235,6 +236,10 @@ def build():
                 + (5 if len(code) > 600 else 0)
                 + (10 if extra and len(code) > 1400 else 0)
             )
+            chapter = read_chapter(i + 1, slug)
+            if chapter:
+                context["chapter"] = chapter
+                minutes += 15
             lessons.append(
                 dict(
                     id=slug,
@@ -257,9 +262,12 @@ def build():
             cells.append(
                 cell(
                     "markdown",
-                    f"## {heading}\n\n{lead}\n\n{detail}\n\n[{reading}]({ref}){anticipate}",
+                    f"## {heading}\n\n{lead}\n\n{detail}\n\n[{reading}]({ref})",
                 )
             )
+            if chapter:
+                cells.extend(before_lab(chapter, cell))
+            cells.append(cell("markdown", f"### Python lab{anticipate}"))
             if req:
                 info = "Local Apple silicon Mac only. " if slug == "coreml" else ""
                 cells.append(
@@ -291,6 +299,8 @@ def build():
                     f"<details><summary>Compare your prediction</summary>\n\n{explanation}\n</details>",
                 )
             )
+            if chapter:
+                cells.extend(after_lab(chapter, cell))
             cells.extend(
                 [
                     cell(
@@ -307,6 +317,8 @@ def build():
                     ),
                 ]
             )
+            if chapter:
+                cells.extend(practice(chapter, cell))
         problem, final_cells = challenge(ROOT, i + 1, cell, emit)
         cells.extend(final_cells)
         course.append(

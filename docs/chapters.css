@@ -1,0 +1,179 @@
+.lessonMap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin: 22px 0 25px;
+  border-block: 1px solid var(--line);
+  padding: 8px 0;
+}
+.lessonMap a {
+  display: flex;
+  align-items: baseline;
+  padding-block: 6px;
+  font-size: 14px;
+  font-weight: 620;
+}
+.lessonMap span {
+  font: 12px var(--mono);
+  color: var(--link);
+  margin-right: 6px;
+}
+.reader h2[id] {
+  scroll-margin-top: 22px;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+.reader h2[id] a {
+  display: inline;
+  color: inherit;
+}
+.reader h2[id] a:hover,
+.lessonMap a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+.lessonPart p code,
+.quantityStatus code,
+.lessonPart table code {
+  border-radius: 4px;
+  padding: 0.08em 0.24em;
+  font: 0.89em/1.55 var(--mono);
+  background: #eaece9;
+  color: #202f40;
+  overflow-wrap: anywhere;
+}
+.tableScroll {
+  margin: 24px 0;
+  border: 1px solid #ccd5db;
+  background: #fff;
+  border-radius: 12px;
+  overflow-x: auto;
+}
+.tableScroll table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.tableScroll :is(th, td) {
+  padding: 12px 16px;
+  min-width: 4ch;
+  font-weight: 480;
+  vertical-align: top;
+}
+.tableScroll th {
+  font-weight: 670;
+}
+.tableScroll thead {
+  background: #e7edf8;
+  color: #214479;
+}
+.tableScroll tbody tr {
+  border-top: 1px solid #e0e6e8;
+}
+.tableScroll tbody tr:nth-child(even) {
+  background: #f7f9fa;
+}
+.tableScroll tbody tr:hover {
+  background: #fff4e6;
+}
+.quickCheck {
+  background: #fff3e8;
+  border: 1px solid #edd7bf;
+  border-radius: var(--radius);
+  padding: 21px 24px 6px;
+  margin: 25px 0 30px;
+}
+.quickCheck h3 {
+  font-size: 20px;
+  margin: 0 0 7px;
+}
+.reader .quickCheck p {
+  font-size: 17px;
+  line-height: 1.62;
+}
+#quantityForm {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+#quantityForm input {
+  flex: 1;
+  max-width: 230px;
+  min-width: 0;
+  border: 1px solid #aaa196;
+  background: white;
+  color: var(--dark);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+#quantityForm button {
+  min-height: 42px;
+  padding: 8px 18px;
+}
+.reader .quickCheck details {
+  border-color: #e1cdb6;
+}
+.quantityStatus:not(:empty) {
+  margin: 12px 0 18px;
+  font-weight: 600;
+  color: #924021;
+}
+.quantityStatus[data-correct="true"] {
+  color: #1c6645;
+}
+.reader .quantityStatus p {
+  display: inline;
+  font-size: inherit;
+  font-weight: 500;
+}
+.reader .lessonPart.part-challenge {
+  margin: 38px 0 30px;
+  padding: 23px 26px 9px;
+  border-radius: var(--radius);
+  border: 1px solid #c4d9d0;
+  background: #edf5f0;
+}
+.reader .lessonPart.part-challenge h2 {
+  margin-top: 0;
+}
+.reader .lessonPart.part-challenge details {
+  border-color: #cadbd3;
+}
+.reader .lessonPart.part-challenge summary {
+  color: #17503e;
+}
+.secondProgram {
+  margin: 22px 0;
+  overflow: hidden;
+  border-radius: 11px;
+}
+.secondProgram small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .lessonMap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 8px;
+  }
+  .reader .lessonPart.part-challenge,
+  .reader .quickCheck {
+    padding: 16px 16px 4px;
+  }
+  .tableScroll table {
+    font-size: 14px;
+  }
+  .tableScroll :is(th, td) {
+    padding: 10px;
+  }
+  .reader .quickCheck p {
+    font-size: 16px;
+  }
+  .reader h2[id] {
+    font-size: 25px;
+  }
+}

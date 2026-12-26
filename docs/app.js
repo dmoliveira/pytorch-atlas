@@ -1,3 +1,10 @@
+import {
+  renderChapter,
+  wireCheck,
+  jumpToSection,
+  spokenPart,
+  searchableText,
+} from "./chapters.js";
 import { speak, stopSpeech, wireNarration } from "./narration.js";
 import { exerciseList, exercise } from "./coding.js";
 import { review, validReviews, queue } from "./review.js";
@@ -267,7 +274,7 @@ function classics(id) {
 }
 function lessonRow(id) {
   const l = findLesson(id);
-  return `<a class="lessonrow" href="#lesson/${id}" ${location.hash === "#lesson/" + id ? 'aria-current="step"' : ""}>${done(id) ? icon("circle-check") : `<small>${num(l.j)}</small>`}<span>${l.title}</span>${icon("chevron-right", 15)}</a>`;
+  return `<a class="lessonrow" href="#lesson/${id}" ${location.hash.split("/").slice(0, 2).join("/") === "#lesson/" + id ? 'aria-current="step"' : ""}>${done(id) ? icon("circle-check") : `<small>${num(l.j)}</small>`}<span>${l.title}</span>${icon("chevron-right", 15)}</a>`;
 }
 function outline(i) {
   return `<aside><a href="${modules[i].guide ? "#classics/" + modules[i].guide.art : "#home"}" class="back">${icon("arrow-left", 16)} ${modules[i].guide ? modules[i].level : "Curriculum"}</a>
@@ -307,20 +314,21 @@ function lesson(l) {
   state.last = id;
   save();
   const isMac = id === "coreml";
+  const page = renderChapter(l, { esc, syntax, icon });
   const filename = l.file || id + ".py";
   const direct = m.guide && demos[m.demo][1] === id;
   const order = [0, 1, 2].sort(
     (a, b) => ((a + n * 2 + 1) % 3) - ((b + n * 2 + 1) % 3),
   );
-  main.innerHTML = `<div class="wrap lesson">${outline(i)}<article class="reader">
+  main.innerHTML = `<div class="wrap lesson">${outline(i)}<article class="reader" data-lesson="${id}">
  <div class="row"><small>${m.level} / Lesson ${num(l.j)} of 04 · ${l.minutes} min</small>${listen()}${mark(id, l.title)}</div>
  <h1>${l.title}</h1>
  ${l.credit ? `<div class="origin">${icon("book-open", 17)}${external(l.ref, esc(l.credit))}</div>` : ""}
- <p class="lead">${esc(l.lead)}</p><p>${esc(l.detail)}</p>
+ <p class="lead">${esc(l.lead)}</p>${page.map || ""}<p>${esc(l.detail)}</p>${page.start || ""}
  ${direct ? `<div class="inline-demo"></div>` : `<a class="experiment" href="#play/${m.demo}">${icon("box", 21)} Explore ${esc(demos[m.demo][0])} ${icon("arrow-right")}</a>`}
  ${films[id] ? film(id) : ""}
  ${l.predict ? `<section class="forecast"><h2>Before you run</h2><p>${esc(l.predict)}</p><label>My prediction<input id="prediction" autocomplete="off" placeholder="Write a prediction to compare later" maxlength="1000"></label></section>` : ""}
- <h2>Python lab</h2>
+ ${page.lab}
  <div class="row runlinks">${isMac ? "" : external("https://colab.research.google.com/github/dmoliveira/pytorch-atlas/blob/main/docs/notebooks/" + num(i) + ".ipynb", "Open module in Colab")}<a href="notebooks/${num(i)}.ipynb" download>${icon("download", 16)} Notebook</a></div><details ${n === 0 || l.req ? "open" : ""}><summary>Setup & running instructions</summary>
  <p>${isMac ? "This optional lab requires an Apple silicon Mac. " : ""}Use Python 3.11–3.13. From a local checkout, create a virtual environment, activate it and install the dependencies once. Alternatively, use the module notebook. This website displays Python and runs the visual experiments in JavaScript.</p>
  <p>Run the original program first. Each assertion tests a specific prediction. If your experiment changes the assumptions, write down which checks should fail and replace those predictions with new ones.</p>
@@ -333,10 +341,13 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
  <div class="code"><div class="row"><small>${filename}</small><button id="copy">${icon("copy", 15)} Copy</button><a href="labs/${filename}" download>${icon("download", 16)} Download</a></div><pre tabindex="0"><code>${syntax(l.code)}</code></pre></div>
  <details id="example"><summary>Compare with a recorded run</summary><p>Example output from Python 3.13 and PyTorch 2.16 on Apple silicon. Numerical results and timings can vary by system.</p><pre tabindex="0">Loading example…</pre>${id === "plots" ? '<img src="assets/curves.png" alt="Training and validation error fall rapidly. The best validation error occurs at step 68.">' : ""}</details>
  ${l.resolution ? `<details class="resolve"><summary>Compare your prediction</summary><p class="your-guess" hidden></p><p>${esc(l.resolution)}</p></details>` : ""}
+ ${page.tour || ""}
  ${["perceptron", "hand_mlp", "nonlinear", "kernel_map"].includes(id) ? '<a class="experiment studyLink" href="#live/train">Live training · Fit a decision boundary →</a>' : ""}
  ${studyFrom(id)}
+ ${page.next || ""}
  <h2>Try it yourself</h2><p>${esc(l.exercise)}</p>
  <details><summary>Show worked answer</summary><p>${esc(l.answer)}</p></details>
+ ${page.challenge || ""}
  <section class="quiz"><h2>Knowledge check ${state.passed.includes(id) ? icon("circle-check", 23) : ""}</h2><p>${esc(l.question)}</p>
  ${order.map((k, j) => `<button data-answer="${k}"><small>${"ABC"[j]}</small>${esc(l.choices[k])}</button>`).join("")}<div role="status" id="feedback"></div></section>
  <label class="notes">My notes<textarea placeholder="What did you predict? What changed?" rows="4"></textarea></label>
@@ -360,14 +371,19 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
     }
   };
   $("#jump").onchange = (evt) => (location.hash = "lesson/" + evt.target.value);
-  $("#copy").onclick = async () => {
+  const copyCode = (source) => async () => {
     try {
-      await navigator.clipboard.writeText(l.code);
+      await navigator.clipboard.writeText(source);
       toast("Python copied");
     } catch {
       toast("Select the code to copy it manually.");
     }
   };
+  $("#copy").onclick = copyCode(l.code);
+  if (l.chapter) {
+    $("#copyExperiment").onclick = copyCode(l.chapter.experiment.code);
+    wireCheck(l, esc);
+  }
   if (l.predict) {
     const field = $("#prediction");
     field.value = state.predictions[id] || "";
@@ -426,9 +442,14 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
         l.title,
         l.lead,
         l.detail,
+        ...spokenPart(l.chapter?.idea),
+        ...spokenPart(l.chapter?.worked),
         ...(l.predict ? ["Before you run.", l.predict] : []),
+        ...spokenPart(l.chapter?.walkthrough),
+        ...spokenPart(l.chapter?.experiment),
         "Try it yourself.",
         l.exercise,
+        ...spokenPart(l.chapter?.challenge),
         l.question,
       ],
       toast,
@@ -653,6 +674,7 @@ function search() {
           l.exercise,
           l.predict || "",
           l.code,
+          searchableText(l.chapter),
         ].map(normalize);
         const ranks = terms.map((q) =>
           fields.findIndex((text) => text.includes(q)),
@@ -751,9 +773,11 @@ function render() {
   clearTimeout(timeout);
   $("#toast").textContent = "";
   if (dialog.open) dialog.close();
-  const [page = "home", id] = location.hash.slice(1).split("/");
-  stopSpeech();
+  const [page = "home", id, part] = location.hash.slice(1).split("/");
   const valid = page === "lesson" && findLesson(id);
+  if (valid && $(".reader")?.dataset.lesson === id && jumpToSection(part))
+    return;
+  stopSpeech();
   header(
     valid
       ? modules[valid.i].guide
@@ -803,6 +827,7 @@ function render() {
           : "") +
         ($("main h1")?.textContent || "Course") +
         " · PyTorch Atlas";
+  if (valid && jumpToSection(part)) return;
   main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -840,7 +865,7 @@ document.addEventListener("click", (e) => {
     el.closest("a") &&
     !el.classList.contains("skip")
   ) {
-    window.scrollTo(0, 0);
+    if (!jumpToSection(location.hash.split("/")[2])) window.scrollTo(0, 0);
   }
   if (el.getAttribute("href") === "#home") {
     filter = "All modules";

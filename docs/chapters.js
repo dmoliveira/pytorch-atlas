@@ -1,0 +1,141 @@
+// Markdown is limited to the constructs validated by scripts/lesson_text.py.
+// Escape all prose and table cells before inserting the inline code spans.
+const sections = {
+  idea: "Concept",
+  worked: "Worked example",
+  lab: "Python lab",
+  walkthrough: "Code tour",
+  experiment: "Experiment",
+  challenge: "Practice",
+};
+
+export function jumpToSection(part) {
+  if (!Object.hasOwn(sections, part)) return false;
+  const target = document.getElementById("chapter-" + part);
+  if (!target) return false;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
+  return true;
+}
+
+function markup(text, esc) {
+  const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+  return text
+    .split("\n\n")
+    .map((p) => {
+      if (!p.startsWith("|")) return "<p>" + inline(p) + "</p>";
+      const [header, , ...rows] = p.split("\n").map((row) =>
+        row
+          .slice(1, -1)
+          .split("|")
+          .map((s) => inline(s.trim())),
+      );
+      const headings = header.map((s) => `<th scope="col">${s}</th>`).join("");
+      const body = rows
+        .map(
+          ([label, ...cells]) =>
+            `<tr><th scope="row">${label}</th>${cells.map((s) => `<td>${s}</td>`).join("")}</tr>`,
+        )
+        .join("");
+      return `<div class="tableScroll" tabindex="0" role="region" aria-labelledby="chapter-worked"><table aria-labelledby="chapter-worked"><thead><tr>${headings}</tr></thead><tbody>${body}</tbody></table></div>`;
+    })
+    .join("");
+}
+
+export function renderChapter(lesson, { esc, syntax, icon }) {
+  const { id, chapter } = lesson;
+  const link = (part) => `#lesson/${id}/${part}`;
+  const title = (part, content) =>
+    `<h2 id="chapter-${part}" tabindex="-1"><a href="${link(part)}">${esc(content)}</a></h2>`;
+  if (!chapter) return { lab: "<h2>Python lab</h2>" };
+  const { worked, experiment, challenge } = chapter;
+  const prose = (s) => markup(s, esc);
+  const section = (part, tail = "") =>
+    `<section class="lessonPart part-${part}">${title(part, chapter[part].title)}${prose(chapter[part].text)}${tail}</section>`;
+  const quick = `<div class="quickCheck">
+    <h3>Quick check</h3>
+    <div id="quantityPrompt">${prose(worked.question)}</div>
+    <form id="quantityForm">
+      <input aria-label="Numerical answer" aria-describedby="quantityPrompt" name="quantity" placeholder="Your number" autocomplete="off" required>
+      <button class="primary">Check</button>
+    </form>
+    <div class="quantityStatus" role="status"></div>
+    <details><summary>Show reasoning</summary>
+      ${prose("`" + worked.answer + "`" + worked.reason)}
+    </details></div>`;
+  const name = id + "_experiment.py";
+  const code = `<div class="code secondProgram"><div class="row">
+    <small>${name}</small>
+    <button id="copyExperiment" aria-label="Copy experiment">${icon("copy", 15)} Copy</button>
+    <a href="data:text/plain;charset=utf-8,${encodeURIComponent(experiment.code + "\n")}" download="${name}" aria-label="Download experiment">${icon("download", 16)} Download</a>
+    </div><pre tabindex="0"><code>${syntax(experiment.code)}</code></pre></div>`;
+  const steps = Object.entries(sections).map(
+    ([part, label], index) =>
+      `<a href="${link(part)}"><span>0${index + 1}</span>${label}</a>`,
+  );
+  return {
+    map: `<div role="navigation" aria-label="In this lesson" class="lessonMap">${steps.join("")}</div>`,
+    start: section("idea") + section("worked", quick),
+    lab: title("lab", "Python lab"),
+    tour: section("walkthrough"),
+    next: section("experiment", code + prose(experiment.after)),
+    challenge: section(
+      "challenge",
+      `<details><summary>Get a hint</summary>${prose(challenge.hint)}</details><details><summary>Worked solution</summary>${prose(challenge.solution)}</details>`,
+    ),
+  };
+}
+
+export function wireCheck(lesson, esc) {
+  const form = document.getElementById("quantityForm");
+  if (!form) return;
+  const output = form.nextElementSibling;
+  const { answer, hint } = lesson.chapter.worked;
+  const clear = () => {
+    output.textContent = "";
+    delete output.dataset.correct;
+  };
+  form.oninput = clear;
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const raw = form.elements.quantity.value
+      .trim()
+      .replace("−", "-")
+      .replace(",", ".");
+    const value = Number(raw);
+    clear();
+    if (
+      !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) ||
+      !Number.isFinite(value)
+    ) {
+      output.textContent = "Enter a number without units or digit grouping.";
+      return;
+    }
+    const right = value === Number(answer);
+    output.dataset.correct = String(right);
+    output.innerHTML = right
+      ? "Correct. Open the reasoning to compare your method."
+      : "Try again. " + markup(hint, esc);
+  };
+}
+
+export function spokenPart(section) {
+  if (!section) return [];
+  return [
+    section.title,
+    ...section.text.split("\n\n"),
+    section.after,
+    section.question,
+  ]
+    .filter((p) => p && !p.startsWith("|"))
+    .flatMap((p) => p.replaceAll("`", "").split(/(?<=[.!?]) (?=[A-Z])/));
+}
+
+export function searchableText(chapter) {
+  if (!chapter) return "";
+  return Object.values(chapter)
+    .map((s) =>
+      [s.title, s.text, s.question, s.code, s.after].filter(Boolean).join(" "),
+    )
+    .join(" ");
+}
