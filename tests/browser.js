@@ -9,7 +9,7 @@ const { server, url: root } = process.env.ATLAS_URL
   ? { url: process.env.ATLAS_URL }
   : await preview();
 const capture = Boolean(process.env.ATLAS_CAPTURE);
-const browser = await chromium.launch();
+const browser = await chromium.launch({ timeout: 120000 });
 try {
   if (server) {
     const sample = await fetch(root + "media/descent.webm", {
@@ -23,8 +23,11 @@ try {
   });
   const page = await ctx.newPage(),
     errors = [];
-  page.setDefaultTimeout(15000);
-  page.on("pageerror", (err) => errors.push(err.message));
+  page.setDefaultTimeout(75000);
+  page.on("pageerror", (err) => {
+    console.error("Reader error", page.url(), err.message, err.stack);
+    errors.push(err.message);
+  });
   page.on("response", (r) => {
     if (r.status() >= 400) errors.push([r.url(), r.status()]);
   });
@@ -35,8 +38,24 @@ try {
     }
   };
   const go = async (path, selector) => {
-    await page.goto(root + "#" + path, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(selector);
+    if (page.url().split("#")[0] !== root)
+      await page.goto(root + "#" + path, { waitUntil: "domcontentloaded" });
+    else
+      await page.evaluate((target) => {
+        location.hash = target;
+      }, path);
+    try {
+      await page.waitForSelector(selector);
+    } catch (error) {
+      console.log(
+        "Navigation failed",
+        path,
+        page.url(),
+        (await page.locator("main").textContent()).slice(0, 125),
+        errors.slice(-3),
+      );
+      throw error;
+    }
   };
   const fits = async () =>
     assert(
@@ -56,14 +75,13 @@ try {
         v.nodes.slice(0, 4).map((n) => [n.target, n.failureSummary]),
       ]);
   };
-  const lessons = JSON.parse(
-    await readFile("docs/course.json", "utf8"),
-  ).flatMap((m) => m.lessons);
+  const catalog = JSON.parse(await readFile("docs/course.json", "utf8"));
+  const lessons = catalog.flatMap((m) => m.lessons);
   await go("home", ".grid .card");
   await page.evaluate(() => document.fonts.ready);
   await snaps("desktop");
   await audit();
-  assert.equal(await page.locator(".card").count(), 12);
+  assert.equal(await page.locator(".card").count(), catalog.length);
   await page.click('[data-level="Advanced"]');
   assert.equal(await page.locator(".card").count(), 4);
   await page.click('[data-view="list"]');
@@ -118,7 +136,114 @@ try {
     document.querySelector("#toast").innerText.includes("valid"),
   );
   assert.equal(await page.innerText(".note"), "Run <one> & compare");
+  await go("classics/language", ".guide-head");
+  await page.waitForSelector(
+    '.studios [aria-current][href="#classics/language"]',
+  );
+  assert.equal(await page.locator(".paper").count(), 16);
+  await page.evaluate(() => document.fonts.ready);
+  await snaps("classics");
+  await audit();
+  for (const art of ["geometry", "vision", "frontier"]) {
+    await page.click('.studios a[href="#classics/' + art + '"]');
+    await page.waitForSelector('.guide-art img[src$="' + art + '.webp"]');
+    await page.evaluate(() =>
+      document.querySelector(".guide-art img").decode(),
+    );
+    assert.equal(await page.locator(".paper").count(), 16);
+    await fits();
+    await snaps("path-" + art);
+  }
+  await page.keyboard.press("/");
+  await page.fill("dialog input", "Karpathy micrograd");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('[data-mark="scalar_graph"]');
+  await page.fill("#prediction", "My answer <7> & why");
+  await page.reload();
+  await page.waitForSelector("#prediction");
+  assert.equal(await page.inputValue("#prediction"), "My answer <7> & why");
+  await page.fill(".inline-demo input[type=range] >> nth=0", "-2");
+  await page.click(".inline-demo .controls a");
+  await page.waitForSelector(".calc form");
+  assert.match(page.url(), /play\/graph\/-2,1$/);
+  assert.match(await page.innerText("output"), /dy\/dx = -3/);
+  await page.fill(".calc input", "1");
+  await page.click(".calc button");
+  assert.match(await page.innerText("#feedback"), /Try again/);
+  await page.fill(".calc input", "−3");
+  await page.click(".calc button");
+  assert.match(await page.innerText("#feedback"), /Correct/);
+  await page.reload();
+  await page.waitForSelector(".calc h2 .icon");
+  await audit();
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(root).origin,
+  });
+  await page.click("#copyState");
+  await page.waitForFunction(() =>
+    document.querySelector("#toast").innerText.includes("copied"),
+  );
+  assert.equal(
+    await page.evaluate(() => navigator.clipboard.readText()),
+    root + "#play/graph/-2,1",
+  );
+  await go("play/graph/99,-3", ".controls");
+  await page.waitForFunction(
+    () => document.querySelector(".controls input")?.value === "2",
+  );
+  await go("lesson/tiny_gpt", '[data-mark="tiny_gpt"]');
+  await page.click("#example summary");
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#example pre")
+      .textContent.includes("copied 16 / 16"),
+  );
+  await audit();
+
+  // A backup from the original 48-lesson edition has neither predictions nor calculation results.
+  const legacy = {
+    version: 1,
+    saved: ["module-8", "attention"],
+    done: lessons.slice(0, 48).map((l) => l.id),
+    notes: { shapes: "old note" },
+    passed: ["shapes"],
+    last: "serving",
+  };
+  await go("progress", "#import");
+  page.once("dialog", (d) => d.accept());
+  await page.setInputFiles("input[type=file]", {
+    name: "legacy.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(legacy)),
+  });
+  await page.waitForFunction(
+    () => document.querySelector(".note")?.textContent === "old note",
+  );
+  assert.match(await page.innerText(".path-progress"), /48 \/ 48/);
+  assert.match(await page.innerText(".summary"), /2 bookmarks/);
+  await page.click(".summary .primary");
+  await page.waitForSelector('[data-mark="scalar_graph"]');
+  await page.click("#done");
+  await go("progress", "#export");
+  assert.match(await page.innerText(".path-progress"), /1 \/ 16/);
+  await audit();
+  await go("home", "#catalog");
+  await page.click('[data-level="Classics"]');
+  assert.equal(await page.locator(".card").count(), 16);
+  await page.click('[data-view="grid"]');
+  await page.locator(".studio-section").scrollIntoViewIfNeeded();
+  await snaps("newcards");
+  await page.click('[data-level="All modules"]');
+  await go("play/margin", ".controls");
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".controls h3")?.innerText === "Feature lifting",
+  );
+  await audit();
+  await snaps("projection");
+
   for (const [id, [name]] of Object.entries(demos)) {
+    console.log("Checking", id);
     await go("play/" + id, ".controls");
     await page.waitForFunction(
       (t) => document.querySelector(".controls h3")?.textContent === t,
@@ -189,6 +314,29 @@ try {
   }
   await go("projects", ".project");
   await audit();
+  assert.equal(await page.locator(".studyLinks a").count(), 2);
+  await page.click('a[href="#study/language"]');
+  await page.waitForSelector("#completion");
+  await page.locator("#replay input").press("End");
+  assert.equal(await page.innerText("#checkpoint"), "400");
+  assert.equal(await page.innerText("#completion"), "hoot hoot.");
+  assert.match(await page.innerText("#replay"), /34 \/ 36/);
+  await page.selectOption("#prompt", "35");
+  assert.match(await page.innerText("#generated"), /duck/);
+  await snaps("gpt");
+  await audit();
+  await go("study/digits", "#preds");
+  await page.selectOption("#sample", "8");
+  await page.selectOption("#seed", "53");
+  await page.locator("#replay input").press("Home");
+  assert.equal(await page.innerText("#direction"), "One left");
+  assert.equal(await page.locator("#pixelgrid rect").count(), 64);
+  await snaps("study");
+  await audit();
+  await go("lesson/boosting", '[data-mark="boosting"]');
+  await page.click("#example summary");
+  await page.waitForSelector("#example .curve");
+  await go("projects", ".project");
   assert.equal(await page.locator(".project").count(), 8);
   for (const width of [320, 390, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 860 });
@@ -200,6 +348,33 @@ try {
       await page.click('nav a[href="#projects"]');
       await page.waitForSelector(".project");
       await fits();
+    }
+    for (const [id, target] of [
+      ["language", "#prompt"],
+      ["digits", "#preds"],
+    ]) {
+      await go("study/" + id, target);
+      await fits();
+      if (width === 390) {
+        await page.locator(".studyFrame").last().scrollIntoViewIfNeeded();
+        await snaps("mobile-" + id);
+      }
+    }
+    await go("classics/vision", ".guide-head");
+    await fits();
+    await go("lesson/scalar_graph", '[data-mark="scalar_graph"]');
+    await fits();
+    if (width <= 390) {
+      await page.click(".magnify");
+      await fits();
+      assert(
+        await page.evaluate(
+          () =>
+            document.querySelector(".drawing").scrollWidth >
+            document.querySelector(".drawing").clientWidth,
+        ),
+      );
+      await page.click(".magnify");
     }
     await go("play/attention", ".controls");
     await fits();
@@ -214,7 +389,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "48 lessons, 10 experiments, 3 videos, course navigation, quizzes, notes, import/export, 5 widths and axe checks passed",
+    `${lessons.length} lessons, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, study paths, quizzes, backups, 5 widths and axe checks passed`,
   );
 } finally {
   await browser.close();

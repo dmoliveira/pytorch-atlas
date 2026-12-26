@@ -1,3 +1,5 @@
+import { study, studyLinks, studyFrom, boostingCurve } from "./studies.js";
+import { challenges } from "./experiments.js";
 import { demos, mount } from "./playground.js";
 import { plate } from "./plates.js";
 import { films } from "./films.js";
@@ -37,6 +39,8 @@ const defaults = () => ({
   saved: [],
   passed: [],
   notes: {},
+  predictions: {},
+  solved: [],
   last: "",
 });
 let state = defaults(),
@@ -51,6 +55,17 @@ function validate(s) {
     !s.notes ||
     typeof s.notes !== "object" ||
     Array.isArray(s.notes) ||
+    (s.solved !== undefined &&
+      (!Array.isArray(s.solved) ||
+        !s.solved.every((id) => Object.hasOwn(challenges, id)))) ||
+    (s.predictions !== undefined &&
+      (!s.predictions ||
+        typeof s.predictions !== "object" ||
+        Array.isArray(s.predictions) ||
+        Object.entries(s.predictions).some(
+          ([id, v]) =>
+            !keys.includes(id) || typeof v !== "string" || v.length > 1000,
+        ))) ||
     !["done", "saved", "passed"].every(
       (k) =>
         Array.isArray(s[k]) &&
@@ -71,6 +86,8 @@ function validate(s) {
       ["done", "passed", "saved"].map((k) => [k, [...new Set(s[k])]]),
     ),
     notes: s.notes,
+    predictions: s.predictions || {},
+    solved: [...new Set(s.solved || [])],
     last: s.last,
   };
 }
@@ -104,10 +121,16 @@ const done = (id) => state.done.includes(id);
 const count = (i) => modules[i].lessons.filter((l) => done(l.id)).length;
 const nextIn = (i) =>
   modules[i].lessons.find((l) => !done(l.id)) || modules[i].lessons[0];
-const resume = () =>
-  state.last && !done(state.last)
-    ? state.last
-    : keys.find((id) => !done(id)) || keys[0];
+function resume() {
+  if (!state.last) return keys.find((id) => !done(id)) || keys[0];
+  if (!done(state.last)) return state.last;
+  const index = keys.indexOf(state.last);
+  return (
+    keys.slice(index + 1).find((id) => !done(id)) ||
+    keys.find((id) => !done(id)) ||
+    keys[0]
+  );
+}
 const pct = () => Math.round((state.done.length / keys.length) * 100);
 const mark = (id, label) =>
   `<button class="mark square" title="Bookmark ${label}" aria-label="Bookmark ${label}" aria-pressed="${state.saved.includes(id)}" data-mark="${id}">${icon("bookmark", 19)}</button>`;
@@ -120,7 +143,7 @@ function header(page) {
   const link = (id, title) =>
     `<a href="#${id}" ${page === id ? 'aria-current="page"' : ""}>${title}</a>`;
   $("header").innerHTML =
-    `<div class="wrap top">${brand}<nav aria-label="Primary">${link("home", "Curriculum")}${link("play", "Playground")}${link("projects", "Projects")}${external(forum, "Community")}</nav>
+    `<div class="wrap top">${brand}<nav aria-label="Primary">${link("home", "Curriculum")}${link("classics", "Classics")}${link("play", "Playground")}${link("projects", "Projects")}${external(forum, "Community")}</nav>
  <div class="tools"><button id="search" class="square" aria-label="Search lessons" title="Search (/)">${icon("search", 20)}</button>
  <a class="square" aria-label="Bookmarks" title="Bookmarks" href="#saved">${icon("bookmark", 20)}</a>
  <a href="#progress" class="progress" aria-label="My progress, ${pct()}%"><i style="--p:${pct()}%"></i><span>My progress</span></a>
@@ -140,31 +163,104 @@ function card(i) {
  <div class="cardbody"><h3><a href="#lesson/${nextIn(i).id}">${m.title}</a>${icon("arrow-up-right", 20)}</h3>
  <p>${m.intro}</p><div class="meta">${icon("book-open", 15)} ${m.lessons.length} lessons <span></span> ${icon("clock-3", 15)} ${time} min ${n ? `<b>${n}/4 complete</b>` : ""}</div></div></article>`;
 }
+const studios = [
+  ...new Map(
+    modules
+      .filter((m) => m.guide)
+      .map((m) => [m.guide.art, { ...m.guide, title: m.level }]),
+  ).values(),
+];
+const core = modules.filter((m) => !m.guide);
+const classicModules = modules.filter((m) => m.guide);
+const lessonsOf = (group) => group.flatMap((m) => m.lessons);
+const completedIn = (group) =>
+  lessonsOf(group).filter((l) => done(l.id)).length;
+const cover = (guide) =>
+  `<img class="cover" src="assets/editions/${guide.art}.webp" width="1024" height="576" alt="">`;
+const artTitle = {
+  language: "From <em>scratch</em>",
+  geometry: "Classical <em>ML</em>",
+  vision: "Neural <em>architectures</em>",
+  frontier: "Modern <em>methods</em>",
+};
+const studioLinks = (selected = "") =>
+  `<div class="studios" role="navigation" aria-label="Classic study paths">${studios.map((s, i) => `<a href="#classics/${s.art}" ${selected === s.art ? 'aria-current="page"' : ""}><small>${num(i)}</small> ${s.title}</a>`).join("")}</div>`;
+
 function catalog() {
-  const levels = ["All modules", "Foundations", "Applied", "Advanced"];
+  const levels = [
+    "All modules",
+    "Foundations",
+    "Applied",
+    "Advanced",
+    "Classics",
+  ];
+  const grid = (group) =>
+    `<div class="cards ${view}">${group.map((m) => card(modules.indexOf(m))).join("")}</div>`;
+  const showCore = filter !== levels.at(-1),
+    showStudio = !showCore || filter === levels[0];
   $("#catalog").innerHTML =
     `<div class="row cathead"><h2>Learning path</h2><div class="tabs">${levels.map((s) => `<button aria-pressed="${filter === s}" data-level="${s}">${s}</button>`).join("")}</div>
  <div class="switch">${["grid", "list"].map((v) => `<button class="square" aria-pressed="${view === v}" data-view="${v}" aria-label="${v} view">${icon(v === "grid" ? "grid-2x2" : "list", 18)}</button>`).join("")}</div></div>
- <div class="cards ${view}">${modules.map((m, i) => (filter === levels[0] || m.level === filter ? card(i) : "")).join("")}</div>`;
+ ${showCore ? grid(filter === levels[0] ? core : core.filter((m) => m.level === filter)) : ""}
+ ${
+   showStudio
+     ? `<section class="studio-section ${showCore ? "separated" : ""}"><div class="row"><div><div class="kicker">Four study paths</div><h2>Classic <em>experiments</em></h2></div><a href="#classics" class="outline">Study guides ${icon("arrow-right")}</a></div>
+ <p>Start with Karpathy’s scalar engine or explore the ideas behind support vectors, image transformers and generative models.</p>
+ ${studioLinks()}
+ ${grid(classicModules)}</section>`
+     : ""
+ }`;
 }
 function home() {
   main.innerHTML = `<section class="hero wrap"><div class="intro"><div class="kicker">Interactive deep learning course</div>
  <h1>PyTorch <em>Atlas</em></h1>
- <p>Explore deep learning from tensors to transformers through hands-on Python labs and interactive visualizations.</p>
+ <p>Explore deep learning with Python labs and interactive diagrams, from your first tensor to a working language model.</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">${state.last ? "Continue learning" : "Start learning"} ${icon("arrow-right")}</a><a class="outline" href="#play">${icon("box", 19)} Open playground</a></div>
- <div class="stats">${icon("layers-3", 17)} 12 modules <span></span> ${icon("book-open", 17)} 48 lessons <span></span> ${icon("flask-conical", 17)} 48 Python labs</div></div>
- <a class="heroart" href="#play/descent" aria-label="FIG. 01 Gradient descent — explore the surface in 3D"><img src="assets/landscape.webp" width="1672" height="941" alt="An orange descent path across a wireframe loss landscape"><div><small>FIG. 01</small> Gradient descent ${icon("arrow-up-right", 15)}</div></a></section>
+ <div class="stats">${icon("layers-3", 17)} ${modules.length} modules <span></span> ${icon("flask-conical", 17)} ${keys.length} Python labs <span></span> ${icon("circle-play", 17)} ${Object.keys(films).length} films</div></div>
+ <a class="heroart machine" href="#classics"><img src="assets/editions/machine.webp" width="1500" height="844" fetchpriority="high" alt="A paper tape curls into a cutaway neural computer with a loss surface on its screen"><div><small>FEATURE</small> Classic experiments ${icon("arrow-up-right", 15)}</div></a></section>
  <section class="wrap" id="catalog"></section>
  <section class="wrap endblock"><h2>Build with others</h2><p>Bring a learning curve, a broken assumption or a useful experiment to the student community.</p>${external(forum + "/categories/q-a", "Ask a question")} ${external(forum + "/categories/show-and-tell", "Show your work")}</section>`;
   catalog();
+}
+function classics(id) {
+  const track = studios.find((s) => s.art === id) || studios[0];
+  const group = classicModules.filter((m) => m.level === track.title);
+  const path = lessonsOf(group),
+    position = studios.indexOf(track);
+  const first = path.find((l) => !done(l.id)) || path[0],
+    prior = findLesson(track.prerequisite);
+  const n = completedIn(group);
+  const next = studios[(position + 1) % studios.length];
+  main.innerHTML = `<div class="wrap edition">
+  ${studioLinks(track.art)}
+  <div class="guide-head"><div><div class="kicker">Classic experiments · Path ${num(position)}</div>
+  <h1>${artTitle[track.art]}</h1>
+  <p>${esc(track.summary)}</p>
+  <div class="row"><a class="primary" href="#lesson/${first.id}">${n === path.length ? "Review path" : n ? "Continue path" : "Start path"} ${icon("arrow-right")}</a><span>${n} / ${path.length} completed</span></div>
+  <p class="prereq">Recommended first · <a href="#lesson/${prior.id}">${prior.title} ${icon("arrow-up-right", 14)}</a></p></div>
+  <div class="guide-art">${cover(track)}</div></div>
+  <div class="guide-content">
+  ${group
+    .map((m) => {
+      const i = modules.indexOf(m);
+      return `<section class="guide-unit"><div>
+    <div class="row"><small>Module ${num(i)}</small>${mark(moduleKeys[i], m.title)}</div><h2>${esc(m.title)}</h2><p>${m.intro}</p>
+    <div class="row unitlinks"><a href="#play/${m.demo}">${icon("box", 16)} ${demos[m.demo][0]}</a><a href="notebooks/${num(i)}.ipynb" download>${icon("download", 16)} Notebook</a></div></div>
+    <div class="papers">${m.lessons.map((l, j) => `<div class="paper"><span>${done(l.id) ? icon("circle-check", 17) : num(j)}</span><div><a class="paper-link" href="#lesson/${l.id}">${esc(l.title)}</a>${external(l.ref, esc(l.credit))}</div><small>${l.minutes} min</small></div>`).join("")}</div>
+    </section>`;
+    })
+    .join("")}</div>
+  <section class="endblock next-guide">${cover(next)}<div><small>Another path</small><h2><a href="#classics/${next.art}">${next.title} ${icon("arrow-right", 25)}</a></h2><p>${next.summary}</p></div></section>
+  <p class="attribution">These short, independent experiments teach selected ideas from the linked work. They use smaller datasets and models. The authors of the original work do not sponsor this course.</p>
+  </div>`;
 }
 function lessonRow(id) {
   const l = findLesson(id);
   return `<a class="lessonrow" href="#lesson/${id}" ${location.hash === "#lesson/" + id ? 'aria-current="step"' : ""}>${done(id) ? icon("circle-check") : `<small>${num(l.j)}</small>`}<span>${l.title}</span>${icon("chevron-right", 15)}</a>`;
 }
 function outline(i) {
-  return `<aside><a href="#home" class="back">${icon("arrow-left", 16)} Curriculum</a>
- <small>MODULE ${num(i)} / 12</small><h3>${modules[i].title}</h3><progress value="${count(i)}" max="4"></progress>
+  return `<aside><a href="${modules[i].guide ? "#classics/" + modules[i].guide.art : "#home"}" class="back">${icon("arrow-left", 16)} ${modules[i].guide ? modules[i].level : "Curriculum"}</a>
+ <small>MODULE ${num(i)} / ${modules.length}</small><h3>${modules[i].title}</h3><progress aria-label="Module progress" value="${count(i)}" max="4"></progress>
  ${modules[i].lessons.map((l) => lessonRow(l.id)).join("")}<div class="other"><label>Jump to module<select id="jump">${modules.map((m, n) => `<option value="${nextIn(n).id}" ${n === i ? "selected" : ""}>${num(n)} · ${m.title}</option>`).join("")}</select></label>
  <a href="notebooks/${num(i)}.ipynb" download>${icon("download")} Module notebook</a>${external(forum + "/categories/q-a", "Get help")}</div></aside>`;
 }
@@ -198,14 +294,18 @@ function lesson(l) {
   state.last = id;
   save();
   const isMac = id === "coreml";
+  const direct = m.guide && demos[m.demo][1] === id;
   const order = [0, 1, 2].sort(
     (a, b) => ((a + n * 2 + 1) % 3) - ((b + n * 2 + 1) % 3),
   );
   main.innerHTML = `<div class="wrap lesson">${outline(i)}<article class="reader">
  <div class="row"><small>${m.level} / Lesson ${num(l.j)} of 04 · ${l.minutes} min</small>${listen()}${mark(id, l.title)}</div>
- <h1>${l.title}</h1><p class="lead">${esc(l.lead)}</p><p>${esc(l.detail)}</p>
- <a class="experiment" href="#play/${m.demo}">${icon("box", 21)} Explore ${demos[m.demo][0].toLowerCase()} ${icon("arrow-right")}</a>
+ <h1>${l.title}</h1>
+ ${l.credit ? `<div class="origin">${icon("book-open", 17)}${external(l.ref, esc(l.credit))}</div>` : ""}
+ <p class="lead">${esc(l.lead)}</p><p>${esc(l.detail)}</p>
+ ${direct ? `<div class="inline-demo"></div>` : `<a class="experiment" href="#play/${m.demo}">${icon("box", 21)} Explore ${esc(demos[m.demo][0])} ${icon("arrow-right")}</a>`}
  ${films[id] ? film(id) : ""}
+ ${l.predict ? `<section class="forecast"><h2>Before you run</h2><p>${esc(l.predict)}</p><label>My prediction<input id="prediction" autocomplete="off" placeholder="Write a prediction to compare later" maxlength="1000"></label></section>` : ""}
  <h2>Python lab</h2>
  <div class="row runlinks">${isMac ? "" : external("https://colab.research.google.com/github/dmoliveira/pytorch-atlas/blob/main/docs/notebooks/" + num(i) + ".ipynb", "Open module in Colab")}<a href="notebooks/${num(i)}.ipynb" download>${icon("download", 16)} Notebook</a></div><details ${n === 0 || l.req ? "open" : ""}><summary>Setup & running instructions</summary>
  <p>${isMac ? "This optional lab requires an Apple silicon Mac. " : ""}Use Python 3.11–3.13. From a local checkout, create a virtual environment, activate it and install the dependencies once. Alternatively, use the module notebook. This website displays Python and runs the visual experiments in JavaScript.</p>
@@ -217,14 +317,16 @@ python -m pip install -r ${l.req && !isMac ? "extended" : "requirements"}.txt${i
 python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate with <code>.venv\\Scripts\\Activate.ps1</code> in PowerShell. ${external(repo + "#readme", "Full setup")}</p></details>
  <div class="code"><div class="row"><small>${id}.py</small><button id="copy">${icon("copy", 15)} Copy</button><a href="labs/${id}.py" download>${icon("download", 16)} Download</a></div><pre tabindex="0"><code>${syntax(l.code)}</code></pre></div>
  <details id="example"><summary>Compare with a recorded run</summary><p>Example output from Python 3.13 and PyTorch 2.16 on Apple silicon. Numerical results and timings can vary by system.</p><pre tabindex="0">Loading example…</pre>${id === "plots" ? '<img src="assets/curves.png" alt="Training and validation error fall rapidly. The best validation error occurs at step 68.">' : ""}</details>
+ ${studyFrom(id)}
  <h2>Try it yourself</h2><p>${esc(l.exercise)}</p>
  <details><summary>Show worked answer</summary><p>${esc(l.answer)}</p></details>
  <section class="quiz"><h2>Knowledge check ${state.passed.includes(id) ? icon("circle-check", 23) : ""}</h2><p>${esc(l.question)}</p>
  ${order.map((k, j) => `<button data-answer="${k}"><small>${"ABC"[j]}</small>${esc(l.choices[k])}</button>`).join("")}<div role="status" id="feedback"></div></section>
  <label class="notes">My notes<textarea placeholder="What did you predict? What changed?" rows="4"></textarea></label>
  <small>Saved in this browser · <a href="#progress">Export progress</a></small>
- <div class="reading">${external(l.ref, "Further reading")} ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
+ <div class="reading">${external(l.ref, l.credit ? "Read the original" : "Further reading")} ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
  <div class="row finish">${prev ? `<a href="#lesson/${prev}">${icon("arrow-left")} Previous</a>` : ""}<button class="outline" id="done">${icon("check")} ${done(id) ? "Completed" : "Mark complete"}</button><a class="primary" href="${next ? "#lesson/" + next : "#projects"}">${next ? "Next lesson" : "Projects"} ${icon("arrow-right")}</a></div></article></div>`;
+  if (direct) mount(m.demo, $(".inline-demo"), null, true);
   $("#example").ontoggle = async (event) => {
     const panel = event.currentTarget;
     if (!panel.open) return;
@@ -232,6 +334,8 @@ python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate wi
     try {
       const data = await fetch("results.json").then((r) => r.json());
       output.textContent = data[id] || "Run the lab to see this result.";
+      if (id === "boosting" && !panel.querySelector("figure"))
+        panel.insertAdjacentHTML("beforeend", boostingCurve(data[id]));
     } catch {
       output.textContent =
         "Example unavailable. Download and run the lab to check the output.";
@@ -246,6 +350,15 @@ python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate wi
       toast("Select the code to copy it manually.");
     }
   };
+  if (l.predict) {
+    const field = $("#prediction");
+    field.value = state.predictions[id] || "";
+    field.oninput = () => {
+      if (field.value) state.predictions[id] = field.value;
+      else delete state.predictions[id];
+      save();
+    };
+  }
   $("textarea").value = state.notes[id] || "";
   $("textarea").oninput = (e) => {
     if (e.target.value) state.notes[id] = e.target.value;
@@ -260,7 +373,7 @@ python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate wi
     $(".lessonrow[aria-current] > :first-child").outerHTML = done(id)
       ? icon("circle-check")
       : `<small>${num(l.j)}</small>`;
-    header("home");
+    header(m.guide ? "classics" : "home");
     toast(done(id) ? "Lesson complete" : "Lesson marked incomplete");
   };
   document.querySelectorAll("[data-answer]").forEach(
@@ -286,6 +399,7 @@ python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate wi
       l.title,
       l.lead,
       l.detail,
+      ...(l.predict ? ["Before you run.", l.predict] : []),
       "Try it yourself.",
       l.exercise,
       l.question,
@@ -340,28 +454,103 @@ function wireFilm(id) {
   $(".film .listen").onclick = (evt) =>
     speak(evt.currentTarget, films[id][1], v);
 }
+const filmMap = {
+  merges: "byte_pairs",
+  margin: "kernel_map",
+  neighbors: "gcn",
+  diffusion: "posterior",
+};
+const groups = [
+  [
+    "Core course",
+    Object.keys(demos).filter((k) => !Object.hasOwn(challenges, k)),
+  ],
+  ...studios.map((s) => [
+    s.title,
+    classicModules.filter((m) => m.level === s.title).map((m) => m.demo),
+  ]),
+];
 function play(id) {
   if (!Object.hasOwn(demos, id)) id = "descent";
-  main.innerHTML = `<div class="wrap">${head("Interactive experiments", "Playground", "Change one variable, predict the result and check the diagram. Drag the 3D plots to rotate them.")}
- <div class="pills">${Object.entries(demos)
-   .map(
-     ([k, [t]]) =>
-       `<a href="#play/${k}" ${k === id ? 'aria-current="page"' : ""}>${t}</a>`,
+
+  const filmId = filmMap[id] || id;
+  const params = location.hash.split("/")[2]?.split(",").map(Number);
+  const selected = groups.findIndex((g) => g[1].includes(id));
+  const allIds = groups.flatMap((g) => g[1]),
+    idx = allIds.indexOf(id);
+  const neighbor = (i, t) => `<a href="#play/${allIds[i]}">${t}</a>`;
+  const puzzle = challenges[id];
+  main.innerHTML = `<div class="wrap laboratory">
+   <div class="labTitle"><div><div class="kicker">Interactive experiments</div><h1>Playground</h1></div>
+   <label>Choose an experiment<select id="labJump">${groups.map(([title, ids]) => `<optgroup label="${title}">${ids.map((k) => `<option ${id === k ? "selected" : ""} value="${k}">${demos[k][0]}</option>`).join("")}</optgroup>`).join("")}</select></label></div>
+   <div class="labLinks"><div class="studios" role="navigation" aria-label="Experiment groups">${groups.map(([title, ids], i) => `<a ${selected === i ? 'aria-current="page"' : ""} href="#play/${ids[0]}">${title} <small>${ids.length}</small></a>`).join("")}</div>
+   <div class="pills">${groups[selected][1].map((k) => `<a href="#play/${k}" ${id === k ? 'aria-current="page"' : ""}>${demos[k][0]}</a>`).join("")}</div></div>
+   <div id="lab"></div>
+   <div class="row lab-navigation">${idx ? neighbor(idx - 1, icon("arrow-left", 15) + " Previous") : ""}<button id="copyState">${icon("copy", 16)} Copy experiment link</button>${idx < allIds.length - 1 ? neighbor(idx + 1, "Next " + icon("arrow-right", 15)) : ""}</div>
+   ${
+     puzzle
+       ? `<section class="quiz calc"><h2>Check your calculation ${state.solved.includes(id) ? icon("circle-check", 22) : ""}</h2><p>${puzzle[0]}</p>
+    <form class="row"><label>Answer<input type="text" inputmode="decimal" placeholder="Number" required autocomplete="off"></label><button class="primary">Check answer</button></form>
+    <div role="status" id="feedback"></div><details><summary>Worked solution</summary><p>${puzzle[2]}</p></details></section>`
+       : ""
+   }
+   ${films[filmId] ? film(filmId) : ""}
+   <section class="endblock"><h2>Short films</h2><p>Each film has captions, a transcript and browser narration.</p><div class="row">${Object.entries(
+     films,
    )
-   .join("")}</div>
- <div id="lab"></div>${films[id] ? film(id) : ""}<section class="endblock"><h2>Short films</h2><p>Choose a demonstration. Each has captions, a transcript and browser narration.</p><div class="row">${Object.entries(
-   films,
- )
-   .map(
-     ([k, [title]]) =>
-       `<a href="#lesson/${k}">${icon("circle-play")} ${title}</a>`,
-   )
-   .join("")}</div></section></div>`;
-  mount(id, $("#lab"));
-  wireFilm(id);
+     .map(
+       ([k, [title]]) =>
+         `<a href="#lesson/${k}">${icon("circle-play")} ${title}</a>`,
+     )
+     .join("")}</div></section>
+   <div class="all-demos"><img loading="lazy" src="assets/landscape.webp" width="1672" height="941" alt="">
+    <div><h2>Explore all ${allIds.length} experiments</h2>
+      ${groups.map(([title, ids]) => `<h3>${title}</h3><div>${ids.map((k) => `<a href="#play/${k}">${demos[k][0]} ${state.solved.includes(k) ? icon("circle-check", 14) : ""}</a>`).join("")}</div>`).join("")}
+    </div>
+   </div>
+   </div>`;
+  $("#labJump").onchange = (e) => (location.hash = "play/" + e.target.value);
+  mount(id, $("#lab"), params);
+  wireFilm(filmId);
+  $("#copyState").onclick = async () => {
+    const values = [...document.querySelectorAll("#lab input")].map(
+      (input) => input.value,
+    );
+    const url = new URL(location.href);
+    url.search = "";
+    url.hash = "play/" + id + "/" + values.join(",");
+    try {
+      await navigator.clipboard.writeText(url.href);
+      toast("Link copied with slider values");
+    } catch {
+      window.prompt("Copy this link", url.href);
+    }
+  };
+  if (puzzle)
+    $(".calc form").onsubmit = (evt) => {
+      evt.preventDefault();
+      const raw = $(".calc input")
+        .value.trim()
+        .replace("−", "-")
+        .replace(",", ".");
+      const answer = Number(raw);
+      if (!raw || !Number.isFinite(answer))
+        return ($("#feedback").textContent = "Enter a finite number.");
+      const correct = Math.abs(answer - puzzle[1]) < 0.0005;
+      $("#feedback").textContent = correct
+        ? "Correct. " + puzzle[2]
+        : "Try again. Use the settings in the question. Round to at least three decimal places when needed.";
+      if (correct && !state.solved.includes(id)) {
+        state.solved.push(id);
+        save();
+        $(".calc h2").insertAdjacentHTML("beforeend", icon("circle-check", 22));
+      }
+    };
 }
 function projectPage() {
   main.innerHTML = `<div class="wrap narrow">${head("Eight semester projects", "Projects", "A suggested four-year path. Each semester, extend a lab into an independent investigation and ask a classmate to reproduce it.")}
+ <h2>Replay a study</h2><p>Try the controls, inspect the measured results and reproduce the experiment in Python.</p>
+ <div class="studyLinks">${studyLinks}</div><h2>Choose a semester</h2>
  ${projects
    .map(
      ([title, ids, brief, plan, submit], i) =>
@@ -388,10 +577,29 @@ function saved() {
  ${state.saved.length ? "" : '<a class="primary" href="#home">Browse curriculum →</a>'}</div>`;
 }
 function progress() {
-  main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, bookmarks and notes are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
- <div class="summary"><h2>${pct()}% complete</h2><progress value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of 48 lessons · ${state.passed.length} checks passed · ${state.saved.length} bookmarks</p>
+  main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, bookmarks, predictions and notes are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
+ <div class="summary"><h2>${pct()}% complete</h2><progress aria-label="Course progress" value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of ${keys.length} lessons · ${state.passed.length} checks passed · ${state.solved.length} / ${Object.keys(challenges).length} calculations · ${state.saved.length} bookmarks</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">Continue ${icon("arrow-right")}</a><button class="outline" id="export">${icon("download")} Export</button><button class="outline" id="import">${icon("upload")} Import</button><input type="file" accept=".json" hidden></div></div>
+ <div class="path-progress">${[["Core curriculum", core, "#home"], ...studios.map((s) => [s.title, classicModules.filter((m) => m.level === s.title), "#classics/" + s.art])].map(([title, group, url]) => `<a href="${url}"><span>${title}</span><b>${completedIn(group)} / ${lessonsOf(group).length}</b><progress aria-label="${title}" value="${completedIn(group)}" max="${lessonsOf(group).length}"></progress></a>`).join("")}</div>
+ <details class="progress-questions"><summary>Playground calculations <small>${state.solved.length}/${Object.keys(challenges).length}</small></summary><div class="pills">${Object.keys(
+   challenges,
+ )
+   .map(
+     (k) =>
+       `<a href="#play/${k}">${state.solved.includes(k) ? icon("circle-check", 15) : ""}${demos[k][0]}</a>`,
+   )
+   .join("")}</div></details><h2>Module progress</h2>
  ${modules.map((m, i) => `<details><summary>${num(i)} · ${m.title} <small>${count(i)}/4</small></summary>${m.lessons.map((l) => lessonRow(l.id)).join("")}</details>`).join("")}
+ ${
+   Object.keys(state.predictions).length
+     ? `<h2>My predictions</h2>${Object.entries(state.predictions)
+         .map(
+           ([id, t]) =>
+             `<h3><a href="#lesson/${id}">${findLesson(id).title}</a></h3><p class="note">${esc(t)}</p>`,
+         )
+         .join("")}`
+     : ""
+ }
  <h2>My notes</h2>${
    Object.entries(state.notes)
      .map(
@@ -434,28 +642,46 @@ function progress() {
   };
 }
 function search() {
-  dialog.innerHTML = `<div class="row finder">${icon("search", 22)}<input type="search" aria-label="Search course" placeholder="Search lessons, topics and libraries…"><button class="square" aria-label="Close">${icon("x")}</button></div><div id="hits"></div>`;
+  dialog.innerHTML = `<div class="row finder">${icon("search", 22)}<input type="search" aria-label="Search course" placeholder="Search lessons, authors and libraries…"><button class="square" aria-label="Close">${icon("x")}</button></div><div id="hits"></div>`;
   const input = $("dialog input");
   const update = () => {
-    const q = input.value.trim().toLowerCase().split(/\s+/);
-    const hit = lessons.filter((l) => {
-      const corpus = [
-        modules[l.i].title,
-        l.title,
-        l.lead,
-        l.detail,
-        l.exercise,
-        l.code,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return q.every((t) => corpus.includes(t));
-    });
+    const normalize = (text) =>
+      text
+        .normalize("NFKD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .replace(/[_\-·]+/g, " ");
+    const terms = normalize(input.value).trim().split(/\s+/).filter(Boolean);
+    const hit = lessons
+      .map((l) => {
+        const fields = [
+          l.id,
+          l.title,
+          l.credit || "",
+          modules[l.i].title,
+          modules[l.i].level,
+          l.lead,
+          l.detail,
+          l.exercise,
+          l.predict || "",
+          l.code,
+        ].map(normalize);
+        const ranks = terms.map((q) =>
+          fields.findIndex((text) => text.includes(q)),
+        );
+        const score = ranks.includes(-1)
+          ? -1
+          : ranks.reduce((s, r) => s + fields.length - r, 0);
+        return { lesson: l, score };
+      })
+      .filter((row) => row.score >= 0)
+      .sort((a, b) => b.score - a.score)
+      .map((row) => row.lesson);
     $("#hits").innerHTML =
       hit
         .map(
           (l) =>
-            `<a href="#lesson/${l.id}"><small>${num(l.i)} / ${modules[l.i].title}</small>${l.title}</a>`,
+            `<a href="#lesson/${l.id}"><small>${num(l.i)} / ${modules[l.i].title}</small>${esc(l.title)}${l.credit && terms.length ? `<span class="byline">${esc(l.credit)}</span>` : ""}</a>`,
         )
         .join("") || "<p>No lessons found. Try “vision” or “GPU”.</p>";
   };
@@ -474,17 +700,35 @@ function render() {
   const [page = "home", id] = location.hash.slice(1).split("/");
   stopSpeech();
   const valid = page === "lesson" && findLesson(id);
-  header(valid || !page ? "home" : page);
-  const routes = { home, play, progress, saved, projects: projectPage };
+  header(
+    valid
+      ? modules[valid.i].guide
+        ? "classics"
+        : "home"
+      : page === "study"
+        ? "projects"
+        : page || "home",
+  );
+  const routes = {
+    home,
+    classics,
+    study: (id) => study(main, id, esc, repo),
+    play,
+    progress,
+    saved,
+    projects: projectPage,
+  };
   if (valid) lesson(valid);
   else if (Object.hasOwn(routes, page)) routes[page](id);
   else home();
   document.title =
-    (page === "play"
-      ? demos[Object.hasOwn(demos, id) ? id : "descent"][0] + " · "
-      : "") +
-    ($("main h1")?.textContent || "Course") +
-    " · PyTorch Atlas";
+    !page || page === "home"
+      ? "PyTorch Atlas — An interactive deep learning course"
+      : (page === "play"
+          ? demos[Object.hasOwn(demos, id) ? id : "descent"][0] + " · "
+          : "") +
+        ($("main h1")?.textContent || "Course") +
+        " · PyTorch Atlas";
   main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -516,6 +760,13 @@ document.addEventListener("click", (e) => {
   if (el.closest("nav")) {
     $("nav").classList.remove("open");
     $("#menu").setAttribute("aria-expanded", "false");
+  }
+  if (
+    el.getAttribute("href") === location.hash &&
+    el.closest("a") &&
+    !el.classList.contains("skip")
+  ) {
+    window.scrollTo(0, 0);
   }
   if (el.getAttribute("href") === "#home") {
     filter = "All modules";
