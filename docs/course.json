@@ -2989,6 +2989,191 @@
             "hint": "Subtract the errors trip by trip. A win count discards the size of each difference.",
             "solution": "The first MAE is 5 and the second is 4. The first method wins three trips by three minutes each, then loses one by thirteen. Its nine minutes of savings fail to cover the final loss. Inspect signed arrival errors to distinguish early from late predictions and report the fraction exceeding a predefined lateness tolerance on a much larger evaluation period. Four trips cannot establish a reliable tail rate."
           }
+        },
+        "figure": {
+          "title": "Stretch the slowest journey",
+          "control": "Duration of trip five (min)",
+          "inputs": [
+            12,
+            14,
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            30,
+            32,
+            34,
+            36,
+            38,
+            40,
+            42,
+            44,
+            46,
+            48,
+            50,
+            52
+          ],
+          "start": 10,
+          "measure": "Prediction in minutes",
+          "labels": [
+            "Mean",
+            "Median"
+          ],
+          "prompt": "The first four trips take 8, 9, 10 and 11 minutes. As the last trip gets slower, compare the two constant predictions under absolute error.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                10.0,
+                10.0
+              ],
+              "MAE is 1.20 min for the mean and 1.20 min for the median."
+            ],
+            [
+              [
+                10.4,
+                10.0
+              ],
+              "MAE is 1.68 min for the mean and 1.60 min for the median."
+            ],
+            [
+              [
+                10.8,
+                10.0
+              ],
+              "MAE is 2.16 min for the mean and 2.00 min for the median."
+            ],
+            [
+              [
+                11.2,
+                10.0
+              ],
+              "MAE is 2.72 min for the mean and 2.40 min for the median."
+            ],
+            [
+              [
+                11.6,
+                10.0
+              ],
+              "MAE is 3.36 min for the mean and 2.80 min for the median."
+            ],
+            [
+              [
+                12.0,
+                10.0
+              ],
+              "MAE is 4.00 min for the mean and 3.20 min for the median."
+            ],
+            [
+              [
+                12.4,
+                10.0
+              ],
+              "MAE is 4.64 min for the mean and 3.60 min for the median."
+            ],
+            [
+              [
+                12.8,
+                10.0
+              ],
+              "MAE is 5.28 min for the mean and 4.00 min for the median."
+            ],
+            [
+              [
+                13.2,
+                10.0
+              ],
+              "MAE is 5.92 min for the mean and 4.40 min for the median."
+            ],
+            [
+              [
+                13.6,
+                10.0
+              ],
+              "MAE is 6.56 min for the mean and 4.80 min for the median."
+            ],
+            [
+              [
+                14.0,
+                10.0
+              ],
+              "MAE is 7.20 min for the mean and 5.20 min for the median."
+            ],
+            [
+              [
+                14.4,
+                10.0
+              ],
+              "MAE is 7.84 min for the mean and 5.60 min for the median."
+            ],
+            [
+              [
+                14.8,
+                10.0
+              ],
+              "MAE is 8.48 min for the mean and 6.00 min for the median."
+            ],
+            [
+              [
+                15.2,
+                10.0
+              ],
+              "MAE is 9.12 min for the mean and 6.40 min for the median."
+            ],
+            [
+              [
+                15.6,
+                10.0
+              ],
+              "MAE is 9.76 min for the mean and 6.80 min for the median."
+            ],
+            [
+              [
+                16.0,
+                10.0
+              ],
+              "MAE is 10.40 min for the mean and 7.20 min for the median."
+            ],
+            [
+              [
+                16.4,
+                10.0
+              ],
+              "MAE is 11.04 min for the mean and 7.60 min for the median."
+            ],
+            [
+              [
+                16.8,
+                10.0
+              ],
+              "MAE is 11.68 min for the mean and 8.00 min for the median."
+            ],
+            [
+              [
+                17.2,
+                10.0
+              ],
+              "MAE is 12.32 min for the mean and 8.40 min for the median."
+            ],
+            [
+              [
+                17.6,
+                10.0
+              ],
+              "MAE is 12.96 min for the mean and 8.80 min for the median."
+            ],
+            [
+              [
+                18.0,
+                10.0
+              ],
+              "MAE is 13.60 min for the mean and 9.20 min for the median."
+            ]
+          ],
+          "source": "applications.py#L10"
         }
       },
       {
@@ -3042,6 +3227,177 @@
             "hint": "Generate several targets for one fixed feature matrix. Pair the split and evaluation rows across methods for each target.",
             "solution": "Use three tasks on the same inputs, one with the step alone, one with the square alone and one with their sum. Keep row assignments fixed, tune each family on training and validation data under a common resource budget, then score a reserved test set. Report the difference in MAE within each task for several seeds, separating near-zero margins from the rest. A large advantage concentrated on the step task and the narrow band would support the boundary explanation. A similar gap on the smooth task would motivate checks of optimization, capacity and the search budget."
           }
+        },
+        "figure": {
+          "title": "Zoom in on the size cutoff",
+          "control": "Size margin",
+          "inputs": [
+            -0.2,
+            -0.175,
+            -0.15,
+            -0.125,
+            -0.1,
+            -0.075,
+            -0.05,
+            -0.025,
+            0.0,
+            0.025,
+            0.05,
+            0.075,
+            0.1,
+            0.125,
+            0.15,
+            0.175,
+            0.2
+          ],
+          "start": 8,
+          "measure": "Added minutes",
+          "labels": [
+            "Tree rule",
+            "ReLU ramp",
+            "Difference in magnitude"
+          ],
+          "prompt": "Step across zero. The tree splits only when the margin becomes positive. The network changes gradually over an interval of width 0.2.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0,
+                0
+              ],
+              "Both rules agree here. Try a margin closer to zero."
+            ],
+            [
+              [
+                0,
+                0,
+                0
+              ],
+              "Both rules agree here. Try a margin closer to zero."
+            ],
+            [
+              [
+                0,
+                0,
+                0
+              ],
+              "Both rules agree here. Try a margin closer to zero."
+            ],
+            [
+              [
+                0,
+                0,
+                0
+              ],
+              "Both rules agree here. Try a margin closer to zero."
+            ],
+            [
+              [
+                0,
+                0,
+                0
+              ],
+              "Both rules agree here. Try a margin closer to zero."
+            ],
+            [
+              [
+                0,
+                0.5,
+                0.5
+              ],
+              "The rules disagree by 0.5 min at this input. A dataset without nearby cases could hide the discrepancy."
+            ],
+            [
+              [
+                0,
+                1.0,
+                1.0
+              ],
+              "The rules disagree by 1 min at this input. A dataset without nearby cases could hide the discrepancy."
+            ],
+            [
+              [
+                0,
+                1.5,
+                1.5
+              ],
+              "The rules disagree by 1.5 min at this input. A dataset without nearby cases could hide the discrepancy."
+            ],
+            [
+              [
+                0,
+                2.0,
+                2.0
+              ],
+              "The rules disagree by 2 min at this input. A dataset without nearby cases could hide the discrepancy."
+            ],
+            [
+              [
+                4.0,
+                2.5,
+                1.5
+              ],
+              "The rules disagree by 1.5 min at this input. A dataset without nearby cases could hide the discrepancy."
+            ],
+            [
+              [
+                4.0,
+                3.0,
+                1.0
+              ],
+              "The rules disagree by 1 min at this input. A dataset without nearby cases could hide the discrepancy."
+            ],
+            [
+              [
+                4.0,
+                3.5,
+                0.5
+              ],
+              "The rules disagree by 0.5 min at this input. A dataset without nearby cases could hide the discrepancy."
+            ],
+            [
+              [
+                4.0,
+                4.0,
+                0
+              ],
+              "Both rules agree here. Try a margin closer to zero."
+            ],
+            [
+              [
+                4.0,
+                4.0,
+                0
+              ],
+              "Both rules agree here. Try a margin closer to zero."
+            ],
+            [
+              [
+                4.0,
+                4.0,
+                0
+              ],
+              "Both rules agree here. Try a margin closer to zero."
+            ],
+            [
+              [
+                4.0,
+                4.0,
+                0
+              ],
+              "Both rules agree here. Try a margin closer to zero."
+            ],
+            [
+              [
+                4.0,
+                4.0,
+                0
+              ],
+              "Both rules agree here. Try a margin closer to zero."
+            ]
+          ],
+          "source": "applications.py#L33"
         }
       },
       {
@@ -3095,6 +3451,78 @@
             "hint": "Add the labor term to the expected cost of every inspection. Keep the cost of passing unchanged.",
             "solution": "Inspecting costs `1 + 2(1 − p) = 3 − 2p` in expectation. Passing costs `8p`. The two match at `3 = 10p`, giving 0.3. The extra labor raises the amount of evidence required to justify inspection. Under a hard capacity limit, rank eligible parts by expected savings and stop when capacity is exhausted or the next saving is nonpositive."
           }
+        },
+        "figure": {
+          "title": "Trade false alarms for missed defects",
+          "control": "Inspection threshold",
+          "inputs": [
+            0.1,
+            0.25,
+            0.45,
+            0.7,
+            0.9,
+            0.95
+          ],
+          "start": 3,
+          "measure": "Cost units on five parts",
+          "labels": [
+            "False alarms",
+            "Missed defects",
+            "Total"
+          ],
+          "prompt": "A score at the threshold triggers inspection. A false alarm costs two, a miss eight. Find the cheapest threshold before checking its effect on workload.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                6.0,
+                0,
+                6.0
+              ],
+              "Inspect 5 of 5 parts, with 3 false alarms and 0 missed defects. Total cost is 2 × 3 + 8 × 0."
+            ],
+            [
+              [
+                4.0,
+                0,
+                4.0
+              ],
+              "Inspect 4 of 5 parts, with 2 false alarms and 0 missed defects. Total cost is 2 × 2 + 8 × 0."
+            ],
+            [
+              [
+                2.0,
+                0,
+                2.0
+              ],
+              "Inspect 3 of 5 parts, with 1 false alarms and 0 missed defects. Total cost is 2 × 1 + 8 × 0."
+            ],
+            [
+              [
+                2.0,
+                8.0,
+                10.0
+              ],
+              "Inspect 2 of 5 parts, with 1 false alarms and 1 missed defects. Total cost is 2 × 1 + 8 × 1."
+            ],
+            [
+              [
+                0,
+                8.0,
+                8.0
+              ],
+              "Inspect 1 of 5 parts, with 0 false alarms and 1 missed defects. Total cost is 2 × 0 + 8 × 1."
+            ],
+            [
+              [
+                0,
+                16.0,
+                16.0
+              ],
+              "Inspect 0 of 5 parts, with 0 false alarms and 2 missed defects. Total cost is 2 × 0 + 8 × 2."
+            ]
+          ],
+          "source": "applications.py#L53"
         }
       },
       {
@@ -3148,6 +3576,111 @@
             "hint": "Count how many new-regime values are needed to control the median. Consider keeping a second reference.",
             "solution": "Once at least 51 well-separated shifted values occupy the window, the median lies in the new regime. During the transition, spread can also increase and suppress scores. Track a rolling detector for short-lived spikes alongside a fixed, reviewed reference for changes in location. Plot the rolling median against that baseline and flag sustained deviations with a documented persistence rule. Only refresh the long-term reference after confirming an intended operating change. Evaluate both detection delay and false alarms on historical periods with known transitions."
           }
+        },
+        "figure": {
+          "title": "Contaminate the reference window",
+          "control": "Highest idle reading",
+          "inputs": [
+            22,
+            24,
+            26,
+            28,
+            30,
+            35,
+            40,
+            50,
+            60,
+            80,
+            100
+          ],
+          "start": 4,
+          "measure": "Spread in sensor units",
+          "labels": [
+            "Population SD",
+            "Raw MAD"
+          ],
+          "prompt": "Replace the last observation and keep 18, 19, 20 and 21. How does a high idle reading affect a later anomaly score for 25?",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                1.414213562,
+                1.0
+              ],
+              "For 25, the ordinary z-score is 3.54. The distance from the median in raw MAD units stays at 5."
+            ],
+            [
+              [
+                2.059126028,
+                1.0
+              ],
+              "For 25, the ordinary z-score is 2.23. The distance from the median in raw MAD units stays at 5."
+            ],
+            [
+              [
+                2.785677655,
+                1.0
+              ],
+              "For 25, the ordinary z-score is 1.51. The distance from the median in raw MAD units stays at 5."
+            ],
+            [
+              [
+                3.544009029,
+                1.0
+              ],
+              "For 25, the ordinary z-score is 1.07. The distance from the median in raw MAD units stays at 5."
+            ],
+            [
+              [
+                4.317406629,
+                1.0
+              ],
+              "For 25, the ordinary z-score is 0.79. The distance from the median in raw MAD units stays at 5."
+            ],
+            [
+              [
+                6.280127387,
+                1.0
+              ],
+              "For 25, the ordinary z-score is 0.38. The distance from the median in raw MAD units stays at 5."
+            ],
+            [
+              [
+                8.260750571,
+                1.0
+              ],
+              "For 25, the ordinary z-score is 0.17. The distance from the median in raw MAD units stays at 5."
+            ],
+            [
+              [
+                12.240915,
+                1.0
+              ],
+              "For 25, the ordinary z-score is -0.05. The distance from the median in raw MAD units stays at 5."
+            ],
+            [
+              [
+                16.23083485,
+                1.0
+              ],
+              "For 25, the ordinary z-score is -0.16. The distance from the median in raw MAD units stays at 5."
+            ],
+            [
+              [
+                24.22065234,
+                1.0
+              ],
+              "For 25, the ordinary z-score is -0.27. The distance from the median in raw MAD units stays at 5."
+            ],
+            [
+              [
+                32.21552421,
+                1.0
+              ],
+              "For 25, the ordinary z-score is -0.33. The distance from the median in raw MAD units stays at 5."
+            ]
+          ],
+          "source": "applications.py#L73"
         }
       }
     ],
@@ -3218,6 +3751,125 @@
             "hint": "Count legal starting positions at each stage. Then map three adjacent first-layer locations back to their original start columns.",
             "solution": "The first layer can start at 0, 2, 4, 6 or 8, giving five positions on each axis. The second leaves three positions on each axis. Its first output uses first-layer columns 0, 1 and 2, whose original windows cover columns 0 through 2, 2 through 4 and 4 through 6. The union is seven columns wide. Repeating vertically yields a seven-by-seven receptive field and a three-by-three output."
           }
+        },
+        "figure": {
+          "title": "Change the contrast of the edge",
+          "control": "Right intensity",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "start": 7,
+          "measure": "Response of [−1, 0, 1] by start column",
+          "labels": [
+            "Column 0",
+            "Column 1",
+            "Column 2",
+            "Column 3"
+          ],
+          "prompt": "The first three pixels stay at 2. Move the intensity on the right below 2 and predict what happens to the edge direction.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                -2.0,
+                -2.0,
+                0
+              ],
+              "The row is [2, 2, 2, 0, 0, 0]. The largest absolute response is 2. Flat windows always give zero."
+            ],
+            [
+              [
+                0,
+                -1.0,
+                -1.0,
+                0
+              ],
+              "The row is [2, 2, 2, 1, 1, 1]. The largest absolute response is 1. Flat windows always give zero."
+            ],
+            [
+              [
+                0,
+                0,
+                0,
+                0
+              ],
+              "The row is [2, 2, 2, 2, 2, 2]. The largest absolute response is 0. Flat windows always give zero."
+            ],
+            [
+              [
+                0,
+                1.0,
+                1.0,
+                0
+              ],
+              "The row is [2, 2, 2, 3, 3, 3]. The largest absolute response is 1. Flat windows always give zero."
+            ],
+            [
+              [
+                0,
+                2.0,
+                2.0,
+                0
+              ],
+              "The row is [2, 2, 2, 4, 4, 4]. The largest absolute response is 2. Flat windows always give zero."
+            ],
+            [
+              [
+                0,
+                3.0,
+                3.0,
+                0
+              ],
+              "The row is [2, 2, 2, 5, 5, 5]. The largest absolute response is 3. Flat windows always give zero."
+            ],
+            [
+              [
+                0,
+                4.0,
+                4.0,
+                0
+              ],
+              "The row is [2, 2, 2, 6, 6, 6]. The largest absolute response is 4. Flat windows always give zero."
+            ],
+            [
+              [
+                0,
+                5.0,
+                5.0,
+                0
+              ],
+              "The row is [2, 2, 2, 7, 7, 7]. The largest absolute response is 5. Flat windows always give zero."
+            ],
+            [
+              [
+                0,
+                6.0,
+                6.0,
+                0
+              ],
+              "The row is [2, 2, 2, 8, 8, 8]. The largest absolute response is 6. Flat windows always give zero."
+            ],
+            [
+              [
+                0,
+                7.0,
+                7.0,
+                0
+              ],
+              "The row is [2, 2, 2, 9, 9, 9]. The largest absolute response is 7. Flat windows always give zero."
+            ]
+          ],
+          "source": "applications.py#L93"
         }
       },
       {
@@ -3271,6 +3923,105 @@
             "hint": "Partition the examples into four disjoint groups. Start with the shared successes.",
             "solution": "A alone gets two correct and B alone gets four. Their union covers 96 examples, leaving four failures shared by both. Examine all six disagreements to see what the replacement gains and loses. Then inspect the four shared errors for systematic problems such as missing strokes or uncertain annotations. A two-point difference from this sample deserves a paired uncertainty estimate and confirmation on new handwriting before claiming a dependable improvement."
           }
+        },
+        "figure": {
+          "title": "Count the weights behind a label",
+          "control": "Number of classes",
+          "inputs": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "start": 3,
+          "measure": "Trainable scalars",
+          "labels": [
+            "Convolution",
+            "Classifier",
+            "Combined"
+          ],
+          "prompt": "Keep four 3 × 3 filters with one input channel and a 6 × 6 pooled map. Watch the cost of adding one more class.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                40.0,
+                290.0,
+                330.0
+              ],
+              "The classifier accounts for 87.9% of all learned scalars. Each class adds 144 weights and one bias."
+            ],
+            [
+              [
+                40.0,
+                435.0,
+                475.0
+              ],
+              "The classifier accounts for 91.6% of all learned scalars. Each class adds 144 weights and one bias."
+            ],
+            [
+              [
+                40.0,
+                580.0,
+                620.0
+              ],
+              "The classifier accounts for 93.5% of all learned scalars. Each class adds 144 weights and one bias."
+            ],
+            [
+              [
+                40.0,
+                725.0,
+                765.0
+              ],
+              "The classifier accounts for 94.8% of all learned scalars. Each class adds 144 weights and one bias."
+            ],
+            [
+              [
+                40.0,
+                870.0,
+                910.0
+              ],
+              "The classifier accounts for 95.6% of all learned scalars. Each class adds 144 weights and one bias."
+            ],
+            [
+              [
+                40.0,
+                1015.0,
+                1055.0
+              ],
+              "The classifier accounts for 96.2% of all learned scalars. Each class adds 144 weights and one bias."
+            ],
+            [
+              [
+                40.0,
+                1160.0,
+                1200.0
+              ],
+              "The classifier accounts for 96.7% of all learned scalars. Each class adds 144 weights and one bias."
+            ],
+            [
+              [
+                40.0,
+                1305.0,
+                1345.0
+              ],
+              "The classifier accounts for 97.0% of all learned scalars. Each class adds 144 weights and one bias."
+            ],
+            [
+              [
+                40.0,
+                1450.0,
+                1490.0
+              ],
+              "The classifier accounts for 97.3% of all learned scalars. Each class adds 144 weights and one bias."
+            ]
+          ],
+          "source": "applications.py#L110"
         }
       },
       {
@@ -3324,6 +4075,92 @@
             "hint": "Split the evaluation into a clean-panel decision and a localization problem on defective panels.",
             "solution": "The first convention gives `(80 × 1 + 20 × 0) / 100 = 0.8`. The defective-panel mean is zero. The clean-panel false alarm rate is also zero, while the fraction of defective panels with a detected object is zero. Reporting both rates makes the behavior explicit. Specify a minimum overlap for calling an object detected and keep its definition fixed when comparing systems."
           }
+        },
+        "figure": {
+          "title": "Slide a defect mask away from the target",
+          "control": "Column shift",
+          "inputs": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "start": 1,
+          "measure": "Two rows of the image · 1 true, −1 predicted, 2 overlap",
+          "labels": 6,
+          "prompt": "Only the occupied rows of a 10 × 10 image are shown. Compare foreground overlap with accuracy across the whole image.",
+          "kind": "grid",
+          "frames": [
+            [
+              [
+                2.0,
+                2.0,
+                2.0,
+                0,
+                0,
+                0,
+                2.0,
+                2.0,
+                2.0,
+                0,
+                0,
+                0
+              ],
+              "Intersection is 6 pixels. IoU is 1.00, while 100 of 100 pixels still match."
+            ],
+            [
+              [
+                1.0,
+                2.0,
+                2.0,
+                -1.0,
+                0,
+                0,
+                1.0,
+                2.0,
+                2.0,
+                -1.0,
+                0,
+                0
+              ],
+              "Intersection is 4 pixels. IoU is 0.50, while 96 of 100 pixels still match."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                2.0,
+                -1.0,
+                -1.0,
+                0,
+                1.0,
+                1.0,
+                2.0,
+                -1.0,
+                -1.0,
+                0
+              ],
+              "Intersection is 2 pixels. IoU is 0.20, while 92 of 100 pixels still match."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                -1.0,
+                -1.0,
+                -1.0,
+                1.0,
+                1.0,
+                1.0,
+                -1.0,
+                -1.0,
+                -1.0
+              ],
+              "Intersection is 0 pixels. IoU is 0.00, while 88 of 100 pixels still match."
+            ]
+          ],
+          "source": "applications.py#L129"
         }
       },
       {
@@ -3377,6 +4214,103 @@
             "hint": "Include a control with the same architecture and no pretraining. Keep a shared test population outside all tuning decisions.",
             "solution": "Compare a frozen random encoder with a fitted head, a frozen pretrained encoder with the same head design and a pretrained encoder whose last block can also change. Split by physical part before generating crops or additional views. Use the same metric, training examples and a declared tuning budget for each configuration. Compare the first pair to estimate the value of the representation under a fixed probe. The second pair tests the extra benefit of adaptation. Report time and memory as well as test performance because the third run needs backward computation through additional layers."
           }
+        },
+        "figure": {
+          "title": "Budget a frozen feature cache",
+          "control": "Number of cached examples",
+          "inputs": [
+            1,
+            2,
+            4,
+            6,
+            7,
+            8,
+            12,
+            16,
+            32,
+            64
+          ],
+          "start": 3,
+          "measure": "Float32 storage (KiB)",
+          "labels": [
+            "Six-class head",
+            "Cached features"
+          ],
+          "prompt": "Each image contributes 128 stored activations. Find the smallest count at which the cache would exceed the classifier, including its biases.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                3.0234375,
+                0.5
+              ],
+              "The cache takes 512 bytes and the head takes 3096. The two combined use 3.523 KiB."
+            ],
+            [
+              [
+                3.0234375,
+                1.0
+              ],
+              "The cache takes 1024 bytes and the head takes 3096. The two combined use 4.023 KiB."
+            ],
+            [
+              [
+                3.0234375,
+                2.0
+              ],
+              "The cache takes 2048 bytes and the head takes 3096. The two combined use 5.023 KiB."
+            ],
+            [
+              [
+                3.0234375,
+                3.0
+              ],
+              "The cache takes 3072 bytes and the head takes 3096. The two combined use 6.023 KiB."
+            ],
+            [
+              [
+                3.0234375,
+                3.5
+              ],
+              "The cache takes 3584 bytes and the head takes 3096. The two combined use 6.523 KiB."
+            ],
+            [
+              [
+                3.0234375,
+                4.0
+              ],
+              "The cache takes 4096 bytes and the head takes 3096. The two combined use 7.023 KiB."
+            ],
+            [
+              [
+                3.0234375,
+                6.0
+              ],
+              "The cache takes 6144 bytes and the head takes 3096. The two combined use 9.023 KiB."
+            ],
+            [
+              [
+                3.0234375,
+                8.0
+              ],
+              "The cache takes 8192 bytes and the head takes 3096. The two combined use 11.023 KiB."
+            ],
+            [
+              [
+                3.0234375,
+                16.0
+              ],
+              "The cache takes 16384 bytes and the head takes 3096. The two combined use 19.023 KiB."
+            ],
+            [
+              [
+                3.0234375,
+                32.0
+              ],
+              "The cache takes 32768 bytes and the head takes 3096. The two combined use 35.023 KiB."
+            ]
+          ],
+          "source": "applications.py#L160"
         }
       }
     ],
@@ -3447,6 +4381,195 @@
             "hint": "Count how many seconds of new observations the added zeros provide. Compare a longer physical record with a denser display grid.",
             "solution": "The 1,000-point transform does evaluate frequencies spaced by 0.1 Hz. The original one-second observation still determines the width of its window response. Zero padding samples that response more finely and can help locate the peak of an isolated tone. It supplies no new measurements of the two waves beating against each other. Collect a longer trace under stable conditions and test separation using realistic noise, relative amplitudes and window choice."
           }
+        },
+        "figure": {
+          "title": "Pull a tone off its frequency bin",
+          "control": "Tone frequency (Hz)",
+          "inputs": [
+            1.0,
+            1.1,
+            1.2,
+            1.3,
+            1.4,
+            1.5,
+            1.6,
+            1.7,
+            1.8,
+            1.9,
+            2.0
+          ],
+          "start": 5,
+          "measure": "One-sided amplitude · 16 samples at 8 Hz",
+          "labels": [
+            "DC",
+            "0.5 Hz",
+            "1 Hz",
+            "1.5 Hz",
+            "2 Hz",
+            "2.5 Hz",
+            "3 Hz",
+            "3.5 Hz",
+            "4 Hz"
+          ],
+          "prompt": "Compare a 1.5 Hz cosine with a 1.7 Hz cosine. The signal contains just one frequency even when several bins respond.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0,
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "The recording spans 2 cycles. Its largest bin is at 1 Hz. The displayed amplitudes use a rectangular window."
+            ],
+            [
+              [
+                0.086062,
+                0.216435,
+                0.982136,
+                0.195727,
+                0.07155,
+                0.038662,
+                0.024579,
+                0.017871,
+                0.007892
+              ],
+              "The recording spans 2.2 cycles. Its largest bin is at 1 Hz. The displayed amplitudes use a rectangular window."
+            ],
+            [
+              [
+                0.092582,
+                0.239107,
+                0.761628,
+                0.510288,
+                0.202254,
+                0.135579,
+                0.109234,
+                0.09769,
+                0.047173
+              ],
+              "The recording spans 2.4 cycles. Its largest bin is at 1 Hz. The displayed amplitudes use a rectangular window."
+            ],
+            [
+              [
+                0.023733,
+                0.113344,
+                0.436753,
+                0.819637,
+                0.277052,
+                0.18741,
+                0.153037,
+                0.138001,
+                0.066819
+              ],
+              "The recording spans 2.6 cycles. Its largest bin is at 1.5 Hz. The displayed amplitudes use a rectangular window."
+            ],
+            [
+              [
+                0.026906,
+                0.077916,
+                0.205255,
+                0.964758,
+                0.18601,
+                0.116678,
+                0.092613,
+                0.082501,
+                0.039806
+              ],
+              "The recording spans 2.8 cycles. Its largest bin is at 1.5 Hz. The displayed amplitudes use a rectangular window."
+            ],
+            [
+              [
+                0,
+                0,
+                0,
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "The recording spans 3 cycles. Its largest bin is at 1.5 Hz. The displayed amplitudes use a rectangular window."
+            ],
+            [
+              [
+                0.0625,
+                0.137776,
+                0.200453,
+                0.974887,
+                0.197642,
+                0.069374,
+                0.032529,
+                0.013667,
+                0
+              ],
+              "The recording spans 3.2 cycles. Its largest bin is at 1.5 Hz. The displayed amplitudes use a rectangular window."
+            ],
+            [
+              [
+                0.079832,
+                0.176314,
+                0.253009,
+                0.783653,
+                0.485971,
+                0.178263,
+                0.113414,
+                0.090301,
+                0.042051
+              ],
+              "The recording spans 3.4 cycles. Its largest bin is at 1.5 Hz. The displayed amplitudes use a rectangular window."
+            ],
+            [
+              [
+                0.035025,
+                0.086638,
+                0.152654,
+                0.464109,
+                0.800877,
+                0.264714,
+                0.180615,
+                0.152021,
+                0.07222
+              ],
+              "The recording spans 3.6 cycles. Its largest bin is at 2 Hz. The displayed amplitudes use a rectangular window."
+            ],
+            [
+              [
+                0.010558,
+                0.033258,
+                0.070487,
+                0.200454,
+                0.969798,
+                0.192258,
+                0.124827,
+                0.103626,
+                0.049067
+              ],
+              "The recording spans 3.8 cycles. Its largest bin is at 2 Hz. The displayed amplitudes use a rectangular window."
+            ],
+            [
+              [
+                0,
+                0,
+                0,
+                0,
+                1.0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "The recording spans 4 cycles. Its largest bin is at 2 Hz. The displayed amplitudes use a rectangular window."
+            ]
+          ],
+          "source": "applications.py#L179"
         }
       },
       {
@@ -3500,6 +4623,164 @@
             "hint": "The earliest target follows a complete lookback plus the horizon. Work backward from 160 for the latest known reading.",
             "solution": "The first origin is 11 and the first target is 15. Predicting target 160 requires origin 156. Labels through 156 are available then, so the fitting targets run from 15 through 156 inclusive, a total of 142. The first evaluation features cover 145 through 156. Targets 157, 158 and 159 lie between the fitting and evaluation blocks. They must stay out of this initial fit even though each precedes the first evaluation target."
           }
+        },
+        "figure": {
+          "title": "Stop the training clock",
+          "control": "Last available index",
+          "inputs": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "start": 3,
+          "measure": "Label availability · rows are targets 4 through 9",
+          "labels": 2,
+          "prompt": "The left column marks targets assigned to the fitting split. The right marks labels actually observed by the chosen time. Compare the columns at origin 5.",
+          "kind": "grid",
+          "frames": [
+            [
+              [
+                1.0,
+                0,
+                1.0,
+                0,
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "0 of 3 proposed fitting labels are available. Using the rest would leak 3 future labels into a model frozen at index 2."
+            ],
+            [
+              [
+                1.0,
+                0,
+                1.0,
+                0,
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "0 of 3 proposed fitting labels are available. Using the rest would leak 3 future labels into a model frozen at index 3."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                0,
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "1 of 3 proposed fitting labels are available. Using the rest would leak 2 future labels into a model frozen at index 4."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "2 of 3 proposed fitting labels are available. Using the rest would leak 1 future labels into a model frozen at index 5."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "3 of 3 proposed fitting labels are available. Using the rest would leak 0 future labels into a model frozen at index 6."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                1.0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "3 of 3 proposed fitting labels are available. Using the rest would leak 0 future labels into a model frozen at index 7."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                1.0,
+                0,
+                1.0,
+                0,
+                0
+              ],
+              "3 of 3 proposed fitting labels are available. Using the rest would leak 0 future labels into a model frozen at index 8."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                1.0,
+                0,
+                1.0,
+                0,
+                1.0
+              ],
+              "3 of 3 proposed fitting labels are available. Using the rest would leak 0 future labels into a model frozen at index 9."
+            ]
+          ],
+          "source": "applications.py#L202"
         }
       },
       {
@@ -3553,6 +4834,65 @@
             "hint": "Distinguish discarding a numerical value from disconnecting the computation that produced it.",
             "solution": "Carry the final hidden tensor into the next block using `h = h.detach()` at the boundary. Compute the block loss and backpropagate within that block. Detachment keeps the values while ending the earlier gradient path. An error at step 101 can use the state from step 100 in its prediction, but it cannot send a direct derivative back through the computation at step 100. Shared parameters still learn from losses in other blocks. Compare several truncation lengths on a task where the relevant cue may occur before a boundary."
           }
+        },
+        "figure": {
+          "title": "Choose where the sensor restarts",
+          "control": "Reset before",
+          "inputs": [
+            "No reset",
+            "Input 2",
+            "Input 3",
+            "Input 4"
+          ],
+          "start": 2,
+          "measure": "State after each input",
+          "labels": [
+            "Input 4 at t=1",
+            "Input 8 at t=2",
+            "Input 2 at t=3",
+            "Input 0 at t=4"
+          ],
+          "prompt": "The recurrence averages the previous state with each incoming value. How much earlier information survives at time four?",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                2.0,
+                5.0,
+                3.5,
+                1.75
+              ],
+              "The final state is 1.75. The uninterrupted result is 1.75, a difference of 0."
+            ],
+            [
+              [
+                2.0,
+                4.0,
+                3.0,
+                1.5
+              ],
+              "The final state is 1.5. The uninterrupted result is 1.75, a difference of 0.25."
+            ],
+            [
+              [
+                2.0,
+                5.0,
+                1.0,
+                0.5
+              ],
+              "The final state is 0.5. The uninterrupted result is 1.75, a difference of 1.25."
+            ],
+            [
+              [
+                2.0,
+                5.0,
+                3.5,
+                0
+              ],
+              "The final state is 0. The uninterrupted result is 1.75, a difference of 1.75."
+            ]
+          ],
+          "source": "applications.py#L223"
         }
       },
       {
@@ -3606,6 +4946,191 @@
             "hint": "Decide which samples share a room configuration and what information a deployment to a new room would lack.",
             "solution": "First hold out complete recording intervals within each fixed layout. This checks new source amplitudes and noise without leaking near-duplicate adjacent rows. Then hold out entire microphone layouts, including their clean targets, until evaluation. Compare the noisy baseline and reconstruction errors per layout. With clean evaluation pairs, measure reconstruction error when the input is already clean. Large errors on clean examples from new layouts suggest that the learned plane excludes legitimate signals. More diverse training geometries or explicit recalibration may be needed."
           }
+        },
+        "figure": {
+          "title": "Make two sensors share noise",
+          "control": "Noise correlation",
+          "inputs": [
+            -1.0,
+            -0.9,
+            -0.8,
+            -0.7,
+            -0.6,
+            -0.5,
+            -0.4,
+            -0.3,
+            -0.2,
+            -0.1,
+            0.0,
+            0.1,
+            0.2,
+            0.3,
+            0.4,
+            0.5,
+            0.6,
+            0.7,
+            0.8,
+            0.9,
+            1.0
+          ],
+          "start": 10,
+          "measure": "Noise variance",
+          "labels": [
+            "One sensor",
+            "Two-sensor mean"
+          ],
+          "prompt": "Give each sensor variance 16. Vary their correlation from perfectly opposing errors to identical errors and look for the point where averaging stops helping.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                16.0,
+                0
+              ],
+              "The average has standard deviation 0.000. Shared disturbances add a covariance term of -16.00 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                0.8
+              ],
+              "The average has standard deviation 0.894. Shared disturbances add a covariance term of -14.40 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                1.6
+              ],
+              "The average has standard deviation 1.265. Shared disturbances add a covariance term of -12.80 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                2.4
+              ],
+              "The average has standard deviation 1.549. Shared disturbances add a covariance term of -11.20 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                3.2
+              ],
+              "The average has standard deviation 1.789. Shared disturbances add a covariance term of -9.60 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                4.0
+              ],
+              "The average has standard deviation 2.000. Shared disturbances add a covariance term of -8.00 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                4.8
+              ],
+              "The average has standard deviation 2.191. Shared disturbances add a covariance term of -6.40 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                5.6
+              ],
+              "The average has standard deviation 2.366. Shared disturbances add a covariance term of -4.80 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                6.4
+              ],
+              "The average has standard deviation 2.530. Shared disturbances add a covariance term of -3.20 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                7.2
+              ],
+              "The average has standard deviation 2.683. Shared disturbances add a covariance term of -1.60 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                8.0
+              ],
+              "The average has standard deviation 2.828. Shared disturbances add a covariance term of 0.00 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                8.8
+              ],
+              "The average has standard deviation 2.966. Shared disturbances add a covariance term of 1.60 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                9.6
+              ],
+              "The average has standard deviation 3.098. Shared disturbances add a covariance term of 3.20 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                10.4
+              ],
+              "The average has standard deviation 3.225. Shared disturbances add a covariance term of 4.80 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                11.2
+              ],
+              "The average has standard deviation 3.347. Shared disturbances add a covariance term of 6.40 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                12.0
+              ],
+              "The average has standard deviation 3.464. Shared disturbances add a covariance term of 8.00 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                12.8
+              ],
+              "The average has standard deviation 3.578. Shared disturbances add a covariance term of 9.60 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                13.6
+              ],
+              "The average has standard deviation 3.688. Shared disturbances add a covariance term of 11.20 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                14.4
+              ],
+              "The average has standard deviation 3.795. Shared disturbances add a covariance term of 12.80 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                15.2
+              ],
+              "The average has standard deviation 3.899. Shared disturbances add a covariance term of 14.40 to each off-diagonal of the covariance matrix."
+            ],
+            [
+              [
+                16.0,
+                16.0
+              ],
+              "The average has standard deviation 4.000. Shared disturbances add a covariance term of 16.00 to each off-diagonal of the covariance matrix."
+            ]
+          ],
+          "source": "applications.py#L246"
         }
       }
     ],
@@ -3676,6 +5201,141 @@
             "hint": "Use the date of the recommendation as a boundary. Count which table rows received any training evidence before that date.",
             "solution": "Fit on earlier interactions and freeze the catalog as it would appear at the evaluation date. Partition later queries by whether both IDs, only one or neither appeared during fitting. Report results by group and the number of queries each covers. For new students, fall back to eligible popular items computed from training history. For new workshops, use content features or a controlled exploration policy. Evaluate those policies explicitly. A random vector assigned to an unseen ID has no learned basis for personalization."
           }
+        },
+        "figure": {
+          "title": "Move a student through the embedding space",
+          "control": "First coordinate",
+          "inputs": [
+            -2.0,
+            -1.5,
+            -1.0,
+            -0.5,
+            0.0,
+            0.5,
+            1.0,
+            1.5,
+            2.0,
+            2.5,
+            3.0,
+            3.5,
+            4.0
+          ],
+          "start": 8,
+          "measure": "Predicted workshop scores",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "prompt": "Keep the second coordinate at 1 and the workshops fixed. Find a point where A and B tie, then see when C is preferred.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                -1.0,
+                -4.0,
+                3.0
+              ],
+              "Highest score for [-2, 1] goes to C. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                -0.5,
+                -3.0,
+                2.5
+              ],
+              "Highest score for [-1.5, 1] goes to C. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                0,
+                -2.0,
+                2.0
+              ],
+              "Highest score for [-1, 1] goes to C. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                0.5,
+                -1.0,
+                1.5
+              ],
+              "Highest score for [-0.5, 1] goes to C. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                1.0,
+                0,
+                1.0
+              ],
+              "Highest score for [0, 1] goes to A and C. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                1.5,
+                1.0,
+                0.5
+              ],
+              "Highest score for [0.5, 1] goes to A. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                2.0,
+                2.0,
+                0
+              ],
+              "Highest score for [1, 1] goes to A and B. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                2.5,
+                3.0,
+                -0.5
+              ],
+              "Highest score for [1.5, 1] goes to B. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                3.0,
+                4.0,
+                -1.0
+              ],
+              "Highest score for [2, 1] goes to B. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                3.5,
+                5.0,
+                -1.5
+              ],
+              "Highest score for [2.5, 1] goes to B. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                4.0,
+                6.0,
+                -2.0
+              ],
+              "Highest score for [3, 1] goes to B. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                4.5,
+                7.0,
+                -2.5
+              ],
+              "Highest score for [3.5, 1] goes to B. Only B ignores the fixed second coordinate."
+            ],
+            [
+              [
+                5.0,
+                8.0,
+                -3.0
+              ],
+              "Highest score for [4, 1] goes to B. Only B ignores the fixed second coordinate."
+            ]
+          ],
+          "source": "applications.py#L264"
         }
       },
       {
@@ -3729,6 +5389,105 @@
             "hint": "Treat the query norm as a constant for one ranked list. Consider two queries with very different lengths.",
             "solution": "Every score for the same query is divided by the same positive value. Relative order is unchanged, apart from numerical ties. Candidate norms still influence ranking. A shared threshold can accept a different number of results because the scale changes by query. To obtain cosine scores, normalize both query and item vectors under the same zero-vector policy. Rebuild or transform the indexed items and compare returned scores against a small exact calculation."
           }
+        },
+        "figure": {
+          "title": "Increase magnitude without rotating",
+          "control": "Length of A",
+          "inputs": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            8,
+            10,
+            12
+          ],
+          "start": 7,
+          "measure": "Dot products with [3, 4]",
+          "labels": [
+            "Item A",
+            "Item B",
+            "Item C"
+          ],
+          "prompt": "Item A points horizontally. Keep B at [1.5, 2] and C at [−3, −4]. Find where dot product and cosine first disagree on the winner.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                3.0,
+                12.5,
+                -25.0
+              ],
+              "Dot product selects B. Cosine scores stay at 0.6, 1 and −1, so B keeps the best direction."
+            ],
+            [
+              [
+                6.0,
+                12.5,
+                -25.0
+              ],
+              "Dot product selects B. Cosine scores stay at 0.6, 1 and −1, so B keeps the best direction."
+            ],
+            [
+              [
+                9.0,
+                12.5,
+                -25.0
+              ],
+              "Dot product selects B. Cosine scores stay at 0.6, 1 and −1, so B keeps the best direction."
+            ],
+            [
+              [
+                12.0,
+                12.5,
+                -25.0
+              ],
+              "Dot product selects B. Cosine scores stay at 0.6, 1 and −1, so B keeps the best direction."
+            ],
+            [
+              [
+                15.0,
+                12.5,
+                -25.0
+              ],
+              "Dot product selects A. Cosine scores stay at 0.6, 1 and −1, so B keeps the best direction."
+            ],
+            [
+              [
+                18.0,
+                12.5,
+                -25.0
+              ],
+              "Dot product selects A. Cosine scores stay at 0.6, 1 and −1, so B keeps the best direction."
+            ],
+            [
+              [
+                24.0,
+                12.5,
+                -25.0
+              ],
+              "Dot product selects A. Cosine scores stay at 0.6, 1 and −1, so B keeps the best direction."
+            ],
+            [
+              [
+                30.0,
+                12.5,
+                -25.0
+              ],
+              "Dot product selects A. Cosine scores stay at 0.6, 1 and −1, so B keeps the best direction."
+            ],
+            [
+              [
+                36.0,
+                12.5,
+                -25.0
+              ],
+              "Dot product selects A. Cosine scores stay at 0.6, 1 and −1, so B keeps the best direction."
+            ]
+          ],
+          "source": "applications.py#L283"
         }
       },
       {
@@ -3782,6 +5541,155 @@
             "hint": "Count distinct IDs in both sets. Retrieval fidelity and relevance to the user are separate questions.",
             "solution": "The overlap contains 7, 3 and 4. Recall against the exact reference is `3 / 5 = 0.6`. Repeat over representative queries, record latency percentiles at realistic concurrency and check build time, memory and update cost. Score both lists against independent relevance judgments too. Exact search can faithfully return poor matches from a weak encoder. An approximate method can lose exact neighbors yet preserve task quality when many candidates are interchangeable."
           }
+        },
+        "figure": {
+          "title": "Rotate the tutorial query",
+          "control": "Query angle (degrees)",
+          "inputs": [
+            0,
+            15,
+            30,
+            45,
+            60,
+            75,
+            90,
+            105,
+            120,
+            135,
+            150,
+            165,
+            180
+          ],
+          "start": 0,
+          "measure": "Inner product with each unit vector",
+          "labels": [
+            "ID 204",
+            "ID 821",
+            "ID 106",
+            "ID 450"
+          ],
+          "prompt": "Turn a unit query from the positive horizontal axis toward the left. Compare insertion positions with the two tutorial IDs that should be displayed.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0.8,
+                1.0,
+                -1.0
+              ],
+              "Rows 2 and 1 lead. Display IDs 106 and 821. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0.258819,
+                0.9280321,
+                0.9659258,
+                -0.9659258
+              ],
+              "Rows 2 and 1 lead. Display IDs 106 and 821. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0.5,
+                0.9928203,
+                0.8660254,
+                -0.8660254
+              ],
+              "Rows 1 and 2 lead. Display IDs 821 and 106. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0.7071068,
+                0.9899495,
+                0.7071068,
+                -0.7071068
+              ],
+              "Rows 1 and 0 lead. Display IDs 821 and 204. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0.8660254,
+                0.9196152,
+                0.5,
+                -0.5
+              ],
+              "Rows 1 and 0 lead. Display IDs 821 and 204. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0.9659258,
+                0.7866107,
+                0.258819,
+                -0.258819
+              ],
+              "Rows 0 and 1 lead. Display IDs 204 and 821. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                1.0,
+                0.6,
+                0,
+                0
+              ],
+              "Rows 0 and 1 lead. Display IDs 204 and 821. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0.9659258,
+                0.3725003,
+                -0.258819,
+                0.258819
+              ],
+              "Rows 0 and 1 lead. Display IDs 204 and 821. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0.8660254,
+                0.1196152,
+                -0.5,
+                0.5
+              ],
+              "Rows 0 and 3 lead. Display IDs 204 and 450. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0.7071068,
+                -0.1414214,
+                -0.7071068,
+                0.7071068
+              ],
+              "Rows 0 and 3 lead. Display IDs 204 and 450. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0.5,
+                -0.3928203,
+                -0.8660254,
+                0.8660254
+              ],
+              "Rows 3 and 0 lead. Display IDs 450 and 204. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0.258819,
+                -0.6174492,
+                -0.9659258,
+                0.9659258
+              ],
+              "Rows 3 and 0 lead. Display IDs 450 and 204. This illustration breaks ties in insertion order."
+            ],
+            [
+              [
+                0,
+                -0.8,
+                -1.0,
+                1.0
+              ],
+              "Rows 3 and 0 lead. Display IDs 450 and 204. This illustration breaks ties in insertion order."
+            ]
+          ],
+          "source": "applications.py#L300"
         }
       },
       {
@@ -3835,6 +5743,55 @@
             "hint": "Separate projects the ranker never sees from those it could have moved higher.",
             "solution": "Candidate recall is `4 / 10 = 0.4`. Precision at five is `3 / 5 = 0.6` and final recall is `3 / 10 = 0.3`. A perfect ordering can promote the fourth available relevant item, giving recall 0.4. The fifth relevant result needed for recall 0.5 is missing from the candidates. Improve retrieval coverage or expand the candidate budget before expecting the ranker to reach that target."
           }
+        },
+        "figure": {
+          "title": "Make room for another recommendation",
+          "control": "Display limit",
+          "inputs": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "start": 2,
+          "measure": "Eligible list after filtering",
+          "labels": [
+            "Precision",
+            "Recall"
+          ],
+          "prompt": "Remove completed items A and C first. Increase the display limit from one to four. Can recall fall when you keep the earlier recommendations?",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                1.0,
+                0.3333333333
+              ],
+              "Display B. The list contains 1 of 3 relevant items in 1 available slots."
+            ],
+            [
+              [
+                0.5,
+                0.3333333333
+              ],
+              "Display B, D. The list contains 1 of 3 relevant items in 2 available slots."
+            ],
+            [
+              [
+                0.6666666667,
+                0.6666666667
+              ],
+              "Display B, D, E. The list contains 2 of 3 relevant items in 3 available slots."
+            ],
+            [
+              [
+                0.75,
+                1.0
+              ],
+              "Display B, D, E, F. The list contains 3 of 3 relevant items in 4 available slots."
+            ]
+          ],
+          "source": "applications.py#L320"
         }
       }
     ],
