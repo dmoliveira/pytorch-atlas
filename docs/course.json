@@ -6006,11 +6006,41 @@
         "why": "Each step multiplies the previous signal by a square root. The product of those factors is the square root of their product.",
         "code": "import numpy as np\n\nrng = np.random.default_rng(6)\nn = 50000\nretention = np.linspace(0.995, 0.88, 20)\nx = np.full(n, 2.0)\nfor a in retention:\n    x = np.sqrt(a) * x + np.sqrt(1 - a) * rng.normal(size=n)\nbar = retention.prod()\nmean, variance = 2 * np.sqrt(bar), 1 - bar\ndirect = mean + np.sqrt(variance) * rng.normal(size=n)\nprint(f\"theory   mean {mean:.3f}   variance {variance:.3f}\")\nfor name, sample in [(\"chain\", x), (\"direct\", direct)]:\n    print(f\"{name:6}   mean {sample.mean():.3f}   variance {sample.var():.3f}\")\n    np.testing.assert_allclose(\n        [sample.mean(), sample.var()], [mean, variance], atol=0.025\n    )",
         "ref": "https://arxiv.org/abs/2006.11239",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)",
         "predict": "If the cumulative retention ᾱ is 0.25 and x₀ is 2, what mean and variance should the noisy observations have?",
-        "resolution": "The mean is √0.25 × 2 = 1. The conditional variance is 1 − 0.25 = 0.75. In the program the schedule determines a different retention."
+        "resolution": "The mean is √0.25 × 2 = 1. The conditional variance is 1 − 0.25 = 0.75. In the program the schedule determines a different retention.",
+        "chapter": {
+          "idea": {
+            "title": "Can we train on the twentieth noise level without taking twenty steps?",
+            "text": "Imagine making a noisy copy of a signal, then a noisy copy of the copy. Each step keeps some of the old signal and adds a fresh Gaussian disturbance. A diffusion model may train at many different levels of corruption. Simulating the full sequence for every training example would repeat a great deal of work.\n\nWrite one step as `xₜ = √αₜ xₜ₋₁ + √(1 − αₜ) εₜ`, where each noise draw is independent and standard normal. The squared coefficients sum to one. If the input already has mean zero and variance one and is independent of the new noise, this step preserves those two moments. For a fixed clean starting value the variance instead begins at zero and grows.\n\nLet `ᾱₜ` denote the product of all retentions through time `t`. Given the starting value, the entire chain up to that time has the same marginal distribution as `√ᾱₜ x₀ + √(1 − ᾱₜ) ε`. This shortcut lets us choose a random time for each example and train on the resulting noisy observation in one operation."
+          },
+          "worked": {
+            "title": "Collapse two independent disturbances",
+            "text": "Start at `x₀ = 2`. Retain 0.81 on the first step and 0.64 on the second. Substituting the first expression into the second gives `x₂ = 0.8 × 0.9 × 2 + 0.8 √0.19 ε₁ + 0.6 ε₂`. The noise terms are independent, so their variances add.\n\n| Stage | Cumulative retention | Conditional mean | Conditional variance |\n| --- | --- | --- | --- |\n| Start | 1 | 2 | 0 |\n| First | 0.81 | 1.8 | 0.19 |\n| Second | 0.5184 | 1.44 | 0.64 × 0.19 + 0.36 = 0.4816 |\n\nThe product of retentions is 0.5184 and the variance is exactly one minus that product. The same argument extends by induction. The next step rescales the old noise variance by its retention and adds the remaining fraction as fresh variance.",
+            "question": "Apply a third step with retention 0.25 to the table. What is the new conditional mean?",
+            "hint": "Multiply the previous mean by the square root of the new retention. The fresh noise has zero mean.",
+            "answer": "0.72",
+            "reason": ". The signal amplitude halves, taking the mean from 1.44 to 0.72."
+          },
+          "walkthrough": {
+            "title": "Compare two distributions in the lab",
+            "text": "The program starts 50,000 independent copies at the same scalar value. The sequence `np.linspace(0.995, 0.88, 20)` gradually increases the fraction of newly injected variance. Each iteration draws an independent noise vector covering every copy. The call to `retention.prod()` computes the cumulative factor used by the direct method.\n\nTheory predicts a mean near 1.042 and variance near 0.729. The recorded chain gives 1.044 and 0.729, while independent direct samples give 1.040 and 0.731. The assertions check both statistics against theory with a sampling tolerance. Elementwise equality would fail because the two methods use different random draws.\n\nFor a training loss that consumes a single time at once, matching that conditional distribution suffices. For a movie of one evolving trajectory the joint distribution across times matters too. Drawing independent marginals can make adjacent frames jump in a way the original chain would never produce."
+          },
+          "experiment": {
+            "title": "Preserve a trajectory by combining the actual noise",
+            "text": "Compute a single effective disturbance from the two noises already used in the chain. Predict whether this direct expression reproduces only the average or each individual sample.",
+            "after": "The maximum difference is at floating-point precision. The first noise appears in both observations, producing conditional covariance `0.8 × 0.19 = 0.152` in the population. An independent direct draw for the second observation would preserve its marginal variance and erase that covariance.",
+            "code": "import numpy as np\n\nrng = np.random.default_rng(9)\ne1, e2 = rng.standard_normal((2, 12000))\nx1 = 1.8 + np.sqrt(0.19) * e1\nx2 = 0.8 * x1 + 0.6 * e2\neffective = (0.8 * np.sqrt(0.19) * e1 + 0.6 * e2) / np.sqrt(0.4816)\ndirect = 1.44 + np.sqrt(0.4816) * effective\nprint(np.max(np.abs(x2 - direct)), np.cov(x1, x2)[0, 1])\nnp.testing.assert_allclose(x2, direct, atol=1e-12)"
+          },
+          "challenge": {
+            "title": "Diagnose a variance calculation on a mixed dataset",
+            "text": "A dataset contains equally many clean values of −2 and +2. A teammate expects noisy variance 0.75 at cumulative retention 0.25. Measurements over the whole dataset are much larger. Calculate the expected variance and identify what the teammate measured.",
+            "hint": "Add the expected within-group variance to the variance of the two group means.",
+            "solution": "Each group has conditional variance 0.75. The two conditional means are −1 and +1, giving between-group variance one. The total is 1.75 by the law of total variance. To check the corruption process alone, group observations by starting value or subtract the scaled clean signal before measuring residual variance."
+          }
+        }
       },
       {
         "id": "posterior",
@@ -6029,11 +6059,41 @@
         "why": "A mean can lie between support points. Zero balances the expected squared errors of two equally likely values.",
         "code": "import numpy as np\nfrom scipy.special import softmax\nfrom scipy.stats import norm\n\na, sigma = 0.8, 0.6\nclean = np.array([-1.0, 1.0])\ny = np.array([-1.0, -0.25, 0.0, 0.25, 1.0])\nlog_density = norm.logpdf(y[:, None], loc=a * clean, scale=sigma)\nprobability = softmax(log_density, axis=1)\nestimate = probability @ clean\nclosed = np.tanh(a * y / sigma**2)\nnp.testing.assert_allclose(estimate, closed, atol=1e-12)\nprint(\"observations\", y)\nprint(\"P(positive)\", probability[:, 1].round(3))\nprint(\"posterior mean\", estimate.round(3))\nprint(\"estimated noise\", ((y - a * estimate) / sigma).round(3))",
         "ref": "https://arxiv.org/abs/2208.11970",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "credit": "Luo · Understanding Diffusion Models, A Unified Perspective (2022)",
         "predict": "What should the estimate be at y = 0, and is that estimate a possible clean sample?",
-        "resolution": "The conditional mean is zero. Each origin has probability one half. A clean draw can only be −1 or +1, so the mean is not a possible clean draw."
+        "resolution": "The conditional mean is zero. Each origin has probability one half. A clean draw can only be −1 or +1, so the mean is not a possible clean draw.",
+        "chapter": {
+          "idea": {
+            "title": "Why would the best denoiser return a value that never occurs?",
+            "text": "A clean signal takes values −1 and +1 with equal probability. We observe `y = a x + σ ε` where `ε` is standard Gaussian noise, `a` is the signal amplitude and `σ` the noise standard deviation. A measurement near zero is compatible with either source. Which value should a denoiser report?\n\nThat depends on what we score. A classifier can choose the more probable sign. An estimator minimizing expected squared error should report the conditional mean. A sampler should reproduce the whole conditional distribution over signs. These procedures agree when one possibility is almost certain and give very different answers when the evidence is ambiguous.\n\nThe two-point problem has an exact posterior, the distribution of the clean signal after seeing a measurement. It gives us a reference for testing what a learned denoiser approximates. It also explains why a single squared-error prediction can land between convincing alternatives."
+          },
+          "worked": {
+            "title": "Compute the evidence for each sign",
+            "text": "The positive and negative hypotheses have Gaussian means `a` and `−a` with the same variance. In their log likelihood ratio the common constants cancel. The remaining difference is `((y + a)² − (y − a)²) / (2σ²) = 2ay / σ²`. Equal priors contribute zero log odds.\n\n| Observation y | Log odds at a = 0.8 and σ = 0.6 | Probability of +1 | Posterior mean |\n| --- | --- | --- | --- |\n| −0.25 | −1.111 | 0.248 | −0.505 |\n| 0 | 0 | 0.500 | 0 |\n| 0.25 | 1.111 | 0.752 | 0.505 |\n\nApply the sigmoid to the log odds to get probability `p`. Averaging the two signs gives `p − (1 − p) = 2p − 1`, equivalently `tanh(ay / σ²)`. At zero, reporting zero incurs squared error one for either sign. Always returning +1 incurs zero half the time and four the other half, an expected error of two.",
+            "question": "A different observation gives posterior probability 0.85 for +1 and 0.15 for −1. What is the squared-error-optimal estimate?",
+            "hint": "Weight each possible clean value by its probability and add the results.",
+            "answer": "0.7",
+            "reason": ". The positive contribution is 0.85 and the negative one is −0.15. A sign classifier would choose +1."
+          },
+          "walkthrough": {
+            "title": "Match the array calculation to Bayes’ rule",
+            "text": "The vector `clean` holds two hypotheses. The singleton dimension in `y[:, None]` broadcasts five observations against their two possible Gaussian means. Each row of `log_density` contains two log likelihoods. A softmax over axis one normalizes the competing hypotheses for that observation. An equal prior multiplies both likelihoods by the same constant, which cancels.\n\nMatrix multiplication by `clean` forms the conditional expectation. The assertion checks its agreement with the hyperbolic tangent formula. The final line uses the observation equation to infer the conditional mean of the noise, `(y − a E[x given y]) / σ`.\n\nAt observation 0.25 the estimated noise is roughly −0.256. A positive observation can have a negative estimated disturbance because the predicted clean contribution, about 0.404, is larger than the measurement. This signed residual becomes important when moving between noise prediction and clean prediction in diffusion models."
+          },
+          "experiment": {
+            "title": "Give one source a higher prior probability",
+            "text": "Suppose +1 occurs three times as often as −1. A zero observation now has equal likelihood under both hypotheses but different prior weights. Locate the new measurement where the hypotheses tie.",
+            "after": "The new tie occurs near −0.247. Negative evidence is required to offset the more common positive sign. At zero the posterior mean is 0.5. A denoiser trained on a balanced population would miss this shift if deployed unchanged on the new mixture.",
+            "code": "import numpy as np\nfrom scipy.special import softmax\n\na, sigma = 0.8, 0.6\nsigns = np.array([-1., 1.])\nprior = np.array([0.25, 0.75])\nboundary = -sigma**2 * np.log(3) / (2 * a)\nobs = np.array([boundary, 0.])\nloglik = -(obs[:, None] - a * signs)**2 / (2 * sigma**2)\nposterior = softmax(loglik + np.log(prior), axis=1)\nprint(boundary, posterior @ signs)\nnp.testing.assert_allclose(posterior[0], [0.5, 0.5])\nnp.testing.assert_allclose(posterior[1], prior)"
+          },
+          "challenge": {
+            "title": "Measure uncertainty left after denoising",
+            "text": "For a measurement with posterior mean 0.6, find the smallest possible conditional mean squared error and the error from always choosing +1. What should a downstream application receive if it needs to represent uncertainty?",
+            "hint": "The square of either sign is one. Use the second moment to compute the variance.",
+            "solution": "The irreducible conditional error is the variance, `1 − 0.6² = 0.64`. The positive probability is 0.8. Predicting +1 therefore incurs `0.2 × 4 = 0.8`. The difference of 0.16 is the squared distance from +1 to the conditional mean. Supply both probabilities or posterior samples when later decisions depend on the alternatives. Returning a single mean alone hides the two possible clean outcomes."
+          }
+        }
       },
       {
         "id": "noise_net",
@@ -6052,11 +6112,41 @@
         "why": "The squared loss trains a conditional mean noise estimate. The timestep helps the model interpret the observed coordinates.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(12)\ntorch.set_num_threads(1)\n\n\ndef draw(n):\n    clean = 2 * torch.randint(2, (n, 2)).float() - 1 + 0.05 * torch.randn(n, 2)\n    t = torch.rand(n, 1) * 0.98 + 0.01\n    eps = torch.randn_like(clean)\n    noisy = (1 - t).sqrt() * clean + t.sqrt() * eps\n    return torch.cat([noisy, t], dim=1), eps\n\n\ntest, truth = draw(4096)\nmodel = nn.Sequential(\n    nn.Linear(3, 64), nn.SiLU(), nn.Linear(64, 64), nn.SiLU(), nn.Linear(64, 2)\n)\nopt = torch.optim.Adam(model.parameters(), lr=0.005)\nfor _ in range(600):\n    x, target = draw(128)\n    loss = (model(x) - target).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.no_grad():\n    error = (model(test) - truth).square().mean(1)\n    low, high = test[:, 2] < 0.2, test[:, 2] > 0.8\n    print(f\"zero {truth.square().mean():.3f}   model {error.mean():.3f}\")\n    print(f\"low noise {error[low].mean():.3f}   high noise {error[high].mean():.3f}\")\n    assert error.mean() < truth.square().mean()",
         "ref": "https://arxiv.org/abs/2006.11239",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)",
         "predict": "Near pure noise, should a good predictor return something closer to the noisy input or to zero?",
-        "resolution": "The noisy input. Near the high-noise end the observation is almost entirely the sampled disturbance, scaled by a factor close to one."
+        "resolution": "The noisy input. Near the high-noise end the observation is almost entirely the sampled disturbance, scaled by a factor close to one.",
+        "chapter": {
+          "idea": {
+            "title": "Why can predicting noise get easier as the image gets noisier?",
+            "text": "Imagine four clusters of clean points near the corners of a square. Draw a clean point and corrupt each coordinate with an independent Gaussian disturbance. A network receives the noisy point and a number describing how much noise was used. Its task is to predict the actual noise in that particular draw.\n\nWrite `y = √(1 − t) x + √t ε`, where `t` is the noise variance fraction. For `t` close to one, the observed point almost equals the disturbance. A predictor that returns its input already does well. The underlying clean point, however, is hard to identify. Accuracy at predicting noise and accuracy at recovering clean data can move in opposite directions.\n\nSquared-error regression learns the conditional mean of the target when the model has sufficient capacity and finds the population optimum. With `t` given, we can translate a predicted noise into a clean estimate by rearranging the observation equation. That translation also changes the scale of prediction errors."
+          },
+          "worked": {
+            "title": "Convert the same noise error at three times",
+            "text": "Suppose the true noise is `ε` and the predicted value is `ε + δ`. Subtract the predicted noise contribution from the observation and divide by the clean coefficient. The result is `x̂ = x − √(t / (1 − t)) δ`. A fixed noise error gets amplified when the clean contribution is small.\n\n| Noise fraction t | Multiplier on absolute error | Clean error if δ = 0.1 |\n| --- | --- | --- |\n| 0.2 | 0.5 | 0.05 |\n| 0.5 | 1 | 0.10 |\n| 0.9 | 3 | 0.30 |\n\nAn average over all noise levels conceals this variation. The conversion also becomes undefined at exactly one. At that endpoint the noisy value carries no information about the particular clean draw independent of the noise. The model can only rely on the prior for the clean data.",
+            "question": "At `t = 0.8` the absolute noise prediction error is 0.15. What is the absolute error after converting to a clean prediction?",
+            "hint": "Take the square root of `0.8 / 0.2`, then multiply by the given noise error.",
+            "answer": "0.3",
+            "reason": ". The conversion doubles the error magnitude and multiplies squared error by four."
+          },
+          "walkthrough": {
+            "title": "Locate time in the training batch",
+            "text": "The function `draw` first samples two independent signs, then adds a little Gaussian variation. The resulting data occupy four small clouds. Time has shape `[n, 1]`, so each point uses one corruption level for both coordinates. The noise tensor has shape `[n, 2]`, giving separate disturbances. Concatenating time produces the three channels expected by the first linear layer.\n\nThe network outputs two noise coordinates. Generating the held-out examples before training keeps a fixed set for comparing predictions. Each optimizer step draws a fresh training batch. The code averages squared errors across coordinates for each example before applying masks to report different ranges of time.\n\nThe recorded overall error is 0.330 versus 0.997 for always predicting zero. The high-noise subset has error 0.140, smaller than 0.281 in the low-noise subset. A more informative baseline can exploit the observation and time even without learning the four-cluster geometry."
+          },
+          "experiment": {
+            "title": "Construct a baseline with a known error curve",
+            "text": "Use clean data and noise with independent, zero-mean, unit-variance coordinates. The observation then has variance one. Its covariance with the noise is `√t`. The best linear estimate through the origin is `√t y`, and its population mean squared error is `1 − t`.",
+            "after": "The expected errors are 0.9, 0.5 and 0.1. This experiment removes the small clean jitter to make the variance assumption exact. A nonlinear estimator can also use the discrete sign structure. Compare both methods on identical inputs before attributing an improvement to learned structure.",
+            "code": "import torch\n\ngen = torch.Generator().manual_seed(7)\nx = 2 * torch.randint(2, (40000, 1), generator=gen).float() - 1\neps = torch.randn(40000, 1, generator=gen)\nt = torch.tensor([0.1, 0.5, 0.9])\ny = (1 - t).sqrt() * x + t.sqrt() * eps\npred = t.sqrt() * y\nmse = (pred - eps).square().mean(0)\nprint(mse)\ntorch.testing.assert_close(mse, 1 - t, atol=0.025, rtol=0)"
+          },
+          "challenge": {
+            "title": "Decide which checkpoint wins",
+            "text": "At `t = 0.2` and `t = 0.8` model A has noise mean squared errors 0.04 and 0.16. Model B gives 0.16 and 0.09. Weight the two times equally. Which model wins for noise prediction and which for clean reconstruction?",
+            "hint": "Multiply each noise mean squared error by `t / (1 − t)` before averaging the clean errors.",
+            "solution": "The noise averages are 0.10 for A and 0.125 for B, so A wins. The clean averages are `(0.25 × 0.04 + 4 × 0.16) / 2 = 0.325` and `(0.25 × 0.16 + 4 × 0.09) / 2 = 0.20`, so B wins. For a generator, also evaluate the full reverse trajectory because errors at later calls depend on earlier predictions."
+          }
+        }
       },
       {
         "id": "ddim",
@@ -6075,11 +6165,41 @@
         "why": "At zero stochasticity each step is a deterministic function of the current value and the selected signal strengths.",
         "code": "import numpy as np\n\ninitial = np.random.default_rng(42).standard_normal(4096)\n\n\ndef sample(start, steps):\n    x = start.copy()\n    schedule = np.linspace(0.01, 1.0, steps + 1)\n    for a, b in zip(schedule, schedule[1:]):\n        sigma = np.sqrt(1 - a * a)\n        clean = np.tanh(a * x / sigma**2)\n        noise = (x - a * clean) / sigma\n        x = b * clean + np.sqrt(1 - b * b) * noise\n    return x\n\n\nfor steps in (1, 4, 16, 64):\n    generated = sample(initial, steps)\n    distance = np.abs(np.abs(generated) - 1).mean()\n    print(\n        f\"{steps:2} steps   distance {distance:.4f}   positive {(generated > 0).mean():.3f}\"\n    )\n    np.testing.assert_array_equal(generated, sample(initial, steps))\n    assert np.isfinite(generated).all()",
         "ref": "https://arxiv.org/abs/2010.02502",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Song, Meng & Ermon · Denoising Diffusion Implicit Models (2020)",
         "predict": "With a single jump from almost pure noise to a clean estimate, will most samples land near zero or near the valid modes?",
-        "resolution": "Near zero. At very low signal strength the conditional mean is close to zero, and a single jump has no later step to refine that estimate."
+        "resolution": "Near zero. At very low signal strength the conditional mean is close to zero, and a single jump has no later step to refine that estimate.",
+        "chapter": {
+          "idea": {
+            "title": "How can a deterministic sampler produce different outputs?",
+            "text": "A generator starts with a random scalar and moves toward one of two valid clean values, −1 and +1. Once the starting value is fixed, every later update is deterministic. A collection of random starts can still produce a distribution. This separation lets us compare different sampling schedules using exactly the same input draws.\n\nUse the observation form `x = a x₀ + σ ε` with `σ = √(1 − a²)`. A reverse step estimates the clean component and the noise at the current amplitude `a`, then recombines them with a larger amplitude `b`. The deterministic DDIM rule used here keeps the same estimated noise direction within a step. It adds no extra randomness between calls.\n\nThe two-point model gives us an exact posterior mean for the denoiser. That removes neural network training error from the experiment. We can study how the number and spacing of steps affect generated values even with an ideal squared-error predictor at each noise level."
+          },
+          "worked": {
+            "title": "Calculate a trajectory with two calls",
+            "text": "Start at `x = 1` with signal amplitude 0.1. Estimate the clean value by `tanh(a x / (1 − a²))`. Infer the noise as `(x − a clean) / σ`. Move to amplitude 0.6, then finish at one. The table keeps four decimals for display.\n\n| From a | To b | Current x | Clean estimate | Noise estimate | Next x |\n| --- | --- | --- | --- | --- | --- |\n| 0.1 | 0.6 | 1.0000 | 0.1007 | 0.9949 | 0.8563 |\n| 0.6 | 1.0 | 0.8563 | 0.6656 | 0.5712 | 0.6656 |\n\nThe first step forms `0.6 × 0.1007 + 0.8 × 0.9949`, about 0.8563. At the next call the model interprets that value as stronger evidence for the positive mode because the assumed noise level is smaller. Jumping straight from 0.1 to one would return only 0.1007.",
+            "question": "A step finishes at `b = 1`. Its clean estimate is −0.75 and its inferred noise is 1.6. What is the updated value?",
+            "hint": "The coefficient multiplying the noise is `√(1 − b²)`.",
+            "answer": "-0.75",
+            "reason": ". The final noise coefficient vanishes. This is why the last step returns exactly its own clean estimate."
+          },
+          "walkthrough": {
+            "title": "Read the schedule and the two evaluation metrics",
+            "text": "The lab uses 4,096 standard normal starts. These approximate the marginal at signal amplitude 0.01, where the clean contribution is tiny. Each call to `sample` copies the original array. Pairing adjacent schedule entries produces the requested number of updates, and the last amplitude appears only as a destination. That prevents a division by zero when estimating noise.\n\nThe expression `abs(abs(generated) - 1)` measures distance to the nearer valid point. Its mean falls from roughly 0.9921 with one call to about 0.0001 with 64. The positive fraction remains close to 0.499 throughout. A one-step sampler can balance the two signs and still place almost every output near the middle.\n\nRepeating the call with the same array and schedule checks determinism. It says little about whether the initial random distribution or the spacing of calls is appropriate for another dataset."
+          },
+          "experiment": {
+            "title": "Prove a symmetry of the reverse step",
+            "text": "Use paired positive and negative starts and include one exactly zero input. Test whether the trajectory keeps the pairs symmetric. Predict where the zero input will finish.",
+            "after": "The hyperbolic tangent is odd. Subtraction and scaling preserve the paired signs at every step, leaving zero fixed. Zero is a possible deterministic trajectory even though it is absent from the target distribution. Exact zero has probability zero under a continuous normal start but can occur with rounded or manually chosen inputs.",
+            "code": "import numpy as np\n\nx = np.array([-1., -0.5, 0., 0.5, 1.])\nlevels = [0.1, 0.6, 1.]\nfor a, b in zip(levels, levels[1:]):\n    clean = np.tanh(a * x / (1 - a*a))\n    eps = (x - a * clean) / np.sqrt(1 - a*a)\n    x = b * clean + np.sqrt(1 - b*b) * eps\n    print(x.round(4))\n    np.testing.assert_allclose(x, -x[::-1], atol=1e-12)\nassert x[2] == 0\nnp.testing.assert_allclose(x[-1], 0.6656081, atol=1e-6)"
+          },
+          "challenge": {
+            "title": "Compare two schedules on a deployment budget",
+            "text": "Schedule A produces all outputs at +1. Schedule B yields equal numbers at −0.96 and +0.96. Both cost eight calls. Which wins on mean distance to a valid point? Which better approximates the balanced target under mean absolute transport cost?",
+            "hint": "In one dimension, match sorted generated values with sorted reference values and average their absolute differences.",
+            "solution": "A has distance zero and B has distance 0.04 to the nearest mode. For transport, half of A’s mass must move from +1 to −1, giving average cost one. Every point of B moves only 0.04 to its corresponding sign. This comparison rewards both location and coverage. For a larger experiment report cost against the number of denoiser calls and repeat the paired comparison on fresh starting draws."
+          }
+        }
       }
     ],
     "demo": "diffusion",
@@ -6120,11 +6240,41 @@
         "why": "With a probability target, kl_div takes log predictions first and target probabilities second. Batchmean averages the summed per-class divergences over examples.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(5)\ntorch.set_num_threads(1)\nx = torch.tensor([[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]])\nteacher = torch.tensor(\n    [[7.0, 3.0, 0.0], [0.0, 6.0, 2.0], [0.0, 2.0, 6.0], [4.0, 0.0, 2.0]]\n)\ntemperature = 3.0\ntarget = (teacher / temperature).softmax(-1)\nstudent = nn.Linear(2, 3)\nopt = torch.optim.Adam(student.parameters(), lr=0.05)\nfor step in range(151):\n    logits = student(x)\n    soft = (\n        F.kl_div((logits / temperature).log_softmax(-1), target, reduction=\"batchmean\")\n        * temperature**2\n    )\n    hard = F.cross_entropy(logits, teacher.argmax(1))\n    loss = 0.7 * soft + 0.3 * hard\n    if step in (0, 50, 150):\n        hits = (logits.argmax(1) == teacher.argmax(1)).sum().item()\n        print(\n            f\"{step}   scaled KL {soft.item():.3f}   hard CE {hard.item():.3f}   agreement {hits}/4\"\n        )\n    if step == 0:\n        start = loss.item()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nassert loss.item() < start",
         "ref": "https://arxiv.org/abs/1503.02531",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Hinton, Vinyals & Dean · Distilling the Knowledge in a Neural Network (2015)",
         "predict": "For teacher scores [7, 3, 0], which of the two losing classes should receive more probability after smoothing?",
-        "resolution": "The middle score, 3, still wins over 0. A positive temperature preserves ranks and changes the relative probability gaps."
+        "resolution": "The middle score, 3, still wins over 0. A positive temperature preserves ranks and changes the relative probability gaps.",
+        "chapter": {
+          "idea": {
+            "title": "What can a smaller model learn from the classes that lost?",
+            "text": "A classifier sees a small animal in poor light. Its top prediction is a fox, followed by a dog and then a truck. A training label containing just the winning index gives the same instruction whether dog was a close second or an implausible alternative. A teacher’s whole distribution can convey something about which mistakes are understandable.\n\nKnowledge distillation trains a student using the outputs of another model. The teacher can be an expensive ensemble evaluated offline. The student can then be deployed on its own. The aim is often to retain useful behavior within a smaller compute or memory budget. Whether that happens depends on the examples used to transfer knowledge and the capacity of the student.\n\nTemperature `T` divides the logits before softmax. Positive temperatures preserve their order. A higher temperature narrows the gaps in the exponent, exposing more of the relative probabilities of the losing classes. At very high temperature all probabilities approach uniform and their differences become small."
+          },
+          "worked": {
+            "title": "Reveal the runner-up with one division",
+            "text": "Take teacher logits `[7, 3, 0]`. Compute the softmax stably by subtracting the largest logit before dividing by temperature. For `T = 3` the unnormalized weights are `[1, exp(−4/3), exp(−7/3)]`. Dividing by their sum produces the last row below.\n\n| Temperature | Fox | Dog | Truck |\n| --- | --- | --- | --- |\n| 1 | 0.9811 | 0.0180 | 0.0009 |\n| 2 | 0.8580 | 0.1161 | 0.0259 |\n| 3 | 0.7350 | 0.1937 | 0.0713 |\n\nThe ratio of dog to truck probability is `exp((3 − 0) / T)`. At temperature three the dog still receives about 2.72 times the probability of the truck. Uniform label smoothing would usually give the losing classes equal shares of the smoothing mass. This example preserves a teacher-specific distinction.",
+            "question": "A teacher has logits `[8, 5, 2]`. At temperature three, what is the natural logarithm of the ratio of the first class probability to the last?",
+            "hint": "The shared softmax denominator cancels. Divide the logit difference by the temperature.",
+            "answer": "2",
+            "reason": ". The ratio is `exp((8 − 2) / 3)` and its natural logarithm is two."
+          },
+          "walkthrough": {
+            "title": "Follow the two supervision signals in the lab",
+            "text": "The four rows of `teacher` stand in for a model whose logits were saved in advance. The student is a single linear layer mapping two inputs to three classes. The KL function receives student log probabilities first and teacher probabilities second. With `reduction=\"batchmean\"` it sums the class terms and divides by the number of examples.\n\nFor a single row the gradient of the unscaled KL with respect to a student logit is the probability difference divided by temperature. At high temperature that difference also tends to shrink roughly as `1 / T`. Multiplying by `T²` compensates for this scale change approximately.\n\nThe hard term uses the teacher’s argmax at ordinary temperature. The reported agreement reaches four out of four by step 50 while the scaled KL continues to fall from 0.277 to 0.057. These four training examples measure imitation. A separate labeled evaluation is needed to establish task accuracy."
+          },
+          "experiment": {
+            "title": "Isolate a correction that hard labels cannot specify",
+            "text": "Give two teachers the same winner and opposite runner-up preferences. Start a student with equal logits. Compare the directions of their soft gradients while holding the hard gradient fixed.",
+            "after": "Gradient descent subtracts the gradient. The smaller derivative for the second class in row zero favors that class relative to the third. Swapping the losing logits reverses this preference while leaving the hard objective unchanged.",
+            "code": "import torch\nfrom torch.nn import functional as F\n\nteachers = torch.tensor([[5., 3., 0.], [5., 0., 3.]])\nstudent = torch.zeros_like(teachers, requires_grad=True)\nq = (teachers / 2).softmax(1)\nsoft = F.kl_div((student / 2).log_softmax(1), q, reduction=\"batchmean\") * 4\nhard = F.cross_entropy(student, teachers.argmax(1))\ngs, = torch.autograd.grad(soft, student)\ngh, = torch.autograd.grad(hard, student)\nprint(gs, gh)\ntorch.testing.assert_close(gh[0], gh[1])\ntorch.testing.assert_close(gs[0], gs[1, [0, 2, 1]])\nassert gs[0, 1] < gs[0, 2]"
+          },
+          "challenge": {
+            "title": "Evaluate a student that beats its teacher",
+            "text": "On 100 independently labeled examples, teacher and student agree on 90 and both are correct on 82 of those. On the ten disagreements the teacher alone is correct twice and the student alone six times. Calculate each accuracy and explain what an agreement score would hide.",
+            "hint": "Separate the shared successes from the exclusive successes. Several classes allow both models to be wrong in different ways.",
+            "solution": "Teacher accuracy is 84 percent and student accuracy is 88 percent. Agreement is 90 percent. They share eight errors and make two different wrong predictions on the remaining disagreements. A single small test set leaves substantial uncertainty about a four-point gain. Examine paired disagreements and subgroup errors on additional held-out data, and measure the student’s latency and memory on the intended hardware."
+          }
+        }
       },
       {
         "id": "lora",
@@ -6143,11 +6293,41 @@
         "why": "Matrix multiplication distributes over addition. Agreement tests the implementation and says nothing on its own about task quality.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(20)\nbase = torch.randn(12, 16)\ntarget = base + torch.randn(12, 2) @ torch.randn(2, 16)\nx, test = torch.randn(128, 16), torch.randn(32, 16)\na = nn.Parameter(0.1 * torch.randn(2, 16))\nb = nn.Parameter(torch.zeros(12, 2))\nopt = torch.optim.Adam([a, b], lr=0.05)\n\n\ndef adapted(x):\n    return x @ base.T + (x @ a.T) @ b.T\n\n\nfor _ in range(300):\n    loss = (adapted(x) - x @ target.T).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.no_grad():\n    merged = base + b @ a\n    torch.testing.assert_close(adapted(test), test @ merged.T, atol=1e-5, rtol=1e-5)\n    print(\"trainable\", a.numel() + b.numel(), \"full\", base.numel())\n    print(f\"target MSE {(adapted(test) - test @ target.T).square().mean():.7f}\")\n    print(f\"merge max error {(adapted(test) - test @ merged.T).abs().max():.2g}\")",
         "ref": "https://arxiv.org/abs/2106.09685",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Hu et al. · LoRA, Low-Rank Adaptation of Large Language Models (2021)",
         "predict": "With 16 inputs, 12 outputs and rank two, how many weights can the adapter train? How many would a full update need?",
-        "resolution": "There are 2 × 16 + 12 × 2 = 56 trainable entries in the two factors, compared with 12 × 16 = 192 entries for a full update."
+        "resolution": "There are 2 × 16 + 12 × 2 = 56 trainable entries in the two factors, compared with 12 × 16 = 192 entries for a full update.",
+        "chapter": {
+          "idea": {
+            "title": "How much can you change with a thin update to a large matrix?",
+            "text": "A pretrained layer already maps its inputs to useful features. You want a separate version for each of several tasks. Saving an entire replacement matrix for every task is costly. Low-rank adaptation, or LoRA, freezes the shared matrix and learns a change that factors through a narrow intermediate dimension.\n\nWrite the original weight as `W` with shape `[out, in]`. A rank-limited update is `B A`, with `A` of shape `[r, in]` and `B` of shape `[out, r]`. The first matrix extracts `r` numbers from the input. The second expands them into an output correction. Every correction lies in the span of the columns of `B`.\n\nFor simplicity the lab uses unit scaling and no dropout. For a row batch `X`, the adapted layer is `X Wᵀ + (X Aᵀ) Bᵀ`. Once training finishes, the distributive law allows us to combine the change with the frozen weight for a single task. Keeping adapters separate remains useful when switching between several tasks."
+          },
+          "worked": {
+            "title": "Build a rank-one change you can see",
+            "text": "Choose `A = [1, −1, 0]` and a column `B = [2, 3]ᵀ`. The update reads the difference between the first two input features. It sends that single number to two outputs in a fixed ratio.\n\n| Input row | Intermediate value | Output correction |\n| --- | --- | --- |\n| [4, 1, 7] | 3 | [6, 9] |\n| [2, 2, 9] | 0 | [0, 0] |\n| [0, 1, 5] | −1 | [−2, −3] |\n\nThe correction matrix has rows `[2, −2, 0]` and `[3, −3, 0]`. Every change points along the same line, possibly in reverse. A task that needs independent changes along both output axes may need a larger rank. The base layer itself can still have full rank.",
+            "question": "A frozen projection has 256 input features and 128 outputs. How many parameters do two rank-four factors train, excluding biases and any scaling constant?",
+            "hint": "Count four rows of the input width and four columns of the output height.",
+            "answer": "1536",
+            "reason": ". The factors contain `4 × 256 + 128 × 4` numbers. A dense change would contain 32,768."
+          },
+          "walkthrough": {
+            "title": "Separate expressiveness from the merge test",
+            "text": "The lab constructs a synthetic target by adding a product of two rank-two factors to the base. This deliberately puts a perfect solution within the capacity of the adapter. Only `a` and `b` are passed to Adam. The first starts random and the second starts at zero, so the initial model matches the base while the second factor can immediately receive a gradient.\n\nThe input batch uses 128 examples and a separate 32 examples test the result. The reported 56 trainable numbers compare with 192 for a dense change. The target error rounds to zero at seven decimal places. This outcome relies on the construction of the task.\n\nThe other comparison uses `merged = base + b @ a`. Its maximum discrepancy of roughly `2.9e−6` reflects different floating-point evaluation orders. Merge equivalence should hold even for a poorly trained adapter because it is an algebraic identity."
+          },
+          "experiment": {
+            "title": "Measure an error that more training cannot remove",
+            "text": "Take a desired diagonal correction with independent gains five, two and one. Use a singular value decomposition to construct the best approximation at each rank under squared Frobenius error, the sum of squared matrix entries.",
+            "after": "Dropping the two smallest singular directions costs `2² + 1² = 5`. Restoring the second leaves one unit. This bound concerns matrix error. If actual inputs rarely activate the omitted directions, the error in layer outputs can be smaller than the raw matrix difference suggests.",
+            "code": "import torch\n\nchange = torch.diag(torch.tensor([5., 2., 1.]))\nu, s, vt = torch.linalg.svd(change)\nerrors = []\nfor rank in (1, 2, 3):\n    b = u[:, :rank] * s[:rank]\n    a = vt[:rank]\n    errors.append((change - b @ a).square().sum())\nprint(torch.stack(errors))\ntorch.testing.assert_close(torch.stack(errors), torch.tensor([5., 1., 0.]))"
+          },
+          "challenge": {
+            "title": "Budget several adapters for the same base",
+            "text": "A square projection has width 1024. Each stored coefficient uses two bytes. Compare storage for ten independent dense task weights with a shared base and ten rank-eight adapters. Does deploying a single merged model reduce the projection size?",
+            "hint": "Include the shared base once. Count both factors for every task and divide bytes by 1,048,576 to obtain MiB.",
+            "solution": "One dense projection uses 2 MiB. Ten copies take 20 MiB. Each adapter adds `8 × (1024 + 1024) × 2 = 32,768` bytes. The shared collection uses 2.3125 MiB including the base. A single merged projection still takes 2 MiB at this precision. The storage savings come from sharing the base across tasks. Optimizer state, activations and runtime memory require a separate accounting."
+          }
+        }
       },
       {
         "id": "int8",
@@ -6166,11 +6346,41 @@
         "why": "Every float32 scale occupies four bytes. Packed weights and scales both belong in the storage budget.",
         "code": "import torch\n\ntorch.manual_seed(11)\nw = torch.randn(8, 32)\nw[0] *= 100\nw[1] *= 0.01\nw[2] = 0\nx = torch.randn(128, 32)\nfor per_row in (False, True):\n    limit = w.abs().amax(1, keepdim=True) if per_row else w.abs().max()\n    scale = torch.where(limit > 0, limit / 127, torch.ones_like(limit))\n    codes = (w / scale).round().clamp(-127, 127).to(torch.int8)\n    restored = codes.float() * scale\n    error = (x @ restored.T - x @ w.T).square().mean(0)\n    total = codes.numel() * codes.element_size() + scale.numel() * scale.element_size()\n    print(\n        \"per row\",\n        per_row,\n        \"bytes\",\n        total,\n        \"small row nonzeros\",\n        codes[1].count_nonzero().item(),\n    )\n    print(f\"small row MSE {error[1]:.3g}   mean MSE {error.mean():.3g}\")\n    assert (w - restored).abs().le(scale / 2 + 1e-5).all()",
         "ref": "https://arxiv.org/abs/1712.05877",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Jacob et al. · Quantization and Training of Neural Networks (2017)",
         "predict": "If the largest magnitude is 127, which weights round to zero under a single tensor-wide scale?",
-        "resolution": "A scale of one rounds magnitudes below 0.5 to zero. PyTorch rounds ties to even, so exactly ±0.5 also maps to zero."
+        "resolution": "A scale of one rounds magnitudes below 0.5 to zero. PyTorch rounds ties to even, so exactly ±0.5 also maps to zero.",
+        "chapter": {
+          "idea": {
+            "title": "How can one large weight silence a different output channel?",
+            "text": "A floating-point weight matrix can contain both large and very small values. A simple eight-bit representation stores an integer code for each weight and a floating-point scale for a group of codes. Multiplying a code by the scale reconstructs an approximation. The spacing between adjacent reconstructed values is the scale itself.\n\nIn symmetric quantization choose codes from −127 through +127. For a nonzero group, set `s = max(abs(w)) / 127`. Compute `q = round(w / s)` and clamp to the allowed range. With no clipping and exact arithmetic the reconstruction error cannot exceed half a step. That absolute guarantee can still permit a relative error of 100 percent for a sufficiently small value.\n\nWhich weights share the step size is a design decision. A single scale per matrix costs little metadata. One scale per output row allows a quiet channel to use the whole integer range even when a different row contains a much larger value. The cost is one scale for every row and a requirement that the inference path support that layout."
+          },
+          "worked": {
+            "title": "Quantize a two-channel projection",
+            "text": "The first row of a matrix is `[127, −63]` and the second is `[0.254, −0.126]`. The global maximum produces a step of one. The small row has its own maximum of 0.254, giving a local step of 0.002. Evaluate both representations on the input `[1, 1]`.\n\n| Channel | Scale rule | Codes | Reconstructed output |\n| --- | --- | --- | --- |\n| Large | Global or local | [127, −63] | 64 |\n| Small | Global | [0, 0] | 0 |\n| Small | Local | [127, −63] | 0.128 |\n\nThe original small output is 0.128. Both global rounding errors are well below half a step, yet the entire second channel disappears. The locally scaled codes recover the output exactly in real arithmetic. These numbers were chosen to sit on the grid. Real weights usually leave some residual error.",
+            "question": "A row has maximum absolute weight 2.54. With symmetric codes limited to 127 and no clipping, what is the maximum absolute rounding error for a single weight?",
+            "hint": "Find the scale from the maximum and take half of that step.",
+            "answer": "0.01",
+            "reason": ". The scale is 0.02. A value exactly halfway between two grid points lies 0.01 from either."
+          },
+          "walkthrough": {
+            "title": "Account for every byte in the lab",
+            "text": "The lab exaggerates a common range imbalance by magnifying the first row and shrinking the second. A third row is set to zero. The expression `torch.where(limit > 0, limit / 127, ...)` assigns a harmless scale of one to an all-zero group, avoiding an undefined division. Keeping a singleton column on the row maxima aligns their scales with the input weights.\n\nThe 256 signed codes occupy 256 bytes. A single float32 scale adds four bytes, while eight independent scales add 32. The original float32 matrix needs 1,024 bytes. The recorded small row goes from zero nonzero codes to all 32 retained and its output mean squared error falls from about 0.00305 to `1.18e−7`.\n\nThe program restores floating-point weights before multiplying. It measures representation size and approximation quality. Measuring inference speed requires a runtime that executes the intended quantized operation on the target hardware."
+          },
+          "experiment": {
+            "title": "Show that the inputs control the output error",
+            "text": "Two rounded weights can have small errors that add together or cancel. Hold the quantized matrix fixed and change the direction of the input. Compare the observed error to a worst-case bound from the input’s absolute sum.",
+            "after": "The triangle inequality bounds the output error by half the scale times the sum of absolute input coordinates. The first row cancels the two errors. The final row nearly reaches the bound. Representative activations matter when comparing quantizers on task outputs.",
+            "code": "import torch\n\nw = torch.tensor([127., 0.49, 0.49])\nscale = w.abs().max() / 127\nrestored = (w / scale).round() * scale\nx = torch.tensor([[0., 1., -1.], [0., 1., 1.], [0., 10., 10.]])\nerror = (x @ (w - restored)).abs()\nbound = x.abs().sum(1) * scale / 2\nprint(error, bound)\nassert (error <= bound).all()\ntorch.testing.assert_close(error, torch.tensor([0., 0.98, 9.8]))"
+          },
+          "challenge": {
+            "title": "Decide whether finer scales always save space",
+            "text": "A projection has 64 output rows and just two input columns. Compare float16 storage with eight-bit codes plus one float32 scale per row. At what integer input width would the latter first use fewer bytes, ignoring padding?",
+            "hint": "Compare bytes per row for a general input width `d`. The scale costs four bytes regardless of width.",
+            "solution": "The float16 matrix needs `64 × 2 × 2 = 256` bytes. Row-wise coding needs `64 × (2 + 4) = 384` bytes. The condition `d + 4 < 2d` first holds at five columns. Packing overhead, alignment and extra metadata can push the practical break-even point higher. Check the actual deployed format before reporting a compression ratio."
+          }
+        }
       },
       {
         "id": "kv_cache",
@@ -6189,11 +6399,41 @@
         "why": "Each generated position contributes one more key and one more value per head. A cache trades memory for reuse.",
         "code": "import torch\nfrom torch.nn import functional as F\n\ntorch.manual_seed(8)\nq, k, v = torch.randn(3, 1, 2, 6, 4)\nfull = F.scaled_dot_product_attention(q, k, v, is_causal=True)\nkeys, values = k[:, :, :0], v[:, :, :0]\nout = []\nfor t in range(q.size(2)):\n    keys = torch.cat([keys, k[:, :, t : t + 1]], dim=2)\n    values = torch.cat([values, v[:, :, t : t + 1]], dim=2)\n    latest = F.scaled_dot_product_attention(\n        q[:, :, t : t + 1], keys, values, is_causal=False\n    )\n    out.append(latest)\ncached = torch.cat(out, dim=2)\ntorch.testing.assert_close(cached, full)\nprint(\"cache bytes\", sum(t.numel() * t.element_size() for t in (keys, values)))\nprint(\"max error\", f\"{(cached - full).abs().max():.2g}\")",
         "ref": "https://huggingface.co/docs/transformers/en/cache_explanation",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Hugging Face Transformers · How caching works",
         "predict": "For batch one, two heads, six positions, head width four and float32, how many bytes do the keys and values together occupy?",
-        "resolution": "Two tensors × one batch × two heads × six positions × four features × four bytes = 384 bytes for this layer."
+        "resolution": "Two tensors × one batch × two heads × six positions × four features × four bytes = 384 bytes for this layer.",
+        "chapter": {
+          "idea": {
+            "title": "Which parts of yesterday’s attention can a decoder reuse?",
+            "text": "A causal language model emits one token at a time. At a fixed layer, an earlier token cannot depend on future inputs. During deterministic inference its key and value vectors can therefore be stored and reused when a later query arrives. This collection is the key-value cache. Each decoder layer keeps its own entries.\n\nFor the newest query, compute its dot products with all eligible keys, scale the scores, normalize them and use the weights to combine the cached values. The query changes on every step, so its attention probabilities must be computed again. Earlier queries are unnecessary for this one new output.\n\nCaching trades memory for computation. A single query still has to read a longer prefix as generation proceeds. Correctness depends on matching the original attention mask, positions and model weights, including any position-dependent transformations already applied to cached entries. A stale cache can silently give a plausible answer for the wrong prefix."
+          },
+          "worked": {
+            "title": "Follow one query after three tokens",
+            "text": "Use one head with width one. Let the latest query be one, keys be `[0, log 2, 0]` and values be `[2, 5, 8]`. The usual division by the square root of head width has no effect here. All three positions are legal for the last token.\n\n| Position | Exponential of score | Probability | Contribution |\n| --- | --- | --- | --- |\n| 0 | 1 | 0.25 | 0.5 |\n| 1 | 2 | 0.50 | 2.5 |\n| 2 | 1 | 0.25 | 2 |\n\nThe last full-sequence row returns five. A one-query call with these three keys should do the same. A triangular mask aligned to the upper left of a one-by-three score matrix would show only the first entry and return two. The local row index of the new query differs from its absolute sequence position.",
+            "question": "Append a fourth position with key zero and value ten. For a new query of one, what is the weighted output using all four positions?",
+            "hint": "The old unnormalized numerator was 20 with denominator four. Add a sender with exponential weight one.",
+            "answer": "6",
+            "reason": ". The new numerator is 30 and the denominator is five. Adding a new key changes the normalized weight of each older one."
+          },
+          "walkthrough": {
+            "title": "Compare full attention with the incremental calls",
+            "text": "Unpacking the first tensor gives `q`, `k` and `v` with axes for batch, heads, sequence and head width. The reference call computes every query with causal masking. The loop starts with zero-length views, appends one key and value at a time and submits a query with sequence length one.\n\nThe cache contains exactly the legal prefix, including the current position. That makes `is_causal=False` appropriate for this one-query case with no padding. Concatenating the outputs along dimension two reconstructs all six positions. The recorded maximum difference is about `1.8e−7`, consistent with floating-point reordering.\n\nThe final cache has `2 × 1 × 2 × 6 × 4` float32 elements, occupying 384 bytes. Repeated `torch.cat` copies prior entries and is convenient for inspection. A preallocated buffer with a write index can avoid repeatedly moving the prefix in a serving loop."
+          },
+          "experiment": {
+            "title": "Decode two new queries in the same call",
+            "text": "Suppose three tokens are already cached and two more arrive together. The first new query must be barred from seeing the second new key. Construct a Boolean mask from absolute positions and compare the result with two rows of full causal attention.",
+            "after": "In this functional API a true Boolean mask entry permits attention. The two rows allow four and five keys respectively. A fully unmasked call would leak the fifth value to the earlier query. For a padded batch combine these position comparisons with a mask for valid keys in each sequence.",
+            "code": "import torch\nfrom torch.nn.functional import scaled_dot_product_attention as attend\n\ngen = torch.Generator().manual_seed(11)\nq, k, v = torch.randn(3, 1, 1, 5, 4, generator=gen)\nallowed = torch.arange(5)[None, :] <= torch.arange(3, 5)[:, None]\nfull = attend(q, k, v, is_causal=True)\nchunk = attend(q[:, :, 3:], k, v, attn_mask=allowed)\nprint(allowed, (chunk - full[:, :, 3:]).abs().max())\ntorch.testing.assert_close(chunk, full[:, :, 3:])\nassert allowed.sum(1).tolist() == [4, 5]"
+          },
+          "challenge": {
+            "title": "Budget a cache for a multi-layer model",
+            "text": "A decoder has 32 layers, eight key-value heads per layer, head width 128 and a 4,096-token context. Each element occupies two bytes. How much cache does one sequence use? What happens if four sequences use separate caches?",
+            "hint": "Count both keys and values for every layer, using the number of key-value heads. Divide by `2²⁰` for MiB.",
+            "solution": "One sequence costs `2 × 32 × 8 × 4096 × 128 × 2 = 536,870,912` bytes, or 512 MiB. Four independent sequences use 2 GiB. Query heads may outnumber key-value heads when several share a cache entry. Model weights, padding, allocation overhead and temporary workspaces add to this estimate. Benchmark prompt processing and subsequent token generation separately because they exercise different shapes and memory traffic."
+          }
+        }
       }
     ],
     "demo": "lowrank",
