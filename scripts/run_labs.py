@@ -48,7 +48,7 @@ def main():
                 continue
             print("RUN", slug, flush=True)
             output = subprocess.check_output(
-                [sys.executable, ROOT / "docs" / "labs" / (slug + ".py")],
+                [sys.executable, ROOT / "docs" / "labs" / lesson["file"]],
                 cwd=directory,
                 env=env,
                 text=True,
@@ -56,6 +56,10 @@ def main():
             )
             results[slug] = output.strip()
             assert results[slug], slug
+            if slug == "tiny_bert":
+                assert results[slug].count("tensor(") == 1 and results[slug].endswith(
+                    "34"
+                ), "Unexpected BERT output. Check optional imports."
             if slug == "sweep":
                 rows = json.loads((Path(directory) / "runs/sweep.json").read_text())
                 assert len(rows) == 10 and all(r["mse"] >= 0 for r in rows)

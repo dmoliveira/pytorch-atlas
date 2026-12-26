@@ -36,6 +36,6 @@ for _ in range(4):
     opt.zero_grad()
     out.loss.backward()
     opt.step()
-print(
-    out.logits.detach(), sum(p.numel() for p in model.parameters() if p.requires_grad)
-)
+trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+print(out.logits.detach(), trainable)
+assert trainable == 34 and torch.isfinite(out.logits).all()

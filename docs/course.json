@@ -6,6 +6,7 @@
     "lessons": [
       {
         "id": "shapes",
+        "file": "shapes.py",
         "title": "Read a tensor like a table",
         "lead": "Imagine two sensors sending three readings each. A tensor stores those six values and a shape. Choose a meaning for every axis before writing code. Here the first index picks a sensor, the second picks a time.",
         "detail": "A reduction removes the axis it consumes. To compare sensors, average across time with dim=1. To compare moments, average across sensors with dim=0. Keeping a size-one axis makes it possible to subtract a different mean from each row.",
@@ -25,6 +26,7 @@
       },
       {
         "id": "strides",
+        "file": "strides.py",
         "title": "Views, strides and memory",
         "lead": "A camera streams eight samples in a row. Reshape them into two channels of four samples. The underlying storage can stay flat. A stride tells PyTorch how many storage elements to skip when an index advances by one.",
         "detail": "Transposing swaps the indexing rules. A write through a shared view affects the source. A contiguous copy of this transpose rearranges the bytes. Calling contiguous on an already contiguous input may return that input, so use clone when independence is essential.",
@@ -44,6 +46,7 @@
       },
       {
         "id": "broadcast",
+        "file": "broadcast.py",
         "title": "Broadcast without a loop",
         "lead": "A batch of RGB images has axes batch, channel, height and width. To normalize red, green and blue separately, the channel constants must line up with axis one. Broadcasting compares dimensions from the right.",
         "detail": "Two sizes are compatible when equal or when one is one. A plain vector of length three will silently target columns if the image happens to be three pixels wide. Make singleton dimensions explicit and test one pixel by hand.",
@@ -63,6 +66,7 @@
       },
       {
         "id": "matmul",
+        "file": "matmul.py",
         "title": "Build a linear layer by hand",
         "lead": "Each row describes a device by two measurements. Compute a score by multiplying the measurements by learned coefficients and adding a bias. Stacking three coefficient vectors produces three scores per device.",
         "detail": "PyTorch stores Linear weights as outputs by inputs. Multiplying X by the transpose of W contracts the feature dimension. Each bias is reused across rows. With B examples, D inputs and K outputs the product takes roughly B × D × K multiply-adds.",
@@ -90,6 +94,7 @@
     "lessons": [
       {
         "id": "autograd",
+        "file": "autograd.py",
         "title": "Trace a derivative",
         "lead": "A one-parameter model predicts 3w. For target 6 its squared error is (3w − 6)². A small change in w passes through a multiplication and then a square. The chain rule multiplies those local slopes.",
         "detail": "At w = 1, the residual is −3. Multiply twice the residual by 3 to obtain −18. PyTorch builds a graph while evaluating the expression and propagates derivatives back to leaves. Compare its result to a central difference using two nearby function values.",
@@ -109,6 +114,7 @@
       },
       {
         "id": "descent",
+        "file": "descent.py",
         "title": "Choose a learning rate",
         "lead": "Suppose a motor controller needs a gain w close to 3. On the loss (w − 3)² the derivative is 2(w − 3). Subtracting the derivative times a step size η leaves the new error equal to (1 − 2η) times the old error.",
         "detail": "A factor between zero and one shrinks error monotonically. A negative factor alternates sides. Its absolute value decides whether the sequence converges. This exact boundary belongs to this particular curvature.",
@@ -128,6 +134,7 @@
       },
       {
         "id": "accumulate",
+        "file": "accumulate.py",
         "title": "Accumulate small batches",
         "lead": "A batch may exceed available memory. Split it into smaller chunks, evaluate each chunk separately and accumulate its contribution to a shared gradient. Release the intermediate graph after each backward pass.",
         "detail": "A mean over four samples is the sum of all four losses divided by four. Giving each chunk the same weight fails if the chunks have different lengths. Divide each sum by the total number of examples and update once. Batch-dependent layers can still behave differently.",
@@ -147,6 +154,7 @@
       },
       {
         "id": "stability",
+        "file": "stability.py",
         "title": "Keep softmax finite",
         "lead": "Class scores are unbounded. Exponentiating a large positive logit can overflow, even when the final probability is ordinary. Adding a constant to every score in a row should leave the answer unchanged.",
         "detail": "Subtracting the maximum cancels a common factor in numerator and denominator. The largest exponent becomes one. For training with integer class labels, cross entropy combines a stable log-softmax with negative log likelihood. Feed it raw scores.",
@@ -174,6 +182,7 @@
     "lessons": [
       {
         "id": "tables",
+        "file": "tables.py",
         "title": "Read CSV and Parquet",
         "lead": "In a telemetry table, an identifier with leading zeros is a string. A missing measurement needs a policy. Declare the schema at ingestion, inspect missing counts and decide which columns belong in the feature matrix.",
         "detail": "CSV stores text. Parquet stores typed columns that can be selected independently. This tiny round trip lets you inspect values before and after conversion without downloading a dataset. Converting to float32 matches a default dense PyTorch layer.",
@@ -193,6 +202,7 @@
       },
       {
         "id": "splits",
+        "file": "splits.py",
         "title": "Prevent leakage",
         "lead": "A validation example should act like a future arrival. If its value influenced the imputation median or the scaling mean, the evaluation already contains information about that future. Assign rows to partitions before fitting transformations.",
         "detail": "A scikit-learn pipeline records training statistics during fit. Transform reuses them. This example sends an extreme reading through the fitted pipeline. A large standardized value is a useful warning that the new distribution differs.",
@@ -212,6 +222,7 @@
       },
       {
         "id": "batches",
+        "file": "batches.py",
         "title": "Collate variable sequences",
         "lead": "A map-style dataset answers requests for individual samples. A sampler chooses indices, and a collator turns the selected samples into a batch. Variable-length text breaks simple stacking.",
         "detail": "Reserve zero for padding and pad only to the longest sequence in this batch. A Boolean mask distinguishes actual tokens. Counting padded slots lets you estimate wasted work before experimenting with length-based buckets.",
@@ -231,6 +242,7 @@
       },
       {
         "id": "streams",
+        "file": "streams.py",
         "title": "Stream without duplicates",
         "lead": "An iterable dataset yields samples in order and can read more data than fits in memory. Worker processes each receive a replica of the iterable. If each starts at record zero and reads to the end, training sees duplicate observations.",
         "detail": "Assign records using an offset and stride. For real object storage, partition file names before opening them to avoid reading discarded bytes. Track counts and identifiers during development. Multiple processes can cost more than they save on tiny inputs.",
@@ -258,6 +270,7 @@
     "lessons": [
       {
         "id": "regression",
+        "file": "regression.py",
         "title": "Fit a calibration line",
         "lead": "A sensor reports a voltage x. A reference instrument gives y = 2x + 1. A linear layer can model a gain and an offset. Before training, write down the expected values of both parameters.",
         "detail": "For every update, evaluate the mean squared residual, erase old gradients, backpropagate and let stochastic gradient descent change the parameters. Here every update uses the full dataset. Matching shapes prevents an accidental matrix of pairwise residuals.",
@@ -277,6 +290,7 @@
       },
       {
         "id": "nonlinear",
+        "file": "nonlinear.py",
         "title": "Learn the XOR boundary",
         "lead": "A device raises an alert when exactly one of two switches is on. The positive corners of the unit square lie across a diagonal. No straight line can separate both from the two negative corners.",
         "detail": "A hidden layer projects the input into several directions. ReLU clips each negative activation to zero and creates bends in the decision boundary. A final linear layer combines those responses into a logit. Binary cross entropy with logits handles the probability conversion internally.",
@@ -296,6 +310,7 @@
       },
       {
         "id": "modes",
+        "file": "modes.py",
         "title": "Separate training from inference",
         "lead": "A validation result changes each time the same batch runs. Check dropout and batch normalization before blaming random sampling. During training dropout zeros random elements and scales survivors to preserve the expected activation.",
         "detail": "Calling eval changes the behavior of modules such as dropout. Inference mode disables gradient bookkeeping. These operations control different mechanisms. A validation loop normally uses both and restores training mode before optimization resumes.",
@@ -315,6 +330,7 @@
       },
       {
         "id": "checkpoints",
+        "file": "checkpoints.py",
         "title": "Restore model state",
         "lead": "Saving a model means preserving its learned tensors and enough information to reconstruct the computation. A state dictionary names parameters and persistent buffers. An architecture definition gives those names meaning.",
         "detail": "This round trip uses memory as a file. It loads into a fresh model on CPU and compares outputs for a known input. For resumable training, also save optimizer and scheduler state, step, random generators and data position. Only load trusted artifacts.",
@@ -342,6 +358,7 @@
     "lessons": [
       {
         "id": "baseline",
+        "file": "baseline.py",
         "title": "Beat a constant predictor",
         "lead": "A model trained to estimate delivery time needs a point of reference. Mean absolute error measures minutes missed per trip and penalizes a ten-minute error twice as much as a five-minute one. Its best constant on the training data is a median.",
         "detail": "Use a fixed validation set for comparison. A line that depends on distance should improve over the median if distance carries information. Inspect residuals by distance before adding complexity. Reserve a separate test set for any final claim.",
@@ -361,6 +378,7 @@
       },
       {
         "id": "trees",
+        "file": "trees.py",
         "title": "Compare trees with a neural net",
         "lead": "Trees partition a feature axis at a threshold. Gradient boosting sequentially adds trees to improve the current prediction. A dense neural net updates many weights together. A fair comparison shares observations, splits and a scoring rule.",
         "detail": "Generate a nonlinear target with a jump at zero. Standardize inputs using training statistics only. Compare an XGBoost gbtree model and a small PyTorch network on validation MAE. One split and one seed illustrate a protocol, not a universal ranking.",
@@ -380,6 +398,7 @@
       },
       {
         "id": "threshold",
+        "file": "threshold.py",
         "title": "Price a false alarm",
         "lead": "An inspection model returns a score per part. A threshold turns each score into a decision. Precision asks how many flagged parts were defective. Recall asks how many defective parts were flagged.",
         "detail": "Lowering a threshold may catch more defects and create more inspections. Assign each missed defect a cost of five and each unnecessary inspection a cost of one. Tune on validation scores and lock the rule before evaluating fresh parts.",
@@ -399,6 +418,7 @@
       },
       {
         "id": "anomalies",
+        "file": "anomalies.py",
         "title": "Detect unusual observations",
         "lead": "A sensor occasionally emits large spikes. A robust center and scale can expose those spikes without fitting a classifier. The median absolute deviation is the median distance to the median.",
         "detail": "Estimate center and scale on a reference period, then score new observations by distance in scale units. SciPy can rescale MAD to estimate standard deviation under a normal distribution. The cutoff is an engineering choice to validate against actual incidents.",
@@ -426,6 +446,7 @@
     "lessons": [
       {
         "id": "kernels",
+        "file": "edge_filter.py",
         "title": "Find edges with a kernel",
         "lead": "A small filter slides across an image and emits a weighted sum at every location. PyTorch Conv2d uses cross-correlation, so the kernel appears in the same orientation as written. A filter with opposite signs on the left and right responds to a vertical edge.",
         "detail": "A five-pixel input with a three-pixel filter, unit stride and no padding yields three locations per axis. Inspect the output for a synthetic step before trying a complicated photograph. Constant patches cancel because the weights sum to zero.",
@@ -445,6 +466,7 @@
       },
       {
         "id": "digits",
+        "file": "digits.py",
         "title": "Train a digit recognizer",
         "lead": "The scikit-learn digits bundle includes small grayscale images and integer labels. Divide pixel intensities by 16, add a channel axis and preserve class proportions in a stratified validation split. The images require no network download.",
         "detail": "A convolution shares the same local pattern detector across locations. Pooling halves each spatial dimension. Eight maps of four by four become 128 features. Inspect a confusion matrix to learn which pairs of digits need attention.",
@@ -464,6 +486,7 @@
       },
       {
         "id": "segment",
+        "file": "segment.py",
         "title": "Score a segmentation mask",
         "lead": "In semantic segmentation each pixel gets a class. A model that predicts only background may have impressive pixel accuracy on a nearly empty image. Compute intersection over union to focus on the region of interest.",
         "detail": "Count pixels in both masks and divide by pixels in either. A one-pixel shift matters more for small objects. Decide how to handle two empty masks before aggregating results and disclose whether large images dominate the score.",
@@ -483,6 +506,7 @@
       },
       {
         "id": "transfer",
+        "file": "transfer.py",
         "title": "Freeze a feature extractor",
         "lead": "Transfer learning reuses a representation while adapting the final mapping. A linear probe asks how much class information a fixed representation already contains. This experiment uses a random stand-in so you can test freezing mechanics without downloading weights.",
         "detail": "Disable gradients for the backbone, keep it in evaluation mode and pass the head parameters to the optimizer. Otherwise running statistics can drift even with frozen weights. Compare the full backbone state before and after the update.",
@@ -510,6 +534,7 @@
     "lessons": [
       {
         "id": "spectrum",
+        "file": "spectrum.py",
         "title": "Read a signal in frequency",
         "lead": "A vibration sensor records 256 samples per second. Two oscillations can overlap in time yet appear as separate peaks in a frequency representation. A real-valued Fourier transform retains only nonnegative frequencies.",
         "detail": "With a one-second window the bins are one hertz apart. For signals that fail to complete whole cycles, the window boundary produces leakage. A Hann taper reduces sidelobes at the cost of a wider main peak.",
@@ -529,6 +554,7 @@
       },
       {
         "id": "forecast",
+        "file": "forecast.py",
         "title": "Forecast without looking ahead",
         "lead": "A one-step forecast can use every reading available up to the prediction time. Build sliding windows of eight past readings and one target. Split by target time so a later label never appears in a training window.",
         "detail": "Fit an autoregressive line with least squares and compare to predicting the latest reading. This is a rolling evaluation with actual history revealed at each step. A multi-step forecast made at a single cutoff cannot use those later measurements.",
@@ -548,6 +574,7 @@
       },
       {
         "id": "recurrent",
+        "file": "recurrent.py",
         "title": "Carry state through a stream",
         "lead": "A recurrent model summarizes the prefix of a sequence in a hidden vector. A gated recurrent unit learns how much past state to keep and how much candidate state to write. Each new sample can update a fixed-size memory.",
         "detail": "A forward-only GRU should agree when run on a full stream or on consecutive chunks linked by the hidden state. With batch_first=True, the input is batch by time by features. The hidden state still begins with the layer and direction axis.",
@@ -567,6 +594,7 @@
       },
       {
         "id": "denoise",
+        "file": "denoise.py",
         "title": "Compress and reconstruct",
         "lead": "An autoencoder learns to reconstruct an input through a bottleneck. A denoising variant sees corrupted measurements and is scored against clean targets. Useful structure is easier to retain than independent noise when the clean signal has low dimension.",
         "detail": "Generate eight sensor readings from two latent variables. Train a linear encoder and decoder on paired data. Compare reconstruction error with raw noise on held-out rows. This controlled setting gives a strong low-rank assumption that may fail on real signals.",
@@ -594,6 +622,7 @@
     "lessons": [
       {
         "id": "factors",
+        "file": "factors.py",
         "title": "Train a recommender",
         "lead": "An interaction table has mostly missing entries. Give each user and item a short learned vector. Their dot product predicts an observed rating. Optimizing only observed pairs avoids treating every missing rating as a zero.",
         "detail": "Many different embeddings can produce the same dot products. A small penalty discourages extreme vector lengths. With little data an excellent training fit says very little about a new pair. Hold out later interactions for a realistic ranking test.",
@@ -613,6 +642,7 @@
       },
       {
         "id": "cosine",
+        "file": "cosine.py",
         "title": "Choose a similarity metric",
         "lead": "A query vector points toward an item in embedding space. Dot product rewards both alignment and length. Cosine similarity divides out length. The choice changes which items surface when norms reflect popularity or confidence.",
         "detail": "For unit vectors, squared Euclidean distance is 2 − 2 times their dot product. Sorting by smallest squared distance then agrees with sorting by largest similarity. Check zero vectors explicitly when a missing representation is possible.",
@@ -632,6 +662,7 @@
       },
       {
         "id": "faiss_search",
+        "file": "faiss_search.py",
         "title": "Index vectors with FAISS",
         "lead": "Exhaustive search compares a query with every embedding. FAISS IndexFlatIP stores dense vectors and returns exact top inner products. A flat index is a useful correctness reference before trading recall for latency.",
         "detail": "Use contiguous float32 rows and keep a mapping from row numbers to stable product IDs. Normalize both sides for cosine. Test scores against direct matrix multiplication. Equal scores can have different valid tie orders.",
@@ -651,6 +682,7 @@
       },
       {
         "id": "ranking",
+        "file": "ranking.py",
         "title": "Evaluate top-k retrieval",
         "lead": "After removing previously seen items, rank the remaining catalog. For each user, recall at k measures what fraction of relevant held-out items appear in the first k positions. Precision at k measures the relevant fraction of those slots.",
         "detail": "Two rankings may have equal recall even if one buries its best match. Reciprocal rank gives one over the position of the first hit, or zero for no hit. Report how many users have no held-out positives and how you handle them.",
@@ -678,6 +710,7 @@
     "lessons": [
       {
         "id": "tokens",
+        "file": "tokens.py",
         "title": "Encode text and position",
         "lead": "A token ID is a lookup key. Adjacent integers need not represent related words. Learn a vector per vocabulary entry and add a position vector so two occurrences of the same token can play different roles.",
         "detail": "This whitespace tokenizer reserves zero for padding and one for unknown words. A real subword tokenizer must match the model vocabulary and special-token convention. Adding positions at padded locations can reintroduce nonzero values, so retain the mask.",
@@ -697,6 +730,7 @@
       },
       {
         "id": "attention",
+        "file": "attention.py",
         "title": "Compute attention by hand",
         "lead": "A query scores each key by a dot product. Divide by the square root of the key width to control score scale, then normalize across keys. The resulting weights mix value vectors, so each output has the value width.",
         "detail": "For autoregressive prediction a token must never use future keys. Before softmax, assign forbidden entries negative infinity. The diagonal remains visible so every row has at least one allowed key. Inspect the first output to verify causality.",
@@ -716,6 +750,7 @@
       },
       {
         "id": "encoder",
+        "file": "encoder.py",
         "title": "Assemble a transformer block",
         "lead": "Self-attention exchanges information among tokens. A feed-forward network transforms each token independently. Residual connections add the input back after each sublayer, so the main stream keeps a fixed width.",
         "detail": "Two attention heads split width eight into four features per head. Here the input already represents positioned tokens. The encoder padding mask marks ignored keys with True. This convention differs from the Boolean allowed mask in functional scaled dot product attention.",
@@ -735,6 +770,7 @@
       },
       {
         "id": "tiny_bert",
+        "file": "tiny_bert.py",
         "title": "Fine-tune a tiny BERT head",
         "lead": "Hugging Face Transformers separates architecture configuration from weights. This offline lab starts a miniature BERT classifier from random weights to rehearse the mechanics of fine-tuning. It has no pretrained language knowledge.",
         "detail": "Token 2 stands in for a classification sentinel. Reserve zero for padding and pass a keep mask. Freeze the encoder and fit the classification head. For actual transfer, use a compatible pretrained checkpoint and tokenizer, then compare frozen and unfrozen validation results.",
@@ -747,7 +783,7 @@
           "Training examples"
         ],
         "why": "Constructing from configuration initializes fresh parameters. Loading weights is a separate operation.",
-        "code": "import torch\nfrom transformers import BertConfig, BertForSequenceClassification\n\ntorch.manual_seed(7)\ncfg = BertConfig(\n    vocab_size=24,\n    hidden_size=16,\n    num_hidden_layers=1,\n    num_attention_heads=2,\n    intermediate_size=32,\n    num_labels=2,\n)\nmodel = BertForSequenceClassification(cfg)\nmodel.bert.requires_grad_(False).eval()\nids = torch.tensor([[2, 5, 3, 0], [2, 9, 7, 3]])\nopt = torch.optim.AdamW(model.classifier.parameters(), lr=0.01)\nfor _ in range(4):\n    out = model(\n        input_ids=ids, attention_mask=ids.ne(0).long(), labels=torch.tensor([0, 1])\n    )\n    opt.zero_grad()\n    out.loss.backward()\n    opt.step()\nprint(\n    out.logits.detach(), sum(p.numel() for p in model.parameters() if p.requires_grad)\n)",
+        "code": "import torch\nfrom transformers import BertConfig, BertForSequenceClassification\n\ntorch.manual_seed(7)\ncfg = BertConfig(\n    vocab_size=24,\n    hidden_size=16,\n    num_hidden_layers=1,\n    num_attention_heads=2,\n    intermediate_size=32,\n    num_labels=2,\n)\nmodel = BertForSequenceClassification(cfg)\nmodel.bert.requires_grad_(False).eval()\nids = torch.tensor([[2, 5, 3, 0], [2, 9, 7, 3]])\nopt = torch.optim.AdamW(model.classifier.parameters(), lr=0.01)\nfor _ in range(4):\n    out = model(\n        input_ids=ids, attention_mask=ids.ne(0).long(), labels=torch.tensor([0, 1])\n    )\n    opt.zero_grad()\n    out.loss.backward()\n    opt.step()\ntrainable = sum(p.numel() for p in model.parameters() if p.requires_grad)\nprint(out.logits.detach(), trainable)\nassert trainable == 34 and torch.isfinite(out.logits).all()",
         "ref": "https://huggingface.co/docs/transformers/model_doc/bert",
         "minutes": 40,
         "req": "transformers>=4.48,<5"
@@ -762,6 +798,7 @@
     "lessons": [
       {
         "id": "devices",
+        "file": "devices.py",
         "title": "Select CPU, CUDA or MPS",
         "lead": "A tensor has a device in addition to a shape and dtype. GPU kernels generally require the inputs and model parameters on the same device. Move the module before creating its optimizer and inspect the output device.",
         "detail": "CUDA builds target supported NVIDIA GPUs. PyTorch also exposes ROCm devices through the cuda interface. On a supported Mac, the MPS backend targets the GPU through Metal. An unavailable accelerator should leave a usable CPU path. Small batches often favor CPU because transfers and launch overhead dominate.",
@@ -781,6 +818,7 @@
       },
       {
         "id": "timing",
+        "file": "timing.py",
         "title": "Time completed GPU work",
         "lead": "A host timer can stop while a GPU is still executing queued kernels. Warm up first, synchronize immediately before timing, execute a group of operations and synchronize before reading elapsed time. Divide by the number of operations.",
         "detail": "This benchmark measures warm matrix multiplication with inputs already on the chosen device. It excludes loading, host transfers and preprocessing. Report median and spread across repetitions and benchmark the end-to-end path separately.",
@@ -800,6 +838,7 @@
       },
       {
         "id": "precision",
+        "file": "precision.py",
         "title": "Audit mixed precision",
         "lead": "A smaller numerical format can reduce bandwidth and unlock specialized matrix units. Float16 has limited exponent range. Bfloat16 retains a wider range with fewer fraction bits. Kernel support and speed vary by device.",
         "detail": "Autocast chooses operation-specific precision. Keep reference weights in float32 and compare the error against a float32 result. During CUDA float16 training a gradient scaler helps avoid underflow. This experiment is inference only, with CPU bfloat16 as the non-CUDA branch.",
@@ -819,6 +858,7 @@
       },
       {
         "id": "coreml",
+        "file": "coreml.py",
         "title": "Route inference through Core ML",
         "lead": "On Apple silicon, convert a fixed-shape PyTorch inference graph into a Core ML model. The CPU_AND_NE policy permits CPU and Neural Engine execution. The runtime decides placement by operation, shape and hardware. Successful conversion never proves a particular unit executed the graph.",
         "detail": "This optional Mac lab compares the converted prediction with a PyTorch reference. Use the Core ML instrument in Instruments or an Xcode performance report to investigate placement on a target device. Compare a warmed CPU_ONLY run under the same input and thermal conditions.",
@@ -846,6 +886,7 @@
     "lessons": [
       {
         "id": "sampler",
+        "file": "sampler.py",
         "title": "Partition a shuffled dataset",
         "lead": "Data-parallel training gives each rank a model replica. A distributed sampler decides which records each replica sees. All ranks must start with the same dataset ordering and shuffle seed, then choose disjoint positions in a shared permutation when evenly divisible.",
         "detail": "Call set_epoch before creating the loader iterator each epoch. For uneven sizes the default sampler pads by repeating some examples. Dropping the tail trades duplication for omitted rows. Either choice can bias validation if ignored.",
@@ -865,6 +906,7 @@
       },
       {
         "id": "shards",
+        "file": "shards.py",
         "title": "Shard files across ranks and workers",
         "lead": "A large dataset often arrives as numbered files. First assign files to training ranks, then partition each rank among its loader workers. With equal worker counts, a combined ID can identify each reader uniquely.",
         "detail": "Reader r × W + w visits every R × W files, where R is rank count and W is workers per rank. A real reader opens only its assigned files. A single shared shuffled manifest per epoch prevents inconsistent permutations. File sizes may still create stragglers.",
@@ -884,6 +926,7 @@
       },
       {
         "id": "parallel",
+        "file": "parallel.py",
         "title": "Run two real DDP processes",
         "lead": "DistributedDataParallel synchronizes gradients during backward. Each process runs an optimizer step on its own parameters. Equal local batch sizes and mean losses make the average rank gradient equal to the full-batch mean gradient.",
         "detail": "This CPU lab uses two Gloo processes and a temporary file for rendezvous. Each rank sees two rows. At weight zero the mean derivative over x = 1, 2, 3, 4 for target 2x is −30. A step of 0.01 should yield 0.3 on both replicas.",
@@ -903,6 +946,7 @@
       },
       {
         "id": "metrics",
+        "file": "metrics.py",
         "title": "Reduce metrics correctly",
         "lead": "A validation rank with two correct predictions out of two should not count as much as a rank with 40 correct out of 100. Compute additive sufficient statistics on each rank, sum them globally and divide once.",
         "detail": "For accuracy, reduce the correct count and total count. For F1, aggregate true positives, false positives and false negatives before taking the ratio. Ranking metrics may require gathering predictions. Make sure the sampler has not padded the dataset with duplicate rows.",
@@ -930,6 +974,7 @@
     "lessons": [
       {
         "id": "sweep",
+        "file": "sweep.py",
         "title": "Run a reproducible sweep",
         "lead": "A single lucky initialization can look like an architectural improvement. Compare learning rates across matched seeds. Keep the split and number of updates fixed. Within a seed, recreate the same starting weights for every candidate.",
         "detail": "Write one structured record per run with the metric, configuration and library version. A seed controls particular random streams within an environment. It does not promise identical outcomes across devices or releases. Add a data fingerprint and a source revision in a real project.",
@@ -949,6 +994,7 @@
       },
       {
         "id": "plots",
+        "file": "plots.py",
         "title": "Visualize generalization",
         "lead": "A training curve can improve while validation performance deteriorates. Plot both on the same axes using the same loss definition. Synthetic data with only twelve noisy observations lets you see a flexible model begin to fit accidental fluctuations.",
         "detail": "Evaluate after each update and record Python numbers so the history does not retain computation graphs. Select a checkpoint by validation error. If that choice is repeated many times the validation result becomes optimistic, so keep an untouched test set.",
@@ -968,6 +1014,7 @@
       },
       {
         "id": "uncertainty",
+        "file": "uncertainty.py",
         "title": "Bootstrap a paired difference",
         "lead": "A model wins on average. Could a few examples explain the difference? Compute one absolute-error difference for every held-out case and repeatedly resample those paired differences with replacement.",
         "detail": "The middle 95 percent of resampled means gives a percentile interval. The exercise assumes independent cases and fixed trained models. Correlated readings need a block or group bootstrap. Training randomness requires repeated fits. A small sample makes the estimate especially rough.",
@@ -987,6 +1034,7 @@
       },
       {
         "id": "serving",
+        "file": "serving.py",
         "title": "Test an inference contract",
         "lead": "An exported model sits behind a contract specifying feature order, shape, type, allowed values and output meaning. A finite input with two reversed columns can pass a shape check while giving an absurd prediction.",
         "detail": "Bundle a schema with the weights and build tensors from named fields in canonical order. Reject missing and extra fields. Log aggregate failure counts and latency without collecting raw user data. Compare a small set of reference predictions after any runtime change.",
@@ -1014,6 +1062,7 @@
     "lessons": [
       {
         "id": "scalar_graph",
+        "file": "scalar_graph.py",
         "title": "A backward engine in plain Python",
         "lead": "One sensor reading enters a circuit three times. Its output is x² + x. If x moves by a tiny amount, how much will the output move? Give each operation a list of incoming edges. Store the local derivative on each edge as you build the circuit.",
         "detail": "Walk from the output to its parents to find all the nodes, then reverse their finishing order. Each node has received all downstream contributions by the time it passes them on. The graph visits x once but the product has two distinct edges to x. This small reverse-mode engine uses neither a tensor library nor symbolic algebra.",
@@ -1036,6 +1085,7 @@
       },
       {
         "id": "matrix_backward",
+        "file": "matrix_backward.py",
         "title": "Derive a minibatch backward pass",
         "lead": "Replace the scalar edges with blocks of derivatives. A batch of row vectors X goes through tanh(XW + b). For squared error, every output pushes back a residual scaled by two divided by the number of output elements. The tanh derivative can be recovered from its output a as 1 − a².",
         "detail": "Write the preactivation gradient as a matrix D with the same shape as the predictions. The weight gradient XᵀD contracts the sample axis. A shared bias appears in every row, so its backward operation sums the rows of D. Check all three gradients against a separate PyTorch computation.",
@@ -1058,6 +1108,7 @@
       },
       {
         "id": "check_gradient",
+        "file": "check_gradient.py",
         "title": "Catch a missing factor with a gradient check",
         "lead": "A fast backward kernel gives the right shape and trains without crashing. How do you know its scale is right? Compare a directional derivative with the change in loss after nudging all weights along a fixed unit vector. Two forward evaluations test many coordinates at once.",
         "detail": "There is a planted mistake in the candidate derivative. Use double precision, centered differences and a smooth loss. A large step approximates the slope of a chord. A very small step subtracts nearly equal floating-point numbers. Sweep the step size and look for agreement between these extremes. Repeat with independent directions before trusting a real kernel.",
@@ -1080,6 +1131,7 @@
       },
       {
         "id": "hand_mlp",
+        "file": "hand_mlp.py",
         "title": "Train XOR without autograd",
         "lead": "Two switches control a lamp that lights only when they disagree. No straight line separates the four corners by label. Give the model a hidden layer that bends its representation, then use the chain rule from the previous labs to train every parameter by hand.",
         "detail": "For binary cross-entropy with logits, the derivative with respect to each logit is the predicted probability minus the label, divided here by four. Compute all gradients before writing any parameter. Using the new output weights to differentiate an old hidden activation silently mixes two models in one update.",
@@ -1115,6 +1167,7 @@
     "lessons": [
       {
         "id": "bigrams",
+        "file": "bigrams.py",
         "title": "A name generator you can audit",
         "lead": "A catalog of tiny robots needs names. Count which character follows each character in six invented names. A single dot marks both the beginning and end of a name. The dot row learns initial letters and a transition back to the dot ends a sample.",
         "detail": "A row of counts becomes a categorical distribution after division by its own sum. Sampling from one row at a time discards everything except the current letter. This Markov assumption is why the model can splice together familiar pieces in combinations it has never observed. Keep a generation limit in case a path cycles.",
@@ -1137,6 +1190,7 @@
       },
       {
         "id": "smoothing",
+        "file": "smoothing.py",
         "title": "What does an unseen pair cost?",
         "lead": "A name that contains a single unseen transition receives zero probability under raw counts. The negative log of zero is infinite. Add a small pseudo-count to every possible transition before normalizing. This assigns probability to surprises at the expense of familiar pairs.",
         "detail": "Fix the vocabulary in advance. Compare models on the same held-out names by summing log probabilities including the ending marker, then dividing by the total number of transitions. Exponentiating the mean negative log likelihood gives perplexity. Choose smoothing on this validation set and reserve fresh names for final testing.",
@@ -1159,6 +1213,7 @@
       },
       {
         "id": "table_logits",
+        "file": "table_logits.py",
         "title": "Turn a count table into a neural layer",
         "lead": "A bigram model is a linear classifier in disguise. Encode the previous letter as a one-hot vector. Multiplying by a square weight matrix selects one row, exactly as an embedding lookup would. Softmax converts that row of logits into a distribution.",
         "detail": "Initialize the weights to the logarithms of positive, smoothed counts. Row normalization emerges from softmax automatically. Fit to the same smoothed target by weighting each log probability by its count. At this initialization the gradient vanishes even though the loss stays positive. Randomness in the data cannot be eliminated by a better optimizer.",
@@ -1181,6 +1236,7 @@
       },
       {
         "id": "context_mlp",
+        "file": "context_mlp.py",
         "title": "Make a neural language model remember",
         "lead": "Does memory help when the final letter is ambiguous? Build names with a hidden rule. After mi the next letter is r. After ni it is v. Both prefixes end in i. A one-letter model must split its probability, while a two-letter context can distinguish the prefixes.",
         "detail": "Look up a short embedding for each context character. Flatten in chronological order, transform with a hidden layer and predict the next character. Hold out complete names before extracting training windows. We measure the specific ambiguous step separately because other positions in the held-out names include genuinely unfamiliar combinations.",
@@ -1216,6 +1272,7 @@
     "lessons": [
       {
         "id": "byte_pairs",
+        "file": "byte_pairs.py",
         "title": "Build a reversible byte-pair tokenizer",
         "lead": "A tokenizer needs a way to represent a word it has never seen. Start with all 256 byte values. Repeatedly replace the most frequent adjacent pair in a training stream with a new symbol. Its byte spelling is the concatenation of the two original spellings.",
         "detail": "At inference, replay the learned rules in their original order. Never count new pairs on the test string. This compact variant treats spaces like any other byte and has no special tokens or language-specific splitting. A token can end inside a multibyte character. Join all the bytes before decoding as UTF-8.",
@@ -1238,6 +1295,7 @@
       },
       {
         "id": "split_heads",
+        "file": "split_heads.py",
         "title": "Split, mask and reunite attention heads",
         "lead": "A single matrix multiplication can produce query, key and value features for all heads at once. Split its last dimension into three blocks, then reshape each block into heads. Move the head axis ahead of time so that a batched product compares tokens within one head at a time.",
         "detail": "A triangular mask prevents the first position from borrowing information from later tokens. Test this by perturbing the final token and observing the prefix. Then compare a hand-written implementation with PyTorch scaled dot-product attention. Transpose back before concatenating heads or the batch will silently scramble token positions.",
@@ -1260,6 +1318,7 @@
       },
       {
         "id": "tiny_gpt",
+        "file": "tiny_gpt.py",
         "title": "Train a pocket GPT to copy a bit",
         "lead": "A message begins with a random bit, continues with three unrelated bits, then repeats the first bit. A model reading only the immediately preceding bit cannot reliably predict the last one. Train a decoder with token and position embeddings, masked attention, two residual paths and a vocabulary head.",
         "detail": "Train on all sixteen possible prefixes. Targets are shifted one step left relative to the inputs. The three distractors are unpredictable on this balanced table, so even a perfect copier pays for three uncertain predictions. The final score tests a learned rule on the enumerated inputs. It says nothing about longer sequences or natural-language fluency.",
@@ -1282,6 +1341,7 @@
       },
       {
         "id": "decode",
+        "file": "decode.py",
         "title": "Sample with temperature and top-k",
         "lead": "A trained model returns logits, yet a story needs a single next symbol. Divide the logits by a positive temperature, keep the k highest and sample from their normalized probabilities. This procedure works for recurrent and transformer decoders alike. Here a frozen four-symbol transition table makes every decision inspectable.",
         "detail": "Lower temperatures sharpen the odds and higher temperatures flatten them. Truncation removes all mass outside the candidates. Compare the entropy of the first decision with actual generated strings. A fixed random seed helps compare runs, though one sample cannot describe the whole distribution.",
@@ -1317,6 +1377,7 @@
     "lessons": [
       {
         "id": "one_batch",
+        "file": "one_batch.py",
         "title": "Overfit eight examples on purpose",
         "lead": "Before launching a long run, freeze a handful of labeled examples. Turn off augmentation, dropout and weight decay. Can an overparameterized network memorize them? This inexpensive test exercises your data path, optimizer, loss and gradients with a known success condition.",
         "detail": "Introduce one contradiction by giving the last example the same features as the first and the opposite label. A deterministic model must return the same logits for both. Perfect training accuracy is now mathematically impossible. Inspect inputs alongside labels before blaming the optimizer. Memorization alone cannot test whether the labels mean what you intended.",
@@ -1339,6 +1400,7 @@
       },
       {
         "id": "init_depth",
+        "file": "init_depth.py",
         "title": "Watch a signal cross twenty layers",
         "lead": "A deep network can destroy information before training starts. For independent zero-mean weights, each preactivation adds fan-in contributions. Symmetric preactivations passed through ReLU lose about half their second moment. Set weight variance to two divided by fan-in to compensate in expectation.",
         "detail": "Reuse exactly the same random matrices at different scales. Measure mean squared activation after each layer. ReLU outputs have positive mean, so their second moment differs from their variance. This simplified experiment ignores biases, normalization, residual paths and the correlations introduced by learning. Even a well-scaled finite network will fluctuate.",
@@ -1361,6 +1423,7 @@
       },
       {
         "id": "norm_axes",
+        "file": "norm_axes.py",
         "title": "Identify who shares a normalization statistic",
         "lead": "A prediction changes when another example joins the batch. Is this a bug? For a two-dimensional feature matrix, training-mode BatchNorm estimates one mean and variance per column. LayerNorm over the feature width computes a separate pair for each row. They couple different examples and features.",
         "detail": "Turn off affine parameters and implement both operations with elementary reductions. PyTorch uses the biased variance for training normalization. BatchNorm also updates running statistics by default. Switch to evaluation mode to freeze them and repeat the perturbation test. A model can still depend on earlier training batches through these stored statistics.",
@@ -1383,6 +1446,7 @@
       },
       {
         "id": "adam_decay",
+        "file": "adam_decay.py",
         "title": "Separate weight decay from the gradient",
         "lead": "Two parameters start at one and ten. Give both an explicit zero data gradient. With coupled L2 regularization, Adam sees the penalty inside its adaptive moments. On the first step, ignoring epsilon, normalization almost cancels the size of each positive penalty gradient.",
         "detail": "AdamW applies multiplicative shrinkage separately from the loss update. With learning rate 0.1 and decay 0.2, each coordinate retains 98 percent of its value on this step. A missing gradient is a different condition. PyTorch optimizers usually skip parameters whose grad is None, so assign an actual zero tensor in this experiment.",
@@ -1418,6 +1482,7 @@
     "lessons": [
       {
         "id": "iris_neighbors",
+        "file": "iris_neighbors.py",
         "title": "Classify Fisher’s iris flowers",
         "lead": "A botanist measures sepal and petal length and width. Does a nearby flower tend to have the same species? Use the iris data bundled in scikit-learn. A nearest-neighbor classifier stores reference points and votes among the closest ones. Logistic regression learns linear scores instead.",
         "detail": "Hold out the same stratified test rows for both methods. Put standardization inside each pipeline so that validation examples have no influence on training means or scales. Inspect the entire confusion matrix. On a small test set a difference of one flower can look much larger as a percentage.",
@@ -1440,6 +1505,7 @@
       },
       {
         "id": "perceptron",
+        "file": "perceptron.py",
         "title": "Learn a line one mistake at a time",
         "lead": "A perceptron predicts a sign from a weighted sum. Append a constant one to each feature vector to learn a bias. If the signed margin y times the score is nonpositive, move the weights toward y times that input. A correctly separated point costs no update.",
         "detail": "Try two Boolean functions on exactly the same inputs in exactly the same order. AND has a linear separator. XOR has no such separator in these features. A finite epoch limit makes the second run safe. In general, hitting a limit alone does not prove a dataset is inseparable.",
@@ -1462,6 +1528,7 @@
       },
       {
         "id": "margins",
+        "file": "margins.py",
         "title": "Meet the support vectors",
         "lead": "Many lines can separate two groups of observations. A linear support vector machine penalizes a large weight norm while charging for examples whose signed scores fall below one. The two parallel score contours +1 and −1 are separated by 2 divided by the norm of the weight vector.",
         "detail": "Add a positive point close to the negative cluster. Compare two values of C, the cost of violating a margin. Read both the number of support vectors and the total hinge loss. A point can be correctly classified yet still violate the unit margin.",
@@ -1484,6 +1551,7 @@
       },
       {
         "id": "kernel_map",
+        "file": "kernel_map.py",
         "title": "Unroll a circle with a feature map",
         "lead": "Two concentric rings frustrate a linear classifier. Lift each point [x, y] into [x², √2 xy, y²]. A plane in this new space can threshold the squared radius. The inner product between two lifted points equals the square of their original inner product.",
         "detail": "That identity is the kernel trick. A polynomial kernel with degree two, scale one and offset zero gives the same Gram matrix as the explicit features. Compare scores on the same test rows and allow for numerical solver tolerances. The kernel avoids materializing the feature map but a full Gram matrix can still cost quadratic memory.",
@@ -1519,6 +1587,7 @@
     "lessons": [
       {
         "id": "pca",
+        "file": "pca.py",
         "title": "Compress handwritten digits with SVD",
         "lead": "Treat each 8 by 8 digit as a vector of 64 brightness values. Center the training rows and factor them into left singular vectors, singular values and right singular vectors. The leading right singular vectors are orthogonal directions along which the centered training points vary most.",
         "detail": "Encode a new image by projecting it onto the first k directions. Decode by projecting back and adding the training mean. Compare the fraction of training variance retained with reconstruction error on unseen digits. A good compressor may still discard small strokes that distinguish two labels.",
@@ -1541,6 +1610,7 @@
       },
       {
         "id": "lloyd",
+        "file": "lloyd.py",
         "title": "Track the two halves of k-means",
         "lead": "A delivery service needs two depots on a straight road. Minimize the sum of squared distances to assigned depots. With fixed depots each address should choose the nearer one. With fixed assignments each depot should move to the mean of its assigned addresses.",
         "detail": "Measure the objective after each half step. Neither move can increase it, but the result can depend on the initial centers. This implementation keeps an empty cluster at its previous location. In higher dimensions the same update works one coordinate at a time.",
@@ -1563,6 +1633,7 @@
       },
       {
         "id": "gaussian_em",
+        "file": "gaussian_em.py",
         "title": "Give a point two possible homes",
         "lead": "A measurement may belong to either of two overlapping populations. A Gaussian mixture assigns each point a responsibility for every component. These soft weights reflect distance, component spread and prior frequency. Normalize joint log densities with log-sum-exp to avoid multiplying tiny numbers.",
         "detail": "Expectation maximization alternates between computing responsibilities and updating weighted means, variances and component masses. Track the observed-data log likelihood before each update. It should rise or stay level for exact EM, which can still find local optima. A small variance floor prevents a component from collapsing onto a single measurement.",
@@ -1585,6 +1656,7 @@
       },
       {
         "id": "spectral",
+        "file": "spectral.py",
         "title": "Separate two moons with a graph",
         "lead": "Two interlocking crescents challenge algorithms that partition space by the nearest center. Build an undirected graph from local neighbors. The unnormalized graph Laplacian is degree minus adjacency. Its quadratic form charges a high cost when neighboring nodes receive very different coordinates.",
         "detail": "The smallest eigenvectors minimize this cost under orthogonality constraints. Use two of them as coordinates for clustering. Count connected components first. A graph with two disconnected moons has two zero eigenvalues, and eigenvectors may rotate within that subspace. Compare labels only after fitting, using the adjusted Rand index to ignore arbitrary cluster numbering.",
@@ -1620,6 +1692,7 @@
     "lessons": [
       {
         "id": "cart",
+        "file": "cart.py",
         "title": "Choose a split like a tree",
         "lead": "A conveyor belt routes packages by weight. Each proposed threshold produces two label distributions. Gini impurity is one minus the sum of squared class probabilities. It equals the chance that two independent labels drawn from a node disagree.",
         "detail": "Evaluate all midpoints between distinct weights. Subtract the weighted child impurities from the parent impurity. Weighting matters because a perfectly pure child of size one explains very little of a large parent. Fit a one-level tree and check your arithmetic against its chosen split.",
@@ -1642,6 +1715,7 @@
       },
       {
         "id": "bagging",
+        "file": "bagging.py",
         "title": "Predict with the trees that missed a row",
         "lead": "A bootstrap sample draws n rows with replacement from n examples. A specific row is absent with probability (1 − 1/n) raised to n, roughly 37 percent for large n. Each such omission creates an out-of-bag prediction opportunity.",
         "detail": "Build a small forest by hand, drawing fresh samples and allowing random subsets of features at each split. Accumulate votes only for omitted rows. Report coverage separately from accuracy. An out-of-bag score can help compare settings, but repeated selection on it still calls for an independent final test.",
@@ -1664,6 +1738,7 @@
       },
       {
         "id": "adaboost",
+        "file": "adaboost.py",
         "title": "Reweight the mistakes of a weak learner",
         "lead": "AdaBoost fits a sequence of weak classifiers to different weightings of the same observations. Give a learner with weighted error e a vote of half the log odds of being correct. Add its signed predictions to a running score and upweight its mistakes for the next round.",
         "detail": "For binary labels −1 and +1, the exponential update shrinks correctly classified weights by exp(−vote) and enlarges incorrect ones by exp(vote). Normalize to a probability distribution. With the exact vote and a nondegenerate learner, the current mistakes now carry half the total weight.",
@@ -1686,6 +1761,7 @@
       },
       {
         "id": "boosting",
+        "file": "boosting.py",
         "title": "Fit the errors left by a model",
         "lead": "Begin with a constant prediction. For half squared error, the negative derivative with respect to that prediction is target minus prediction. Fit a shallow regression tree to these residuals, add a fraction of its output and recalculate the residuals.",
         "detail": "Unlike independently trained trees, every stage depends on the predictions from earlier stages. Watch training and validation error separately on noisy observations of a smooth curve. This is a small implementation of squared-error gradient boosting. XGBoost adds its own objective terms, regularization and engineering choices.",
@@ -1721,6 +1797,7 @@
     "lessons": [
       {
         "id": "brier",
+        "file": "brier.py",
         "title": "Score forecasts that make identical decisions",
         "lead": "Two forecasters both predict rain every day. One assigns a probability of 0.7 and the other 0.99. Seven out of ten days are wet. Accuracy at a threshold of one half gives them the same score. How should we judge the strength of their claims?",
         "detail": "The binary Brier score averages the squared difference between probability and outcome. Log loss penalizes near-certainty on wrong outcomes especially heavily. For a single constant prediction on this sample, the Brier score is the observed fraction times its complement plus the squared distance from that fraction.",
@@ -1743,6 +1820,7 @@
       },
       {
         "id": "calibration",
+        "file": "calibration.py",
         "title": "Cool an overconfident classifier",
         "lead": "An instrument emits scores three times larger than the logits used to generate its labels. Fit a positive temperature on a calibration set by minimizing negative log likelihood. Divide future logits by that temperature and evaluate on fresh observations.",
         "detail": "The sign of a binary logit survives division by a positive number, so class predictions at threshold one half remain unchanged. The probabilities can move substantially. Here a single scale matches the deliberate distortion. Real models can have different errors by region or class that this one parameter cannot repair.",
@@ -1765,6 +1843,7 @@
       },
       {
         "id": "prevalence",
+        "file": "prevalence.py",
         "title": "How many alerts will be useful?",
         "lead": "An automated factory flags 90 percent of faulty parts and mistakenly flags 2 percent of good parts. These rates are conditional on the true state. A technician reading an alert needs the inverse conditional probability. How often is a flagged part actually faulty?",
         "detail": "Hold both conditional rates fixed and vary the fault fraction. Compute expected counts before dividing. As failures become rare, false alerts from the large pool of good parts can dominate. Recall stays constant here by design. If the input distribution changes within each class, the conditional rates may change too.",
@@ -1787,6 +1866,7 @@
       },
       {
         "id": "conformal",
+        "file": "conformal.py",
         "title": "Build a prediction interval from residuals",
         "lead": "A point prediction omits the size of a plausible error. Fit a regression model on training rows, then score fresh calibration rows by absolute residual. For target coverage 1 − alpha, take the ceiling of (n + 1) times (1 − alpha) as a one-based rank among n calibration scores.",
         "detail": "Add and subtract that ranked residual from each future prediction. Under exchangeability of calibration and future scores this gives marginal coverage for a new observation. It does not guarantee coverage for each feature value or every realized test set. Compare two regions with deliberately different noise scales.",
@@ -1822,6 +1902,7 @@
     "lessons": [
       {
         "id": "lenet",
+        "file": "lenet.py",
         "title": "Shrink LeNet and shift a digit",
         "lead": "What happens when handwriting lands one pixel farther right? Build a small descendant of LeNet with two convolution stages, tanh activations, average pooling and a dense classifier. Use the bundled 8 by 8 digits, so kernel sizes, connectivity and the classifier differ from the original document reader.",
         "detail": "Measure accuracy on untouched images and the same images translated one column with zero fill. Convolution shares weights across space. Downsampling, boundaries and the final dense layer still give the model ways to depend on location. Inspect individual changes before attributing every error to a lost stroke.",
@@ -1844,6 +1925,7 @@
       },
       {
         "id": "residual",
+        "file": "residual.py",
         "title": "Trace the identity path of a residual block",
         "lead": "Imagine a stack of blocks whose learned branches are initially tiny. A plain block returns F(x). A residual block returns x + F(x). The derivative of the second block includes an identity term, creating a direct path for signals and gradients when the input and output shapes match.",
         "detail": "Use the same contractive linear branch in both networks to isolate the skip. A branch equal to −0.1 times its input makes a plain stack shrink by a factor of ten at each step. The skip stack multiplies by 0.9 instead. This example demonstrates one mechanism, without promising stable gradients for arbitrary residual weights.",
@@ -1866,6 +1948,7 @@
       },
       {
         "id": "gradcam",
+        "file": "gradcam.py",
         "title": "Locate the evidence for a vertical bar",
         "lead": "A tiny image classifier recognizes vertical and horizontal stripes. Which spatial regions support its vertical score? Train on stripes at several positions. Keep the final convolutional activations and differentiate the vertical logit with respect to every channel and location.",
         "detail": "Grad-CAM averages those gradients spatially to get a weight for each channel, then applies ReLU to the weighted sum of feature maps. In this global-average-pooling classifier the weights have an exact formula, so we can verify them. A heat map is a diagnostic. Demonstrating causal dependence needs an intervention such as masking a region and rerunning the model.",
@@ -1888,6 +1971,7 @@
       },
       {
         "id": "patches",
+        "file": "patches.py",
         "title": "Turn image patches into transformer tokens",
         "lead": "A vision transformer starts by dividing an image into fixed-size patches and projecting each patch into an embedding. Implement the same operation twice. First extract all patches with unfold and apply one linear transformation. Then use a convolution whose kernel and stride both equal the patch width.",
         "detail": "An image with three channels and spatial size 8 by 8 yields four nonoverlapping 4 by 4 patches. Prepend a learned class token, add one learned position vector per slot and pass the sequence through a transformer encoder. This is a forward-pass check of a miniature untrained model.",
@@ -1923,6 +2007,7 @@
     "lessons": [
       {
         "id": "through_time",
+        "file": "through_time.py",
         "title": "Follow a gradient through time",
         "lead": "A one-dimensional recurrence repeatedly applies tanh(w h). How sensitive is the final state to the initial state? At each step multiply the running derivative by w times one minus the squared new state. The product of many local slopes can become extremely small or large.",
         "detail": "At an initial state of zero this network stays exactly at zero, yet the derivative can grow because each slope equals w. A small nonzero starting state can eventually saturate tanh and reduce the later slopes. Compare the derivative product with the gradient through the unrolled PyTorch graph.",
@@ -1945,6 +2030,7 @@
       },
       {
         "id": "lstm_cell",
+        "file": "lstm_cell.py",
         "title": "Open the gates of an LSTM",
         "lead": "The long short-term memory idea separates a memory state from an exposed hidden state. Reconstruct the modern PyTorch cell, which includes the forget gate added in later work. Its combined affine output holds input, forget, candidate and output blocks in that order.",
         "detail": "The forget gate scales the old memory. The input gate scales a proposed update. Their sum becomes the new cell state. The output gate selects how much of its squashed value to reveal. The direct memory path can preserve a signal across many steps when forget gates stay near one.",
@@ -1967,6 +2053,7 @@
       },
       {
         "id": "seq2seq",
+        "file": "seq2seq.py",
         "title": "Teach an encoder and decoder to reverse a string",
         "lead": "An encoder reads a sequence of three symbols. A decoder receives the encoder’s last hidden state and a start symbol. Its task is to emit the symbols in reverse order. Use two small GRUs and a fixed output length to isolate the encoder–decoder interface from the complexities of translation.",
         "detail": "During teacher forcing, each decoder input after the start symbol is the previous correct target. At inference it is the previous prediction. Evaluate free-running exact matches on combinations withheld from training. An early error can alter every later input. Even flawless performance on the training strings does not prove the model learned a general reversing algorithm.",
@@ -1989,6 +2076,7 @@
       },
       {
         "id": "alignment",
+        "file": "alignment.py",
         "title": "Align a decoder with padded source words",
         "lead": "An encoder can expose every source state to the decoder. For each output step combine a projected decoder query with a projected source key, apply tanh and reduce to a scalar score. This additive attention mechanism learns a compatibility function instead of directly taking a dot product.",
         "detail": "The same batch can contain sequences of different lengths. Mask padded source positions before normalizing each query row. Perturb the padded states by a huge amount and verify the context stays unchanged. This untrained scorer demonstrates alignment mechanics. Its attention values do not represent a learned translation.",
@@ -2024,6 +2112,7 @@
     "lessons": [
       {
         "id": "skipgram",
+        "file": "skipgram.py",
         "title": "Teach a word to predict its neighbors",
         "lead": "Two words appear in similar surroundings even if they never appear together. A skip-gram model represents center words and context words with separate vectors. Increase the dot product for observed pairs and lower it for sampled alternatives. This turns a large prediction problem into a collection of binary comparisons.",
         "detail": "Use six invented two-word fragments and a tiny, explicit negative sampler. For clarity it draws one unrelated context from the other topic for each observed pair. This is a controlled demonstration with known topic groups. In a large unlabeled corpus the noise distribution is usually estimated from word frequencies and may include accidental positives.",
@@ -2046,6 +2135,7 @@
       },
       {
         "id": "towers",
+        "file": "towers.py",
         "title": "Retrieve passages with two towers",
         "lead": "Give queries and passages separate encoders. During training each question scores every passage in its minibatch. Matching pairs lie on the diagonal, while other passages act as negatives. Once trained, the passage vectors can be computed offline and reused for many new searches.",
         "detail": "Here each query and passage starts as a small bag of word counts. A learned projection bridges terms such as wheel and bicycle, which need not share a token. Train on four pairs, then deliberately reorder the passage cache. This tests retrieval and indexing on the training examples, without claiming language understanding.",
@@ -2068,6 +2158,7 @@
       },
       {
         "id": "pairwise",
+        "file": "pairwise.py",
         "title": "Rank a saved item above an unseen one",
         "lead": "A reader saved an article but gave it no star rating. Bayesian personalized ranking learns from triples of user, observed item and unobserved item. It encourages a positive difference between the two scores by minimizing the negative log sigmoid of that difference, plus regularization.",
         "detail": "Use four observed interactions and four explicit comparison items. Training success means those pairs are ordered correctly. An unobserved article may simply have received no exposure. For a real evaluation, split chronologically, exclude earlier interactions from the candidate list and assess future choices with a ranking metric.",
@@ -2090,6 +2181,7 @@
       },
       {
         "id": "contrastive",
+        "file": "contrastive.py",
         "title": "Find a second view among distractors",
         "lead": "Make two noisy views of each of four examples. Normalize the feature vectors to unit length. A contrastive objective asks each view to find its partner among the remaining seven candidates. The central bookkeeping problem is distinguishing the other view of the same object from the anchor itself.",
         "detail": "Arrange the first four views together and the second four together. The partner index is a circular shift by four. Mask the diagonal and scale cosine similarities by a temperature before computing cross-entropy. This isolates the loss used in SimCLR on hand-built features, without training a vision encoder.",
@@ -2125,6 +2217,7 @@
     "lessons": [
       {
         "id": "gcn",
+        "file": "gcn.py",
         "title": "Exchange messages on a path",
         "lead": "Imagine four sensors on a line. Only the first sees a pulse. A graph convolution mixes a node’s features with those of adjacent sensors. Add a self-loop at every node and divide each edge weight by the geometric mean of its endpoints’ degrees.",
         "detail": "The symmetric mixing matrix is D⁻¹ᐟ² (A + I) D⁻¹ᐟ² where D includes the self-loops. Unlike a row mean, this operator need not preserve a constant feature on an irregular graph. Apply it repeatedly without a learned matrix or nonlinearity so we can see exactly how far information travels.",
@@ -2147,6 +2240,7 @@
       },
       {
         "id": "equivariance",
+        "file": "equivariance.py",
         "title": "Rename the nodes without changing the graph",
         "lead": "Graph storage uses row indices, yet changing those indices should not change a physical prediction. A node-level function is permutation equivariant when relabeling inputs produces the same relabeling of outputs. A graph-level function can be invariant when a final sum washes out that order.",
         "detail": "Reorder both axes of the adjacency matrix and the rows of the feature matrix. Keep the feature columns fixed. A shared linear map and a pointwise activation commute with this row permutation. As a negative control, reorder only the features, which attaches them to different nodes.",
@@ -2169,6 +2263,7 @@
       },
       {
         "id": "gat",
+        "file": "gat.py",
         "title": "Let a node weigh its neighbors",
         "lead": "A graph attention layer learns which neighboring features to emphasize. Project each node and score an ordered pair using a linear function of the two projections followed by a leaky ReLU. A masked row softmax normalizes the scores over the permitted neighbors of each receiver.",
         "detail": "Split the attention vector into receiver and sender parts to avoid concatenating pairs explicitly. The small example still materializes every pair. Large sparse graphs would typically work on their edges instead. Keep the adjacency fixed and modify a remote feature to test one-hop locality.",
@@ -2191,6 +2286,7 @@
       },
       {
         "id": "node_labels",
+        "file": "node_labels.py",
         "title": "Learn from two labeled nodes",
         "lead": "Two groups of sensors share a bridge. Only one sensor in each group has a label. Train a two-layer graph convolution on those two labels while allowing all node features and edges into the forward pass. Compare the predictions on the six other sensors with the hidden labels only after fitting.",
         "detail": "This is transductive learning. The model sees the graph it will be evaluated on, so success here gives no evidence about an unseen graph. Features in this toy problem are noisy measurements. Neither a group identifier nor a held-out class label is supplied as an input. A dense matrix is convenient for eight nodes.",
@@ -2226,6 +2322,7 @@
     "lessons": [
       {
         "id": "bandit",
+        "file": "bandit.py",
         "title": "How expensive is exploration?",
         "lead": "A packet scheduler chooses among three routes with unknown success rates. Each round reveals only the chosen route’s binary outcome. A greedy policy exploits its best running estimate. An epsilon-greedy policy sometimes explores uniformly, even when another route currently looks better.",
         "detail": "Generate a shared table of potential outcomes for paired trials. Every policy sees the same opportunities but only reads the entries it selects. Pull each route once, then compare cumulative pseudo-regret. This is the sum of gaps between the best true mean and each selected mean, not a sum of observed failures.",
@@ -2248,6 +2345,7 @@
       },
       {
         "id": "bellman",
+        "file": "bellman.py",
         "title": "Send a reward backward through a grid",
         "lead": "A robot moves on a three by three grid. The center is a wall. Entering the lower-right goal pays one and ends the episode. Every other move pays zero. The Bellman optimality update chooses the largest immediate reward plus discounted future value across legal moves.",
         "detail": "Start with all values zero. In a synchronous sweep each state reads only from the previous table. A state one move from the goal gets value one immediately. More distant states must wait for the wave of values to reach them. The goal stays at zero because the reward was already paid on entry.",
@@ -2270,6 +2368,7 @@
       },
       {
         "id": "q_learning",
+        "file": "q_learning.py",
         "title": "Learn the corridor from experience",
         "lead": "Now hide the transition table. A walker on squares zero through four can go left or right. A move into square four pays one and terminates the episode. Store a separate value for each state and action. Update only the entry touched by the latest transition.",
         "detail": "During exploration the walker sometimes moves randomly. The learning target still uses the maximum estimated value at the next state. This makes Q-learning off-policy. Check the resulting greedy route against the shortest path and compare its start value with the analytic discounted reward.",
@@ -2292,6 +2391,7 @@
       },
       {
         "id": "replay",
+        "file": "replay.py",
         "title": "Replace the Q-table with a tiny network",
         "lead": "Use the same five-square corridor and replace the table with a network that predicts two action values from a one-hot state. This time a complete replay buffer contains all eight nonterminal state-action transitions. Sample from it repeatedly and update only the selected action at each sampled state.",
         "detail": "Freeze a target copy between periodic synchronizations to slow the movement of the bootstrap target. This small DQN-style experiment isolates replay and target updates. It omits image processing, online exploration and the large environment used in Atari research. A deterministic corridor gives us a reference answer.",
@@ -2327,6 +2427,7 @@
     "lessons": [
       {
         "id": "reparam",
+        "file": "reparam.py",
         "title": "Differentiate through a random draw",
         "lead": "A variational encoder predicts a mean and log variance. To sample a latent value, draw independent standard normal noise and transform it as z = mean + exp(log variance / 2) × noise. Moving uncertainty into a parameter-free draw leaves a differentiable path from the sample back to the encoder.",
         "detail": "Use z² as a simple loss. Under a normal distribution its expectation is mean² plus variance, so the population derivatives are 2 times the mean and the variance itself. Compare these exact answers with sample estimates. A standard-normal prior also gives a closed-form KL penalty.",
@@ -2349,6 +2450,7 @@
       },
       {
         "id": "vae",
+        "file": "vae.py",
         "title": "Generate four-bit patterns with a VAE",
         "lead": "Create a tiny dataset of four-bit patterns. Exactly one of the two adjacent pairs is on. Train an encoder to predict the parameters of a one-dimensional Gaussian. A decoder maps sampled latent values to four Bernoulli logits. Sum the bitwise reconstruction loss within each row and average over examples.",
         "detail": "A KL term encourages each approximate posterior to stay close to a standard normal prior. Draw fresh latent values from that prior and sample the four bits independently given each value. Report the fraction of valid patterns and inspect the balance between them. Good reconstructions alone do not imply good prior samples.",
@@ -2371,6 +2473,7 @@
       },
       {
         "id": "gan_loss",
+        "file": "gan_loss.py",
         "title": "Why change the generator’s objective?",
         "lead": "A discriminator outputs a logit s and gives a generated sample probability D = sigmoid(s) of being real. A generator minimizing log(1 − D) wants a high score, yet the derivative with respect to s is −D. A confident discriminator that rejects fakes can leave the generator almost no learning signal.",
         "detail": "The non-saturating alternative minimizes −log(D), whose derivative is D − 1. Use stable softplus expressions for both losses and inspect their derivatives on the same logits. This comparison measures the gradient entering the discriminator, before its own input Jacobian and the generator’s parameter derivatives.",
@@ -2393,6 +2496,7 @@
       },
       {
         "id": "adversary",
+        "file": "adversary.py",
         "title": "Alternate two optimizers in a tiny GAN",
         "lead": "Real observations follow a Gaussian centered at two. Give the generator a single trainable shift applied to unit Gaussian noise. Its opponent is a one-dimensional logistic discriminator. This restricted game lets us inspect the learned shift directly and removes complications of image generation.",
         "detail": "For the discriminator step detach fake data from the generator graph. For the generator step freeze discriminator parameters but keep the path through its input differentiable. Each optimizer owns different parameters. Log several checkpoints because simultaneous learning can oscillate even when an ideal equilibrium exists.",
@@ -2428,6 +2532,7 @@
     "lessons": [
       {
         "id": "diffuse",
+        "file": "diffuse.py",
         "title": "Jump directly to a noisy timestep",
         "lead": "At each step of a forward diffusion process multiply the signal by the square root of alpha and add independent Gaussian noise with variance 1 − alpha. A long sequence of such steps can be collapsed into one draw using the cumulative product of the alphas.",
         "detail": "For a fixed clean value x₀, the noisy variable has mean √ᾱ x₀ and variance 1 − ᾱ. Compare a step-by-step simulation and a direct sample against these quantities. Their individual draws need not match. Their conditional distributions do, which is what makes sampling arbitrary training timesteps efficient.",
@@ -2450,6 +2555,7 @@
       },
       {
         "id": "posterior",
+        "file": "posterior.py",
         "title": "Derive an exact denoiser for two points",
         "lead": "Suppose the clean signal is equally likely to be −1 or +1. We observe y = a x + σ ε with standard Gaussian noise ε. The likelihood ratio gives posterior log odds 2ay / σ² in favor of +1. Converting those odds into a conditional mean gives tanh(ay / σ²).",
         "detail": "Under squared loss the best deterministic estimate is this conditional mean. At y near zero the two origins are hard to distinguish, so the estimate lies between the possible clean values. A posterior draw, a most likely class and a mean answer three different questions. Use this tiny distribution to test a denoiser exactly.",
@@ -2472,6 +2578,7 @@
       },
       {
         "id": "noise_net",
+        "file": "noise_net.py",
         "title": "Train a time-conditioned noise predictor",
         "lead": "Scatter four tiny clusters around the corners of a square. For every training example select a fresh noise level, corrupt the two coordinates and train a network to predict the exact Gaussian noise used. The input includes the noise level because the same noisy coordinate has different meanings at different times.",
         "detail": "Hold out a fixed collection of noise draws and clean points. Compare mean squared error with a zero predictor and inspect low-noise and high-noise regions separately. Predicting the added noise can be easiest where the clean object is hardest to see. A single denoising score is insufficient to establish sample quality.",
@@ -2494,6 +2601,7 @@
       },
       {
         "id": "ddim",
+        "file": "ddim.py",
         "title": "Run a deterministic reverse trajectory",
         "lead": "Return to the two-point distribution. Start with Gaussian noise at nearly zero signal strength. At each reverse step use the exact posterior mean to estimate the clean value, reconstruct the expected noise and recombine the two estimates at a higher signal strength. This is the zero-randomness DDIM update on a toy schedule.",
         "detail": "Hold initial noise fixed when comparing schedules. The denoiser here is analytic, separate from the learned network in the preceding experiment. A deterministic sampler can still produce a distribution because its starting values are random. Measure both distance from the two valid points and the balance of positive and negative outcomes.",
@@ -2529,6 +2637,7 @@
     "lessons": [
       {
         "id": "distill",
+        "file": "distill.py",
         "title": "Teach a student with soft targets",
         "lead": "A teacher chooses a class and also expresses how plausible the alternatives are. Divide its logits by a temperature above one to expose more of that structure. Give a student the same temperature and penalize the KL divergence from the teacher distribution to the student distribution.",
         "detail": "Fit a tiny linear student to a frozen table of teacher logits. Multiply the soft loss by temperature squared to compensate for the approximate shrinkage of logit gradients at high temperature. Also train on hard labels at ordinary temperature. Measure agreement on these examples only. This isolates the objective from the challenge of compressing a large model.",
@@ -2551,6 +2660,7 @@
       },
       {
         "id": "lora",
+        "file": "lora.py",
         "title": "Train and merge a low-rank adapter",
         "lead": "Keep a large linear map W fixed and train an update BA where A compresses the input to rank r and B expands it to the output width. Initializing B to zero preserves the original model on the first forward pass. A random A breaks symmetry and lets B receive a gradient.",
         "detail": "Create a synthetic target differing from the base by a rank-two map. Train only the adapter with scale one. At inference add its product to the frozen matrix once. Verify on new inputs that merged and unmerged predictions agree, then separately measure whether either prediction fits the target. These are different tests.",
@@ -2573,6 +2683,7 @@
       },
       {
         "id": "int8",
+        "file": "int8.py",
         "title": "Spend an integer scale on each channel",
         "lead": "A weight matrix has one output row with much larger magnitude than its neighbors. A single symmetric scale must accommodate that extreme value. Small weights may all round to zero. Assigning a separate scale to each output channel can preserve more of their structure.",
         "detail": "Use signed integers from −127 through 127 and store a floating-point scale for each group. Dequantize before multiplying to isolate rounding error. Count both codes and scales. This is a storage simulation. It cannot establish latency gains without a device-specific integer kernel and timing measurements.",
@@ -2595,6 +2706,7 @@
       },
       {
         "id": "kv_cache",
+        "file": "kv_cache.py",
         "title": "Cache keys and values without changing the answer",
         "lead": "A causal decoder produces one new query at a time. Old keys and values depend only on positions already processed. Store them and score each new query against the entire prefix. Compare this incremental path with one full triangular attention operation on the same inputs.",
         "detail": "The new query has length one and the cached keys have length t. All t keys are legal here because no future positions have entered the cache. Do not blindly reuse a square causal mask for this rectangular case. This educational implementation concatenates tensors, which copies data. Production caches can preallocate memory instead.",

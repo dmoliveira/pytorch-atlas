@@ -9,6 +9,9 @@ from classics import TRACKS
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
+# Preserve lesson URLs and saved progress when a Python module name has
+# to change. In particular Transformers imports an optional "kernels" package.
+FILENAMES = {"kernels": "edge_filter.py"}
 MODULES = [
     (
         "Tensor fundamentals",
@@ -188,7 +191,7 @@ def reading_guide(course):
             )
             for lesson in m["lessons"]:
                 lines.append(
-                    f"| [{lesson['title']}]({site}#lesson/{lesson['id']}) · [Python](docs/labs/{lesson['id']}.py) | {lesson['predict']} | [{lesson['credit']}]({lesson['ref']}) |"
+                    f"| [{lesson['title']}]({site}#lesson/{lesson['id']}) · [Python](docs/labs/{lesson['file']}) | {lesson['predict']} | [{lesson['credit']}]({lesson['ref']}) |"
                 )
     return "\n".join(lines) + "\n"
 
@@ -207,7 +210,8 @@ def build():
         for slug in ids.split():
             assert slug not in used
             used.add(slug)
-            source = (DOCS / "labs" / (slug + ".py")).read_text()
+            filename = FILENAMES.get(slug, slug + ".py")
+            source = (DOCS / "labs" / filename).read_text()
             module = ast.parse(source)
             parts = ast.get_docstring(module).split("\n\n")
             ref = SOURCES.get(slug, url)
@@ -235,6 +239,7 @@ def build():
             lessons.append(
                 dict(
                     id=slug,
+                    file=filename,
                     title=heading,
                     lead=lead,
                     detail=detail,
@@ -328,7 +333,10 @@ def build():
             DOCS / "notebooks" / f"{i + 1:02}.ipynb",
             json.dumps(nb, ensure_ascii=False, indent=1) + "\n",
         )
-    assert used == {p.stem for p in (DOCS / "labs").glob("*.py")}
+    files = {lab["file"] for m in course for lab in m["lessons"]}
+    assert len(files) == len(used) and files == {
+        p.name for p in (DOCS / "labs").glob("*.py")
+    }
     emit(DOCS / "course.json", json.dumps(course, ensure_ascii=False, indent=2) + "\n")
     emit(ROOT / "CLASSICS.md", reading_guide(course))
     print(f"{len(course)} modules, {len(used)} validated Python lessons")

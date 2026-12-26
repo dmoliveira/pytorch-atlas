@@ -295,6 +295,7 @@ function lesson(l) {
   state.last = id;
   save();
   const isMac = id === "coreml";
+  const filename = l.file || id + ".py";
   const direct = m.guide && demos[m.demo][1] === id;
   const order = [0, 1, 2].sort(
     (a, b) => ((a + n * 2 + 1) % 3) - ((b + n * 2 + 1) % 3),
@@ -316,8 +317,8 @@ cd pytorch-atlas
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r ${l.req && !isMac ? "extended" : "requirements"}.txt${isMac ? "\npython -m pip install coremltools==9.0" : ""}
-python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate with <code>.venv\\Scripts\\Activate.ps1</code> in PowerShell. ${external(repo + "#readme", "Full setup")}</p></details>
- <div class="code"><div class="row"><small>${id}.py</small><button id="copy">${icon("copy", 15)} Copy</button><a href="labs/${id}.py" download>${icon("download", 16)} Download</a></div><pre tabindex="0"><code>${syntax(l.code)}</code></pre></div>
+python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate with <code>.venv\\Scripts\\Activate.ps1</code> in PowerShell. ${external(repo + "#readme", "Full setup")}</p></details>
+ <div class="code"><div class="row"><small>${filename}</small><button id="copy">${icon("copy", 15)} Copy</button><a href="labs/${filename}" download>${icon("download", 16)} Download</a></div><pre tabindex="0"><code>${syntax(l.code)}</code></pre></div>
  <details id="example"><summary>Compare with a recorded run</summary><p>Example output from Python 3.13 and PyTorch 2.16 on Apple silicon. Numerical results and timings can vary by system.</p><pre tabindex="0">Loading example…</pre>${id === "plots" ? '<img src="assets/curves.png" alt="Training and validation error fall rapidly. The best validation error occurs at step 68.">' : ""}</details>
  ${l.resolution ? `<details class="resolve"><summary>Compare your prediction</summary><p class="your-guess" hidden></p><p>${esc(l.resolution)}</p></details>` : ""}
  ${["perceptron", "hand_mlp", "nonlinear", "kernel_map"].includes(id) ? '<a class="experiment studyLink" href="#live/train">Live training · Fit a decision boundary →</a>' : ""}

@@ -582,6 +582,10 @@ try {
   for (const l of lessons) {
     await go("lesson/" + l.id, '[data-mark="' + l.id + '"]');
     assert.equal(await page.innerText("h1"), l.title);
+    assert.equal(
+      await page.getAttribute(".code a[download]", "href"),
+      "labs/" + l.file,
+    );
     await fits();
   }
   assert.deepEqual(errors, []);

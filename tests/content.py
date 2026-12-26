@@ -25,6 +25,9 @@ for i, m in enumerate(course, 1):
     for lab in m["lessons"]:
         slug = lab["id"]
         assert lab["code"] in source, slug
+        assert (docs / "labs" / lab["file"]).is_file()
+        if slug == "tiny_bert":
+            assert outputs[slug].count("tensor(") == 1 and outputs[slug].endswith("34")
         if i > 12:
             assert m["guide"]["prerequisite"] in ids
             assert (
