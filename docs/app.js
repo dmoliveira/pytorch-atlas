@@ -320,6 +320,7 @@ python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate wi
  <div class="code"><div class="row"><small>${id}.py</small><button id="copy">${icon("copy", 15)} Copy</button><a href="labs/${id}.py" download>${icon("download", 16)} Download</a></div><pre tabindex="0"><code>${syntax(l.code)}</code></pre></div>
  <details id="example"><summary>Compare with a recorded run</summary><p>Example output from Python 3.13 and PyTorch 2.16 on Apple silicon. Numerical results and timings can vary by system.</p><pre tabindex="0">Loading example…</pre>${id === "plots" ? '<img src="assets/curves.png" alt="Training and validation error fall rapidly. The best validation error occurs at step 68.">' : ""}</details>
  ${l.resolution ? `<details class="resolve"><summary>Compare your prediction</summary><p class="your-guess" hidden></p><p>${esc(l.resolution)}</p></details>` : ""}
+ ${["perceptron", "hand_mlp", "nonlinear", "kernel_map"].includes(id) ? '<a class="experiment studyLink" href="#live/train">Live training · Fit a decision boundary →</a>' : ""}
  ${studyFrom(id)}
  <h2>Try it yourself</h2><p>${esc(l.exercise)}</p>
  <details><summary>Show worked answer</summary><p>${esc(l.answer)}</p></details>
@@ -492,7 +493,7 @@ function play(id) {
   const puzzle = challenges[id];
   main.innerHTML = `<div class="wrap laboratory">
    <div class="labTitle"><div><div class="kicker">Interactive experiments</div><h1>Playground</h1></div>
-   <div class="modelShortcuts"><a href="#live/digits">Draw a digit →</a><a href="#live/language">Try the GPT →</a></div>
+   <div class="modelShortcuts"><a href="#live/train">Train a network →</a><a href="#live/digits">Draw a digit →</a><a href="#live/language">Try the GPT →</a></div>
    <label>Choose an experiment<select id="labJump">${groups.map(([title, ids]) => `<optgroup label="${title}">${ids.map((k) => `<option ${id === k ? "selected" : ""} value="${k}">${demos[k][0]}</option>`).join("")}</optgroup>`).join("")}</select></label></div>
    <div class="labLinks"><div class="studios" role="navigation" aria-label="Experiment groups">${groups.map(([title, ids], i) => `<a ${selected === i ? 'aria-current="page"' : ""} href="#play/${ids[0]}">${title} <small>${ids.length}</small></a>`).join("")}</div>
    <div class="pills">${groups[selected][1].map((k) => `<a href="#play/${k}" ${id === k ? 'aria-current="page"' : ""}>${demos[k][0]}</a>`).join("")}</div></div>
@@ -690,6 +691,11 @@ function search() {
       .map((row) => row.lesson);
     const modelLinks = [
       [
+        "train",
+        "Train a network",
+        "live model training classifier spiral moons rings XOR decision boundary",
+      ],
+      [
         "digits",
         "Draw a digit",
         "live model sketch drawing handwriting CNN LeNet classifier",
@@ -706,7 +712,7 @@ function search() {
           terms.every((q) =>
             normalize(name + " " + termsForModel).includes(q),
           ) &&
-          /live|draw|sketch|handwriting|inside|sampling|try the gpt/.test(
+          /live|draw|sketch|handwriting|inside|sampling|try the gpt|spiral|train a network|moons/.test(
             terms.join(" "),
           ),
       )

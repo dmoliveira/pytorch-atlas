@@ -1,3 +1,4 @@
+import { train } from "./train.js";
 import {
   loadModel,
   classify,
@@ -40,16 +41,21 @@ const output = (id, value, $) => {
 const digitsCredit = `Digit samples adapted from E. Alpaydin and C. Kaynak, <a href="https://doi.org/10.24432/C50P49">Optical Recognition of Handwritten Digits</a> (1998), UCI Machine Learning Repository, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Images are rescaled to 0–1 and may be shifted or edited. Compare with <a href="https://cs.stanford.edu/people/karpathy/convnetjs/">Karpathy’s ConvNetJS demos</a>.`;
 
 export async function live(root, id, esc, repo) {
-  if (!Object.hasOwn(liveModels, id)) id = "digits";
+  if (id !== "train" && !Object.hasOwn(liveModels, id)) id = "digits";
+  const tabs = `<div class="liveTabs"><a href="#play">← Playground</a><div role="navigation" aria-label="Live models">
+    ${[
+      ["train", "Train a network"],
+      ["digits", "Digit reader"],
+      ["language", "Character GPT"],
+    ]
+      .map(
+        ([key, label]) =>
+          `<a href="#live/${key}" ${id === key ? 'aria-current="page"' : ""}>${label}</a>`,
+      )
+      .join("")}</div></div>`;
+  if (id === "train") return train(root, tabs, repo);
   const info = liveModels[id];
-  root.innerHTML = `<div class="wrap live">
-    <div class="liveTabs"><a href="#play">← Playground</a><div role="navigation" aria-label="Live models">
-    ${["Digit reader", "Character GPT"]
-      .map((label, i) => {
-        const key = i ? "language" : "digits";
-        return `<a href="#live/${key}" ${id === key ? 'aria-current="page"' : ""}>${label}</a>`;
-      })
-      .join("")}</div></div>
+  root.innerHTML = `<div class="wrap live">${tabs}
     <div class="liveHeading"><div><div class="kicker">Live inference · ${id === "digits" ? "LeNet-style CNN" : "Causal decoder"}</div>
     <h1>${info.title} <em>${info.emphasis}</em></h1></div><p>${info.intro}</p></div>
     <div id="machine"><p role="status">Loading local weights…</p></div>

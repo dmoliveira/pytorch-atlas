@@ -433,9 +433,89 @@ try {
   assert(await page.isDisabled("#nextToken"));
   await page.press("body", "/");
   await page.fill("dialog input", "live model");
-  assert.equal(await page.locator('#hits [href^="#live/"]').count(), 2);
+  assert.equal(await page.locator('#hits [href^="#live/"]').count(), 3);
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("dialog").isVisible(), false);
+  await go("live/train", "#runFit");
+  await page.waitForSelector("#quality strong");
+  await audit();
+  await page.selectOption("#dataShape", "rings");
+  await page.click("#weightsView summary");
+  await page.waitForFunction(() =>
+    document.querySelector("#derivation").textContent.includes("next w"),
+  );
+  const firstStep = (await page.innerText("#derivation"))
+    .split("\n")
+    .at(-1)
+    .split("=")
+    .at(-1)
+    .trim();
+  assert(Number.isFinite(parseFloat(firstStep)));
+  await page.click("#stepFit");
+  assert(
+    (await page.innerText("#derivation")).split("\n")[0].endsWith(firstStep),
+  );
+  await page.click("#weightsView summary");
+  await page.click("#finishFit");
+  assert.match(await page.innerText("#quality"), /127 \/ 128/);
+  assert.match(await page.innerText("#simpleBaseline"), /65 \/ 128/);
+  await page.click("#logView summary");
+  await page.waitForSelector("#snapshots tbody tr");
+  assert.equal(await page.locator("#snapshots tbody tr").count(), 22);
+  await page.click("#logView summary");
+  await page.selectOption("#neurons", "0");
+  assert.match(await page.innerText("#updates"), /0 \/ 500/);
+  await page.click("#finishFit");
+  assert.match(await page.innerText("#quality"), /65 \/ 128/);
+  await page.selectOption("#neurons", "12");
+  await page.selectOption("#dataShape", "spirals");
+  await page.click("#runFit");
+  await page.waitForFunction(
+    () => !document.querySelector("#updates").textContent.startsWith("Step 0 "),
+  );
+  await page.click("#runFit");
+  await page.click("#resetFit");
+  await page.click("#finishFit");
+  await page.click("#map3");
+  assert.match(await page.innerText(".surfacePanel h2"), /Class 1 probability/);
+  await page.selectOption("#subset", "validation");
+  await page.locator("#surfaceAngle").press("Home");
+  assert.equal(await page.innerText("#rotationValue"), "-180°");
+  await page.click("#copyRun");
+  await page.waitForFunction(() =>
+    document.querySelector("#copied").textContent.includes("500"),
+  );
+  const permalink = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(
+    permalink,
+    root + "#live/train/spirals,12,0.1,0.001,500,3d,-180,validation",
+  );
+  const downloaded = page.waitForEvent("download");
+  await page.click("#downloadRun");
+  const file = await downloaded;
+  const run = JSON.parse(await readFile(await file.path(), "utf8"));
+  assert.equal(run.history.length, 501);
+  assert.equal(run.history.at(-1).validation.hits, 127);
+  assert.equal(run.history.at(-1).linear.hits, 97);
+  assert.equal(run.weights.length, 49);
+  await go("home", "#catalog");
+  await go(permalink.split("#")[1], "#quality strong");
+  assert.equal(await page.getAttribute("#map3", "aria-pressed"), "true");
+  assert.equal(await page.inputValue("#subset"), "validation");
+  assert.equal(await page.inputValue("#surfaceAngle"), "-180");
+  assert.match(
+    await page.innerText("#trainingCommand"),
+    /--data spirals --width 12 --steps 500/,
+  );
+  await snaps("train-3d");
+  await page.click("#map2");
+  await page.click("#boundary", { position: { x: 160, y: 220 } });
+  await page.waitForSelector("#probeValue");
+  const point = await page.innerText("#probeValue");
+  await page.locator("#axisY").press("End");
+  assert.notEqual(await page.innerText("#probeValue"), point);
+  await page.selectOption("#rate", "0.02");
+  assert.match(await page.innerText("#updates"), /0 \/ 500/);
   await go("lesson/boosting", '[data-mark="boosting"]');
   await page.click("#example summary");
   await page.waitForSelector("#example .curve");
@@ -464,10 +544,17 @@ try {
       }
     }
     for (const [id, target] of [
+      ["train", "#quality strong"],
       ["language", "#scores button"],
       ["digits", ".predictions b"],
     ]) {
       await go("live/" + id, target);
+      if (id === "train" && width === 390) {
+        await page.waitForSelector("#compactFit #stepFit");
+        await page.click("#compactFit #stepFit");
+        assert.match(await page.innerText("#compactFit small"), /1 \/ 500/);
+        await snaps("train-phone");
+      }
       await fits();
     }
     await go("classics/vision", ".guide-head");
