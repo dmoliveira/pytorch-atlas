@@ -4,8 +4,12 @@ Run on an Apple silicon Mac with Python 3.13.14, PyTorch 2.16.0, NumPy 2.5.5, pa
 
 ## Python
 
-- `python scripts/build.py --check` and `python tests/content.py` verified 48 unique IDs, the generated pages data, Python source in 12 workbooks, stored results and video files.
-- `python scripts/run_labs.py --mac --record .work/observed.json` completed all 48 programs in separate interpreters with one OpenMP thread and the Hugging Face Hub offline. Create the parent directory before recording. The reviewed standard output is in [results.json](docs/results.json). Run without `--mac` on other platforms.
+- `python scripts/build.py --check` and `python tests/content.py` verify 112 unique IDs, the reading guide, Python source in 28 workbooks, recorded outputs, study reports and video files.
+- `python scripts/run_labs.py --mac --record .work/observed.json` completed the original 48 programs in separate interpreters with one OpenMP thread and the Hugging Face Hub offline. Create the parent directory before recording. The reviewed standard output is in [results.json](docs/results.json). Run without `--mac` on other platforms.
+- All 64 additional classic experiments ran on the Mac. The first 32 ran in separate interpreters. The other 32 ran in groups using fresh script namespaces in a shared CPU process to reduce library initialization cost. The Linux lab job uses a fresh interpreter per lab. The [saved outputs](docs/results.json) show a representative run, with hardware-dependent variation expected.
+- `python scripts/run_notebooks.py` exercises full workbooks in separate kernels. The 16 additional workbooks were executed in groups 13–16, 17–24 and 25–28 locally. A subsequent edit added explanatory Markdown without changing the executable cells. The [workflow](.github/workflows/course.yml) runs all portable notebooks on Linux.
+- `python examples/character_gpt.py --report runs/character-study.json` trained a 53,310-parameter model for 400 steps. The resulting [report](docs/character-study.json) includes all 36 validation prompts, 34 exact greedy completions, 11 sampled checkpoints and a smoothed bigram loss of 1.40298 nats per character. The GPT finished at 0.1854. The split tests unseen color and animal combinations within one grammar.
+- `python examples/digit_robustness.py --report runs/digit-study.json` used seeds 17, 31 and 53 on the fixed 450-row test split. Original and augmented models used the same initial weights and batch order within each pair. The [report](docs/digit-study.json) preserves six sets of counts, the first twelve images by split order and all their predictions. This is an exploratory follow-up on a known split.
 - `python examples/distributed_fit.py` and `torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py` reached the same validation MSE of 0.010387 after five epochs. Use a free loopback port. On this workload, distributed execution was slower.
 - `python examples/next_symbol.py` passed a future-token invariance check for both designs. The full attention model with learned positions predicted 4 of 30 held-out continuation tokens correctly. The local version without positions predicted 30 of 30. This tiny example changes **two** factors together. Compare all four combinations and repeat several seeds before attributing the effect to either factor.
 
@@ -18,10 +22,20 @@ Run on an Apple silicon Mac with Python 3.13.14, PyTorch 2.16.0, NumPy 2.5.5, pa
 | Rolling forecast | MAE of 0.147 for persistence and 0.046 for least squares | Real sensor drift and multi-step forecasts need separate evaluation. |
 | Accelerators | MPS output matched CPU within tolerance. Core ML converted the exported program and matched the reference with CPU and Neural Engine permitted. | No placement trace. The Core ML converter warned that this PyTorch version was newer than its tested range. CUDA, ROCm, NCCL and multi-host training were not run on this Mac. |
 
+### Reading the robustness comparison
+
+| Evaluation on the same split | Original training | Horizontal augmentation |
+| --- | ---: | ---: |
+| Shift left one pixel | 63.33% | 91.04% |
+| Original image | 93.48% | 91.85% |
+| Shift right one pixel | 46.44% | 90.74% |
+
+Each entry averages accuracy over the three seeds. These rows use 450 images repeatedly. They do not constitute 1,350 distinct examples.
+
 ## Reader and media
 
-`npm test` runs Chromium through Playwright. It opens every lesson, exercises the ten experiments, verifies WAV playback and three video caption tracks, tests course filtering and search, stores notes and bookmarks, reloads progress, restores a backup and rejects an invalid one. It checks for page overflow at 320, 390, 768, 1024 and 1280 pixels, plus selected axe rules on representative routes. Desktop and phone screenshots were also reviewed. These checks supplement manual accessibility testing.
+`npm test` runs Chromium through Playwright. It opens every lesson, exercises 26 experiments, verifies WAV playback and seven video caption tracks, tests search by algorithm and author, exercises the two recorded studies, saves predictions and notes, verifies experiment links, restores a 48-lesson backup and rejects invalid input. It checks for page overflow at 320, 390, 768, 1024 and 1280 pixels, plus selected axe rules on representative routes. Desktop and phone screenshots were also reviewed. These checks supplement manual accessibility testing.
 
-FFprobe verified 24 seconds at 1280 × 720 for each film in H.264 and VP9. The files have no audio stream. Narration uses web speech synthesis and depends on device voices. The checks do not certify speech quality, physical phones or hosted Colab execution. Python was exercised as scripts, without executing complete notebook sessions in Colab.
+FFprobe verified 24 seconds at 1280 × 720 for each film in H.264 and VP9. The four new film diagrams were also checked visually after separating the timeline from the plotting surface. The files have no audio stream. Narration uses web speech synthesis and depends on device voices. The checks do not certify speech quality, physical phones or hosted Colab execution. The Python notebook checks used local Jupyter kernels.
 
 [See GitHub Actions](https://github.com/dmoliveira/pytorch-atlas/actions) for the current Linux checks and Pages deployment.

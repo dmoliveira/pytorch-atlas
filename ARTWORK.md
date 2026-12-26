@@ -1,6 +1,6 @@
 # Course artwork and media
 
-The masthead is a conceptual illustration. The numerical playground draws its own surface from the loss equation.
+The machine in the masthead is a conceptual illustration. The numerical playground draws its own surface from the loss equation. The original landscape now appears in the experiment index.
 
 - [Loss landscape](docs/assets/landscape.webp) was generated with the built-in GPT Image tool and encoded as WebP at quality 94.
 - [Repository cover](artwork/banner.png) combines the artwork and the site typography. Regenerate with `node artwork/banner.js` after the browser test prerequisites are installed.
@@ -14,7 +14,14 @@ Use case: stylized-concept
 Asset type: editorial illustration to occupy the right half of a PyTorch course masthead, also a repository cover.
 Create a beautiful landscape 16:9 vintage computer science textbook plate on warm, nearly white ivory paper. A single dramatic flowing 3D mathematical loss landscape, two high asymmetric peaks and a saddle valley made of a precisely drawn extremely fine inky black curved wireframe grid. Bold vermilion-orange printing on the silhouetted faces of one peak and the foreground valley, with cream highlights. Across the surface a dotted descending trajectory with several prominent solid orange ball waypoints. Thin black isometric axes extend past the surface, a few projection guides and sparse black crosshairs. A large flat printed vermilion sun disc floats in the upper right behind the highest mesh summit. Dramatic perspective, midcentury Swiss scientific graphic design, lightly distressed screenprinted halftone ink, confident and crisp, limited black, warm white, and vivid orange palette. Well centered, strong recognizable silhouette, wide composition, whole drawing visible with clean blank paper margins around all sides. No text, no numbers, no letters, no legend, no frame, no logos, no gradients or shadows on the background, no scenery, no UI, no book mockup.
 
+## Reproducing the new films
+
+After installing Chromium with Playwright and FFmpeg, run `node scripts/films.js byte_pairs kernel_map gcn posterior` to regenerate the four new demonstrations. Each script argument is a lesson ID. Omit arguments to rebuild the complete set. The English captions and optional spoken replay both use the transcript in [films.js](docs/films.js). The downloadable videos are silent. The plots are drawn directly into a canvas from the experiment calculations.
+
 ## Third-party assets
+
+The digit study includes twelve 8 × 8 pixel arrays and their labels, selected in fixed split order, in [digit-study.json](docs/digit-study.json). E. Alpaydin and C. Kaynak, [Optical Recognition of Handwritten Digits](https://doi.org/10.24432/C50P49) (1998), UCI Machine Learning Repository. These samples retain the [Creative Commons Attribution 4.0 International license](https://creativecommons.org/licenses/by/4.0/) and come from the [scikit-learn digits bundle](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html). The reader renders them in grayscale and can translate each image horizontally with zero padding. The LeNet-style training code uses smaller images than the original paper. The character study uses original synthetic text generated in Python.
+
 
 [DM Sans](docs/assets/DM-Sans-LICENSE.txt) and [Newsreader](docs/assets/Newsreader-LICENSE.txt) are distributed under their SIL Open Font Licenses. [Lucide](docs/assets/Lucide-LICENSE.txt) supplies the symbols in the icon sprite. Those files retain their own license terms. PyTorch Atlas is an independent education project. References to PyTorch and other tools identify the technologies taught here.
 

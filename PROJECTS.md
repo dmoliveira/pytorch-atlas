@@ -39,3 +39,36 @@ Copy this table into your report. Use the same split and metric for competitors.
 5. Explain what failed, who might be affected, where the model should not be used and what would change the conclusion.
 
 Award 0 for missing evidence, 1 for partial evidence and 2 for independently reproduced evidence in each of data separation, baseline fairness, correctness, uncertainty and communication. Return a score out of ten with a concrete suggested improvement. Share a public-safe summary in [Show and tell](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/show-and-tell). Remove private records, credentials and proprietary logs before sharing.
+
+## Two projects with reference runs
+
+These studies are suitable for a lab meeting before committing to a semester project. The reports contain measured runs. Change one assumption, repeat the experiment and discuss which claims survive.
+
+### Vision · Can translations buy robustness?
+
+[Inspect twelve images](https://dmoliveira.github.io/pytorch-atlas/#study/digits) · [Program](examples/digit_robustness.py) · [Report](docs/digit-study.json)
+
+Use the bundled optical digit data and the two-stage network in [module 21](docs/notebooks/21.ipynb). The same 450 images are scored unchanged and shifted a single column in each direction. Augmented training draws independent horizontal offsets from −1, 0 and 1. Zero fills the uncovered column. The first twelve images by split order appear in the gallery.
+
+1. Reproduce the six paired runs. For each seed compute the change in clean, left and right accuracy in percentage points. Keep row IDs aligned.
+2. Test an untrained disturbance, such as one row upward. Compare with a classifier trained on both axes. Set a maximum tolerable clean error increase before observing results.
+3. Keep a new split out of all tuning. Report variation across seeds separately from uncertainty over test examples. If bootstrapping examples, resample paired predictions together.
+4. Show a success and a failure. Explain whether translation clipped part of the original ink. Do not generalize the observed difference to other cameras or handwriting collections without new data.
+
+### Sequence modeling · Can a decoder combine familiar concepts?
+
+[Replay all checkpoints](https://dmoliveira.github.io/pytorch-atlas/#study/language) · [Program](examples/character_gpt.py) · [Report](docs/character-study.json)
+
+The 216 sentences cross six sites, six colors and six animals. The validation set contains six color–animal pairs across all six sites. The original data generator fixes the sentence grammar and the sound of each animal. The GPT has two pre-normalized residual blocks, four heads per block, width 48 and 53,310 trainable parameters.
+
+1. Compare the smoothed character bigram and the GPT on the same validation characters. Include the final newline and exclude right padding. Verify the mask by changing a suffix and comparing earlier logits.
+2. Contrast teacher-forced negative log likelihood with greedy exact-match accuracy on the completion. A low average loss can hide one early error that changes the entire continuation.
+3. Rotate the held-out pairs by shifting the color index. Vary seeds within each fold. Add a lookup rule that extracts the animal and returns its most frequent observed sound. Explain why this simple rule is a strong baseline on a fixed grammar.
+4. Add distractor nouns and change where the animal appears. Keep prompt templates independent across splits when testing transfer to unseen phrasing. Report all failures and discuss which correlations the original model could exploit.
+
+```bash
+python examples/digit_robustness.py --report runs/digits-01.json
+python examples/character_gpt.py --seed 13 --steps 400 --report runs/language-01.json
+```
+
+Each report path must be new. Keep the reference reports in `docs/` unchanged until a replacement has been independently reviewed. Use [Discussions](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/show-and-tell) to share your command, hypothesis, metric and one counterexample.

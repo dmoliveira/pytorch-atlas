@@ -5,8 +5,8 @@ Ask for help in [Q&A](https://github.com/dmoliveira/pytorch-atlas/discussions/ca
 ## Edit a lesson
 
 1. Start with a falsifiable prediction. Choose a small example that works on a laptop with generated data or a redistributable library dataset.
-2. Edit the corresponding `docs/labs/*.py`. The opening docstring has seven paragraphs in order. They are the title, motivating example, explanation, exercise, worked answer, a pipe-separated question with the correct option first and two distractors, and the explanation of the correct answer. The site changes the displayed answer order.
-3. Keep the lesson ID stable. Bookmarks, notes and course links use that ID. The module order and further reading live in `scripts/build.py`. Run `python scripts/build.py` to rebuild `docs/course.json` and the 12 notebooks.
+2. Edit the corresponding `docs/labs/*.py`. Core lab docstrings have seven paragraphs in order. They are the title, motivating example, explanation, exercise, worked answer, a pipe-separated question with the correct option first and two distractors, and the explanation of the correct answer. The site changes the displayed answer order. For the classic experiments, insert two paragraphs immediately after the explanation for a prediction prompt and a derivation. Finish the docstring with one more paragraph containing the named reading and HTTPS URL separated by a pipe. See [the scalar engine](docs/labs/scalar_graph.py).
+3. Keep the lesson ID stable. Bookmarks, notes and course links use that ID. Append new modules at the end to preserve existing numeric module bookmarks. The core modules live in `scripts/build.py`, and the reading paths live in `scripts/classics.py`. Run `python scripts/build.py` to rebuild `docs/course.json`, the notebooks and `CLASSICS.md`.
 4. Run the changed example. To capture candidate outputs, run `python scripts/run_labs.py --record candidate.json shapes` with the desired IDs. Inspect and copy the corresponding entries into `docs/results.json`. Remove machine paths, sensitive values and user data. Keep the displayed environment description accurate. Never publish a fabricated result.
 5. Link exact documentation for any new library. Explain the expected shapes, data split, metrics and limits of the experiment. Add an explicit hardware fallback or label a device-only lesson.
 
@@ -22,12 +22,20 @@ python -m pip install -r extended.txt
 python scripts/run_labs.py
 python -m pip install nbclient ipykernel
 python scripts/run_notebooks.py
+python examples/character_gpt.py
+python examples/digit_robustness.py
 python examples/next_symbol.py
 python examples/distributed_fit.py
 torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py
 ```
 
-The runner starts each lab in its own interpreter and writes temporary artifacts outside the checkout. The portable run excludes Core ML. For all 48 labs on Apple silicon, install `coremltools==9.0` and run `python scripts/run_labs.py --mac`. The notebook runner accepts the same Mac flag and optional module numbers. It launches a fresh Jupyter kernel and temporary directory per workbook. Modules 03, 08 and 11 use generated Python files for worker processes and native runtime isolation. A single lab can also be run directly, for example `python docs/labs/plots.py` creates `runs/curves.png`.
+The runner starts each lab in its own interpreter and writes temporary artifacts outside the checkout. The portable run excludes Core ML. For all 112 labs on Apple silicon, install `coremltools==9.0` and run `python scripts/run_labs.py --mac`. The notebook runner accepts the same Mac flag and optional module numbers. It launches a fresh Jupyter kernel and temporary directory per workbook. Modules 03, 08 and 11 use generated Python files for worker processes and native runtime isolation. A single lab can also be run directly, for example `python docs/labs/plots.py` creates `runs/curves.png`.
+
+## Maintain a diagram or a recorded study
+
+Keep the mathematical calculation separate from the artwork. The named experiments in [experiments.js](docs/experiments.js) are connected to their companion lab and the shared canvas renderer. Add range and numerical tests in [tests/experiments.js](tests/experiments.js). Preserve the derived values in plain text for keyboard and screen-reader users. Rebuild diagrams in films using the [media guide](ARTWORK.md).
+
+The two study scripts accept a new JSON path with `--report`. Use a fresh file in `runs/`, inspect every field and compare the paired settings. Include failed predictions and check data redistribution rights. Update the teaching text, attribution, reference report and its regression checks together.
 
 ## Check the reader
 
