@@ -1,8 +1,26 @@
 # Validation record
 
+## Expanded lessons
+
+The following checks cover the [112 chapters](LESSONS.md), their figures, companion programs and debugging exercises. The extra Python programs ran on an Apple silicon Mac using Python 3.12.16, PyTorch 2.16.0 on CPU, NumPy 2.5.5, pandas 3.1.2, SciPy 1.18.1 and scikit-learn 1.10.0. The reader was checked with Chromium and Playwright.
+
+| Check | Evidence |
+| --- | --- |
+| `python scripts/build.py --check` and `python tests/content.py` | Rebuilt course data and verified chapter text, lab code, experiments, debugging inputs, solutions and links in all 28 notebooks. |
+| `python tests/calculations.py` | Independently recomputed all 112 numerical targets. |
+| `python tests/figures.py` | Checked the reference values for all 112 figures and invariants across 1,385 settings. |
+| `python scripts/run_experiments.py` | Ran all 112 additional CPU programs with separate global namespaces. A second run matched [the stored output](docs/experiment-results.json). Floating-point output can vary by library version. |
+| `python scripts/check_repairs.py` | Verified 336 runs. Every faulty starter and alternative misses the target, and each proposed fix matches it. |
+| `npm test` | Checked the lesson library, section links, numerical grading, figure settings, all three download variants per debugging exercise, backups, progress and session resumption. Verified the speech events for pause, resume, speed changes, table reading and section changes. |
+| [Course checks](https://github.com/dmoliveira/pytorch-atlas/actions/workflows/course.yml) | The Linux runners executed all 28 notebooks with their portable cells, 111 portable primary labs, the companion programs, debugging variants and single- and two-process CPU training. The optional Apple conversion cell is skipped on Linux. |
+
+Browser tests checked the lesson reader at narrow and wide widths. A separate review covered all 112 source links and checked documentation fragments. External pages can move. The debugging interface displays verified Python results, and downloaded files execute the corresponding calculation locally. The simulated timing and sharding cases are arithmetic checks. They cannot establish accelerator performance or placement.
+
+## Earlier primary lab reference runs
+
 Run on an Apple silicon Mac with Python 3.13.14, PyTorch 2.16.0, NumPy 2.5.5, pandas 3.1.2, PyArrow 24.0.0, SciPy 1.18.1, scikit-learn 1.10.0, Matplotlib 3.11.2, XGBoost 3.5.0, FAISS CPU 1.16.1, Transformers 4.57.6 and coremltools 9.0. These versions describe the reference run. Use [requirements.txt](requirements.txt) and [extended.txt](extended.txt) for installation.
 
-## Python
+### Python
 
 - `python scripts/build.py --check` and `python tests/content.py` verify 112 unique IDs, the reading guide, Python source in 28 workbooks, recorded outputs, study reports and video files.
 - `python scripts/run_labs.py --mac --record .work/observed.json` completed the original 48 programs in separate interpreters with one OpenMP thread and the Hugging Face Hub offline. Create the parent directory before recording. The reviewed standard output is in [results.json](docs/results.json). Run without `--mac` on other platforms.

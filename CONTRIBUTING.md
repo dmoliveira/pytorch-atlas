@@ -5,11 +5,25 @@ Ask for help in [Q&A](https://github.com/dmoliveira/pytorch-atlas/discussions/ca
 ## Edit a lesson
 
 1. Start with a falsifiable prediction. Choose a small example that works on a laptop with generated data or a redistributable library dataset.
-2. Edit the corresponding `docs/labs/*.py`. Each lab docstring starts with nine paragraphs. Use a title, motivating example, explanation, prediction prompt, prediction derivation, exercise, worked answer, a pipe-separated question with the correct option first and two distractors, and the explanation of the correct answer. The site changes the displayed answer order. For the classic experiments, finish with a tenth paragraph containing the named reading and HTTPS URL separated by a pipe. See [the scalar engine](docs/labs/scalar_graph.py).
-3. Keep the lesson ID stable. Use the filename mapping in `scripts/build.py` if a name would shadow a third-party library. The `kernels` lesson uses `edge_filter.py` to avoid executing during a Transformers import. Bookmarks, notes and course links use that ID. Append new modules at the end to preserve existing numeric module bookmarks. The core modules live in `scripts/build.py`, and the reading paths live in `scripts/classics.py`. Run `python scripts/build.py` to rebuild `docs/course.json`, the notebooks and `CLASSICS.md`.
+2. Edit the corresponding `docs/labs/*.py`. Each lab docstring starts with nine paragraphs. Use a title, motivating example, explanation, prediction prompt, prediction derivation, exercise, worked answer, a pipe-separated question with the correct option first and two distractors, and the explanation of the correct answer. The site changes the displayed answer order. Finish every lab with a tenth paragraph containing the named reading and its HTTPS URL separated by a pipe. See [the scalar engine](docs/labs/scalar_graph.py).
+3. Keep the lesson ID stable. Use the filename mapping in `scripts/build.py` if a name would shadow a third-party library. The `kernels` lesson uses `edge_filter.py` to avoid executing during a Transformers import. Bookmarks, notes and course links use that ID. Append new modules at the end to preserve existing numeric module bookmarks. The core modules live in `scripts/build.py`, and the reading paths live in `scripts/classics.py`. Run `python scripts/build.py` to rebuild `docs/course.json`, the notebooks, the coding starters and the lesson, exercise and reading indexes.
 4. Run the changed example. To capture candidate outputs, run `python scripts/run_labs.py --record candidate.json shapes` with the desired IDs. Inspect and copy the corresponding entries into `docs/results.json`. Remove machine paths, sensitive values and user data. Keep the displayed environment description accurate. Never publish a fabricated result.
 5. Check the knowledge question in Quick review. It should make sense away from the lesson, with the setup and code available on request. Keep the alternatives plausible and explain the answer in words.
 6. Link exact documentation for any new library. Explain the expected shapes, data split, metrics and limits of the experiment. Add an explicit hardware fallback or label a device-only lesson.
+
+## Teach one idea through a complete lesson
+
+Start with [the first tensor chapter](chapters/01/shapes.md). The [chapter parser](scripts/lesson_text.py) turns the same material into reader sections and notebook cells. Keep all student-facing text in plain paragraphs, inline code and the worked table. Leave a blank line between paragraphs.
+
+- **Concept** — State a concrete problem and introduce the notation needed to solve it. Name the axes, units and assumptions. Explain a case where the method can mislead.
+- **Worked example** — Include one small Markdown table and derive a result by hand. Under `### Quick check` give a new numerical question, a block-quoted hint and a bold numeric answer followed by the explanation. State any rounding in the question. Independently derive the target in [tests/calculations.py](tests/calculations.py).
+- **Interactive figure** — Add a pure Python function under [scripts/figures](scripts/figures/). The [first figure](scripts/figures/foundations.py) varies one reading. Keep the reference setting aligned with the chapter. Check the default values by a separate calculation and test invariants across settings in [tests/figures.py](tests/figures.py).
+- **Code tour** — Trace values through the actual lab in `docs/labs`. Pick a line where a wrong assumption can survive a shape or accuracy check. Explain how a second test would expose it.
+- **Experiment** — Give the reader a prediction to make, then include one independent CPU program in a Python fence. Include its imports, output and assertions. End with a paragraph interpreting the numbers. Run `python scripts/run_experiments.py shapes --record candidate-experiment.json` after building. Check the output before copying the new entry into [experiment-results.json](docs/experiment-results.json).
+- **Debugging** — Each module has [four cases](repairs/01.md). Supply a failing starter that assigns a plain Python literal value to `result`. Mark one complete top-level line with two spaces and `# edit`. Record the starter output and two replacements with their outputs and explanations. Put the working replacement first in the source. The reader mixes their order. Run `python scripts/check_repairs.py 1` to execute the starter and both edits for module 01. Keep examples deterministic and usable without downloads.
+- **Practice** — Ask a new question that requires a decision or a change of assumptions. Include a hint and a worked solution explaining the intermediate steps. Give students a way to identify a wrong answer without comparing a single number.
+
+After rebuilding, follow the [lesson index](LESSONS.md) to check the article, links and notebook. Verify that search finds the new heading and that the library links to the correct activity. Keep the existing lesson and section IDs stable so saved links and progress remain valid.
 
 ## Maintain a coding exercise
 
@@ -24,6 +38,10 @@ Use a fresh environment from [the setup instructions](README.md#-run-your-first-
 ```bash
 python scripts/build.py --check
 python tests/content.py
+python tests/calculations.py
+python tests/figures.py
+python scripts/run_experiments.py
+python scripts/check_repairs.py
 python tests/exercises.py
 python scripts/run_labs.py --core
 python -m pip install -r extended.txt
