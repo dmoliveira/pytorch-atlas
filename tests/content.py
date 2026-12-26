@@ -8,6 +8,7 @@ docs = Path(__file__).resolve().parents[1] / "docs"
 course = json.loads((docs / "course.json").read_text())
 outputs = json.loads((docs / "results.json").read_text())
 ids = {lab["id"] for m in course for lab in m["lessons"]}
+assert len({lab["predict"] for m in course for lab in m["lessons"]}) == len(ids)
 assert len(course) >= 28 and len(ids) == 4 * len(course) and ids == set(outputs)
 assert {p.stem for p in (docs / "notebooks").glob("*.ipynb")} == {
     f"{n:02}" for n in range(1, len(course) + 1)
@@ -22,25 +23,22 @@ for i, m in enumerate(course, 1):
     source = "\n".join(
         "".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"
     )
+    workbook = "".join("".join(cell["source"]) for cell in notebook["cells"])
     for lab in m["lessons"]:
         slug = lab["id"]
         assert lab["code"] in source, slug
         assert (docs / "labs" / lab["file"]).is_file()
         if slug == "tiny_bert":
             assert outputs[slug].count("tensor(") == 1 and outputs[slug].endswith("34")
+        assert len(lab["predict"]) > 35 and lab["predict"] in workbook, slug
+        assert len(lab["resolution"]) > 60 and lab["resolution"] in workbook, slug
+        assert lab["ref"] in workbook, slug
         if i > 12:
             assert m["guide"]["prerequisite"] in ids
             assert (
                 docs / "assets" / "editions" / (m["guide"]["art"] + ".webp")
             ).stat().st_size > 30000
-            assert lab["credit"] and lab["predict"] and lab["resolution"]
-            workbook = "".join("".join(cell["source"]) for cell in notebook["cells"])
-            assert (
-                lab["credit"] in workbook
-                and lab["predict"] in workbook
-                and lab["ref"] in workbook
-            )
-            assert lab["resolution"] in workbook, slug
+            assert lab["credit"] in workbook, slug
             assert "assert" in lab["code"], slug
         if slug in {"streams", "parallel", "faiss_search"}:
             assert f"%%writefile atlas_{slug}.py" in source

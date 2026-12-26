@@ -4,6 +4,10 @@ A query scores each key by a dot product. Divide by the square root of the key w
 
 For autoregressive prediction a token must never use future keys. Before softmax, assign forbidden entries negative infinity. The diagonal remains visible so every row has at least one allowed key. Inspect the first output to verify causality.
 
+With four causal tokens, how many entries in the 4 × 4 attention matrix must be zero? What is the first row?
+
+The lower triangle including the diagonal contains 1 + 2 + 3 + 4 = 10 allowed entries. The remaining six are masked. Only the first key is visible to the first query, giving [1, 0, 0, 0].
+
 Replace the final value vector with a huge number. Which earlier outputs should move?
 
 None of the earlier rows can access the last column. The last output changes according to its self-attention weight.

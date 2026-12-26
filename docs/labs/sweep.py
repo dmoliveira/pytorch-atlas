@@ -4,6 +4,10 @@ A single lucky initialization can look like an architectural improvement. Compar
 
 Write one structured record per run with the metric, configuration and library version. A seed controls particular random streams within an environment. It does not promise identical outcomes across devices or releases. Add a data fingerprint and a source revision in a real project.
 
+How many fitted models and optimizer updates are needed for the whole sweep? What is shared within a seed pair?
+
+Five seeds times two learning rates gives ten fits. Thirty updates per fit gives 300 updates. Resetting the seed before building each model matches its initial parameters within a pair. All fits share the fixed 80-row training and 20-row validation split.
+
 Add a third learning rate of 0.5. Summarize validation MSE by rate using both mean and spread. Which split is still needed?
 
 Use pandas groupby on lr and aggregate mean and std. After selecting a rate, assess it on a fresh test set that never informed the choice.

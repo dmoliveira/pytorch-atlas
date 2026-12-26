@@ -4,6 +4,10 @@ A validation rank with two correct predictions out of two should not count as mu
 
 For accuracy, reduce the correct count and total count. For F1, aggregate true positives, false positives and false negatives before taking the ratio. Ranking metrics may require gathering predictions. Make sure the sampler has not padded the dataset with duplicate rows.
 
+One worker is correct on 2 of 2 examples and another on 40 of 100. Should global accuracy be closer to 40% or 100%?
+
+Sum the numerators and denominators to get 42 / 102, about 41.18%. Averaging the two percentages gives 70% because it assigns the two-row worker the same weight as the hundred-row worker.
+
 Compute the unweighted mean of the two local accuracies and compare to the global value.
 
 The simple mean is 70 percent. The actual accuracy is 42 divided by 102, about 41.18 percent. The small perfect shard was overweighted.

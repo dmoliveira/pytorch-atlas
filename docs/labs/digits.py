@@ -4,6 +4,10 @@ The scikit-learn digits bundle includes small grayscale images and integer label
 
 A convolution shares the same local pattern detector across locations. Pooling halves each spatial dimension. Eight maps of four by four become 128 features. Inspect a confusion matrix to learn which pairs of digits need attention.
 
+How many values reach the classifier after the first convolution and pooling? Include channels in your count.
+
+Padding keeps the convolution at 8 × 8 and produces eight channels. Max pooling halves each side to 4. The flattened row contains 8 × 4 × 4 = 128 features, which the final layer maps to ten scores.
+
 Replace the convolutional model with Flatten and Linear(64, 10). Compare validation accuracy and parameter count over three seeds.
 
 The linear baseline has 650 parameters. The CNN has 80 convolutional and 1290 classifier parameters. Accuracy depends on initialization and the optimization budget, so show all paired runs.

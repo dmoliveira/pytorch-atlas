@@ -4,6 +4,10 @@ An inspection model returns a score per part. A threshold turns each score into 
 
 Lowering a threshold may catch more defects and create more inspections. Assign each missed defect a cost of five and each unnecessary inspection a cost of one. Tune on validation scores and lock the rule before evaluating fresh parts.
 
+At threshold 0.5, count false alarms and missed defects. What is the cost if a miss costs five times as much?
+
+The scores 0.6, 0.7 and 0.9 are flagged. The first is a false alarm and the positive example at 0.31 is missed. Cost is 1 + 5 = 6, even though two of the three alerts are correct.
+
 Calculate the cost at thresholds 0.3, 0.5 and 0.8. Which of the three would you ship under these costs?
 
 At 0.3 there are two false alarms and no misses, cost 2. At 0.5 one false alarm and one miss cost 6. At 0.8 two misses cost 10. Use 0.3 on this validation sample.

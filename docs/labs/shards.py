@@ -4,6 +4,10 @@ A large dataset often arrives as numbered files. First assign files to training 
 
 Reader r × W + w visits every R × W files, where R is rank count and W is workers per rank. A real reader opens only its assigned files. A single shared shuffled manifest per epoch prevents inconsistent permutations. File sizes may still create stragglers.
 
+Nineteen files are split across three ranks and two workers per rank. What files go to rank 1, worker 0?
+
+Its flat reader ID is 1 × 2 + 0 = 2. The stride is six, giving file numbers 2, 8 and 14. Only reader zero gets a fourth file, number 18. Equal file counts would still leave row counts uncertain.
+
 Try 19 files, three ranks and two workers. Verify complete coverage. Why might equal file counts lead to unequal training times?
 
 One reader gets four files and five get three. If file sizes vary widely, balance by estimated rows or bytes and ensure each rank participates in matching training collectives.

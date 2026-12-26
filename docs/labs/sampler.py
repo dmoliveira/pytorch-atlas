@@ -4,6 +4,10 @@ Data-parallel training gives each rank a model replica. A distributed sampler de
 
 Call set_epoch before creating the loader iterator each epoch. For uneven sizes the default sampler pads by repeating some examples. Dropping the tail trades duplication for omitted rows. Either choice can bias validation if ignored.
 
+With ten records and three ranks, how many index slots will the default sampler allocate? How many are repeats?
+
+Each rank receives the ceiling of 10 / 3, which is four. Twelve slots cover ten records, so two slots repeat earlier indices. Changing the epoch changes the seeded order and can change which indices repeat.
+
 Simulate three ranks over ten rows. Compare drop_last=True and False and count unique and repeated IDs.
 
 Padding gives four rows per rank and two repeats globally. Dropping gives three rows per rank and one omitted example. Deduplicate evaluation records by stable ID or use an exact evaluation partition.

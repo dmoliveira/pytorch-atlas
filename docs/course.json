@@ -22,7 +22,9 @@
         "code": "import torch\n\nx = torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])\nprint(x.shape, x.dtype, x.device)\nprint(\"Second sensor\", x[1])\nprint(\"Sensor means\", x.mean(dim=1))\ncentered = x - x.mean(dim=1, keepdim=True)\nprint(centered)\nassert torch.allclose(centered.mean(1), torch.zeros(2), atol=1e-6)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "What shape will the row means have with keepdim=True? Write the second sensor’s three centered readings.",
+        "resolution": "Averaging across columns leaves one number per sensor. Keeping the axis gives shape [2, 1], so each mean can be subtracted across its own row. The second mean is (4 + 5 + 6) / 3 = 5. The centered readings are −1, 0 and 1."
       },
       {
         "id": "strides",
@@ -42,7 +44,9 @@
         "code": "import torch\n\nx = torch.arange(8).reshape(2, 4)\ny = x.T\nz = y.contiguous()\nprint(x.stride(), y.stride(), z.stride())\ny[1, 0] = 99\nprint(x, z)\nassert x[0, 1] == 99 and z[1, 0] == 1",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "When you assign 99 to the transposed view at [1, 0], which element of the original changes? Will the contiguous copy follow?",
+        "resolution": "The transposed strides are (1, 4), so index [1, 0] refers to storage offset 1. That is x[0, 1]. Here the transpose is noncontiguous and contiguous() made a separate copy before the write. Its value stays 1."
       },
       {
         "id": "broadcast",
@@ -62,7 +66,9 @@
         "code": "import torch\n\nx = torch.ones(2, 3, 4, 5)\nmeans = torch.tensor([1.0, 2.0, 3.0])\nout = x - means.view(1, 3, 1, 1)\nprint(out.shape, out[0, :, 0, 0])\nassert torch.equal(out[0, :, 0, 0], 1 - means)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "How many entries does each channel mean affect? Predict the three values at batch 0, row 0, column 0.",
+        "resolution": "Each of the three means applies to 2 batches × 4 rows × 5 columns = 40 entries. The input is one everywhere, so subtracting 1, 2 and 3 leaves 0, −1 and −2."
       },
       {
         "id": "matmul",
@@ -82,7 +88,9 @@
         "code": "import torch\nfrom torch.nn.functional import linear\n\nx = torch.tensor([[1.0, 2.0], [3.0, 4.0]])\nw = torch.tensor([[1.0, 0.0], [0.0, 1.0], [2.0, -1.0]])\nb = torch.tensor([0.0, 0.0, 1.0])\nscores = x @ w.T + b\nprint(scores)\ntorch.testing.assert_close(scores, linear(x, w, b))",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "For input [3, 4], compute the third score before and after adding the bias. Why is w transposed?",
+        "resolution": "The last weight row [2, −1] gives 2 × 3 − 4 = 2. The last bias adds one, giving 3. Transposing turns the three weight rows into columns so that a batch with two features yields three scores per row."
       }
     ],
     "demo": "tensors"
@@ -110,7 +118,9 @@
         "code": "import torch\n\n\ndef loss(w):\n    return (3 * w - 6) ** 2\n\n\nw = torch.tensor(1.0, dtype=torch.float64, requires_grad=True)\nloss(w).backward()\nh = 1e-5\nestimate = (loss(w.detach() + h) - loss(w.detach() - h)) / (2 * h)\nprint(w.grad, estimate)\ntorch.testing.assert_close(w.grad, estimate)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "What is the sign and magnitude of the derivative at w = 1? Should a small descent step raise or lower w?",
+        "resolution": "The residual 3w − 6 is −3 and its slope is 3. Squaring gives a derivative of 2 × (−3) × 3 = −18. Subtracting a small multiple of a negative gradient increases w toward 2."
       },
       {
         "id": "descent",
@@ -130,7 +140,9 @@
         "code": "import torch\n\nfor rate in (0.25, 0.75, 1.0, 1.1):\n    w = torch.tensor(0.0, requires_grad=True)\n    opt = torch.optim.SGD([w], lr=rate)\n    path = []\n    for _ in range(6):\n        opt.zero_grad()\n        loss = (w - 3).square()\n        loss.backward()\n        opt.step()\n        path.append(round(w.item(), 4))\n    print(rate, path)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "The loss is (w − 3)² and w starts at zero. What are the first two iterates for a learning rate of 0.75?",
+        "resolution": "The derivative is 2(w − 3). The first update gives 0 − 0.75 × (−6) = 4.5, then 4.5 − 0.75 × 3 = 2.25. The signed distance from 3 flips and halves on every step."
       },
       {
         "id": "accumulate",
@@ -150,7 +162,9 @@
         "code": "import torch\n\nx = torch.arange(1.0, 5.0)\nw = torch.tensor(0.0, requires_grad=True)\n((w * x - 1) ** 2).mean().backward()\nfull = w.grad.clone()\nw.grad = None\nfor chunk in x.split([1, 3]):\n    (((w * chunk - 1) ** 2).sum() / len(x)).backward()\nprint(full, w.grad)\ntorch.testing.assert_close(full, w.grad)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "How much does the one-row chunk contribute to the full gradient? How much comes from the other three rows?",
+        "resolution": "At w = 0, each row contributes −2x divided by four. The first gives −0.5 and the rest give −2 × (2 + 3 + 4) / 4 = −4.5. Their sum is −5. Equal weighting of the two chunk means would overrepresent the single row."
       },
       {
         "id": "stability",
@@ -170,7 +184,9 @@
         "code": "import torch\nimport torch.nn.functional as F\n\ns = torch.tensor([[1000.0, 1001.0]])\nstable = (s - s.amax(1, keepdim=True)).exp()\np = stable / stable.sum(1, keepdim=True)\nprint(p, F.cross_entropy(s, torch.tensor([0])))\ntorch.testing.assert_close(p, s.softmax(1))",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "After subtracting the maximum of [1000, 1001], what is the probability of class 0? Estimate its cross-entropy.",
+        "resolution": "The shifted scores are −1 and 0. The first probability is 1 / (1 + e), about 0.269. Its negative natural logarithm is about 1.313. Neither exponential needs a large positive argument."
       }
     ],
     "demo": "descent"
@@ -198,7 +214,9 @@
         "code": "from io import BytesIO, StringIO\n\nimport pandas as pd\nimport torch\n\ndf = pd.read_csv(\n    StringIO(\"id,temp,rpm\\n001,18,500\\n002,,700\\n003,22,600\\n\"), dtype={\"id\": \"string\"}\n)\nprint(df.isna().sum())\ndata = BytesIO()\ndf.to_parquet(data, index=False)\nfeatures = pd.read_parquet(data, columns=[\"rpm\"])\nx = torch.from_numpy(features.to_numpy(dtype=\"float32\", copy=True))\nprint(df.id.tolist(), x)\nassert df.id.iloc[0] == \"001\" and x.shape == (3, 1)",
         "ref": "https://pandas.pydata.org/docs/user_guide/io.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "Which column contains the missing value? After projecting only rpm, how many rows and columns reach PyTorch?",
+        "resolution": "Only temp is missing a value. Selecting rpm keeps all three records and gives a [3, 1] tensor containing 500, 700 and 600. Reading id as a string preserves the leading zeros."
       },
       {
         "id": "splits",
@@ -218,7 +236,9 @@
         "code": "import numpy as np\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\n\ntrain = np.array([[1.0], [np.nan], [3.0]])\npipe = make_pipeline(SimpleImputer(strategy=\"median\"), StandardScaler())\nprint(pipe.fit_transform(train))\nprint(pipe.transform([[100.0]]))\nassert pipe[-1].mean_[0] == 2",
         "ref": "https://docs.pytorch.org/docs/stable/data.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "What median will fill the gap between 1 and 3? Estimate the standardized value of the held-out observation 100.",
+        "resolution": "The median is 2. The completed training values have mean 2 and population variance 2/3. Applying those statistics to 100 gives (100 − 2) / √(2/3), roughly 120. A huge value here is a useful warning about the input distribution."
       },
       {
         "id": "batches",
@@ -238,7 +258,9 @@
         "code": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\nfrom torch.utils.data import DataLoader\n\n\ndef collate(rows):\n    ids = pad_sequence(rows, batch_first=True, padding_value=0)\n    return ids, ids.ne(0)\n\n\nrows = [torch.arange(1, n + 1) for n in (1, 2, 3)]\nids, mask = next(iter(DataLoader(rows, batch_size=3, collate_fn=collate)))\nprint(ids, mask, \"waste\", (~mask).sum())\nassert mask.sum() == 6",
         "ref": "https://docs.pytorch.org/docs/stable/data.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "Three sequences have lengths 1, 2 and 3. How many cells in the padded batch should the mask mark valid?",
+        "resolution": "The batch occupies 3 × 3 = 9 cells. Six hold real tokens and three hold padding. The second mask row is true, true, false. Zero must be reserved for padding for this comparison to work."
       },
       {
         "id": "streams",
@@ -258,7 +280,9 @@
         "code": "from torch.utils.data import DataLoader, IterableDataset, get_worker_info\n\n\nclass Records(IterableDataset):\n    def __iter__(self):\n        info = get_worker_info()\n        start, step = (info.id, info.num_workers) if info else (0, 1)\n        yield from range(start, 11, step)\n\n\nif __name__ == \"__main__\":\n    ids = list(DataLoader(Records(), batch_size=None, num_workers=2))\n    print(ids)\n    assert sorted(ids) == list(range(11))",
         "ref": "https://docs.pytorch.org/docs/stable/data.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "With two workers reading IDs 0 through 10, which IDs will worker 1 produce? Which worker sees an extra row?",
+        "resolution": "Worker 1 starts at 1 and advances by two, producing 1, 3, 5, 7 and 9. Worker 0 also gets 10, so it reads six rows. The union contains exactly eleven IDs even if arrival order changes."
       }
     ],
     "demo": "shards"
@@ -286,7 +310,9 @@
         "code": "import torch\n\ntorch.manual_seed(7)\nx = torch.linspace(-1, 1, 32)[:, None]\ny = 2 * x + 1\nmodel = torch.nn.Linear(1, 1)\nopt = torch.optim.SGD(model.parameters(), lr=0.2)\nfor _ in range(100):\n    loss = (model(x) - y).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(model.weight.item(), model.bias.item(), loss.item())\nassert loss.item() < 1e-6",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "What slope and intercept can give zero error? What should the fitted model predict at x = −0.5?",
+        "resolution": "The target is exactly 2x + 1. A weight of 2 and bias of 1 give a prediction of zero at −0.5. A small positive loss after training can reflect both the finite update count and floating-point rounding."
       },
       {
         "id": "nonlinear",
@@ -306,7 +332,9 @@
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(3)\nx = torch.tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])\ny = torch.tensor([[0.0], [1.0], [1.0], [0.0]])\nnet = nn.Sequential(nn.Linear(2, 16), nn.ReLU(), nn.Linear(16, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.05)\nfor _ in range(200):\n    loss = nn.BCEWithLogitsLoss()(net(x), y)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(net(x).sigmoid().detach().flatten())\nassert ((net(x) > 0) == y.bool()).all()",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "In the listed input order, which of the four probabilities should approach one? What shape should the logits have?",
+        "resolution": "Only the rows [0, 1] and [1, 0] light the lamp. The desired probabilities are near 0, 1, 1, 0. Each of the four rows needs one binary logit, so the prediction and target both have shape [4, 1]."
       },
       {
         "id": "modes",
@@ -326,7 +354,9 @@
         "code": "import torch\n\ntorch.manual_seed(9)\nmodel = torch.nn.Dropout(0.5)\nx = torch.ones(12)\nwith torch.inference_mode():\n    print(model(x), model(x))\n    model.eval()\n    print(model(x))\n    torch.testing.assert_close(model(x), x)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "While dropout is in training mode, what two values can an input of one produce? What is its expected output?",
+        "resolution": "With a drop probability of 0.5, half the outcomes are zero and the rest are scaled to 2. The expectation is 1. Inference mode disables gradient tracking but leaves the module’s training flag unchanged. Calling eval() makes dropout an identity."
       },
       {
         "id": "checkpoints",
@@ -346,7 +376,9 @@
         "code": "from io import BytesIO\n\nimport torch\n\ntorch.manual_seed(4)\nnet = torch.nn.Linear(2, 1)\nbuf = BytesIO()\ntorch.save(net.state_dict(), buf)\nbuf.seek(0)\nrestored = torch.nn.Linear(2, 1)\nrestored.load_state_dict(torch.load(buf, map_location=\"cpu\", weights_only=True))\nx = torch.tensor([[3.0, 4.0]])\nprint(restored(x))\ntorch.testing.assert_close(net(x), restored(x))",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
         "minutes": 15,
-        "req": null
+        "req": null,
+        "predict": "How many scalar parameters must be restored for a two-input, one-output linear layer? Which output equality should hold?",
+        "resolution": "The state contains two coefficients and one bias. For the input [3, 4], both networks evaluate 3w₁ + 4w₂ + b with identical values after loading, even though their initializations differed."
       }
     ],
     "demo": "fit"
@@ -374,7 +406,9 @@
         "code": "import numpy as np\nfrom sklearn.dummy import DummyRegressor\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\nfrom sklearn.model_selection import train_test_split\n\nrng = np.random.default_rng(5)\nx = rng.uniform(1, 20, (200, 1))\ny = 4 + 2 * x[:, 0] + rng.normal(size=200)\na, b, c, d = train_test_split(x, y, test_size=0.25, random_state=1)\nfor model in (DummyRegressor(strategy=\"median\"), LinearRegression()):\n    pred = model.fit(a, c).predict(b)\n    print(type(model).__name__, \"validation MAE\", mean_absolute_error(d, pred))",
         "ref": "https://scikit-learn.org/stable/model_selection.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "How many examples are available for fitting and validation? What signal does a median-only predictor ignore?",
+        "resolution": "A quarter of 200 gives 50 validation rows and leaves 150 for fitting. The median predictor ignores x. With a target that increases by two per unit of x plus small noise, the linear model should usually have lower validation MAE."
       },
       {
         "id": "trees",
@@ -394,7 +428,9 @@
         "code": "import torch\nfrom sklearn.metrics import mean_absolute_error\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom torch import nn\nfrom xgboost import XGBRegressor\n\ntorch.manual_seed(8)\nx = torch.randn(600, 4)\ny = (x[:, 0] > 0).float() * 3 + x[:, 1].square()\na, b, c, d = train_test_split(x.numpy(), y.numpy(), random_state=8)\nscale = StandardScaler().fit(a)\na, b = scale.transform(a), scale.transform(b)\ntree = XGBRegressor(\n    booster=\"gbtree\", max_depth=3, n_estimators=60, n_jobs=1, random_state=8\n)\nprint(\"tree\", mean_absolute_error(d, tree.fit(a, c).predict(b)))\nnet = nn.Sequential(nn.Linear(4, 24), nn.ReLU(), nn.Linear(24, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.03)\nfor _ in range(120):\n    loss = (net(torch.from_numpy(a)).flatten() - torch.from_numpy(c)).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.inference_mode():\n    print(\"net\", mean_absolute_error(d, net(torch.from_numpy(b)).flatten().numpy()))",
         "ref": "https://xgboost.readthedocs.io/en/stable/python/sklearn_estimator.html",
         "minutes": 30,
-        "req": "xgboost"
+        "req": "xgboost",
+        "predict": "Hold the last three inputs fixed. How much does the target change when the first coordinate goes from −0.001 to +0.001?",
+        "resolution": "Crossing zero activates a term of size 3. The squared second coordinate stays fixed. A tree can put a split close to zero, while this ReLU network must approximate the jump with a continuous function. The outcome still depends on the training procedure."
       },
       {
         "id": "threshold",
@@ -414,7 +450,9 @@
         "code": "import numpy as np\nfrom sklearn.metrics import confusion_matrix\n\nscores = np.array([0.1, 0.31, 0.4, 0.6, 0.7, 0.9])\ntruth = [0, 1, 0, 0, 1, 1]\nfor t in (0.3, 0.5, 0.8):\n    tn, fp, fn, tp = confusion_matrix(truth, scores >= t, labels=[0, 1]).ravel()\n    print(t, \"cost\", fp + 5 * fn, \"precision\", tp / (tp + fp), \"recall\", tp / (tp + fn))",
         "ref": "https://scikit-learn.org/stable/model_selection.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "At threshold 0.5, count false alarms and missed defects. What is the cost if a miss costs five times as much?",
+        "resolution": "The scores 0.6, 0.7 and 0.9 are flagged. The first is a false alarm and the positive example at 0.31 is missed. Cost is 1 + 5 = 6, even though two of the three alerts are correct."
       },
       {
         "id": "anomalies",
@@ -434,7 +472,9 @@
         "code": "import numpy as np\nfrom scipy.stats import median_abs_deviation\n\nreference = np.array([8, 9, 9, 10, 11, 11, 12])\nincoming = np.array([10, 12, 35])\nscale = median_abs_deviation(reference, scale=\"normal\")\nif scale == 0:\n    raise ValueError(\"Review the sensor noise floor\")\nz = abs(incoming - np.median(reference)) / scale\nprint(z, incoming[z > 3])\nassert (z > 3).tolist() == [False, False, True]",
         "ref": "https://scikit-learn.org/stable/model_selection.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "Find the reference median and the median absolute deviation before scaling. Which incoming value is most suspicious?",
+        "resolution": "The reference median is 10. The ordered absolute deviations are 0, 1, 1, 1, 1, 2, 2, so the raw median deviation is 1. The normal-consistency correction changes the scale to about 1.483. The value 35 is about 16.86 such units from the median."
       }
     ],
     "demo": "threshold"
@@ -462,7 +502,9 @@
         "code": "import torch\nfrom torch.nn.functional import conv2d\n\nx = torch.zeros(1, 1, 5, 5)\nx[:, :, :, 2:] = 1\nk = torch.tensor([[-1.0, 0.0, 1.0]]).repeat(3, 1)[None, None]\nedges = conv2d(x, k)\nprint(edges[0, 0])\nassert edges.shape == (1, 1, 3, 3) and edges.max() == 3",
         "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "The step starts at zero-based column 2. What are the three responses in the first output row?",
+        "resolution": "The three patches see column patterns [0, 0, 1], [0, 1, 1] and [1, 1, 1]. Right minus left gives 1, 1 and 0 per row. The kernel spans three identical rows, giving [3, 3, 0]."
       },
       {
         "id": "digits",
@@ -482,7 +524,9 @@
         "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.metrics import confusion_matrix\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(2)\ndata = load_digits()\nx = torch.tensor(data.images, dtype=torch.float32)[:, None] / 16\ny = torch.tensor(data.target, dtype=torch.long)\na, b = train_test_split(range(len(y)), stratify=y, random_state=2)\nnet = nn.Sequential(\n    nn.Conv2d(1, 8, 3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(128, 10),\n)\nopt = torch.optim.Adam(net.parameters(), lr=0.01)\nfor epoch in range(5):\n    for ids in torch.tensor(a)[torch.randperm(len(a))].split(64):\n        loss = nn.functional.cross_entropy(net(x[ids]), y[ids])\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\nwith torch.inference_mode():\n    pred = net.eval()(x[b]).argmax(1)\n    print(\"accuracy\", (pred == y[b]).float().mean().item())\n    print(confusion_matrix(y[b], pred))",
         "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
         "minutes": 30,
-        "req": null
+        "req": null,
+        "predict": "How many values reach the classifier after the first convolution and pooling? Include channels in your count.",
+        "resolution": "Padding keeps the convolution at 8 × 8 and produces eight channels. Max pooling halves each side to 4. The flattened row contains 8 × 4 × 4 = 128 features, which the final layer maps to ten scores."
       },
       {
         "id": "segment",
@@ -502,7 +546,9 @@
         "code": "import torch\n\ntarget = torch.zeros(8, 8, dtype=torch.bool)\ntarget[2:4, 2:4] = True\nfor p in (target.roll(1, 1), torch.zeros_like(target)):\n    union = (target | p).sum()\n    iou = (target & p).sum() / union if union else torch.tensor(1.0)\n    print((p == target).float().mean().item(), iou.item())",
         "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "The square contains four foreground pixels. Shift it one column. What are the intersection, union and number of correct pixels?",
+        "resolution": "The squares share one column of two pixels. The union has 4 + 4 − 2 = 6 pixels, so IoU is 2/6. Four pixels change status. The remaining 60 of 64 are correct, the same accuracy as predicting only background."
       },
       {
         "id": "transfer",
@@ -522,7 +568,9 @@
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(1)\nbody = nn.Sequential(nn.Linear(4, 8), nn.BatchNorm1d(8), nn.ReLU())\nbody.requires_grad_(False).eval()\nbefore = {k: v.clone() for k, v in body.state_dict().items()}\nhead = nn.Linear(8, 2)\nopt = torch.optim.SGD(head.parameters(), lr=0.1)\nx = torch.randn(16, 4)\nloss = nn.functional.cross_entropy(head(body(x)), (x[:, 0] > 0).long())\nloss.backward()\nopt.step()\nprint(loss.item())\nfor key, value in body.state_dict().items():\n    torch.testing.assert_close(value, before[key])",
         "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "How many parameters does the new classification head train? What other state could drift if the feature extractor stayed in training mode?",
+        "resolution": "The new head has 8 × 2 weights and 2 biases, or 18 scalars. Batch normalization can update its running mean, variance and batch counter even with frozen parameters. Evaluation mode keeps those buffers fixed here."
       }
     ],
     "demo": "kernels"
@@ -550,7 +598,9 @@
         "code": "import numpy as np\nimport torch\nfrom scipy.fft import rfft, rfftfreq\nfrom scipy.signal.windows import hann\n\nt = np.arange(256) / 256\nx = np.sin(2 * np.pi * 20 * t) + 0.5 * np.sin(2 * np.pi * 60 * t)\nf = rfftfreq(len(t), d=1 / 256)\nfor window in (np.ones(256), hann(256, sym=False)):\n    amp = abs(rfft(x * window))\n    print(f[amp.argsort()[-5:][::-1]])\n    np.testing.assert_allclose(\n        amp, torch.fft.rfft(torch.from_numpy(x * window)).abs().numpy(), atol=1e-10\n    )",
         "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "At 256 samples per second for one second, what is the spacing between DFT bins? Which two bins should contain the tones?",
+        "resolution": "The spacing is sample rate divided by sample count, or 256 / 256 = 1 Hz. Bins 20 and 60 match the tones. The second sinusoid has half the amplitude of the first. A Hann window spreads each peak into neighboring bins."
       },
       {
         "id": "forecast",
@@ -570,7 +620,9 @@
         "code": "import torch\n\ntorch.manual_seed(6)\nseries = torch.sin(torch.arange(160) * 0.22) + 0.05 * torch.randn(160)\nwindows = series.unfold(0, 9, 1)\nx, y = windows[:, :8], windows[:, 8]\ntrain = torch.arange(8, len(series)) < 120\nw = torch.linalg.lstsq(x[train], y[train]).solution\nfor p in (x[~train, -1], x[~train] @ w):\n    print(\"MAE\", (p - y[~train]).abs().mean().item())",
         "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "A 160-point series uses eight past values to predict the ninth. How many targets are available before and after the split at time 120?",
+        "resolution": "With zero-based indexing, possible targets run from 8 through 159. Training uses indices 8 through 119, giving 112 examples. The next 40 targets form the evaluation period. The first evaluation input uses the observed values at 112 through 119."
       },
       {
         "id": "recurrent",
@@ -590,7 +642,9 @@
         "code": "import torch\n\ntorch.manual_seed(2)\ngru = torch.nn.GRU(3, 5, batch_first=True)\nx = torch.randn(2, 10, 3)\nfull, _ = gru(x)\nleft, h = gru(x[:, :4])\nright, _ = gru(x[:, 4:], h)\nprint(h.shape, (full[:, 4:] - right).abs().max())\ntorch.testing.assert_close(full, torch.cat((left, right), dim=1))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "After four time steps, what is the shape of the hidden state? How many outputs from each sequence remain to be computed?",
+        "resolution": "A single unidirectional layer, a batch of two and a hidden width of five give state shape [1, 2, 5]. Six of the ten time steps remain. Passing the state across the split makes their outputs match the last six of the uninterrupted pass."
       },
       {
         "id": "denoise",
@@ -610,7 +664,9 @@
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(7)\nclean = torch.randn(320, 2) @ torch.randn(2, 8)\nnoisy = clean + 0.3 * torch.randn_like(clean)\nnet = nn.Sequential(nn.Linear(8, 2), nn.Linear(2, 8))\nopt = torch.optim.Adam(net.parameters(), lr=0.04)\nfor _ in range(250):\n    loss = (net(noisy[:256]) - clean[:256]).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nfor pred in (noisy[256:], net(noisy[256:])):\n    print(\"validation MSE\", (pred - clean[256:]).square().mean().item())",
         "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "How many independent directions can the clean eight-dimensional signal occupy? Why might two bottleneck coordinates be enough?",
+        "resolution": "Each clean row is a linear combination of the two rows of a 2 × 8 matrix. The clean data therefore has rank at most two. A two-unit bottleneck can represent that subspace. Noise within the same subspace may remain."
       }
     ],
     "demo": "signals"
@@ -638,7 +694,9 @@
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(4)\nusers, items = nn.Embedding(3, 2), nn.Embedding(4, 2)\nu = torch.tensor([0, 0, 1, 1, 2, 2])\ni = torch.tensor([0, 1, 1, 2, 2, 3])\nr = torch.tensor([5.0, 2.0, 4.0, 1.0, 5.0, 3.0])\nopt = torch.optim.Adam([users.weight, items.weight], lr=0.05)\nfor _ in range(150):\n    pred = (users(u) * items(i)).sum(1)\n    loss = (pred - r).square().mean() + 0.01 * (\n        users.weight.square().mean() + items.weight.square().mean()\n    )\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(\"Estimated scores\", (users.weight @ items.weight.T).detach())",
         "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
         "minutes": 30,
-        "req": null
+        "req": null,
+        "predict": "How many user–item pairs appear in the loss? How many entries will the full score matrix show?",
+        "resolution": "Six ratings supply prediction errors. Three users times four items gives twelve possible scores. The other six are estimates for unobserved pairs. A low error on the six known ratings gives little evidence about the missing ones."
       },
       {
         "id": "cosine",
@@ -658,7 +716,9 @@
         "code": "import torch\nfrom torch.nn.functional import normalize\n\nq = torch.tensor([[1.0, 0.0]])\nx = torch.tensor([[1.0, 0.0], [2.0, 3.0], [-1.0, 0.0]])\nprint(\"dot\", (q @ x.T).argsort(descending=True))\nu, v = normalize(q), normalize(x)\ns = u @ v.T\nprint(\"cosine\", s.argsort(descending=True))\ntorch.testing.assert_close(torch.cdist(u, v).square(), 2 - 2 * s)",
         "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "The query is [1, 0]. Which wins by dot product, [1, 0] or [2, 3]? Does normalization change the winner?",
+        "resolution": "The dot products are 1 and 2, so the second wins. After normalization, the scores become 1 and 2 / √13, about 0.555. The first vector points in exactly the query direction."
       },
       {
         "id": "faiss_search",
@@ -678,7 +738,9 @@
         "code": "import faiss\nimport numpy as np\n\nrng = np.random.default_rng(9)\nx = rng.normal(size=(1000, 16)).astype(\"float32\")\nq = rng.normal(size=(2, 16)).astype(\"float32\")\nfaiss.normalize_L2(x)\nfaiss.normalize_L2(q)\nindex = faiss.IndexFlatIP(16)\nindex.add(x)\nscores, ids = index.search(q, 3)\nprint(ids, scores)\nnp.testing.assert_allclose(scores, np.sort(q @ x.T)[:, -3:][:, ::-1], atol=1e-5)",
         "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
         "minutes": 25,
-        "req": "faiss-cpu"
+        "req": "faiss-cpu",
+        "predict": "Two queries each ask for three neighbors. What shapes do the ID and score arrays have, and which score should come first?",
+        "resolution": "Both arrays have shape [2, 3]. IndexFlatIP returns the largest inner products first. With unit-length vectors these are cosine similarities. For each query the first column should match the maximum of one row of the dense product."
       },
       {
         "id": "ranking",
@@ -698,7 +760,9 @@
         "code": "ranked = [1, 3, 5, 4, 2, 6]\nseen = {1}\nrelevant = {5, 4, 6}\nk = 3\ntop = [i for i in ranked if i not in seen][:k]\nhits = [j for j, i in enumerate(top, 1) if i in relevant]\nprint(\"precision\", len(hits) / k, \"recall\", len(hits) / len(relevant))\nprint(\"reciprocal rank\", 1 / hits[0] if hits else 0)\nassert top == [3, 5, 4]",
         "ref": "https://scikit-learn.org/stable/modules/model_evaluation.html",
         "minutes": 25,
-        "req": null
+        "req": null,
+        "predict": "Remove the previously seen item before taking three results. Which IDs remain and at what rank does the first relevant item appear?",
+        "resolution": "Removing item 1 shifts [3, 5, 4] into the first three places. Items 5 and 4 are relevant, with the first hit at rank 2. Precision and recall are both 2/3 here, while reciprocal rank is 1/2."
       }
     ],
     "demo": "cosine"
@@ -726,7 +790,9 @@
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(3)\nvocab = {\"blue\": 2, \"sky\": 3}\nids = torch.tensor([vocab.get(t, 1) for t in \"blue sky blue\".split()] + [0])\nword = nn.Embedding(4, 8, padding_idx=0)\nposition = nn.Embedding(4, 8)\nx = word(ids) + position(torch.arange(len(ids)))\nx = x.masked_fill(ids.eq(0)[:, None], 0)\nprint(ids, x)\nassert x[-1].abs().sum() == 0",
         "ref": "https://huggingface.co/docs/transformers/model_doc/bert",
         "minutes": 35,
-        "req": null
+        "req": null,
+        "predict": "The same word appears twice. Which rows are equal before positions are added? What should the padded row look like afterward?",
+        "resolution": "Rows 0 and 2 both look up token 2, so their word embeddings match. The two position vectors differ. Masking after addition zeros all eight components of the last row, including its position signal."
       },
       {
         "id": "attention",
@@ -746,7 +812,9 @@
         "code": "import torch\nfrom torch.nn.functional import scaled_dot_product_attention\n\ntorch.manual_seed(7)\nq, k, v = torch.randn(3, 1, 1, 4, 8)\nscores = q @ k.transpose(-1, -2) / 8**0.5\nallowed = torch.ones(4, 4, dtype=torch.bool).tril()\np = scores.masked_fill(~allowed, -torch.inf).softmax(-1)\nprint(p[0, 0])\ntorch.testing.assert_close(p @ v, scaled_dot_product_attention(q, k, v, is_causal=True))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html",
         "minutes": 35,
-        "req": null
+        "req": null,
+        "predict": "With four causal tokens, how many entries in the 4 × 4 attention matrix must be zero? What is the first row?",
+        "resolution": "The lower triangle including the diagonal contains 1 + 2 + 3 + 4 = 10 allowed entries. The remaining six are masked. Only the first key is visible to the first query, giving [1, 0, 0, 0]."
       },
       {
         "id": "encoder",
@@ -766,7 +834,9 @@
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(2)\nblock = nn.TransformerEncoderLayer(\n    8, 2, dim_feedforward=16, batch_first=True, dropout=0.0\n).eval()\nx = torch.randn(1, 3, 8)\npad = torch.tensor([[False, False, True]])\ny = block(x, src_key_padding_mask=pad)\nchanged = x.clone()\nchanged[:, 2] += 50\nz = block(changed, src_key_padding_mask=pad)\nprint(y[:, :2].mean(1))\ntorch.testing.assert_close(y[:, :2], z[:, :2])",
         "ref": "https://huggingface.co/docs/transformers/model_doc/bert",
         "minutes": 35,
-        "req": null
+        "req": null,
+        "predict": "The third token is marked as padding. If you add 50 to its coordinates, which outputs does the assertion require to stay unchanged?",
+        "resolution": "The first and second queries cannot read the third key or value. Their outputs must match the original run. A key padding mask does not automatically zero the output at a padded query, so the assertion deliberately compares only the first two positions."
       },
       {
         "id": "tiny_bert",
@@ -786,7 +856,9 @@
         "code": "import torch\nfrom transformers import BertConfig, BertForSequenceClassification\n\ntorch.manual_seed(7)\ncfg = BertConfig(\n    vocab_size=24,\n    hidden_size=16,\n    num_hidden_layers=1,\n    num_attention_heads=2,\n    intermediate_size=32,\n    num_labels=2,\n)\nmodel = BertForSequenceClassification(cfg)\nmodel.bert.requires_grad_(False).eval()\nids = torch.tensor([[2, 5, 3, 0], [2, 9, 7, 3]])\nopt = torch.optim.AdamW(model.classifier.parameters(), lr=0.01)\nfor _ in range(4):\n    out = model(\n        input_ids=ids, attention_mask=ids.ne(0).long(), labels=torch.tensor([0, 1])\n    )\n    opt.zero_grad()\n    out.loss.backward()\n    opt.step()\ntrainable = sum(p.numel() for p in model.parameters() if p.requires_grad)\nprint(out.logits.detach(), trainable)\nassert trainable == 34 and torch.isfinite(out.logits).all()",
         "ref": "https://huggingface.co/docs/transformers/model_doc/bert",
         "minutes": 40,
-        "req": "transformers>=4.48,<5"
+        "req": "transformers>=4.48,<5",
+        "predict": "For the two input rows, how many tokens in each row should the keep mask mark active? What shape should the classification logits have?",
+        "resolution": "The first row has three nonzero IDs and the second has four. Each sequence gets two class logits, giving shape [2, 2]. The attention mask passes one for a real token and zero for padding."
       }
     ],
     "demo": "attention"
@@ -814,7 +886,9 @@
         "code": "import os\n\nimport torch\n\ntorch.manual_seed(3)\nauto = (\n    \"cuda\"\n    if torch.cuda.is_available()\n    else \"mps\"\n    if torch.backends.mps.is_available()\n    else \"cpu\"\n)\ndevice = torch.device(os.getenv(\"ATLAS_DEVICE\", auto))\nx = torch.randn(16, 4)\nmodel = torch.nn.Linear(4, 2).eval()\nwith torch.inference_mode():\n    reference = model(x)\n    out = model.to(device)(x.to(device))\n    print(torch.__version__, out.device, out.shape)\n    torch.testing.assert_close(out.cpu(), reference, atol=1e-3, rtol=1e-3)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/mps.html",
         "minutes": 35,
-        "req": null
+        "req": null,
+        "predict": "Will changing the device alter the number of output features? Predict the output shape from the input batch and layer definition.",
+        "resolution": "A batch of 16 rows with four features goes through a layer with two outputs. The result has shape [16, 2] on CPU, CUDA or MPS. The example moves the result back to CPU before comparing values within a tolerance."
       },
       {
         "id": "timing",
@@ -834,7 +908,9 @@
         "code": "import os\nimport statistics\nimport time\n\nimport torch\n\nauto = (\n    \"cuda\"\n    if torch.cuda.is_available()\n    else \"mps\"\n    if torch.backends.mps.is_available()\n    else \"cpu\"\n)\ndevice = torch.device(os.getenv(\"ATLAS_DEVICE\", auto))\n\n\ndef sync():\n    if device.type == \"cuda\":\n        torch.cuda.synchronize(device)\n    elif device.type == \"mps\":\n        torch.mps.synchronize()\n\n\nx = torch.randn(256, 256, device=device)\nfor _ in range(5):\n    out = x @ x\ntimes = []\nfor _ in range(7):\n    sync()\n    start = time.perf_counter()\n    for _ in range(20):\n        out = x @ x\n    sync()\n    times.append((time.perf_counter() - start) * 1000 / 20)\nprint(device, \"ms per product\", statistics.median(times), min(times), max(times))",
         "ref": "https://docs.pytorch.org/docs/stable/notes/cuda.html",
         "minutes": 40,
-        "req": null
+        "req": null,
+        "predict": "How many matrix products contribute to the seven timing samples? Why place synchronization before the first clock reading?",
+        "resolution": "Each timed interval contains 20 products, so 140 products contribute. The five warm-up products are excluded. Synchronizing before the clock prevents earlier queued work from being charged to the measured interval. Synchronizing afterward waits for completion."
       },
       {
         "id": "precision",
@@ -854,7 +930,9 @@
         "code": "import torch\n\ntorch.manual_seed(11)\ndevice = \"cuda\" if torch.cuda.is_available() else \"cpu\"\ndtype = torch.float16 if device == \"cuda\" else torch.bfloat16\nx = torch.randn(64, 64, device=device)\nref = x @ x.T\nwith torch.autocast(device_type=device, dtype=dtype):\n    out = x @ x.T\nerr = (out.float() - ref).abs()\nprint(device, out.dtype, err.max().item(), err.mean().item())\nassert torch.isfinite(out).all()",
         "ref": "https://docs.pytorch.org/docs/stable/amp.html",
         "minutes": 35,
-        "req": null
+        "req": null,
+        "predict": "How many scalar errors are being compared? Must the largest absolute error be at least as large as the mean absolute error?",
+        "resolution": "The 64 × 64 product contains 4,096 entries. Each absolute difference is nonnegative, so their mean cannot exceed the maximum. Casting the result to float32 for comparison does not restore precision lost earlier."
       },
       {
         "id": "coreml",
@@ -874,7 +952,9 @@
         "code": "import platform\n\nimport torch\n\nif platform.system() != \"Darwin\" or platform.machine() != \"arm64\":\n    raise SystemExit(\"Optional lab requires an Apple silicon Mac and coremltools\")\nimport coremltools as ct\n\ntorch.manual_seed(2)\nx = torch.randn(1, 16)\nnet = torch.nn.Sequential(\n    torch.nn.Linear(16, 32), torch.nn.ReLU(), torch.nn.Linear(32, 4)\n).eval()\nprogram = torch.export.export(net, (x,)).run_decompositions()\nconverted = ct.convert(\n    program,\n    inputs=[ct.TensorType(name=\"features\", shape=x.shape)],\n    convert_to=\"mlprogram\",\n    compute_units=ct.ComputeUnit.CPU_AND_NE,\n)\npred = next(iter(converted.predict({\"features\": x.numpy()}).values()))\nprint(pred)\ntorch.testing.assert_close(torch.tensor(pred).float(), net(x), atol=0.005, rtol=0.005)",
         "ref": "https://apple.github.io/coremltools/docs-guides/source/convert-pytorch-workflow.html",
         "minutes": 40,
-        "req": "coremltools==9.0"
+        "req": "coremltools==9.0",
+        "predict": "What shape should the Core ML prediction have? If it agrees with PyTorch, does that identify which processor executed each layer?",
+        "resolution": "One row of 16 features passes through 32 hidden units and a four-output layer, giving shape [1, 4]. The comparison checks the numbers. CPU_AND_NE permits two kinds of compute unit, and placement needs an independent device trace."
       }
     ],
     "demo": "memory"
@@ -902,7 +982,9 @@
         "code": "from torch.utils.data import DistributedSampler\n\ndata = list(range(10))\nfor epoch in (0, 1):\n    shards = []\n    for rank in range(3):\n        sampler = DistributedSampler(data, num_replicas=3, rank=rank, seed=5)\n        sampler.set_epoch(epoch)\n        shards.append(list(sampler))\n    print(shards)\n    assert len(set().union(*shards)) == 10",
         "ref": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
         "minutes": 35,
-        "req": null
+        "req": null,
+        "predict": "With ten records and three ranks, how many index slots will the default sampler allocate? How many are repeats?",
+        "resolution": "Each rank receives the ceiling of 10 / 3, which is four. Twelve slots cover ten records, so two slots repeat earlier indices. Changing the epoch changes the seeded order and can change which indices repeat."
       },
       {
         "id": "shards",
@@ -922,7 +1004,9 @@
         "code": "from itertools import chain\n\nfiles = [f\"part-{n:02}.parquet\" for n in range(19)]\nranks, workers = 3, 2\nparts = []\nfor r in range(ranks):\n    for w in range(workers):\n        reader = r * workers + w\n        part = files[reader :: ranks * workers]\n        parts.append(part)\n        print(reader, part)\nassert sorted(chain.from_iterable(parts)) == sorted(files)",
         "ref": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
         "minutes": 35,
-        "req": null
+        "req": null,
+        "predict": "Nineteen files are split across three ranks and two workers per rank. What files go to rank 1, worker 0?",
+        "resolution": "Its flat reader ID is 1 × 2 + 0 = 2. The stride is six, giving file numbers 2, 8 and 14. Only reader zero gets a fourth file, number 18. Equal file counts would still leave row counts uncertain."
       },
       {
         "id": "parallel",
@@ -942,7 +1026,9 @@
         "code": "from pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nimport torch\nimport torch.distributed as dist\nfrom torch.nn.parallel import DistributedDataParallel\n\n\ndef train(rank, uri):\n    dist.init_process_group(\"gloo\", init_method=uri, rank=rank, world_size=2)\n    try:\n        net = torch.nn.Linear(1, 1, bias=False)\n        torch.nn.init.zeros_(net.weight)\n        ddp = DistributedDataParallel(net)\n        x = torch.arange(1.0, 5.0).view(-1, 1).chunk(2)[rank]\n        opt = torch.optim.SGD(ddp.parameters(), lr=0.01)\n        (ddp(x) - 2 * x).square().mean().backward()\n        opt.step()\n        print(rank, net.weight.item())\n        torch.testing.assert_close(net.weight, torch.tensor([[0.3]]))\n    finally:\n        dist.destroy_process_group()\n\n\nif __name__ == \"__main__\":\n    with TemporaryDirectory() as tmp:\n        uri = (Path(tmp) / \"init\").as_uri()\n        torch.multiprocessing.spawn(train, args=(uri,), nprocs=2)",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html",
         "minutes": 40,
-        "req": null
+        "req": null,
+        "predict": "For w = 0 and target 2x, compute the local mean gradient on each rank. What is the first synchronized weight?",
+        "resolution": "Each row contributes −4x² before averaging. The pairs [1, 2] and [3, 4] give local means −10 and −50. DDP averages them to −30. Subtracting 0.01 × (−30) moves both copies of w to 0.3."
       },
       {
         "id": "metrics",
@@ -962,7 +1048,9 @@
         "code": "import torch\nimport torch.distributed as dist\n\n\ndef aggregate(counts):\n    total = counts.clone()\n    if dist.is_initialized():\n        dist.all_reduce(total, op=dist.ReduceOp.SUM)\n    return total[0] / total[1]\n\n\nparts = torch.tensor([[2, 2], [40, 100]])\nprint(\"Unweighted\", (parts[:, 0] / parts[:, 1]).mean())\nprint(\"Global\", aggregate(parts.sum(0)))",
         "ref": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
         "minutes": 35,
-        "req": null
+        "req": null,
+        "predict": "One worker is correct on 2 of 2 examples and another on 40 of 100. Should global accuracy be closer to 40% or 100%?",
+        "resolution": "Sum the numerators and denominators to get 42 / 102, about 41.18%. Averaging the two percentages gives 70% because it assigns the two-row worker the same weight as the hundred-row worker."
       }
     ],
     "demo": "shards"
@@ -990,7 +1078,9 @@
         "code": "import json\nfrom pathlib import Path\n\nimport torch\n\nout = Path(\"runs\")\nout.mkdir(exist_ok=True)\nx = torch.linspace(-1, 1, 100)[:, None]\ntrain = torch.arange(100) % 5 != 0\ny = 2 * x + 1\nrows = []\nfor seed in range(5):\n    for lr in (0.01, 0.1):\n        torch.manual_seed(seed)\n        m = torch.nn.Linear(1, 1)\n        opt = torch.optim.SGD(m.parameters(), lr=lr)\n        for step in range(30):\n            opt.zero_grad()\n            (m(x[train]) - y[train]).square().mean().backward()\n            opt.step()\n        mse = (m(x[~train]) - y[~train]).square().mean().item()\n        rows.append(dict(seed=seed, lr=lr, mse=mse, torch=torch.__version__))\n(out / \"sweep.json\").write_text(json.dumps(rows, indent=2))\nprint(rows)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/randomness.html",
         "minutes": 40,
-        "req": null
+        "req": null,
+        "predict": "How many fitted models and optimizer updates are needed for the whole sweep? What is shared within a seed pair?",
+        "resolution": "Five seeds times two learning rates gives ten fits. Thirty updates per fit gives 300 updates. Resetting the seed before building each model matches its initial parameters within a pair. All fits share the fixed 80-row training and 20-row validation split."
       },
       {
         "id": "plots",
@@ -1010,7 +1100,9 @@
         "code": "from pathlib import Path\n\nimport matplotlib\n\nmatplotlib.use(\"Agg\")\nimport matplotlib.pyplot as plt\nimport torch\nfrom torch import nn\n\ntorch.manual_seed(5)\nx = torch.linspace(-1, 1, 12)[:, None]\ny = (4 * x).sin() + 0.3 * torch.randn_like(x)\nv = torch.linspace(-1, 1, 101)[:, None]\nnet = nn.Sequential(nn.Linear(1, 32), nn.Tanh(), nn.Linear(32, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.03)\ntraining, valid = [], []\nfor _ in range(300):\n    opt.zero_grad()\n    (net(x) - y).square().mean().backward()\n    opt.step()\n    with torch.no_grad():\n        training.append((net(x) - y).square().mean().item())\n        valid.append((net(v) - (4 * v).sin()).square().mean().item())\nplt.plot(range(1, 301), training, label=\"Noisy training\")\nplt.plot(range(1, 301), valid, label=\"Clean validation\")\nplt.xlabel(\"Update\")\nplt.ylabel(\"MSE\")\nplt.legend()\nPath(\"runs\").mkdir(exist_ok=True)\nplt.savefig(\"runs/curves.png\")\nprint(\"Best validation update\", 1 + valid.index(min(valid)))",
         "ref": "https://matplotlib.org/stable/users/explain/quick_start.html",
         "minutes": 40,
-        "req": null
+        "req": null,
+        "predict": "What are the smallest and largest possible update numbers printed by the script? Why might the best one be earlier than the final update?",
+        "resolution": "Loss is recorded after each of 300 updates. The list uses indices 0 through 299, so adding one yields update numbers 1 through 300. A network can start fitting fluctuations in the twelve noisy training points after it has captured most of the underlying curve."
       },
       {
         "id": "uncertainty",
@@ -1030,7 +1122,9 @@
         "code": "import numpy as np\nfrom scipy.stats import bootstrap\n\na = np.array([2.0, 3, 2, 4, 2, 7, 1, 4, 2, 3])\nb = np.array([1.0, 2, 2, 3, 1, 5, 2, 3, 1, 2])\ndelta = b - a\nresult = bootstrap(\n    (delta,), np.mean, method=\"percentile\", n_resamples=5000, random_state=3\n)\nprint(\"B minus A\", delta.mean(), result.confidence_interval)",
         "ref": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html",
         "minutes": 35,
-        "req": null
+        "req": null,
+        "predict": "What is the mean of the ten paired differences B minus A? If the numbers are errors, which method looks better on this sample?",
+        "resolution": "The ten A values sum to 30 and the B values sum to 22. The paired mean difference is (22 − 30) / 10 = −0.8. Lower is better for an error, so B has the smaller sample mean. Resampling differences keeps the pairs intact."
       },
       {
         "id": "serving",
@@ -1050,7 +1144,9 @@
         "code": "import torch\n\nschema = (\"distance_km\", \"stops\")\n\n\n@torch.inference_mode()\ndef predict(row):\n    if set(row) != set(schema):\n        raise ValueError(\"Wrong features\")\n    x = torch.tensor([row[k] for k in schema], dtype=torch.float32)\n    if x.shape != (2,) or not torch.isfinite(x).all():\n        raise ValueError(\"Expected two finite scalars\")\n    return (x @ torch.tensor([2.0, 3.0]) + 1).item()\n\n\nprint(predict({\"stops\": 1, \"distance_km\": 5}))\nassert predict({\"stops\": 1, \"distance_km\": 5}) == 14\nfor bad in ({\"stops\": 1}, {\"stops\": 1, \"distance_km\": float(\"nan\")}):\n    try:\n        predict(bad)\n    except ValueError:\n        continue\n    raise AssertionError(\"Bad input accepted\")",
         "ref": "https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html",
         "minutes": 40,
-        "req": null
+        "req": null,
+        "predict": "The input dictionary lists stops first. What value should the service return for one stop and five kilometers?",
+        "resolution": "The schema orders distance before stops, producing [5, 1] regardless of insertion order. The result is 2 × 5 + 3 × 1 + 1 = 14. Accidentally using dictionary iteration order would give 18."
       }
     ],
     "demo": "fit"
@@ -1079,9 +1175,9 @@
         "ref": "https://github.com/karpathy/micrograd",
         "minutes": 35,
         "req": null,
+        "credit": "Andrej Karpathy · micrograd",
         "predict": "At x = 3, write the three contributions to the input gradient before running the program.",
-        "resolution": "Both incoming product edges contribute 3 and the direct addition contributes 1. The sum is 7. As a check, the slope of x² + x is 2x + 1.",
-        "credit": "Andrej Karpathy · micrograd"
+        "resolution": "Both incoming product edges contribute 3 and the direct addition contributes 1. The sum is 7. As a check, the slope of x² + x is 2x + 1."
       },
       {
         "id": "matrix_backward",
@@ -1102,9 +1198,9 @@
         "ref": "https://doi.org/10.1038/323533a0",
         "minutes": 35,
         "req": null,
+        "credit": "Rumelhart, Hinton & Williams · Learning representations by back-propagating errors (1986)",
         "predict": "Three rows each produce two outputs. Should the derivative of the mean squared error divide by three or six?",
-        "resolution": "Divide by six. The loss averages the squares of six scalar errors, even though there are only three input examples.",
-        "credit": "Rumelhart, Hinton & Williams · Learning representations by back-propagating errors (1986)"
+        "resolution": "Divide by six. The loss averages the squares of six scalar errors, even though there are only three input examples."
       },
       {
         "id": "check_gradient",
@@ -1125,9 +1221,9 @@
         "ref": "https://cs231n.github.io/neural-networks-3/",
         "minutes": 30,
         "req": null,
+        "credit": "Stanford CS231n · Gradient checks",
         "predict": "Which candidate should agree with the numerical slope at a step of 0.0001?",
-        "resolution": "The corrected expression includes the factor two from differentiating a square. At this step size it should agree to many decimal places. The faulty expression gives half the slope.",
-        "credit": "Stanford CS231n · Gradient checks"
+        "resolution": "The corrected expression includes the factor two from differentiating a square. At this step size it should agree to many decimal places. The faulty expression gives half the slope."
       },
       {
         "id": "hand_mlp",
@@ -1148,9 +1244,9 @@
         "ref": "https://karpathy.ai/zero-to-hero.html",
         "minutes": 35,
         "req": null,
+        "credit": "Andrej Karpathy · Neural Networks Zero to Hero",
         "predict": "If tanh becomes the identity, can the two affine layers still represent XOR?",
-        "resolution": "No. Composing affine maps leaves a single affine map. A threshold on that score makes a line in the original plane, and no line separates the opposite corners.",
-        "credit": "Andrej Karpathy · Neural Networks Zero to Hero"
+        "resolution": "No. Composing affine maps leaves a single affine map. A threshold on that score makes a line in the original plane, and no line separates the opposite corners."
       }
     ],
     "demo": "graph",
@@ -1184,9 +1280,9 @@
         "ref": "https://github.com/karpathy/makemore",
         "minutes": 35,
         "req": null,
+        "credit": "Andrej Karpathy · makemore",
         "predict": "From the names below, list all the ways to leave the letter r and predict their probabilities.",
-        "resolution": "The outgoing letters are a in mira and mora, o in miro and i in nori. The probabilities for a, o and i are 1/2, 1/4 and 1/4.",
-        "credit": "Andrej Karpathy · makemore"
+        "resolution": "The outgoing letters are a in mira and mora, o in miro and i in nori. The probabilities for a, o and i are 1/2, 1/4 and 1/4."
       },
       {
         "id": "smoothing",
@@ -1207,9 +1303,9 @@
         "ref": "https://web.stanford.edu/~jurafsky/slp3/3.pdf",
         "minutes": 35,
         "req": null,
+        "credit": "Jurafsky & Martin · N-gram Language Models",
         "predict": "The sequence ro appears in training. Does that guarantee a finite score for the held-out name riva?",
-        "resolution": "No. The start-to-r transition has zero count. Multiplying by this zero makes the whole unsmoothed sequence impossible.",
-        "credit": "Jurafsky & Martin · N-gram Language Models"
+        "resolution": "No. The start-to-r transition has zero count. Multiplying by this zero makes the whole unsmoothed sequence impossible."
       },
       {
         "id": "table_logits",
@@ -1230,9 +1326,9 @@
         "ref": "https://github.com/karpathy/makemore",
         "minutes": 35,
         "req": null,
+        "credit": "Andrej Karpathy · makemore, bigram models",
         "predict": "If every logit in one row increases by 30, which probabilities move?",
-        "resolution": "All probabilities stay fixed up to floating-point error. A shift multiplies each exponential and their sum by the same positive factor.",
-        "credit": "Andrej Karpathy · makemore, bigram models"
+        "resolution": "All probabilities stay fixed up to floating-point error. A shift multiplies each exponential and their sum by the same positive factor."
       },
       {
         "id": "context_mlp",
@@ -1253,9 +1349,9 @@
         "ref": "https://www.jmlr.org/papers/v3/bengio03a.html",
         "minutes": 35,
         "req": null,
+        "credit": "Bengio et al. · A Neural Probabilistic Language Model (2003)",
         "predict": "For training names mira, miro, niva and nivo, what is the best possible accuracy at that ambiguous step given only i?",
-        "resolution": "Half. The four names contain two examples of i followed by r and two followed by v. Any single deterministic guess can match at most two of them.",
-        "credit": "Bengio et al. · A Neural Probabilistic Language Model (2003)"
+        "resolution": "Half. The four names contain two examples of i followed by r and two followed by v. Any single deterministic guess can match at most two of them."
       }
     ],
     "demo": "bigram",
@@ -1289,9 +1385,9 @@
         "ref": "https://github.com/karpathy/minbpe",
         "minutes": 35,
         "req": null,
+        "credit": "Andrej Karpathy · minbpe",
         "predict": "Can this vocabulary round-trip an unseen orange emoji without learning a special token for it?",
-        "resolution": "Yes. The four UTF-8 bytes of the orange are 240, 159, 141 and 138. The initial vocabulary already represents each of them. Decode after concatenating them.",
-        "credit": "Andrej Karpathy · minbpe"
+        "resolution": "Yes. The four UTF-8 bytes of the orange are 240, 159, 141 and 138. The initial vocabulary already represents each of them. Decode after concatenating them."
       },
       {
         "id": "split_heads",
@@ -1312,9 +1408,9 @@
         "ref": "https://arxiv.org/abs/1706.03762",
         "minutes": 35,
         "req": null,
+        "credit": "Vaswani et al. · Attention Is All You Need (2017)",
         "predict": "With embedding width 12 and three heads, what number divides each head's raw scores?",
-        "resolution": "Each head has four channels, so divide by √4 = 2. Using the full embedding width would reduce score differences too much.",
-        "credit": "Vaswani et al. · Attention Is All You Need (2017)"
+        "resolution": "Each head has four channels, so divide by √4 = 2. Using the full embedding width would reduce score differences too much."
       },
       {
         "id": "tiny_gpt",
@@ -1335,9 +1431,9 @@
         "ref": "https://github.com/karpathy/nanoGPT",
         "minutes": 45,
         "req": null,
+        "credit": "Andrej Karpathy · nanoGPT",
         "predict": "Predict the best possible mean loss over four positions if the last prediction is perfect and the first three remain fair coins.",
-        "resolution": "Each fair bit contributes log(2) nats. The mean approaches 3 log(2) / 4, about 0.5199. The final prediction contributes zero in this limit.",
-        "credit": "Andrej Karpathy · nanoGPT"
+        "resolution": "Each fair bit contributes log(2) nats. The mean approaches 3 log(2) / 4, about 0.5199. The final prediction contributes zero in this limit."
       },
       {
         "id": "decode",
@@ -1358,9 +1454,9 @@
         "ref": "https://karpathy.github.io/2015/05/21/rnn-effectiveness/",
         "minutes": 35,
         "req": null,
+        "credit": "Andrej Karpathy · The Unreasonable Effectiveness of Recurrent Neural Networks (2015)",
         "predict": "If k is one and every row has a unique maximum, can raising the temperature introduce a different character?",
-        "resolution": "No. A positive finite temperature preserves logit order in exact arithmetic. With one candidate, all probability goes to that same symbol.",
-        "credit": "Andrej Karpathy · The Unreasonable Effectiveness of Recurrent Neural Networks (2015)"
+        "resolution": "No. A positive finite temperature preserves logit order in exact arithmetic. With one candidate, all probability goes to that same symbol."
       }
     ],
     "demo": "merges",
@@ -1394,9 +1490,9 @@
         "ref": "https://karpathy.github.io/2019/04/25/recipe/",
         "minutes": 35,
         "req": null,
+        "credit": "Andrej Karpathy · A Recipe for Training Neural Networks (2019)",
         "predict": "In the contradictory batch, how many of the eight labels can a deterministic model get right at most?",
-        "resolution": "Seven. Identical inputs lead to identical predictions, so at least one member of the contradictory pair must be wrong.",
-        "credit": "Andrej Karpathy · A Recipe for Training Neural Networks (2019)"
+        "resolution": "Seven. Identical inputs lead to identical predictions, so at least one member of the contradictory pair must be wrong."
       },
       {
         "id": "init_depth",
@@ -1417,9 +1513,9 @@
         "ref": "https://arxiv.org/abs/1502.01852",
         "minutes": 30,
         "req": null,
+        "credit": "He et al. · Delving Deep into Rectifiers (2015)",
         "predict": "If the second moment halves at every layer, what fraction remains after twenty layers?",
-        "resolution": "The multiplier is (1/2)²⁰, about 9.54 × 10⁻⁷. The measured ratio can vary with finite-width random layers.",
-        "credit": "He et al. · Delving Deep into Rectifiers (2015)"
+        "resolution": "The multiplier is (1/2)²⁰, about 9.54 × 10⁻⁷. The measured ratio can vary with finite-width random layers."
       },
       {
         "id": "norm_axes",
@@ -1440,9 +1536,9 @@
         "ref": "https://arxiv.org/abs/1502.03167",
         "minutes": 35,
         "req": null,
+        "credit": "Ioffe & Szegedy · Batch Normalization (2015)",
         "predict": "Change only the last row by a large amount. Which normalization can alter the first row in training mode?",
-        "resolution": "Training-mode BatchNorm pools across examples. LayerNorm over the feature width touches only values within each row.",
-        "credit": "Ioffe & Szegedy · Batch Normalization (2015)"
+        "resolution": "Training-mode BatchNorm pools across examples. LayerNorm over the feature width touches only values within each row."
       },
       {
         "id": "adam_decay",
@@ -1463,9 +1559,9 @@
         "ref": "https://arxiv.org/abs/1711.05101",
         "minutes": 30,
         "req": null,
+        "credit": "Loshchilov & Hutter · Decoupled Weight Decay Regularization (2017)",
         "predict": "Which optimizer will subtract nearly the same absolute amount from both starting values?",
-        "resolution": "Adam with coupled regularization subtracts approximately 0.1 from each positive weight in this first step. AdamW subtracts 0.02 from the first weight and 0.2 from the second.",
-        "credit": "Loshchilov & Hutter · Decoupled Weight Decay Regularization (2017)"
+        "resolution": "Adam with coupled regularization subtracts approximately 0.1 from each positive weight in this first step. AdamW subtracts 0.02 from the first weight and 0.2 from the second."
       }
     ],
     "demo": "activation",
@@ -1499,9 +1595,9 @@
         "ref": "https://archive.ics.uci.edu/dataset/53/iris",
         "minutes": 35,
         "req": null,
+        "credit": "Fisher · Iris dataset (1936), UCI Machine Learning Repository",
         "predict": "Which species is likely to be easier to distinguish if its petals are much shorter than those of the other two?",
-        "resolution": "Setosa. The petal measurements put these flowers in a distinct region. Inspect the first row and column of the confusion matrix for errors.",
-        "credit": "Fisher · Iris dataset (1936), UCI Machine Learning Repository"
+        "resolution": "Setosa. The petal measurements put these flowers in a distinct region. Inspect the first row and column of the confusion matrix for errors."
       },
       {
         "id": "perceptron",
@@ -1522,9 +1618,9 @@
         "ref": "https://web.stanford.edu/class/psych209a/ReadingsByDate/01_30/Rosenblatt58Perceptron.pdf",
         "minutes": 30,
         "req": null,
+        "credit": "Rosenblatt · The Perceptron (1958)",
         "predict": "The weights start at zero. On the first negative example [0, 0, 1], what is the first update?",
-        "resolution": "Add the negative example multiplied by its label. The first update is [0, 0, −1], changing only the intercept.",
-        "credit": "Rosenblatt · The Perceptron (1958)"
+        "resolution": "Add the negative example multiplied by its label. The first update is [0, 0, −1], changing only the intercept."
       },
       {
         "id": "margins",
@@ -1545,9 +1641,9 @@
         "ref": "https://homepages.math.uic.edu/~lreyzin/papers/cortes95.pdf",
         "minutes": 35,
         "req": null,
+        "credit": "Cortes & Vapnik · Support-Vector Networks (1995)",
         "predict": "If the signed score of a point is 0.4, is it classified correctly and how much hinge loss does it incur?",
-        "resolution": "The sign is correct because 0.4 is positive. The point is inside the unit margin, so hinge loss is 1 − 0.4 = 0.6.",
-        "credit": "Cortes & Vapnik · Support-Vector Networks (1995)"
+        "resolution": "The sign is correct because 0.4 is positive. The point is inside the unit margin, so hinge loss is 1 − 0.4 = 0.6."
       },
       {
         "id": "kernel_map",
@@ -1568,9 +1664,9 @@
         "ref": "https://scikit-learn.org/stable/modules/svm.html",
         "minutes": 35,
         "req": null,
+        "credit": "scikit-learn · Support vector machines and kernels",
         "predict": "Which vector in the three-dimensional feature space computes squared radius by a dot product?",
-        "resolution": "Weights [1, 0, 1] select x² + y². A threshold on this linear score produces a circular boundary in the original coordinates.",
-        "credit": "scikit-learn · Support vector machines and kernels"
+        "resolution": "Weights [1, 0, 1] select x² + y². A threshold on this linear score produces a circular boundary in the original coordinates."
       }
     ],
     "demo": "margin",
@@ -1604,9 +1700,9 @@
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html",
         "minutes": 35,
         "req": null,
+        "credit": "scikit-learn · Principal component analysis",
         "predict": "What would a decoder with zero retained directions show for every image?",
-        "resolution": "The training mean image. The projection has no columns, so the projected-back contribution is zero and only the mean is added.",
-        "credit": "scikit-learn · Principal component analysis"
+        "resolution": "The training mean image. The projection has no columns, so the projected-back contribution is zero and only the mean is added."
       },
       {
         "id": "lloyd",
@@ -1627,9 +1723,9 @@
         "ref": "https://evasion.inrialpes.fr/Membres/Franck.Hetroy/Teaching/ProjetsImage/2007/Bib/lloyd-1982.pdf",
         "minutes": 35,
         "req": null,
+        "credit": "Lloyd · Least Squares Quantization in PCM (1982)",
         "predict": "All addresses assigned to one depot lie at 0, 1 and 8. Which location minimizes squared distance? Would absolute distance give the same answer?",
-        "resolution": "Squared distance picks the mean, (0 + 1 + 8) / 3 = 3. Absolute distance picks the median, 1. The distant point pulls the mean farther right.",
-        "credit": "Lloyd · Least Squares Quantization in PCM (1982)"
+        "resolution": "Squared distance picks the mean, (0 + 1 + 8) / 3 = 3. Absolute distance picks the median, 1. The distant point pulls the mean farther right."
       },
       {
         "id": "gaussian_em",
@@ -1650,9 +1746,9 @@
         "ref": "https://scikit-learn.org/stable/modules/mixture.html",
         "minutes": 35,
         "req": null,
+        "credit": "scikit-learn · Gaussian mixture models and EM",
         "predict": "If both Gaussians have equal variance and equal prior mass, how much responsibility does each take for a point exactly halfway between their means?",
-        "resolution": "Each receives one half. Equal distances, variances and prior masses produce identical unnormalized likelihoods.",
-        "credit": "scikit-learn · Gaussian mixture models and EM"
+        "resolution": "Each receives one half. Equal distances, variances and prior masses produce identical unnormalized likelihoods."
       },
       {
         "id": "spectral",
@@ -1673,9 +1769,9 @@
         "ref": "https://arxiv.org/abs/0711.0189",
         "minutes": 35,
         "req": null,
+        "credit": "von Luxburg · A Tutorial on Spectral Clustering (2007)",
         "predict": "What happens to a constant vector when multiplied by the Laplacian?",
-        "resolution": "The zero vector. The degree term at a node equals the sum of the matching row of the adjacency matrix, so their contributions cancel.",
-        "credit": "von Luxburg · A Tutorial on Spectral Clustering (2007)"
+        "resolution": "The zero vector. The degree term at a node equals the sum of the matching row of the adjacency matrix, so their contributions cancel."
       }
     ],
     "demo": "cluster",
@@ -1709,9 +1805,9 @@
         "ref": "https://scikit-learn.org/stable/modules/tree.html",
         "minutes": 35,
         "req": null,
+        "credit": "scikit-learn · Decision trees and CART",
         "predict": "For four packages of each class at the root, what is the initial impurity?",
-        "resolution": "Each class has probability one half. The impurity is 1 − (1/2)² − (1/2)² = 0.5.",
-        "credit": "scikit-learn · Decision trees and CART"
+        "resolution": "Each class has probability one half. The impurity is 1 − (1/2)² − (1/2)² = 0.5."
       },
       {
         "id": "bagging",
@@ -1732,9 +1828,9 @@
         "ref": "https://veridicaldatasciencebook.stat.berkeley.edu/~breiman/randomforest2001.pdf",
         "minutes": 35,
         "req": null,
+        "credit": "Breiman · Random Forests (2001)",
         "predict": "With 60 trees on 150 rows, roughly how many eligible votes do you expect per row?",
-        "resolution": "About 22 votes. A row is absent from each bootstrap with probability (149/150)¹⁵⁰, which is close to 0.367. Multiply by 60.",
-        "credit": "Breiman · Random Forests (2001)"
+        "resolution": "About 22 votes. A row is absent from each bootstrap with probability (149/150)¹⁵⁰, which is close to 0.367. Multiply by 60."
       },
       {
         "id": "adaboost",
@@ -1755,9 +1851,9 @@
         "ref": "https://doi.org/10.1006/jcss.1997.1504",
         "minutes": 35,
         "req": null,
+        "credit": "Freund & Schapire · A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting (1997)",
         "predict": "A stump misses two of eight equally weighted labels. What is its vote, and what fraction of the next round’s weight will those two labels share?",
-        "resolution": "The error is 1/4, so the vote is log(3) / 2, about 0.5493. After reweighting, the two mistakes have half the total mass.",
-        "credit": "Freund & Schapire · A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting (1997)"
+        "resolution": "The error is 1/4, so the vote is log(3) / 2, about 0.5493. After reweighting, the two mistakes have half the total mass."
       },
       {
         "id": "boosting",
@@ -1778,9 +1874,9 @@
         "ref": "https://boosting.org/papers/Fri99.pdf",
         "minutes": 35,
         "req": null,
+        "credit": "Friedman · Greedy Function Approximation, A Gradient Boosting Machine (2001)",
         "predict": "If the starting prediction is the training mean, what is the mean of the first residual vector?",
-        "resolution": "Zero up to rounding. Subtracting a sample mean from every observation centers the residuals. This does not mean every individual residual vanishes.",
-        "credit": "Friedman · Greedy Function Approximation, A Gradient Boosting Machine (2001)"
+        "resolution": "Zero up to rounding. Subtracting a sample mean from every observation centers the residuals. This does not mean every individual residual vanishes."
       }
     ],
     "demo": "tree",
@@ -1814,9 +1910,9 @@
         "ref": "https://scikit-learn.org/stable/modules/calibration.html",
         "minutes": 30,
         "req": null,
+        "credit": "scikit-learn · Probability calibration",
         "predict": "Which constant probability minimizes the Brier score on these ten observations?",
-        "resolution": "Use 0.7. The mean outcome minimizes average squared error among constants. Here its Brier score is 0.7 × 0.3 = 0.21.",
-        "credit": "scikit-learn · Probability calibration"
+        "resolution": "Use 0.7. The mean outcome minimizes average squared error among constants. Here its Brier score is 0.7 × 0.3 = 0.21."
       },
       {
         "id": "calibration",
@@ -1837,9 +1933,9 @@
         "ref": "https://proceedings.mlr.press/v70/guo17a.html",
         "minutes": 35,
         "req": null,
+        "credit": "Guo et al. · On Calibration of Modern Neural Networks (2017)",
         "predict": "If the logits were multiplied by three, which temperature would restore the original probabilities in the population?",
-        "resolution": "A temperature of three undoes the multiplication. A finite sample may give a slightly different estimate because its labels are random.",
-        "credit": "Guo et al. · On Calibration of Modern Neural Networks (2017)"
+        "resolution": "A temperature of three undoes the multiplication. A finite sample may give a slightly different estimate because its labels are random."
       },
       {
         "id": "prevalence",
@@ -1860,9 +1956,9 @@
         "ref": "https://doi.org/10.1371/journal.pone.0118432",
         "minutes": 30,
         "req": null,
+        "credit": "Saito & Rehmsmeier · Precision and recall for imbalanced datasets (2015)",
         "predict": "At a 1 percent fault rate in a batch of 10,000 parts, how many true and false alerts do you expect?",
-        "resolution": "There are 100 faulty and 9,900 good parts. Expect 90 true alerts and 198 false alerts, so 90 out of 288 alerts, or 31.25%, refer to real faults.",
-        "credit": "Saito & Rehmsmeier · Precision and recall for imbalanced datasets (2015)"
+        "resolution": "There are 100 faulty and 9,900 good parts. Expect 90 true alerts and 198 false alerts, so 90 out of 288 alerts, or 31.25%, refer to real faults."
       },
       {
         "id": "conformal",
@@ -1883,9 +1979,9 @@
         "ref": "https://arxiv.org/abs/2107.07511",
         "minutes": 35,
         "req": null,
+        "credit": "Angelopoulos & Bates · A Gentle Introduction to Conformal Prediction (2021)",
         "predict": "With 199 calibration examples and 90 percent target coverage, which one-based rank should you use?",
-        "resolution": "Rank 180 because (199 + 1) × 0.9 is 180. In a zero-based sorted array use index 179.",
-        "credit": "Angelopoulos & Bates · A Gentle Introduction to Conformal Prediction (2021)"
+        "resolution": "Rank 180 because (199 + 1) × 0.9 is 180. In a zero-based sorted array use index 179."
       }
     ],
     "demo": "calibrate",
@@ -1919,9 +2015,9 @@
         "ref": "https://bottou.org/papers/lecun-98h",
         "minutes": 35,
         "req": null,
+        "credit": "LeCun et al. · Gradient-Based Learning Applied to Document Recognition (1998)",
         "predict": "After two 2 by 2 pooling steps, how many features reach the first dense layer if the second convolution has 16 channels?",
-        "resolution": "The two pooling operations reduce 8 × 8 to 4 × 4 and then 2 × 2. Sixteen maps with four values each yield 64 features per image.",
-        "credit": "LeCun et al. · Gradient-Based Learning Applied to Document Recognition (1998)"
+        "resolution": "The two pooling operations reduce 8 × 8 to 4 × 4 and then 2 × 2. Sixteen maps with four values each yield 64 features per image."
       },
       {
         "id": "residual",
@@ -1942,9 +2038,9 @@
         "ref": "https://arxiv.org/abs/1512.03385",
         "minutes": 30,
         "req": null,
+        "credit": "He et al. · Deep Residual Learning for Image Recognition (2015)",
         "predict": "What is the input derivative of the sum of the final coordinates after eight residual blocks?",
-        "resolution": "Each block scales the signal by 1 − 0.1 = 0.9. Eight blocks give 0.9⁸, about 0.43047, for each coordinate of the input gradient.",
-        "credit": "He et al. · Deep Residual Learning for Image Recognition (2015)"
+        "resolution": "Each block scales the signal by 1 − 0.1 = 0.9. Eight blocks give 0.9⁸, about 0.43047, for each coordinate of the input gradient."
       },
       {
         "id": "gradcam",
@@ -1965,9 +2061,9 @@
         "ref": "https://arxiv.org/abs/1610.02391",
         "minutes": 35,
         "req": null,
+        "credit": "Selvaraju et al. · Grad-CAM (2017)",
         "predict": "For 8 by 8 maps and a linear head after global averaging, what constant divides each classifier weight in the gradient?",
-        "resolution": "Divide the head weight by 64. The spatial mean assigns 1/64 of each feature map’s averaged value to the derivative at each location.",
-        "credit": "Selvaraju et al. · Grad-CAM (2017)"
+        "resolution": "Divide the head weight by 64. The spatial mean assigns 1/64 of each feature map’s averaged value to the derivative at each location."
       },
       {
         "id": "patches",
@@ -1988,9 +2084,9 @@
         "ref": "https://arxiv.org/abs/2010.11929",
         "minutes": 35,
         "req": null,
+        "credit": "Dosovitskiy et al. · An Image Is Worth 16x16 Words (2020)",
         "predict": "How many input coefficients does a single 4 by 4 RGB patch contain? What shape reaches the encoder at width 12 and batch size two?",
-        "resolution": "Each RGB patch contains 4 × 4 × 3 = 48 coefficients. Four image tokens and one class token produce a sequence tensor of shape [2, 5, 12].",
-        "credit": "Dosovitskiy et al. · An Image Is Worth 16x16 Words (2020)"
+        "resolution": "Each RGB patch contains 4 × 4 × 3 = 48 coefficients. Four image tokens and one class token produce a sequence tensor of shape [2, 5, 12]."
       }
     ],
     "demo": "patches",
@@ -2024,9 +2120,9 @@
         "ref": "https://proceedings.mlr.press/v28/pascanu13.html",
         "minutes": 30,
         "req": null,
+        "credit": "Pascanu, Mikolov & Bengio · On the difficulty of training recurrent neural networks (2013)",
         "predict": "With w = 1.2, h₀ = 0 and 30 steps, does a zero final state imply a zero gradient?",
-        "resolution": "No. At zero, tanh has unit slope. The derivative product is 1.2³⁰, about 237.38, despite the zero output.",
-        "credit": "Pascanu, Mikolov & Bengio · On the difficulty of training recurrent neural networks (2013)"
+        "resolution": "No. At zero, tanh has unit slope. The derivative product is 1.2³⁰, about 237.38, despite the zero output."
       },
       {
         "id": "lstm_cell",
@@ -2047,9 +2143,9 @@
         "ref": "https://pubmed.ncbi.nlm.nih.gov/9377276/",
         "minutes": 35,
         "req": null,
+        "credit": "Hochreiter & Schmidhuber · Long Short-Term Memory (1997)",
         "predict": "With input gates shut and a constant forget factor of 0.9, what fraction of a stored value remains after ten steps?",
-        "resolution": "About 34.87% remains. With no new input, the multiplier is 0.9¹⁰. The output gate can hide this stored value without erasing it.",
-        "credit": "Hochreiter & Schmidhuber · Long Short-Term Memory (1997)"
+        "resolution": "About 34.87% remains. With no new input, the multiplier is 0.9¹⁰. The output gate can hide this stored value without erasing it."
       },
       {
         "id": "seq2seq",
@@ -2070,9 +2166,9 @@
         "ref": "https://arxiv.org/abs/1409.3215",
         "minutes": 45,
         "req": null,
+        "credit": "Sutskever, Vinyals & Le · Sequence to Sequence Learning with Neural Networks (2014)",
         "predict": "For an input [1, 2, 3], what should the three teacher-forced decoder inputs be if zero is the start symbol?",
-        "resolution": "Use [0, 3, 2]. The desired output is [3, 2, 1]. Insert the start token and withhold the final answer when preparing decoder inputs.",
-        "credit": "Sutskever, Vinyals & Le · Sequence to Sequence Learning with Neural Networks (2014)"
+        "resolution": "Use [0, 3, 2]. The desired output is [3, 2, 1]. Insert the start token and withhold the final answer when preparing decoder inputs."
       },
       {
         "id": "alignment",
@@ -2093,9 +2189,9 @@
         "ref": "https://arxiv.org/abs/1409.0473",
         "minutes": 35,
         "req": null,
+        "credit": "Bahdanau, Cho & Bengio · Neural Machine Translation by Jointly Learning to Align and Translate (2014)",
         "predict": "Two examples have four and two real source tokens. How many nonzero probabilities should each query row have for each example?",
-        "resolution": "Four and two respectively. Each row normalizes its real source positions, while the two padded columns of the shorter input receive exactly zero.",
-        "credit": "Bahdanau, Cho & Bengio · Neural Machine Translation by Jointly Learning to Align and Translate (2014)"
+        "resolution": "Four and two respectively. Each row normalizes its real source positions, while the two padded columns of the shorter input receive exactly zero."
       }
     ],
     "demo": "memorygate",
@@ -2129,9 +2225,9 @@
         "ref": "https://arxiv.org/abs/1310.4546",
         "minutes": 35,
         "req": null,
+        "credit": "Mikolov et al. · Distributed Representations of Words and Phrases (2013)",
         "predict": "What signs should the dot products have for “drum beat” and “drum orbit” after training?",
-        "resolution": "Expect a positive score for drum and beat. Drum and orbit form a sampled negative and should receive a negative score.",
-        "credit": "Mikolov et al. · Distributed Representations of Words and Phrases (2013)"
+        "resolution": "Expect a positive score for drum and beat. Drum and orbit form a sampled negative and should receive a negative score."
       },
       {
         "id": "towers",
@@ -2152,9 +2248,9 @@
         "ref": "https://arxiv.org/abs/2004.04906",
         "minutes": 35,
         "req": null,
+        "credit": "Karpukhin et al. · Dense Passage Retrieval (2020)",
         "predict": "After reordering the passage vectors, is the correct index still the same as the query row?",
-        "resolution": "No. The scores refer to the reordered cache. Map a winning cache index through the order vector to recover the original passage ID.",
-        "credit": "Karpukhin et al. · Dense Passage Retrieval (2020)"
+        "resolution": "No. The scores refer to the reordered cache. Map a winning cache index through the order vector to recover the original passage ID."
       },
       {
         "id": "pairwise",
@@ -2175,9 +2271,9 @@
         "ref": "https://arxiv.org/abs/1205.2618",
         "minutes": 35,
         "req": null,
+        "credit": "Rendle et al. · BPR, Bayesian Personalized Ranking from Implicit Feedback (2009)",
         "predict": "Add five to all scores for one user. Should that user’s pairwise data loss move?",
-        "resolution": "It stays the same. The added fives cancel when subtracting the scores of the two items belonging to that user.",
-        "credit": "Rendle et al. · BPR, Bayesian Personalized Ranking from Implicit Feedback (2009)"
+        "resolution": "It stays the same. The added fives cancel when subtracting the scores of the two items belonging to that user."
       },
       {
         "id": "contrastive",
@@ -2198,9 +2294,9 @@
         "ref": "https://arxiv.org/abs/2002.05709",
         "minutes": 35,
         "req": null,
+        "credit": "Chen et al. · A Simple Framework for Contrastive Learning of Visual Representations (2020)",
         "predict": "What is the loss per anchor if all eight embeddings collapse to the same nonzero vector?",
-        "resolution": "All seven alternatives are equally likely after masking the anchor. The loss is −log(1/7) = log(7), about 1.946 nats.",
-        "credit": "Chen et al. · A Simple Framework for Contrastive Learning of Visual Representations (2020)"
+        "resolution": "All seven alternatives are equally likely after masking the anchor. The loss is −log(1/7) = log(7), about 1.946 nats."
       }
     ],
     "demo": "contrast",
@@ -2234,9 +2330,9 @@
         "ref": "https://arxiv.org/abs/1609.02907",
         "minutes": 30,
         "req": null,
+        "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)",
         "predict": "How many rounds are required before a signal at the first sensor can change the fourth?",
-        "resolution": "Three. Every path from sensor one to sensor four contains at least three edges. Self-loops allow waiting but never shorten this path.",
-        "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)"
+        "resolution": "Three. Every path from sensor one to sensor four contains at least three edges. Self-loops allow waiting but never shorten this path."
       },
       {
         "id": "equivariance",
@@ -2257,9 +2353,9 @@
         "ref": "https://arxiv.org/abs/2104.13478",
         "minutes": 35,
         "req": null,
+        "credit": "Bronstein et al. · Geometric Deep Learning (2021)",
         "predict": "After a permutation, should the first output row equal the original first row or the row selected by the first permutation index?",
-        "resolution": "The first output follows the first permutation index. Here it matches the old row at index 2, which was the third node.",
-        "credit": "Bronstein et al. · Geometric Deep Learning (2021)"
+        "resolution": "The first output follows the first permutation index. Here it matches the old row at index 2, which was the third node."
       },
       {
         "id": "gat",
@@ -2280,9 +2376,9 @@
         "ref": "https://arxiv.org/abs/1710.10903",
         "minutes": 35,
         "req": null,
+        "credit": "Veličković et al. · Graph Attention Networks (2017)",
         "predict": "Node zero can hear itself and node one. If node three changes, which entries of node zero’s attention row can move in one layer?",
-        "resolution": "None. The only visible senders to node zero are zero and one. A change at three cannot alter the unmasked scores or their normalizer in this layer.",
-        "credit": "Veličković et al. · Graph Attention Networks (2017)"
+        "resolution": "None. The only visible senders to node zero are zero and one. A change at three cannot alter the unmasked scores or their normalizer in this layer."
       },
       {
         "id": "node_labels",
@@ -2303,9 +2399,9 @@
         "ref": "https://arxiv.org/abs/1609.02907",
         "minutes": 35,
         "req": null,
+        "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)",
         "predict": "Can unlabeled nodes influence training even though their target labels are absent from the loss?",
-        "resolution": "Yes. Their features participate in the graph multiplications. Their labels are not required to compute the loss on the two selected nodes.",
-        "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)"
+        "resolution": "Yes. Their features participate in the graph multiplications. Their labels are not required to compute the loss on the two selected nodes."
       }
     ],
     "demo": "neighbors",
@@ -2339,9 +2435,9 @@
         "ref": "https://mitpress.mit.edu/9780262039246/reinforcement-learning/",
         "minutes": 35,
         "req": null,
+        "credit": "Sutton & Barto · Reinforcement Learning, An Introduction (2nd ed., 2018)",
         "predict": "For true means 0.4, 0.55 and 0.7, what is the one-step pseudo-regret of choosing the first route if it succeeds?",
-        "resolution": "The gap is 0.7 − 0.4 = 0.3, even after a success. Pseudo-regret compares expected rewards under the chosen and best actions.",
-        "credit": "Sutton & Barto · Reinforcement Learning, An Introduction (2nd ed., 2018)"
+        "resolution": "The gap is 0.7 − 0.4 = 0.3, even after a success. Pseudo-regret compares expected rewards under the chosen and best actions."
       },
       {
         "id": "bellman",
@@ -2362,9 +2458,9 @@
         "ref": "https://www.davidsilver.uk/teaching/",
         "minutes": 35,
         "req": null,
+        "credit": "David Silver · Reinforcement Learning, Planning by Dynamic Programming",
         "predict": "At discount 0.9, what value reaches the upper-left corner after four sweeps?",
-        "resolution": "The shortest route takes four moves, with three discounts before the reward is paid. The value is 0.9³ = 0.729.",
-        "credit": "David Silver · Reinforcement Learning, Planning by Dynamic Programming"
+        "resolution": "The shortest route takes four moves, with three discounts before the reward is paid. The value is 0.9³ = 0.729."
       },
       {
         "id": "q_learning",
@@ -2385,9 +2481,9 @@
         "ref": "https://www.gatsby.ucl.ac.uk/~dayan/papers/cjch.pdf",
         "minutes": 35,
         "req": null,
+        "credit": "Watkins & Dayan · Q-learning (1992)",
         "predict": "A walker at square three goes right. Should the target include a discounted estimate of a next action?",
-        "resolution": "No. Entering square four ends the episode. The target is exactly the immediate reward of one.",
-        "credit": "Watkins & Dayan · Q-learning (1992)"
+        "resolution": "No. Entering square four ends the episode. The target is exactly the immediate reward of one."
       },
       {
         "id": "replay",
@@ -2408,9 +2504,9 @@
         "ref": "https://arxiv.org/abs/1312.5602",
         "minutes": 35,
         "req": null,
+        "credit": "Mnih et al. · Playing Atari with Deep Reinforcement Learning (2013)",
         "predict": "If a sample enters square four, can arbitrary network predictions for square four change its target?",
-        "resolution": "No. The terminal mask chooses the known reward and discards the bootstrap term. An estimate for a state after termination has no role here.",
-        "credit": "Mnih et al. · Playing Atari with Deep Reinforcement Learning (2013)"
+        "resolution": "No. The terminal mask chooses the known reward and discards the bootstrap term. An estimate for a state after termination has no role here."
       }
     ],
     "demo": "bellman",
@@ -2444,9 +2540,9 @@
         "ref": "https://arxiv.org/abs/1312.6114",
         "minutes": 30,
         "req": null,
+        "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)",
         "predict": "At mean 0.7 and log variance zero, what are the two population derivatives?",
-        "resolution": "The expectation is μ² + exp(log variance). Its derivatives are 2μ = 1.4 and exp(0) = 1. The sample estimates should be close.",
-        "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)"
+        "resolution": "The expectation is μ² + exp(log variance). Its derivatives are 2μ = 1.4 and exp(0) = 1. The sample estimates should be close."
       },
       {
         "id": "vae",
@@ -2467,9 +2563,9 @@
         "ref": "https://arxiv.org/abs/1312.6114",
         "minutes": 35,
         "req": null,
+        "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)",
         "predict": "If four independent fair bits were generated without using the data, what fraction of the 16 possible strings would be valid?",
-        "resolution": "Only 1100 and 0011 are valid. With four independent fair bits the probability is 2/16 = 12.5%.",
-        "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)"
+        "resolution": "Only 1100 and 0011 are valid. With four independent fair bits the probability is 2/16 = 12.5%."
       },
       {
         "id": "gan_loss",
@@ -2490,9 +2586,9 @@
         "ref": "https://arxiv.org/abs/1406.2661",
         "minutes": 30,
         "req": null,
+        "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)",
         "predict": "At a fake logit of −10, which objective gives a derivative with magnitude close to one?",
-        "resolution": "The non-saturating derivative D − 1 is about −0.99995, while the minimax derivative −D is about −0.000045.",
-        "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)"
+        "resolution": "The non-saturating derivative D − 1 is about −0.99995, while the minimax derivative −D is about −0.000045."
       },
       {
         "id": "adversary",
@@ -2513,9 +2609,9 @@
         "ref": "https://arxiv.org/abs/1406.2661",
         "minutes": 35,
         "req": null,
+        "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)",
         "predict": "If both distributions have the same unit variance, which shift would make them identical?",
-        "resolution": "A shift of two turns a standard normal draw into a normal draw centered at two with the same unit variance.",
-        "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)"
+        "resolution": "A shift of two turns a standard normal draw into a normal draw centered at two with the same unit variance."
       }
     ],
     "demo": "latent",
@@ -2549,9 +2645,9 @@
         "ref": "https://arxiv.org/abs/2006.11239",
         "minutes": 35,
         "req": null,
+        "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)",
         "predict": "If the cumulative retention ᾱ is 0.25 and x₀ is 2, what mean and variance should the noisy observations have?",
-        "resolution": "The mean is √0.25 × 2 = 1. The conditional variance is 1 − 0.25 = 0.75. In the program the schedule determines a different retention.",
-        "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)"
+        "resolution": "The mean is √0.25 × 2 = 1. The conditional variance is 1 − 0.25 = 0.75. In the program the schedule determines a different retention."
       },
       {
         "id": "posterior",
@@ -2572,9 +2668,9 @@
         "ref": "https://arxiv.org/abs/2208.11970",
         "minutes": 30,
         "req": null,
+        "credit": "Luo · Understanding Diffusion Models, A Unified Perspective (2022)",
         "predict": "What should the estimate be at y = 0, and is that estimate a possible clean sample?",
-        "resolution": "The conditional mean is zero. Each origin has probability one half. A clean draw can only be −1 or +1, so the mean is not a possible clean draw.",
-        "credit": "Luo · Understanding Diffusion Models, A Unified Perspective (2022)"
+        "resolution": "The conditional mean is zero. Each origin has probability one half. A clean draw can only be −1 or +1, so the mean is not a possible clean draw."
       },
       {
         "id": "noise_net",
@@ -2595,9 +2691,9 @@
         "ref": "https://arxiv.org/abs/2006.11239",
         "minutes": 35,
         "req": null,
+        "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)",
         "predict": "Near pure noise, should a good predictor return something closer to the noisy input or to zero?",
-        "resolution": "The noisy input. Near the high-noise end the observation is almost entirely the sampled disturbance, scaled by a factor close to one.",
-        "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)"
+        "resolution": "The noisy input. Near the high-noise end the observation is almost entirely the sampled disturbance, scaled by a factor close to one."
       },
       {
         "id": "ddim",
@@ -2618,9 +2714,9 @@
         "ref": "https://arxiv.org/abs/2010.02502",
         "minutes": 35,
         "req": null,
+        "credit": "Song, Meng & Ermon · Denoising Diffusion Implicit Models (2020)",
         "predict": "With a single jump from almost pure noise to a clean estimate, will most samples land near zero or near the valid modes?",
-        "resolution": "Near zero. At very low signal strength the conditional mean is close to zero, and a single jump has no later step to refine that estimate.",
-        "credit": "Song, Meng & Ermon · Denoising Diffusion Implicit Models (2020)"
+        "resolution": "Near zero. At very low signal strength the conditional mean is close to zero, and a single jump has no later step to refine that estimate."
       }
     ],
     "demo": "diffusion",
@@ -2654,9 +2750,9 @@
         "ref": "https://arxiv.org/abs/1503.02531",
         "minutes": 35,
         "req": null,
+        "credit": "Hinton, Vinyals & Dean · Distilling the Knowledge in a Neural Network (2015)",
         "predict": "For teacher scores [7, 3, 0], which of the two losing classes should receive more probability after smoothing?",
-        "resolution": "The middle score, 3, still wins over 0. A positive temperature preserves ranks and changes the relative probability gaps.",
-        "credit": "Hinton, Vinyals & Dean · Distilling the Knowledge in a Neural Network (2015)"
+        "resolution": "The middle score, 3, still wins over 0. A positive temperature preserves ranks and changes the relative probability gaps."
       },
       {
         "id": "lora",
@@ -2677,9 +2773,9 @@
         "ref": "https://arxiv.org/abs/2106.09685",
         "minutes": 35,
         "req": null,
+        "credit": "Hu et al. · LoRA, Low-Rank Adaptation of Large Language Models (2021)",
         "predict": "With 16 inputs, 12 outputs and rank two, how many weights can the adapter train? How many would a full update need?",
-        "resolution": "There are 2 × 16 + 12 × 2 = 56 trainable entries in the two factors, compared with 12 × 16 = 192 entries for a full update.",
-        "credit": "Hu et al. · LoRA, Low-Rank Adaptation of Large Language Models (2021)"
+        "resolution": "There are 2 × 16 + 12 × 2 = 56 trainable entries in the two factors, compared with 12 × 16 = 192 entries for a full update."
       },
       {
         "id": "int8",
@@ -2700,9 +2796,9 @@
         "ref": "https://arxiv.org/abs/1712.05877",
         "minutes": 35,
         "req": null,
+        "credit": "Jacob et al. · Quantization and Training of Neural Networks (2017)",
         "predict": "If the largest magnitude is 127, which weights round to zero under a single tensor-wide scale?",
-        "resolution": "A scale of one rounds magnitudes below 0.5 to zero. PyTorch rounds ties to even, so exactly ±0.5 also maps to zero.",
-        "credit": "Jacob et al. · Quantization and Training of Neural Networks (2017)"
+        "resolution": "A scale of one rounds magnitudes below 0.5 to zero. PyTorch rounds ties to even, so exactly ±0.5 also maps to zero."
       },
       {
         "id": "kv_cache",
@@ -2723,9 +2819,9 @@
         "ref": "https://huggingface.co/docs/transformers/en/cache_explanation",
         "minutes": 35,
         "req": null,
+        "credit": "Hugging Face Transformers · How caching works",
         "predict": "For batch one, two heads, six positions, head width four and float32, how many bytes do the keys and values together occupy?",
-        "resolution": "Two tensors × one batch × two heads × six positions × four features × four bytes = 384 bytes for this layer.",
-        "credit": "Hugging Face Transformers · How caching works"
+        "resolution": "Two tensors × one batch × two heads × six positions × four features × four bytes = 384 bytes for this layer."
       }
     ],
     "demo": "lowrank",

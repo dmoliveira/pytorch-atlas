@@ -4,6 +4,10 @@ Exhaustive search compares a query with every embedding. FAISS IndexFlatIP store
 
 Use contiguous float32 rows and keep a mapping from row numbers to stable product IDs. Normalize both sides for cosine. Test scores against direct matrix multiplication. Equal scores can have different valid tie orders.
 
+Two queries each ask for three neighbors. What shapes do the ID and score arrays have, and which score should come first?
+
+Both arrays have shape [2, 3]. IndexFlatIP returns the largest inner products first. With unit-length vectors these are cosine similarities. For each query the first column should match the maximum of one row of the dense product.
+
 Increase the catalog to 10000 and time build separately from query. Estimate raw storage for one million 128-dimensional vectors.
 
 One million times 128 times four bytes is 512 MB in decimal units, before IDs and index overhead. Measure a warm query batch separately from construction.

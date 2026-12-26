@@ -4,6 +4,10 @@ A smaller numerical format can reduce bandwidth and unlock specialized matrix un
 
 Autocast chooses operation-specific precision. Keep reference weights in float32 and compare the error against a float32 result. During CUDA float16 training a gradient scaler helps avoid underflow. This experiment is inference only, with CPU bfloat16 as the non-CUDA branch.
 
+How many scalar errors are being compared? Must the largest absolute error be at least as large as the mean absolute error?
+
+The 64 × 64 product contains 4,096 entries. Each absolute difference is nonnegative, so their mean cannot exceed the maximum. Casting the result to float32 for comparison does not restore precision lost earlier.
+
 Compare the maximum and mean absolute error for inputs at scales 1 and 100. Count nonfinite outputs as well.
 
 Scaling both inputs by 100 scales exact products by 10000. Absolute error may grow dramatically and float16 can overflow. Check torch.isfinite before accepting speed measurements.

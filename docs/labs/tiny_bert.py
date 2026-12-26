@@ -4,6 +4,10 @@ Hugging Face Transformers separates architecture configuration from weights. Thi
 
 Token 2 stands in for a classification sentinel. Reserve zero for padding and pass a keep mask. Freeze the encoder and fit the classification head. For actual transfer, use a compatible pretrained checkpoint and tokenizer, then compare frozen and unfrozen validation results.
 
+For the two input rows, how many tokens in each row should the keep mask mark active? What shape should the classification logits have?
+
+The first row has three nonzero IDs and the second has four. Each sequence gets two class logits, giving shape [2, 2]. The attention mask passes one for a real token and zero for padding.
+
 Count trainable parameters before and after freezing. Why can the small head struggle on random features?
 
 The two-class head has 16 × 2 + 2 = 34 parameters. Random contextual features may carry little useful class signal. A successful forward pass alone says nothing about language understanding.

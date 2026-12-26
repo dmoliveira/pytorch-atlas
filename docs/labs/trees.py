@@ -4,6 +4,10 @@ Trees partition a feature axis at a threshold. Gradient boosting sequentially ad
 
 Generate a nonlinear target with a jump at zero. Standardize inputs using training statistics only. Compare an XGBoost gbtree model and a small PyTorch network on validation MAE. One split and one seed illustrate a protocol, not a universal ranking.
 
+Hold the last three inputs fixed. How much does the target change when the first coordinate goes from −0.001 to +0.001?
+
+Crossing zero activates a term of size 3. The squared second coordinate stays fixed. A tree can put a split close to zero, while this ReLU network must approximate the jump with a continuous function. The outcome still depends on the training procedure.
+
 Repeat with five seeds and an equal tuning budget. Record both training time and MAE. What does a paired comparison buy you?
 
 Subtract model scores within each seed before computing the mean and spread. A difficult split then affects both models, reducing one source of unrelated variation.

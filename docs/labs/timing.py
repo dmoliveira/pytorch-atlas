@@ -4,6 +4,10 @@ A host timer can stop while a GPU is still executing queued kernels. Warm up fir
 
 This benchmark measures warm matrix multiplication with inputs already on the chosen device. It excludes loading, host transfers and preprocessing. Report median and spread across repetitions and benchmark the end-to-end path separately.
 
+How many matrix products contribute to the seven timing samples? Why place synchronization before the first clock reading?
+
+Each timed interval contains 20 products, so 140 products contribute. The five warm-up products are excluded. Synchronizing before the clock prevents earlier queued work from being charged to the measured interval. Synchronizing afterward waits for completion.
+
 Measure widths 64 and 1024 on CPU and any available accelerator. Add a CPU copy on every iteration. Where does it hurt most?
 
 A copy forces results to become available to the host and moves data. The slowdown depends on transfer volume, launch cost and device. Report both timings with units.

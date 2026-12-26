@@ -4,6 +4,10 @@ In semantic segmentation each pixel gets a class. A model that predicts only bac
 
 Count pixels in both masks and divide by pixels in either. A one-pixel shift matters more for small objects. Decide how to handle two empty masks before aggregating results and disclose whether large images dominate the score.
 
+The square contains four foreground pixels. Shift it one column. What are the intersection, union and number of correct pixels?
+
+The squares share one column of two pixels. The union has 4 + 4 − 2 = 6 pixels, so IoU is 2/6. Four pixels change status. The remaining 60 of 64 are correct, the same accuracy as predicting only background.
+
 Shift a two-by-two square one column. Work out IoU and accuracy for the eight-by-eight image. Compare with predicting empty.
 
 The shifted overlap is two pixels and the union is six. IoU is 1/3 and accuracy is 60/64. Empty predictions also score 60/64 accuracy but zero IoU.

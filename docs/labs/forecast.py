@@ -4,6 +4,10 @@ A one-step forecast can use every reading available up to the prediction time. B
 
 Fit an autoregressive line with least squares and compare to predicting the latest reading. This is a rolling evaluation with actual history revealed at each step. A multi-step forecast made at a single cutoff cannot use those later measurements.
 
+A 160-point series uses eight past values to predict the ninth. How many targets are available before and after the split at time 120?
+
+With zero-based indexing, possible targets run from 8 through 159. Training uses indices 8 through 119, giving 112 examples. The next 40 targets form the evaluation period. The first evaluation input uses the observed values at 112 through 119.
+
 Change the forecast horizon to four. Identify the last permitted feature and the first target in a window beginning at zero.
 
 Use unfold(0, 12, 1), take columns 0 through 7 as input and column 11 as target. Adjust target times and keep the persistence baseline at column 7.

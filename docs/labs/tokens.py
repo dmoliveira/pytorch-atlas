@@ -4,6 +4,10 @@ A token ID is a lookup key. Adjacent integers need not represent related words. 
 
 This whitespace tokenizer reserves zero for padding and one for unknown words. A real subword tokenizer must match the model vocabulary and special-token convention. Adding positions at padded locations can reintroduce nonzero values, so retain the mask.
 
+The same word appears twice. Which rows are equal before positions are added? What should the padded row look like afterward?
+
+Rows 0 and 2 both look up token 2, so their word embeddings match. The two position vectors differ. Masking after addition zeros all eight components of the last row, including its position signal.
+
 Reverse the input. Compare the word vectors for the two occurrences of blue before and after adding positions.
 
 Both word lookups are identical. Positions zero and two add distinct vectors. Reversing this palindrome leaves the sequence unchanged, so also try blue sky.

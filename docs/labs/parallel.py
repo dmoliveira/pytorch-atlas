@@ -4,6 +4,10 @@ DistributedDataParallel synchronizes gradients during backward. Each process run
 
 This CPU lab uses two Gloo processes and a temporary file for rendezvous. Each rank sees two rows. At weight zero the mean derivative over x = 1, 2, 3, 4 for target 2x is −30. A step of 0.01 should yield 0.3 on both replicas.
 
+For w = 0 and target 2x, compute the local mean gradient on each rank. What is the first synchronized weight?
+
+Each row contributes −4x² before averaging. The pairs [1, 2] and [3, 4] give local means −10 and −50. DDP averages them to −30. Subtracting 0.01 × (−30) moves both copies of w to 0.3.
+
 Change the local targets to 3x on both ranks. Derive the new one-step weight and update the assertion.
 
 The mean of x squared is 7.5. The gradient is −6 × 7.5 = −45 and the new weight is 0.45. For GPUs use one local process per device, the local rank and an appropriate backend such as NCCL.

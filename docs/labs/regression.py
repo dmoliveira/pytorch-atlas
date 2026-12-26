@@ -4,6 +4,10 @@ A sensor reports a voltage x. A reference instrument gives y = 2x + 1. A linear 
 
 For every update, evaluate the mean squared residual, erase old gradients, backpropagate and let stochastic gradient descent change the parameters. Here every update uses the full dataset. Matching shapes prevents an accidental matrix of pairwise residuals.
 
+What slope and intercept can give zero error? What should the fitted model predict at x = −0.5?
+
+The target is exactly 2x + 1. A weight of 2 and bias of 1 give a prediction of zero at −0.5. A small positive loss after training can reflect both the finite update count and floating-point rounding.
+
 Remove the bias and predict the smallest attainable mean squared error on this symmetric grid.
 
 The best slope is still 2 because x has mean zero. A constant residual of one remains at every point, so the MSE is one.

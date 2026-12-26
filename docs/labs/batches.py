@@ -4,6 +4,10 @@ A map-style dataset answers requests for individual samples. A sampler chooses i
 
 Reserve zero for padding and pad only to the longest sequence in this batch. A Boolean mask distinguishes actual tokens. Counting padded slots lets you estimate wasted work before experimenting with length-based buckets.
 
+Three sequences have lengths 1, 2 and 3. How many cells in the padded batch should the mask mark valid?
+
+The batch occupies 3 × 3 = 9 cells. Six hold real tokens and three hold padding. The second mask row is true, true, false. Zero must be reserved for padding for this comparison to work.
+
 Add a sample of length eight. Count wasted slots when all four samples share one batch and compare two batches sorted by length.
 
 One batch uses 32 slots for 14 tokens. Pairing lengths 1 and 2, then 3 and 8, uses 20 slots. Grouping saves twelve slots here.

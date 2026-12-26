@@ -4,6 +4,10 @@ An exported model sits behind a contract specifying feature order, shape, type, 
 
 Bundle a schema with the weights and build tensors from named fields in canonical order. Reject missing and extra fields. Log aggregate failure counts and latency without collecting raw user data. Compare a small set of reference predictions after any runtime change.
 
+The input dictionary lists stops first. What value should the service return for one stop and five kilometers?
+
+The schema orders distance before stops, producing [5, 1] regardless of insertion order. The result is 2 × 5 + 3 × 1 + 1 = 14. Accidentally using dictionary iteration order would give 18.
+
 Pass reversed fields, an extra field and NaN. Identify which requests should succeed. Add a physical range check for distance.
 
 Reordering named fields is safe because the schema controls construction. Reject extra keys and nonfinite values. For distance, validate a nonnegative number in the documented unit before inference.

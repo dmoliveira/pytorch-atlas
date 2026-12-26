@@ -18,7 +18,7 @@
 
 [Move the slider](https://dmoliveira.github.io/pytorch-atlas/#play/descent) and watch a point cross a loss surface. Derive the next step on paper. Run [the Python experiment](docs/labs/descent.py) and explain why one trajectory converges while another bounces forever.
 
-That is how this course works. **Predict, experiment, explain, then change one thing.** Each of the 112 lessons includes a small runnable program, a recorded example, an exercise, a worked solution and a knowledge check. The first lesson assumes basic Python. A laptop CPU is enough for the main path. All datasets are generated locally or bundled with a library.
+That is how this course works. **Predict, experiment, explain, then change one thing.** Each of the 112 lessons includes a prediction prompt, a derivation, a small runnable program, a recorded example, an exercise, a worked solution and a knowledge check. The first lesson assumes basic Python. A laptop CPU is enough for the main path. All datasets are generated locally or bundled with a library.
 
 | If you have… | Try this |
 | --- | --- |

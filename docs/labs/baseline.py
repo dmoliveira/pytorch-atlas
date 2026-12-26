@@ -4,6 +4,10 @@ A model trained to estimate delivery time needs a point of reference. Mean absol
 
 Use a fixed validation set for comparison. A line that depends on distance should improve over the median if distance carries information. Inspect residuals by distance before adding complexity. Reserve a separate test set for any final claim.
 
+How many examples are available for fitting and validation? What signal does a median-only predictor ignore?
+
+A quarter of 200 gives 50 validation rows and leaves 150 for fitting. The median predictor ignores x. With a target that increases by two per unit of x plus small noise, the linear model should usually have lower validation MAE.
+
 Insert one very large delay into training and compare the mean and median constants on the same validation rows.
 
 A large outlier moves the mean by its size divided by the training count. The median moves only to a nearby order statistic. Linear regression can also be sensitive to delays.

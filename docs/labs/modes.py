@@ -4,6 +4,10 @@ A validation result changes each time the same batch runs. Check dropout and bat
 
 Calling eval changes the behavior of modules such as dropout. Inference mode disables gradient bookkeeping. These operations control different mechanisms. A validation loop normally uses both and restores training mode before optimization resumes.
 
+While dropout is in training mode, what two values can an input of one produce? What is its expected output?
+
+With a drop probability of 0.5, half the outcomes are zero and the rest are scaled to 2. The expectation is 1. Inference mode disables gradient tracking but leaves the module’s training flag unchanged. Calling eval() makes dropout an identity.
+
 Run the training-mode layer inside inference_mode twice. Then try eval outside inference_mode with a learnable linear layer.
 
 Training dropout still draws masks inside inference_mode. An eval linear layer still creates a gradient graph when its weights require gradients and recording is enabled.

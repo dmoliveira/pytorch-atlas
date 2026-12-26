@@ -4,6 +4,10 @@ A small filter slides across an image and emits a weighted sum at every location
 
 A five-pixel input with a three-pixel filter, unit stride and no padding yields three locations per axis. Inspect the output for a synthetic step before trying a complicated photograph. Constant patches cancel because the weights sum to zero.
 
+The step starts at zero-based column 2. What are the three responses in the first output row?
+
+The three patches see column patterns [0, 0, 1], [0, 1, 1] and [1, 1, 1]. Right minus left gives 1, 1 and 0 per row. The kernel spans three identical rows, giving [3, 3, 0].
+
 Transpose the kernel and run it again. Then rotate the image by a quarter turn and repeat.
 
 The transposed kernel compares rows and gives zeros on a vertical step. Rotating the image creates a horizontal edge and restores a response, with sign determined by orientation.

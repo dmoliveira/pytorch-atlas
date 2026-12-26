@@ -4,6 +4,10 @@ An interaction table has mostly missing entries. Give each user and item a short
 
 Many different embeddings can produce the same dot products. A small penalty discourages extreme vector lengths. With little data an excellent training fit says very little about a new pair. Hold out later interactions for a realistic ranking test.
 
+How many user–item pairs appear in the loss? How many entries will the full score matrix show?
+
+Six ratings supply prediction errors. Three users times four items gives twelve possible scores. The other six are estimates for unobserved pairs. A low error on the six known ratings gives little evidence about the missing ones.
+
 Remove one observed pair from training and measure its error independently. Which problem occurs when the removed row is the only example for an item?
 
 The item loses its direct supervision. For a cold item, start with content features or a documented fallback and evaluate that group separately.

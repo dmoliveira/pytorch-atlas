@@ -4,6 +4,10 @@ On Apple silicon, convert a fixed-shape PyTorch inference graph into a Core ML m
 
 This optional Mac lab compares the converted prediction with a PyTorch reference. Use the Core ML instrument in Instruments or an Xcode performance report to investigate placement on a target device. Compare a warmed CPU_ONLY run under the same input and thermal conditions.
 
+What shape should the Core ML prediction have? If it agrees with PyTorch, does that identify which processor executed each layer?
+
+One row of 16 features passes through 32 hidden units and a four-output layer, giving shape [1, 4]. The comparison checks the numbers. CPU_AND_NE permits two kinds of compute unit, and placement needs an independent device trace.
+
 Switch to CPU_ONLY. Compare numerical error and repeated timings. What evidence would support a claim of Neural Engine use?
 
 Record a device trace showing execution on that unit, along with hardware, OS and model versions. Wall time and a compute policy alone cannot establish placement.

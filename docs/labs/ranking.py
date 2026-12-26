@@ -4,6 +4,10 @@ After removing previously seen items, rank the remaining catalog. For each user,
 
 Two rankings may have equal recall even if one buries its best match. Reciprocal rank gives one over the position of the first hit, or zero for no hit. Report how many users have no held-out positives and how you handle them.
 
+Remove the previously seen item before taking three results. Which IDs remain and at what rank does the first relevant item appear?
+
+Removing item 1 shifts [3, 5, 4] into the first three places. Items 5 and 4 are relevant, with the first hit at rank 2. Precision and recall are both 2/3 here, while reciprocal rank is 1/2.
+
 Swap the first and second eligible items. Which measures change for k = 3?
 
 The top-three set stays fixed so precision and recall stay at 2/3. The first hit moves from second to first and reciprocal rank doubles.

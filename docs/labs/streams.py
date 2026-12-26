@@ -4,6 +4,10 @@ An iterable dataset yields samples in order and can read more data than fits in 
 
 Assign records using an offset and stride. For real object storage, partition file names before opening them to avoid reading discarded bytes. Track counts and identifiers during development. Multiple processes can cost more than they save on tiny inputs.
 
+With two workers reading IDs 0 through 10, which IDs will worker 1 produce? Which worker sees an extra row?
+
+Worker 1 starts at 1 and advances by two, producing 1, 3, 5, 7 and 9. Worker 0 also gets 10, so it reads six rows. The union contains exactly eleven IDs even if arrival order changes.
+
 Run once with zero workers and once with two. Compare sorted IDs and wall time. Why is the main guard useful on macOS?
 
 The guard keeps newly spawned interpreters from recursively starting loaders. Both runs should yield IDs 0 through 10 exactly once.

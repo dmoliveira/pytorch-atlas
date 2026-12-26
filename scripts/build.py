@@ -215,17 +215,15 @@ def build():
             module = ast.parse(source)
             parts = ast.get_docstring(module).split("\n\n")
             ref = SOURCES.get(slug, url)
-            context = {}
             reading = "Further reading"
-            anticipate = ""
+            context = {}
             if extra:
                 reading, ref = parts.pop().split("|")
-                prediction = parts.pop(3)
-                explanation = parts.pop(3)
-                context = dict(
-                    predict=prediction, resolution=explanation, credit=reading
-                )
-                anticipate = f"\n\n**Before you run** — {prediction}"
+                context["credit"] = reading
+            prediction = parts.pop(3)
+            explanation = parts.pop(3)
+            context.update(predict=prediction, resolution=explanation)
+            anticipate = f"\n\n**Before you run** — {prediction}"
             heading, lead, detail, exercise, answer, check, why = parts
             question, correct, other, last = check.split("|")
             code = "\n".join(source.splitlines()[module.body[0].end_lineno :]).strip()
@@ -286,13 +284,12 @@ def build():
                 )
             else:
                 cells.append(cell("code", code))
-            if extra:
-                cells.append(
-                    cell(
-                        "markdown",
-                        f"<details><summary>Compare your prediction</summary>\n\n{explanation}\n</details>",
-                    )
+            cells.append(
+                cell(
+                    "markdown",
+                    f"<details><summary>Compare your prediction</summary>\n\n{explanation}\n</details>",
                 )
+            )
             cells.extend(
                 [
                     cell(

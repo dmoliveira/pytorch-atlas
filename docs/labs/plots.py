@@ -4,6 +4,10 @@ A training curve can improve while validation performance deteriorates. Plot bot
 
 Evaluate after each update and record Python numbers so the history does not retain computation graphs. Select a checkpoint by validation error. If that choice is repeated many times the validation result becomes optimistic, so keep an untouched test set.
 
+What are the smallest and largest possible update numbers printed by the script? Why might the best one be earlier than the final update?
+
+Loss is recorded after each of 300 updates. The list uses indices 0 through 299, so adding one yields update numbers 1 through 300. A network can start fitting fluctuations in the twelve noisy training points after it has captured most of the underlying curve.
+
 Increase noise to 0.6 and repeat with several seeds. Save the best parameters instead of just their step.
 
 When validation improves, save a deep copy of the state dictionary. Reload it before testing. An ordinary state_dict alone can keep references to changing tensors.

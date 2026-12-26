@@ -4,6 +4,10 @@ Suppose a motor controller needs a gain w close to 3. On the loss (w − 3)² th
 
 A factor between zero and one shrinks error monotonically. A negative factor alternates sides. Its absolute value decides whether the sequence converges. This exact boundary belongs to this particular curvature.
 
+The loss is (w − 3)² and w starts at zero. What are the first two iterates for a learning rate of 0.75?
+
+The derivative is 2(w − 3). The first update gives 0 − 0.75 × (−6) = 4.5, then 4.5 − 0.75 × 3 = 2.25. The signed distance from 3 flips and halves on every step.
+
 Compare rates 0.25, 0.75, 1 and 1.1 for six updates. Find a rate that reaches the minimum in one step.
 
 At 0.5 the factor is zero. At 0.25 and 0.75 the error halves in magnitude. At 1 it oscillates forever and at 1.1 the magnitude grows.

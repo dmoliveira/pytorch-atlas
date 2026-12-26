@@ -4,6 +4,10 @@ A recurrent model summarizes the prefix of a sequence in a hidden vector. A gate
 
 A forward-only GRU should agree when run on a full stream or on consecutive chunks linked by the hidden state. With batch_first=True, the input is batch by time by features. The hidden state still begins with the layer and direction axis.
 
+After four time steps, what is the shape of the hidden state? How many outputs from each sequence remain to be computed?
+
+A single unidirectional layer, a batch of two and a hidden width of five give state shape [1, 2, 5]. Six of the ten time steps remain. Passing the state across the split makes their outputs match the last six of the uninterrupted pass.
+
 Remove h from the second call. Compare the maximum discrepancy. When training across chunks, what would h.detach() change?
 
 Resetting state discards history. Detaching preserves its numerical value while cutting the gradient path into earlier chunks, a form of truncated backpropagation.

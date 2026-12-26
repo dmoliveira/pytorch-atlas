@@ -4,6 +4,10 @@ A validation example should act like a future arrival. If its value influenced t
 
 A scikit-learn pipeline records training statistics during fit. Transform reuses them. This example sends an extreme reading through the fitted pipeline. A large standardized value is a useful warning that the new distribution differs.
 
+What median will fill the gap between 1 and 3? Estimate the standardized value of the held-out observation 100.
+
+The median is 2. The completed training values have mean 2 and population variance 2/3. Applying those statistics to 100 gives (100 − 2) / √(2/3), roughly 120. A huge value here is a useful warning about the input distribution.
+
 Replace 100 with 10000. Check the scaler mean before and after transform. Then deliberately fit on all rows and measure the change.
 
 Training values become 1, 2, 3 after median imputation and the mean stays 2. A combined fit shifts the median and drags the mean toward the outlier.

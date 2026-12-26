@@ -4,6 +4,10 @@ Self-attention exchanges information among tokens. A feed-forward network transf
 
 Two attention heads split width eight into four features per head. Here the input already represents positioned tokens. The encoder padding mask marks ignored keys with True. This convention differs from the Boolean allowed mask in functional scaled dot product attention.
 
+The third token is marked as padding. If you add 50 to its coordinates, which outputs does the assertion require to stay unchanged?
+
+The first and second queries cannot read the third key or value. Their outputs must match the original run. A key padding mask does not automatically zero the output at a padded query, so the assertion deliberately compares only the first two positions.
+
 Change only the padded token and verify the two real outputs remain unchanged. Why discard the final output before pooling?
 
 A masked key cannot influence the real queries. The padded query can still read real keys, so its own output need not be zero. Average only valid positions.

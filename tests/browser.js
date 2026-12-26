@@ -100,6 +100,11 @@ try {
     document.querySelector("#example pre").textContent.includes("torch.Size"),
   );
   await page.click("#example summary");
+  await page.fill("#prediction","Three centered values")
+  await page.click(".resolve summary")
+  assert.match(await page.innerText(".resolve"),/−1, 0 and 1/)
+  await page.fill("#prediction","")
+  await page.click(".resolve summary")
   await snaps("reader");
   await audit();
   await page.click('[data-mark="shapes"]');

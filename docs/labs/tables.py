@@ -4,6 +4,10 @@ In a telemetry table, an identifier with leading zeros is a string. A missing me
 
 CSV stores text. Parquet stores typed columns that can be selected independently. This tiny round trip lets you inspect values before and after conversion without downloading a dataset. Converting to float32 matches a default dense PyTorch layer.
 
+Which column contains the missing value? After projecting only rpm, how many rows and columns reach PyTorch?
+
+Only temp is missing a value. Selecting rpm keeps all three records and gives a [3, 1] tensor containing 500, 700 and 600. Reading id as a string preserves the leading zeros.
+
 Select only rows with recorded temperatures and construct a tensor with one feature per row. Keep the IDs for auditing.
 
 Use valid = df.dropna(subset=["temp"]) then valid[["temp"]].to_numpy(dtype="float32"). The double brackets preserve the feature axis.

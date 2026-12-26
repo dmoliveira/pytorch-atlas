@@ -4,6 +4,10 @@ Saving a model means preserving its learned tensors and enough information to re
 
 This round trip uses memory as a file. It loads into a fresh model on CPU and compares outputs for a known input. For resumable training, also save optimizer and scheduler state, step, random generators and data position. Only load trusted artifacts.
 
+How many scalar parameters must be restored for a two-input, one-output linear layer? Which output equality should hold?
+
+The state contains two coefficients and one bias. For the input [3, 4], both networks evaluate 3w₁ + 4w₂ + b with identical values after loading, even though their initializations differed.
+
 Change the destination to Linear(3, 1). Read the size mismatch. Which extra information would make a file self-describing?
 
 Save input and output dimensions, feature order, normalization statistics and a schema version alongside weights. Construct the correct destination before loading.

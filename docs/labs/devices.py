@@ -4,6 +4,10 @@ A tensor has a device in addition to a shape and dtype. GPU kernels generally re
 
 CUDA builds target supported NVIDIA GPUs. PyTorch also exposes ROCm devices through the cuda interface. On a supported Mac, the MPS backend targets the GPU through Metal. An unavailable accelerator should leave a usable CPU path. Small batches often favor CPU because transfers and launch overhead dominate.
 
+Will changing the device alter the number of output features? Predict the output shape from the input batch and layer definition.
+
+A batch of 16 rows with four features goes through a layer with two outputs. The result has shape [16, 2] on CPU, CUDA or MPS. The example moves the result back to CPU before comparing values within a tolerance.
+
 Force the device to cpu. Compare against the automatic choice on identical weights and inputs. Why use approximate equality?
 
 Parallel reductions, precision settings and kernel implementations can change rounding. Use tolerances justified by the application and report maximum absolute differences.
