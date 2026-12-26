@@ -5070,11 +5070,41 @@
         "why": "One table supplies queries and the other supplies candidates. Their dot product models a directional co-occurrence score.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn.functional import logsigmoid\n\ntorch.manual_seed(6)\ntorch.set_num_threads(1)\ncenters = [\"drum\", \"bass\", \"moon\", \"star\"]\ncontexts = [\"beat\", \"sound\", \"orbit\", \"sky\"]\npairs = torch.tensor([[0, 0], [0, 1], [1, 0], [2, 2], [2, 3], [3, 3]])\nu, v = pairs.T\nsrc, dst = nn.Embedding(4, 3), nn.Embedding(4, 3)\nopt = torch.optim.Adam([src.weight, dst.weight], lr=0.05)\nfor _ in range(120):\n    neg = (1 - v // 2) * 2 + torch.randint(2, v.shape)\n    positive = (src(u) * dst(v)).sum(1)\n    negative = (src(u) * dst(neg)).sum(1)\n    loss = -(logsigmoid(positive) + logsigmoid(-negative)).mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nscores = (src.weight @ dst.weight.T).detach()\nprint(\"context columns\", contexts)\nfor word, row in zip(centers, scores):\n    print(word, [round(a, 1) for a in row.tolist()])\nassert scores[0, 0] > 0 > scores[0, 2]",
         "ref": "https://arxiv.org/abs/1310.4546",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Mikolov et al. · Distributed Representations of Words and Phrases (2013)",
         "predict": "What signs should the dot products have for “drum beat” and “drum orbit” after training?",
-        "resolution": "Expect a positive score for drum and beat. Drum and orbit form a sampled negative and should receive a negative score."
+        "resolution": "Expect a positive score for drum and beat. Drum and orbit form a sampled negative and should receive a negative score.",
+        "chapter": {
+          "idea": {
+            "title": "Where does a word vector get its meaning?",
+            "text": "Imagine receiving short text windows with the center word blanked out. A context containing “orbit” and “sky” suggests a different collection of centers from one containing “beat” and “sound.” Skip-gram training turns this observation around. Given a center word, learn scores that distinguish observed nearby words from examples drawn by a noise process.\n\nUse two embedding tables. The first assigns a vector to a center word and the second assigns a vector to a context word. Their dot product is a logit for the pair. A positive training example asks the score to rise. A sampled negative asks it to fall. Sharing vectors across many pairs encourages words with similar training evidence to acquire compatible patterns of scores.\n\nThe negative-sampling distribution is part of the task. A sampled pair can be rare, implausible or even a true pair that happened to be drawn as noise. These labels describe the sampling process. Their meaning differs from an independently verified statement that two words are unrelated. The resulting sigmoid should therefore be interpreted in the context of how positives and negatives were generated."
+          },
+          "worked": {
+            "title": "Balance positive and negative instructions",
+            "text": "Suppose a single center-context pair appears three times as a positive and once as a sampled negative. For a freely adjustable scalar score s, let `p = sigmoid(s)`. Its total binary negative log likelihood is `−3 log p − log(1 − p)`. The derivative with respect to s is `4p − 3`.\n\n| Score | Pair probability | Derivative | Descent direction |\n| --- | --- | --- | --- |\n| 0 | 0.50 | −1 | Increase |\n| log 3 | 0.75 | 0 | Stationary |\n| log 9 | 0.90 | 0.6 | Decrease |\n\nThe optimum is `log(3)`. A competing negative instruction keeps the score finite for this isolated pair. If all four observations were positive, increasing the score would continue to reduce its unregularized loss. With shared embeddings, several scores change on every update, so these independent optima may be impossible to satisfy simultaneously.",
+            "question": "A different pair appears twice as a positive and six times as a negative. What sigmoid probability minimizes its isolated loss?",
+            "hint": "Equate the predicted positive count over eight observations with the two observed positives.",
+            "answer": "0.25",
+            "reason": ". The corresponding score is negative, `log(1/3)`. A word pair can occur in real text and still receive a negative score under a particular sampling scheme."
+          },
+          "walkthrough": {
+            "title": "Decode the sampling expression in the lab",
+            "text": "The first two context IDs refer to beat and sound. The last two refer to orbit and sky. Integer division by two turns the positive context ID into its group number. Subtracting from one switches groups, multiplying by two returns the first ID of that group and a random zero or one chooses a member.\n\nThis deliberately easy sampler never draws a negative from the positive context’s group. The loss combines `logsigmoid(positive)` and `logsigmoid(-negative)`. Minimizing their negative sum pushes observed and sampled scores in opposite directions. The recorded drum row scores beat around 7.1 and orbit around −6.1.\n\nThe bass-sound pair can also receive a positive score without appearing explicitly among the six observations. Shared parameters allow generalization across the toy groups. The sampler itself encodes much of their structure, so these scores offer limited evidence about semantic learning in real text."
+          },
+          "experiment": {
+            "title": "Change the number of negatives for one pair",
+            "text": "Fit one scalar score analytically through the observed counts, then verify its derivative with PyTorch. Increase only the number of negative samples and track the change in log odds.",
+            "after": "The fitted logit falls from about 1.099 through zero to −1.099. The number of positive co-occurrences stayed fixed. Comparing raw embedding dot products across training runs with different negative sampling rates requires care, especially if a downstream application applies one absolute threshold.",
+            "code": "import math\nimport torch\nfrom torch.nn.functional import logsigmoid\n\nscores = []\nfor negatives in (1, 3, 9):\n    s = torch.tensor(math.log(3 / negatives), dtype=torch.float64, requires_grad=True)\n    loss = -3 * logsigmoid(s) - negatives * logsigmoid(-s)\n    loss.backward()\n    scores.append(s.item())\n    assert abs(s.grad.item()) < 1e-12\nprint(scores)\nassert scores[0] > scores[1] == 0 > scores[2]"
+          },
+          "challenge": {
+            "title": "Design a tougher evaluation",
+            "text": "A student trains on the four context words and reports perfect discrimination between the two hand-built groups. Propose a test that asks whether the embeddings distinguish individual contexts inside each group. Specify how to avoid an impossible evaluation.",
+            "hint": "List the positive contexts for each center before choosing a competing candidate. A useful competitor should differ from the known relevant answers.",
+            "solution": "Collect independent text windows or judged associations that distinguish contexts within each theme. Hold out complete source passages before creating training pairs. For each test center rank plausible same-theme alternatives alongside unrelated items, allowing several correct answers where appropriate. Report separate scores for easy cross-theme pairs and difficult within-theme pairs. The supplied four-word example alone contains centers with both same-theme contexts labeled positive, so declaring one of those contexts incorrect would manufacture a contradiction."
+          }
+        }
       },
       {
         "id": "towers",
@@ -5093,11 +5123,41 @@
         "why": "Passage vectors store previous encoder outputs. A changed document tower can make the cache inconsistent with the space used for training.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(6)\ntorch.set_num_threads(1)\nqueries = [\"wheel pedal\", \"orbit planet\", \"bread dough\", \"lens light\"]\ndocs = [\"ride bicycle\", \"watch moon\", \"bake loaf\", \"focus camera\"]\n\n\ndef bags(strings):\n    vocab = sorted(set(\" \".join(strings).split()))\n    return torch.tensor(\n        [[s.split().count(w) for w in vocab] for s in strings], dtype=torch.float32\n    )\n\n\nq, d = bags(queries), bags(docs)\nquery, document = nn.Linear(q.size(1), 4), nn.Linear(d.size(1), 4)\nopt = torch.optim.Adam([*query.parameters(), *document.parameters()], lr=0.04)\nfor _ in range(100):\n    scores = query(q) @ document(d).T\n    loss = nn.functional.cross_entropy(scores, torch.arange(len(d)))\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\norder = torch.tensor([2, 0, 3, 1])\nwith torch.no_grad():\n    cache = document(d[order])\n    row = (query(q) @ cache.T).argmax(1)\n    for i, j in enumerate(order[row].tolist()):\n        print(queries[i], \"→\", docs[j])\n    assert torch.equal(order[row], torch.arange(4))",
         "ref": "https://arxiv.org/abs/2004.04906",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Karpukhin et al. · Dense Passage Retrieval (2020)",
         "predict": "After reordering the passage vectors, is the correct index still the same as the query row?",
-        "resolution": "No. The scores refer to the reordered cache. Map a winning cache index through the order vector to recover the original passage ID."
+        "resolution": "No. The scores refer to the reordered cache. Map a winning cache index through the order vector to recover the original passage ID.",
+        "chapter": {
+          "idea": {
+            "title": "How can a search engine compare a question with a passage it has never paired before?",
+            "text": "A user types “wheel pedal” and expects a tutorial about riding a bicycle. The query and passage may share no words. A two-tower retrieval model learns one function that maps queries into a vector space and another that maps documents into the same width. A dot product scores compatibility. The two functions can use different input vocabularies and still learn a common representation.\n\nThe architectural benefit appears at query time. A candidate passage’s vector depends only on the passage and the document encoder. Compute those vectors ahead of time and store them in an index. A new request requires one query encoding and a vector search. A model that processes each query-passage pair jointly can inspect richer interactions but generally needs more work per candidate.\n\nFor training, place B known matching pairs in a batch. The matrix `Q Dᵀ` has B query rows and B document columns. Under a one-positive assumption the matching passage lies on the diagonal and the other columns act as in-batch negatives. This makes supervision efficient while also creating an assumption worth testing."
+          },
+          "worked": {
+            "title": "Compute one row of the retrieval loss",
+            "text": "A query has three candidate passages with logits `[log 2, log 6, log 2]`. Its correct answer occupies column one using zero-based indexing. Softmax gives probabilities by dividing the weights by ten.\n\n| Passage column | Weight | Probability | Logit derivative |\n| --- | --- | --- | --- |\n| 0 | 2 | 0.2 | 0.2 |\n| 1 | 6 | 0.6 | −0.4 |\n| 2 | 2 | 0.2 | 0.2 |\n\nThe single-row loss is `−log(0.6)`, about 0.511 nats. Gradient descent raises the correct score and lowers the other two if the scores can vary independently. Through the dot products, the query gradient is the probability-weighted average of the document vectors minus the positive document vector. This gives a geometric picture of how a query learns which passages to approach.",
+            "question": "If the correct passage weight stays six and both competing weights become one, what is the new probability of the correct passage?",
+            "hint": "Sum all three revised weights. The correct item keeps the same numerator.",
+            "answer": "0.75",
+            "reason": ". The denominator falls to eight. The loss improves even though the positive logit did not change."
+          },
+          "walkthrough": {
+            "title": "Track document IDs across training and serving",
+            "text": "The lab turns each string into a bag of word counts. Query and passage vocabularies are constructed separately. Each linear tower produces four coordinates. The four-by-four score matrix is trained with target IDs `[0, 1, 2, 3]` because matching pairs start in the same order.\n\nAt evaluation the document cache is deliberately permuted. The vector at cache row zero belongs to original document two. `argmax(1)` produces a cache position, and `order[row]` translates it back to a stable document index. The assertion tests that full mapping. A perfect fit to four pairs is a wiring test. To handle new text, save each learned vocabulary order and define how unknown words are represented. Rebuilding the vocabulary on an incoming query would change coordinate meanings."
+          },
+          "experiment": {
+            "title": "Give the model two correct passages",
+            "text": "Two candidates contain equally valid answers and receive identical scores. Compare cross-entropy with one labeled target against the loss for assigning probability to either valid answer. Keep one irrelevant competitor.",
+            "after": "The model puts almost all probability on the two good passages. A one-answer loss still exceeds log two because each matching item competes with the other. Summing probability across the valid set removes that penalty here. This objective rewards finding any good answer. A goal of ranking all relevant items highly may call for a different loss and evaluation.",
+            "code": "import math\nimport torch\n\nlogits = torch.tensor([4., 4., 0.], dtype=torch.float64)\nlogp = logits.log_softmax(0)\nsingle = -logp[0]\neither = -torch.logsumexp(logp[:2], 0)\nprint(single.item(), either.item())\nassert single > math.log(2) and either < .01\ntorch.testing.assert_close(single - either, logits.new_tensor(math.log(2)))"
+          },
+          "challenge": {
+            "title": "Plan an index migration",
+            "text": "The query tower and document tower were trained together again. Their output width is unchanged. A team wants to deploy the new query encoder against the old document index while rebuilding overnight. What can go wrong even if both versions achieved the same offline scores?",
+            "hint": "Imagine both newly trained towers applying the same rotation to every previous vector. Compare matched and mixed dot products.",
+            "solution": "A common orthogonal rotation preserves dot products within the new pair of towers. Pairing a rotated query with an old document can change every score. Equal dimensions establish that the multiplication is possible, while compatibility needs empirical evidence. Version both encoders, token mappings, normalization settings, document IDs and the index together. Build and validate the new cache alongside the old one, compare representative queries and switch the matched components as a unit. Maintain a paired rollback path."
+          }
+        }
       },
       {
         "id": "pairwise",
@@ -5116,11 +5176,41 @@
         "why": "The offset cancels in each difference. Scaling a difference changes the strength of the modeled preference.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(21)\ntorch.set_num_threads(1)\nu, pos, neg = torch.tensor([[0, 0, 2], [0, 1, 3], [1, 2, 0], [1, 3, 1]]).T\nuser, item = nn.Embedding(2, 3), nn.Embedding(4, 3)\nopt = torch.optim.Adam([user.weight, item.weight], lr=0.05)\nfor step in range(101):\n    scores = user.weight @ item.weight.T\n    gap = scores[u, pos] - scores[u, neg]\n    penalty = 0.01 * (user.weight.square().mean() + item.weight.square().mean())\n    loss = F.softplus(-gap).mean() + penalty\n    if step in (0, 20, 100):\n        print(step, \"margins\", [round(a, 2) for a in gap.tolist()])\n    if step == 100:\n        break\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nassert (gap > 0).all()",
         "ref": "https://arxiv.org/abs/1205.2618",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Rendle et al. · BPR, Bayesian Personalized Ranking from Implicit Feedback (2009)",
         "predict": "Add five to all scores for one user. Should that user’s pairwise data loss move?",
-        "resolution": "It stays the same. The added fives cancel when subtracting the scores of the two items belonging to that user."
+        "resolution": "It stays the same. The added fives cancel when subtracting the scores of the two items belonging to that user.",
+        "chapter": {
+          "idea": {
+            "title": "What can a saved item tell us about an unseen one?",
+            "text": "A reader saves a tutorial but leaves no star rating. We know something about a choice and very little about the reader’s absolute satisfaction. A pairwise recommender forms a training triple containing the reader, a saved item and a comparison item. The learning signal asks for the saved item to rank higher.\n\nLet `s(u,i)` be a score for user u and item i. Define a gap `g = s(u,positive) − s(u,comparison)`. A positive gap represents the desired order. A logistic preference model gives that order probability `sigmoid(g)` and negative log likelihood `softplus(−g) = log(1 + exp(−g))`. The smooth form supplies a training signal even before the order is correct.\n\nThe comparison item is often merely unobserved. It may never have appeared on the reader’s screen. Sampling it as a negative is a modeling decision. A model trained mainly on easy comparisons against obscure items can do well on those triples while failing to order the popular items competing for the first few positions."
+          },
+          "worked": {
+            "title": "Compute the incentive to repair a ranking",
+            "text": "Differentiate the loss with respect to the gap. The derivative is `sigmoid(g) − 1`. It is negative for every finite gap, with the largest magnitude when the preferred item is far behind. The derivative for the positive score is the same value. The comparison score receives its opposite.\n\n| Gap | Preference probability | Loss in nats | Gap derivative |\n| --- | --- | --- | --- |\n| −2 | 0.119 | 2.127 | −0.881 |\n| 0 | 0.500 | 0.693 | −0.500 |\n| 2 | 0.881 | 0.127 | −0.119 |\n\nA tie still provides a useful gradient if the two scores come from distinct items. Subtracting a negative derivative raises the positive score. Subtracting a positive derivative lowers the competitor. Once the ordering is comfortably correct the incentive weakens. The data term alone can still prefer ever larger gaps when all comparisons are consistent.",
+            "question": "A saved item currently scores −1 and the comparison item scores 2. What is the signed gap used by the loss?",
+            "hint": "Subtract the comparison score from the saved score in that order. A negative value means a ranking error.",
+            "answer": "-3",
+            "reason": ". The saved item is behind by three. A common shift of both scores would preserve that gap."
+          },
+          "walkthrough": {
+            "title": "Decode the margin vector in the lab",
+            "text": "The script transposes the list of triples into user, positive and negative index arrays. The complete score table has two users and four items. Paired advanced indexing extracts the requested positive and comparison scores for each triple. The subtraction therefore yields four gaps, one per comparison.\n\nThe first recorded vector includes two negative gaps. By step 20 all four are positive. A squared-magnitude penalty also discourages the embedding tables from growing indefinitely. Changing every item score for one user by a common constant would cancel in the data term. Changing the underlying embeddings can still change the penalty, so distinguish a statement about the ranking loss from one about the full objective.\n\nThe final assertion checks the four supplied preferences. It cannot establish the correct order between two items never directly compared, or performance on users with no known interactions. Keep separate evaluation triples from later decisions."
+          },
+          "experiment": {
+            "title": "Contrast a score tie with a repeated item",
+            "text": "Use the same numerical score for two distinct items, then use one item on both sides of a comparison. Each case gives a zero gap. Predict whether the gradients match.",
+            "after": "The same item produces two paths into the same parameter with opposite signs. They cancel. Two distinct items start at the same value but can move apart. Inspect the sampler for duplicate IDs or aliases when a batch contains many tied comparisons with little gradient.",
+            "code": "import torch\nfrom torch.nn.functional import softplus\n\nscores = torch.tensor([1., 1.], requires_grad=True)\ndistinct = softplus(scores[1] - scores[0])\nrepeated = softplus(scores[0] - scores[0])\ng1, = torch.autograd.grad(distinct, scores)\ng2, = torch.autograd.grad(repeated, scores)\nprint(distinct.item(), g1.tolist(), g2.tolist())\ntorch.testing.assert_close(distinct, repeated)\ntorch.testing.assert_close(g1, torch.tensor([-.5, .5]))\nassert g2.count_nonzero() == 0"
+          },
+          "challenge": {
+            "title": "Identify an impossible preference cycle",
+            "text": "For one user the training set asks for A above B, B above C and C above A. Show why no fixed scalar scoring function can make all three gaps strictly positive. Suggest how a time-dependent recommender might explain the observations.",
+            "hint": "Add the three requested score differences. Check which terms survive.",
+            "solution": "The sum `(A − B) + (B − C) + (C − A)` is zero. Three strictly positive numbers cannot sum to zero. A static ranker must compromise. Check whether the comparisons came from different sessions, budgets or exposure contexts. A user may prefer a beginner tutorial early and more advanced material later. Include context available at recommendation time or evaluate a session-specific model. If the cycle comes from inconsistent labels, quantify that conflict before increasing model capacity."
+          }
+        }
       },
       {
         "id": "contrastive",
@@ -5139,11 +5229,41 @@
         "why": "The task is to match a separate view. Treating the anchor as a competitor spends probability on a vacuous match.",
         "code": "import math\n\nimport torch\nfrom torch.nn import functional as F\n\ntorch.manual_seed(5)\nn = 4\nbase = torch.eye(n)\nviews = torch.cat([base + 0.1 * torch.randn_like(base) for _ in range(2)])\npartner = (torch.arange(2 * n) + n) % (2 * n)\n\n\ndef loss(x, temp):\n    z = F.normalize(x, dim=1)\n    raw = z @ z.T / temp\n    score = raw.masked_fill(torch.eye(2 * n, dtype=torch.bool), -torch.inf)\n    return F.cross_entropy(score, partner)\n\n\nfor temp in (0.1, 0.5, 1.0):\n    print(\"temperature\", temp, \"loss\", round(loss(views, temp).item(), 4))\ncollapsed = loss(torch.ones_like(views), 0.1)\nprint(\"collapsed\", round(collapsed.item(), 4))\ntorch.testing.assert_close(collapsed, torch.tensor(math.log(2 * n - 1)))",
         "ref": "https://arxiv.org/abs/2002.05709",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Chen et al. · A Simple Framework for Contrastive Learning of Visual Representations (2020)",
         "predict": "What is the loss per anchor if all eight embeddings collapse to the same nonzero vector?",
-        "resolution": "All seven alternatives are equally likely after masking the anchor. The loss is −log(1/7) = log(7), about 1.946 nats."
+        "resolution": "All seven alternatives are equally likely after masking the anchor. The loss is −log(1/7) = log(7), about 1.946 nats.",
+        "chapter": {
+          "idea": {
+            "title": "Which transformations should an embedding ignore?",
+            "text": "Take a photograph of a bicycle. Make two views using different crops and changes in brightness. A contrastive learner can treat these views as a positive pair and ask each to find the other among distractors. This creates a training signal from how the data were generated, even without a human-provided bicycle label.\n\nThe representation will be encouraged to keep information that helps match positive views and discard some information that varies between them. The augmentation policy therefore encodes assumptions. If the downstream task needs color, aggressively changing it can remove useful evidence. A crop that removes the object entirely can turn a presumed positive pair into a misleading example.\n\nWith two views of each of N source examples, a batch contains `2N` embeddings. Normalize each row, compute pairwise dot products and divide by a temperature. For each anchor, remove its own similarity and use its other view as the target. The denominator contains one partner and `2N − 2` distractors. This is a classification problem in which the candidate identities come from the batch."
+          },
+          "worked": {
+            "title": "Work out the loss of one anchor",
+            "text": "Suppose a batch contains two sources A and B with two views each. For anchor A₁ the unscaled cosine similarities are one to itself, 0.8 to its partner and 0.2 to each view of B. Use temperature 0.5 and subtract the largest permitted score before exponentiation.\n\n| Candidate | Scaled score | Relative weight | Role |\n| --- | --- | --- | --- |\n| A₁ | 2.0 | 0 | Masked self |\n| A₂ | 1.6 | 1 | Positive |\n| B₁ | 0.4 | 0.301 | Distractor |\n| B₂ | 0.4 | 0.301 | Distractor |\n\nThe partner probability is `1 / (1 + 2 exp(−1.2))`, about 0.624. The loss is about 0.472 nats. If all embeddings collapse to the same direction, the three allowed similarities tie. The partner probability becomes one third. Lowering the temperature cannot break a tie between identical scores.",
+            "question": "A batch contains five original examples and two views per example. Under complete collapse, what is the probability assigned to the correct partner for one anchor? Round to three decimals.",
+            "hint": "Remove only the anchor itself from the ten available embeddings.",
+            "answer": "0.111",
+            "reason": ". Nine candidates remain, including the partner. Equal similarities give equal mass to each candidate."
+          },
+          "walkthrough": {
+            "title": "Trace the partner indices in the program",
+            "text": "The lab stacks four perturbed basis vectors followed by a second set in the same source order. Adding four and taking the remainder modulo eight maps each index to its partner in the other half. Normalization removes the vector lengths before the similarity matrix is formed. A Boolean identity matrix marks only the self comparisons for exclusion.\n\nThe smallest tested temperature produces a very small loss because the partners in this constructed dataset are already close. Increasing temperature distributes more probability among distractors. This demonstrates the effect of the scoring rule on fixed vectors. Choosing a training temperature for a different dataset requires evaluating the representations learned under each setting.\n\nThe final test uses eight identical vectors. Each row has seven legal candidates and loss `log(7)`, about 1.946. This baseline can detect errors in the mask or denominator independently of training quality."
+          },
+          "experiment": {
+            "title": "Catch a shuffle that keeps the wrong partners",
+            "text": "Rearrange two complete view blocks into adjacent pairs. Compare the original half-batch offset with the correct pairing under the new layout. Use exact copies so the target mismatch is easy to diagnose.",
+            "after": "Flipping the lowest bit exchanges 0 with 1, 2 with 3 and 4 with 5. The obsolete rule pairs unrelated rows. A high loss can therefore arise from a labeling bug even with perfectly matching embeddings. Retain source IDs and check the partner mapping after shuffling or gathering views across devices.",
+            "code": "import torch\nfrom torch.nn.functional import cross_entropy\n\nz = torch.eye(3).repeat_interleave(2, dim=0)\nidx = torch.arange(6)\nscores = (z @ z.T / .1).masked_fill(torch.eye(6, dtype=torch.bool), -torch.inf)\ncorrect = idx ^ 1\nwrong = (idx + 3) % 6\nloss = cross_entropy(scores, correct)\nmismatch = cross_entropy(scores, wrong)\nprint(correct.tolist(), loss.item(), mismatch.item())\nassert (correct[correct] == idx).all()\nassert loss < .001 and mismatch > 9"
+          },
+          "challenge": {
+            "title": "Defend a batch with several positives",
+            "text": "A batch contains three crops of each underlying photograph. The single-partner objective would treat one true sibling as a distractor. Design an objective that gives credit for recovering either sibling and describe one limitation.",
+            "hint": "Sum the probability mass over all valid siblings. Keep the anchor itself out of the denominator.",
+            "solution": "For each anchor, form the log-sum-exp of all allowed scores and subtract the log-sum-exp over its two siblings. This is the negative logarithm of the total probability assigned to a correct match. A model can make the loss small by matching only the easiest crop. If every sibling should be close, compare an objective that averages individual negative log probabilities across the positive set. Evaluate performance on the transformations the final application must tolerate."
+          }
+        }
       }
     ],
     "demo": "contrast",
@@ -5184,11 +5304,41 @@
         "why": "An off-diagonal entry is zero for non-neighbors. Multiplying the matrix three times includes walks of length three.",
         "code": "import torch\n\na = torch.diag(torch.ones(3), diagonal=1)\nself_loops = True\na = a + a.T\nif self_loops:\n    a += torch.eye(4)\nscale = a.sum(1).rsqrt()\nmix = scale[:, None] * a * scale[None, :]\ntorch.testing.assert_close(mix, mix.T)\nx = torch.tensor([1.0, 0.0, 0.0, 0.0])\nfor step in range(5):\n    print(step, [round(t, 4) for t in x.tolist()])\n    reachable = step >= 3 and (self_loops or step % 2 == 1)\n    assert (x[-1].item() > 0) == reachable\n    x = mix @ x",
         "ref": "https://arxiv.org/abs/1609.02907",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)",
         "predict": "How many rounds are required before a signal at the first sensor can change the fourth?",
-        "resolution": "Three. Every path from sensor one to sensor four contains at least three edges. Self-loops allow waiting but never shorten this path."
+        "resolution": "Three. Every path from sensor one to sensor four contains at least three edges. Self-loops allow waiting but never shorten this path.",
+        "chapter": {
+          "idea": {
+            "title": "How far can a faulty sensor influence its neighbors?",
+            "text": "Four sensors lie along a pipe. A spike appears at the first one, and a controller at the far end uses readings from its immediate neighbors. A single local update cannot deliver that spike across the whole pipe. The graph tells us which values the controller can possibly see after each round.\n\nRepresent a graph with an adjacency matrix `A`. Row `i` lists senders to receiver `i`. Multiplying `A @ x` adds their readings. On a busy junction that sum grows with the number of neighbors. A useful layer controls the scale while allowing information from several neighbors to mix. A self-loop adds a route for the sensor to carry its own value forward.\n\nThe graph convolution in this lesson uses symmetric normalization. Let `d[i]` count neighbors including the self-loop. Each edge receives weight `1 / sqrt(d[i] d[j])`. High-degree senders and receivers both reduce the contribution of an individual edge. In a learned graph convolution we can also transform feature channels with a shared matrix and apply a nonlinearity. Here we isolate the movement of the signal."
+          },
+          "worked": {
+            "title": "Follow the only three-step route",
+            "text": "Number the sensors from zero. With self-loops the two endpoints have degree two and the inner sensors have degree three. Starting with one unit at node zero, the first update leaves half at node zero and sends `1 / sqrt(6)` to node one. The other two entries are still zero.\n\n| Round | Furthest new receiver | Weight on the last edge | Signal there |\n| --- | --- | --- | --- |\n| 0 | 0 | Initial condition | 1 |\n| 1 | 1 | 1 / √6 | 0.4082 |\n| 2 | 2 | 1 / 3 | 0.1361 |\n| 3 | 3 | 1 / √6 | 0.0556 |\n\nThere is just one walk of length three from zero to three. Multiplying the three factors gives `1 / 18`. Waiting on a self-loop takes a round, so any walk that waits arrives later. Once several walks can arrive together we must add all their products. Matrix multiplication does exactly that.",
+            "question": "Extend the pipe to five nodes with the same self-loop rule. What is the denominator of the first arriving signal at node four, written as a fraction with numerator one?",
+            "hint": "The endpoint factors are unchanged. The path now contains two inner-to-inner transitions.",
+            "answer": "54",
+            "reason": ". The weights multiply to `1 / (√6 × 3 × 3 × √6)`. It takes four updates to get there."
+          },
+          "walkthrough": {
+            "title": "Trace the broadcast along each axis",
+            "text": "The call to `torch.diag` places three ones just above the diagonal. Adding the transpose supplies the reverse edges. After adding the identity, `a.sum(1).rsqrt()` constructs the inverse square roots in one pass. The column-shaped `scale[:, None]` rescales receivers, and the row-shaped `scale[None, :]` rescales senders.\n\nThe assertion comparing `mix` to its transpose checks a property of this undirected graph. The loop prints the current reading before updating it, so the line marked zero is the initial condition. At round four the end reading has grown to about 0.0926 as several walks contribute. If self-loops are removed, a walk changes sides of the bipartition on every step. The Boolean test for reachability encodes the resulting parity constraint. It assumes positive edge weights and no cancellation between signals."
+          },
+          "experiment": {
+            "title": "Compare symmetric mixing with a neighborhood mean",
+            "text": "Suppose every sensor already reads one. Would one update preserve that agreement? Compare two normalization rules and try a different candidate for a stable signal.",
+            "after": "The row average preserves a constant. Symmetric mixing produces about 0.908 at the endpoints and 1.075 in the middle. Its stable vector is proportional to `sqrt(d)`. Multiplying by the sender’s inverse square root first turns those square roots into ones, summing yields degrees, and the receiver factor restores the square roots. This distinction matters when interpreting smooth predictions on a network with hubs.",
+            "code": "import torch\n\na = torch.eye(4) + torch.diag(torch.ones(3), 1) + torch.diag(torch.ones(3), -1)\nd = a.sum(1)\ns = d.rsqrt()\nsymmetric = s[:, None] * a * s[None, :]\naverage = a / d[:, None]\nflat = torch.ones(4)\nprint(average @ flat, symmetric @ flat)\ntorch.testing.assert_close(average @ flat, flat)\ntorch.testing.assert_close(symmetric @ d.sqrt(), d.sqrt())\nassert not torch.allclose(symmetric @ flat, flat)"
+          },
+          "challenge": {
+            "title": "Choose a depth for two connected buildings",
+            "text": "Two dense sensor networks share a single bridge. A source is two edges from its bridge endpoint and a target is three edges beyond the other endpoint. What depth is necessary for influence? Would training a much deeper stack guarantee a useful prediction?",
+            "hint": "Count the bridge itself. Then consider which other signals must cross that same edge.",
+            "solution": "At least six local layers are needed because the shortest route contains `2 + 1 + 3` edges. Reaching the target is only a structural condition. Many sources must share a limited representation on the bridge, and repeated averaging can make originally different nodes hard to distinguish. Measure the change at the target after perturbing the source and compare depths with residual connections. If physical constraints permit, a justified long-range edge can shorten the path."
+          }
+        }
       },
       {
         "id": "equivariance",
@@ -5207,11 +5357,41 @@
         "why": "Permutations preserve the multiset of rows. Their sum is invariant up to numerical roundoff.",
         "code": "import torch\n\ntorch.manual_seed(12)\na = torch.tensor(\n    [\n        [1.0, 1.0, 0.0, 1.0],\n        [1.0, 1.0, 1.0, 0.0],\n        [0.0, 1.0, 1.0, 0.0],\n        [1.0, 0.0, 0.0, 1.0],\n    ]\n)\nx, w = torch.randn(4, 3), torch.randn(3, 2)\n\n\ndef layer(edges, features):\n    return (edges @ features @ w).tanh()\n\n\np = torch.tensor([2, 0, 3, 1])\noriginal = layer(a, x)\npermuted = layer(a[p][:, p], x[p])\ntorch.testing.assert_close(permuted, original[p])\ntorch.testing.assert_close(permuted.sum(0), original.sum(0))\nwrong = layer(a, x[p])\nprint(\"consistent error\", (permuted - original[p]).abs().max().item())\nprint(\"features only\", round((wrong - original[p]).abs().max().item(), 3))\nassert not torch.allclose(wrong, original[p])",
         "ref": "https://arxiv.org/abs/2104.13478",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Bronstein et al. · Geometric Deep Learning (2021)",
         "predict": "After a permutation, should the first output row equal the original first row or the row selected by the first permutation index?",
-        "resolution": "The first output follows the first permutation index. Here it matches the old row at index 2, which was the third node."
+        "resolution": "The first output follows the first permutation index. Here it matches the old row at index 2, which was the third node.",
+        "chapter": {
+          "idea": {
+            "title": "Could sorting the input file change a graph prediction?",
+            "text": "A molecular dataset can list the same atoms in several orders. The prediction for the oxygen atom should follow that atom wherever it appears in the file. A prediction for the mass of the whole molecule should stay fixed. These are two related tests for whether the computation respects what the rows mean.\n\nA permutation simply rearranges rows. Call its matrix `P`. A node layer is permutation equivariant if rearranging the input nodes rearranges the output in the same way. A graph-level prediction is invariant if it stays the same. Summing the rows of an equivariant layer gives an invariant representation because every row still appears once.\n\nEdges require special care. A matrix has a receiver index and a sender index, so the new adjacency is `P A Pᵀ`. The features become `P X`. For a shared projection `W`, multiplying gives `(P A Pᵀ)(P X)W = P A X W` because the middle permutations cancel. A pointwise nonlinearity commutes with the row rearrangement. This short proof is a specification for a test we can run on every new graph layer."
+          },
+          "worked": {
+            "title": "Rearrange three stations by hand",
+            "text": "Stations A, B and C form a path with self-loops. Their scalar readings are 2, 5 and 11. Each station sums its neighborhood. Reorder the input to C, A, B while preserving the physical links.\n\n| New position | Station | Senders in new indices | Sum |\n| --- | --- | --- | --- |\n| 0 | C | 0, 2 | 11 + 5 = 16 |\n| 1 | A | 1, 2 | 2 + 5 = 7 |\n| 2 | B | 0, 1, 2 | 11 + 2 + 5 = 18 |\n\nThe old sums were `[7, 18, 16]`. Their new order is `[16, 7, 18]`. Both total 41. If we leave the old adjacency in place, row zero receives the first two readings in the new file, giving `11 + 2 = 13`. All tensor shapes still match. A shape check alone lets this mistake pass.",
+            "question": "The previous output is `[4, 9, 12, 20]`. Reorder it by zero-based indices `[2, 0, 3, 1]`. What value is now in row two?",
+            "hint": "Read the third entry of the index array and use it to look up the old value.",
+            "answer": "20",
+            "reason": ". The new vector is `[12, 4, 20, 9]`. Row two takes its value from old row three."
+          },
+          "walkthrough": {
+            "title": "Read both sides of the equality in the lab",
+            "text": "The shared matrix `w` maps three input channels to two outputs. Every node uses those same coefficients. The function `layer` aggregates along edges, projects channels and applies `tanh` independently to each entry. Random features help distinguish nodes that a constant input might leave indistinguishable.\n\nThe expression `a[p][:, p]` first gathers receiver rows, then gathers sender columns. The related expression `a[p, p]` would select paired elements and lose a dimension. The reference on the right of `assert_close` uses `original[p]` because the network returns one row per node. Summing along dimension zero removes that index, giving the second test.\n\nThe deliberately misaligned computation changes the features alone. The recorded maximum discrepancy is about 0.574, despite a consistent error of zero for the valid transformation. Use a numerical tolerance because different summation orders can produce tiny floating-point differences."
+          },
+          "experiment": {
+            "title": "Discover a bug that graph pooling can hide",
+            "text": "On a regular graph, all nodes have the same number of outgoing connections. Try shuffling the features alone. Predict whether a check on the total sum will detect the mistake in a linear layer.",
+            "after": "Every feature occurs three times in the pooled sum. Both totals are 45 even though individual receivers get the wrong information. A nonlinear activation or irregular degree pattern can expose the issue in some graphs. Keeping the per-node test directly checks the property the layer promises.",
+            "code": "import torch\n\na = torch.eye(4)\na += a.roll(1, 1) + a.roll(-1, 1)\nx = torch.tensor([1., 2., 4., 8.])\np = torch.tensor([0, 2, 1, 3])\nexpected = (a @ x)[p]\nbroken = a @ x[p]\nprint(expected, broken)\ntorch.testing.assert_close(expected.sum(), broken.sum())\nassert not torch.allclose(expected, broken)"
+          },
+          "challenge": {
+            "title": "Test a graph with two different kinds of nodes",
+            "text": "A course recommender stores student features `X`, course features `Y` and a rectangular enrollment matrix `E` with students as rows. Students are reordered by `P` and courses by `Q`. How should you transform the inputs and verify a student update `E Y`?",
+            "hint": "Identify the index that disappears during the product and make its two transformations cancel.",
+            "solution": "Use `P X`, `Q Y` and `P E Qᵀ`. Then `(P E Qᵀ)(Q Y) = P E Y`. The result should follow the student ordering. An implementation can randomly reorder the two sets independently and compare the new student rows with the gathered original output. Reusing the student permutation on both dimensions would assume a correspondence between two unrelated sets, and can fail silently when the two counts happen to match."
+          }
+        }
       },
       {
         "id": "gat",
@@ -5230,11 +5410,41 @@
         "why": "Each query is a receiver. Its context is a weighted mixture of messages arriving along its own edges.",
         "code": "import torch\nfrom torch.nn import functional as F\n\ntorch.manual_seed(9)\nx, w = torch.randn(4, 3), torch.randn(3, 2)\nleft, right = torch.randn(2, 2)\nids = torch.arange(4)\nedges = (ids[:, None] - ids[None, :]).abs() <= 1\n\n\ndef attend(x):\n    z = x @ w\n    scores = F.leaky_relu((z @ left)[:, None] + (z @ right)[None, :], 0.2)\n    p = scores.masked_fill(~edges, -torch.inf).softmax(1)\n    return p, p @ z\n\n\np, y = attend(x)\ntorch.testing.assert_close(p.sum(1), torch.ones(4))\nassert not p[~edges].any()\nx[3] += 10\n_, updated = attend(x)\ntorch.testing.assert_close(y[:2], updated[:2])\nprint(\"sender weights\", p)\nprint(\"change per receiver\", (updated - y).norm(dim=1))",
         "ref": "https://arxiv.org/abs/1710.10903",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Veličković et al. · Graph Attention Networks (2017)",
         "predict": "Node zero can hear itself and node one. If node three changes, which entries of node zero’s attention row can move in one layer?",
-        "resolution": "None. The only visible senders to node zero are zero and one. A change at three cannot alter the unmasked scores or their normalizer in this layer."
+        "resolution": "None. The only visible senders to node zero are zero and one. A change at three cannot alter the unmasked scores or their normalizer in this layer.",
+        "chapter": {
+          "idea": {
+            "title": "Can a receiver decide which neighbor to trust?",
+            "text": "A weather station sits between a sheltered valley and an exposed ridge. An average of nearby readings gives both environments the same influence at equal degree. An attention layer can learn unequal weights from the readings themselves. To understand what the model can learn we need to separate the choice of eligible senders from their relative influence.\n\nFirst map every feature vector into a shared space using `z = x @ w`. A learned scoring rule compares a receiver with each sender. Mask out missing edges and normalize the remaining scores with a softmax along the sender axis. Finally use the resulting probabilities to average the transformed vectors. This is one graph attention head.\n\nThere are two routes by which a neighbor can affect the output. Its transformed vector supplies a value, and its score changes the normalization for all eligible values. A large coefficient alone cannot tell us how much the prediction would change if that observation disappeared. Removing a neighbor changes the others’ coefficients too."
+          },
+          "worked": {
+            "title": "Recompute a local forecast after removing one sender",
+            "text": "Consider one receiver with three possible senders. Choose scores with simple exponentials. The values are scalar wind speeds, so a weighted sum has the same units as a reading. An inaccessible fourth station has a very high raw score.\n\n| Station | Score after masking | Exponential | Wind speed | Contribution |\n| --- | --- | --- | --- | --- |\n| Valley | 0 | 1 | 2 | 0.5 |\n| Local | log 2 | 2 | 6 | 3 |\n| Ridge | 0 | 1 | 10 | 2.5 |\n| Distant | −∞ | 0 | 40 | 0 |\n\nThe denominator is four and the result is six. Remove the valley station and recompute. The new value is `(2 × 6 + 10) / 3 = 7.33` to two decimals. Simply subtracting the valley contribution would predict 5.5, changing the forecast in the opposite direction. The denominator matters even for a weak sender.",
+            "question": "Return to the full table and remove only the local station. What is the new weighted mean of the two remaining eligible readings?",
+            "hint": "Both remaining scores are zero. Each receives half of the new probability mass.",
+            "answer": "6",
+            "reason": ". The mean of two and ten equals the original output. The largest original coefficient belonged to a value that already matched the combined forecast."
+          },
+          "walkthrough": {
+            "title": "Locate the mask in the computation",
+            "text": "In the lab `edges` includes entries at index distance zero or one. The two projections `z @ left` and `z @ right` each produce one scalar per node. Giving them different singleton axes builds a matrix of pairwise sums. A leaky ReLU reduces the slope on negative inputs while preserving their order.\n\nThe mask replaces disallowed scores with negative infinity before normalization. That ensures every allowed row sums to one and forbidden entries contribute zero. The diagonal guarantees a valid sender even at an isolated node. A different data convention with empty rows needs an explicit fallback.\n\nAfter the program adds ten to the last input, receiver two changes by roughly 2.40 and receiver three by 1.91 in Euclidean norm. The first two outputs stay fixed. Running a second layer would allow the change at node two to reach node one."
+          },
+          "experiment": {
+            "title": "Find a limitation of this scoring rule",
+            "text": "Can two receivers reverse their preference between the same two senders? Keep both edges visible and move the receivers to opposite sides of the leaky ReLU threshold.",
+            "after": "The second sender receives about 0.599 in the first row and 0.881 in the second. Adding the same receiver scalar to both sender scores and applying a strictly increasing function preserves the ranking. The receiver changes the concentration of probability here. A model that requires genuinely different rankings can use a score with an interaction, such as a dot product of a query with each key.",
+            "code": "import torch\nfrom torch.nn.functional import leaky_relu\n\nreceiver = torch.tensor([-3., 2.])\nsender = torch.tensor([0., 2.])\nscore = leaky_relu(receiver[:, None] + sender[None, :], 0.2)\nweights = score.softmax(1)\nprint(score, weights)\nassert weights.argmax(1).tolist() == [1, 1]\nassert weights[0, 1] < weights[1, 1]"
+          },
+          "challenge": {
+            "title": "Build two incompatible preferences",
+            "text": "Two receivers must choose between keys `[1, 0]` and `[0, 1]`. Each needs to assign probability 0.75 to its own matching key. Construct queries for an unscaled dot-product softmax and decide whether the lab’s single additive head can match them.",
+            "hint": "Two probabilities in the ratio three to one need a logit difference of log three.",
+            "solution": "Use `[log 3, 0]` for the first query and `[0, log 3]` for the second. Each produces exponentials three and one in the desired order. The additive head supplies a single sender ranking across both receivers when they share the same candidates. It cannot invert that ranking with receiver offsets alone. Changing edge masks could change the winner by excluding a key, which would also remove the required quarter of the mass."
+          }
+        }
       },
       {
         "id": "node_labels",
@@ -5253,11 +5463,41 @@
         "why": "Using the hidden labels to choose an epoch incorporates them into the fitting procedure. Reserve a separate validation mask for model selection.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(4)\ntorch.set_num_threads(1)\na = torch.block_diag(torch.ones(4, 4), torch.ones(4, 4))\na[3, 4] = a[4, 3] = 1\ns = a.sum(1).rsqrt()\nmix = s[:, None] * a * s[None, :]\nx = torch.tensor(\n    [\n        [-0.4, 1.0],\n        [0.1, 0.5],\n        [-1.0, 0.2],\n        [-0.6, 0.8],\n        [0.3, 0.5],\n        [1.0, -0.2],\n        [-0.1, -0.4],\n        [0.9, 0.3],\n    ]\n)\ntrain = torch.tensor([0, 7])\nknown = torch.tensor([0, 1])\nhidden = torch.arange(1, 7)\nfirst, last = nn.Linear(2, 8), nn.Linear(8, 2)\nmodel = nn.ModuleList([first, last])\nopt = torch.optim.Adam(model.parameters(), lr=0.03)\n\n\ndef predict():\n    return last(mix @ first(mix @ x).relu())\n\n\nfor _ in range(100):\n    loss = nn.functional.cross_entropy(predict()[train], known)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n\ntruth = torch.tensor([0, 0, 0, 1, 1, 1])\npred = predict()[hidden].argmax(1)\nprint(\n    \"unlabeled predictions\",\n    pred.tolist(),\n    \"correct\",\n    (pred == truth).sum().item(),\n    \"/ 6\",\n)\nassert not torch.isin(train, hidden).any()",
         "ref": "https://arxiv.org/abs/1609.02907",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)",
         "predict": "Can unlabeled nodes influence training even though their target labels are absent from the loss?",
-        "resolution": "Yes. Their features participate in the graph multiplications. Their labels are not required to compute the loss on the two selected nodes."
+        "resolution": "Yes. Their features participate in the graph multiplications. Their labels are not required to compute the loss on the two selected nodes.",
+        "chapter": {
+          "idea": {
+            "title": "What can a model learn from two labels on eight nodes?",
+            "text": "Imagine eight documents in two tightly linked groups. You know the topic of one document per group. Each document has text features, and links between them are observable. Could you classify the six remaining documents? The answer depends on what was visible when you fitted the model and whether linked documents tend to have similar labels.\n\nA graph classifier can use the entire feature matrix and adjacency while evaluating its training loss on a small subset of rows. This setting is called transductive learning. The unlabeled documents participate in the computation because their features appear in messages. Their hidden target labels must stay outside the optimization and any decision about when to stop training.\n\nIn an inductive task the system must also handle documents or networks absent during fitting. The difference changes how we design the split. A demonstration on a single fixed graph can measure the first task very well while leaving the second question open. Write down the intended deployment before drawing a conclusion from the accuracy."
+          },
+          "worked": {
+            "title": "Trace influence through a bridge",
+            "text": "Take two groups `{0,1,2,3}` and `{4,5,6,7}`. Within each group every node connects to all four members including itself. A single undirected bridge joins nodes three and four. Training labels occur only at nodes zero and seven. Track which input features could affect each supervised output after two rounds.\n\n| Labeled receiver | Within one round | Additional node in round two | Total reachable inputs |\n| --- | --- | --- | --- |\n| 0 | 0, 1, 2, 3 | 4 | 5 |\n| 7 | 4, 5, 6, 7 | 3 | 5 |\n\nAll eight feature rows appear somewhere in the union. Two bridge endpoints can affect both training outputs. That tells us where gradients could flow through the computational graph. Particular weights or inactive ReLU units may still produce a zero derivative. Reachability is a necessary condition for a local feature to matter.",
+            "question": "Keeping all self-loops and the bridge, how many message-passing rounds are needed before the feature at node zero can reach node seven?",
+            "hint": "Travel from zero to the first bridge endpoint and from the second endpoint to seven.",
+            "answer": "3",
+            "reason": ". The path is `0 → 3 → 4 → 7`. With two rounds the two labeled outputs have overlapping neighborhoods even though neither sees the other labeled input directly."
+          },
+          "walkthrough": {
+            "title": "Separate the feature mask from the target mask",
+            "text": "The lab builds a block diagonal adjacency and adds the bridge explicitly. Degree normalization gives each bridge endpoint a different scale from the other members. The expression `mix @ x` aggregates all eight rows before the first linear transformation. ReLU then lets a second round combine learned features.\n\nThe selection `predict()[train]` happens after both rounds. The loss receives two rows of logits and two integers in `known`. Registering the two layers in a `ModuleList` makes their parameters available together to Adam while the function specifies the actual computation.\n\nOnly after the hundred updates does the program compare the six remaining predictions with `truth`. The recorded six successes are plausible on this graph because the groups line up with the classes. The disjoint-index assertion catches one kind of leakage. It cannot detect graph edges built from information collected after the prediction deadline."
+          },
+          "experiment": {
+            "title": "Measure which features touch the loss",
+            "text": "Replace the learned transformations with two simple neighborhood averages. Differentiate one receiver’s score with respect to all eight readings. Predict which entries should be positive before running the probe.",
+            "after": "The only two-step route from four to zero passes through three. The first average assigns it one fifth, the second one quarter, yielding 0.05. The derivatives sum to one because each averaging row does. Reintroducing the trained layers would make the sensitivities depend on their coefficients and the nonlinearities.",
+            "code": "import torch\n\na = torch.block_diag(torch.ones(4, 4), torch.ones(4, 4))\na[3, 4] = a[4, 3] = 1\np = a / a.sum(1, keepdim=True)\nx = torch.arange(8., requires_grad=True)\nscore = (p @ (p @ x))[0]\ngrad, = torch.autograd.grad(score, x)\nprint(grad)\nassert grad.nonzero().flatten().tolist() == [0, 1, 2, 3, 4]\ntorch.testing.assert_close(grad[4], torch.tensor(0.05))\ntorch.testing.assert_close(grad.sum(), torch.tensor(1.))"
+          },
+          "challenge": {
+            "title": "Evaluate new papers without looking ahead",
+            "text": "A team predicts subject categories for newly posted papers. It trains on a citation graph collected in December and claims to simulate decisions made in June by masking all labels after May. Identify a source of future information and design an evaluation with a meaningful baseline.",
+            "hint": "Ask which citations could be observed the moment each June paper arrived.",
+            "solution": "The December graph includes later papers and incoming citations that June authors could never have observed. Their edges can alter both messages and normalized degrees. Reconstruct a snapshot up to each decision time, permit only features and references available then, and fit preprocessing on past data. Choose settings on an earlier time window and reserve June for final evaluation.\n\nCompare with a text-only classifier on the same arriving papers. Break down results by the number of available links, especially for papers with no references. That reveals whether the graph helps under the actual constraints of the task."
+          }
+        }
       }
     ],
     "demo": "neighbors",
