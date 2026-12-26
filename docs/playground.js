@@ -386,6 +386,71 @@ export function draw(c, id, args) {
   c.restore();
   return result;
 }
+// A time-scaled physical signal and the ideal baseband reconstruction.
+// Integer samples of sin(2πft) cannot distinguish f from f + k·sampleRate.
+function compareSignals(root, sliders) {
+  const comparison = document.createElement("section");
+  comparison.className = "ear";
+  comparison.innerHTML = `<h3>Listen for aliasing</h3>
+  <p>Try 11 Hz at 15 samples per second. Hear the source, then its ideal reconstruction, both sped up 80 times. At a multiple of half the sampling rate, this zero-phase sine is sampled at zero and the second segment is silent.</p>
+  <audio controls preload="metadata" aria-label="Original signal followed by its reconstructed samples"></audio><p class="frequencies"></p>`;
+  root.append(comparison);
+  const audio = comparison.querySelector("audio");
+  let previous;
+  window.addEventListener(
+    "hashchange",
+    () => {
+      if (previous) URL.revokeObjectURL(previous);
+    },
+    { once: true },
+  );
+  return () => {
+    const [f, rate] = sliders.map((s) => +s.value);
+    const folded = f - rate * Math.round(f / rate);
+    const restored = (2 * f) % rate === 0 ? 0 : folded;
+    const sampleRate = 16000;
+    const bytes = new ArrayBuffer(44 + sampleRate * 2 * 3);
+    const view = new DataView(bytes);
+    const text = (offset, value) =>
+      [...value].forEach((ch, i) =>
+        view.setUint8(offset + i, ch.charCodeAt(0)),
+      );
+    text(0, "RIFF");
+    text(8, "WAVEfmt ");
+    text(36, "data");
+    for (const [offset, value] of [
+      [4, bytes.byteLength - 8],
+      [16, 16],
+      [24, sampleRate],
+      [28, 2 * sampleRate],
+      [40, bytes.byteLength - 44],
+    ])
+      view.setUint32(offset, value, true);
+    for (const [offset, value] of [
+      [20, 1],
+      [22, 1],
+      [32, 2],
+      [34, 16],
+    ])
+      view.setUint16(offset, value, true);
+    for (let i = 0; i < sampleRate * 3; i++) {
+      const t = i / sampleRate;
+      const local = t % 1.5;
+      const gain = Math.max(0, Math.min(1, local * 40, (1.25 - local) * 40));
+      const hz = 80 * (t < 1.5 ? f : restored);
+      view.setInt16(
+        44 + i * 2,
+        Math.round(3500 * gain * Math.sin(tau * local * hz)),
+        true,
+      );
+    }
+    if (previous) URL.revokeObjectURL(previous);
+    previous = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+    audio.src = previous;
+    comparison.querySelector(".frequencies").textContent =
+      `First ${80 * f} Hz · Then ${restored ? Math.abs(80 * restored) + " Hz" : "silence"}`;
+  };
+}
 export function mount(id, root) {
   const [name, lesson, caption, fields] = demos[id];
   root.innerHTML = `<div class="simulation"><div><canvas aria-label="${name} diagram" role="img" width="1320" height="720"></canvas><output aria-live="polite"></output></div>
@@ -393,7 +458,9 @@ export function mount(id, root) {
  <div class="row"><button class="outline" id="reset">Reset</button><a href="#lesson/${lesson}">Python lab →</a></div></div></div>`;
   const canvas = root.querySelector("canvas"),
     sliders = [...root.querySelectorAll("input")];
+  const audioUpdate = id === "signals" ? compareSignals(root, sliders) : null;
   const update = () => {
+    audioUpdate?.();
     root.querySelector("output").textContent = draw(
       canvas.getContext("2d"),
       id,

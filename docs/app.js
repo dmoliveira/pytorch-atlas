@@ -185,7 +185,7 @@ function listen(label = "Listen") {
 }
 function film(id) {
   const [title, cues] = films[id];
-  return `<section class="film"><h3>${title}</h3><video preload="metadata" controls playsinline src="media/${id}.mp4"><track default src="media/${id}.vtt" kind="captions" srclang="en" label="English"></video>
+  return `<section class="film"><h3>${title}</h3><video preload="metadata" controls playsinline><source src="media/${id}.mp4" type="video/mp4"><source src="media/${id}.webm" type="video/webm"><track default src="media/${id}.vtt" kind="captions" srclang="en" label="English"></video>
  <div class="row">${listen("Narrated replay")}<a href="media/${id}.mp4" download>${icon("download", 16)} MP4</a></div>
  <details><summary>Transcript · 24 seconds</summary>${cues.map((c, i) => `<p><b>0:${String(i * 6).padStart(2, "0")}</b> ${c}</p>`).join("")}</details></section>`;
 }
@@ -206,7 +206,8 @@ function lesson(l) {
  <h1>${l.title}</h1><p class="lead">${esc(l.lead)}</p><p>${esc(l.detail)}</p>
  <a class="experiment" href="#play/${m.demo}">${icon("box", 21)} Explore ${demos[m.demo][0].toLowerCase()} ${icon("arrow-right")}</a>
  ${films[id] ? film(id) : ""}
- <h2>Python lab</h2><details ${n === 0 || l.req ? "open" : ""}><summary>Setup & running instructions</summary>
+ <h2>Python lab</h2>
+ <div class="row runlinks">${isMac ? "" : external("https://colab.research.google.com/github/dmoliveira/pytorch-atlas/blob/main/docs/notebooks/" + num(i) + ".ipynb", "Open module in Colab")}<a href="notebooks/${num(i)}.ipynb" download>${icon("download", 16)} Notebook</a></div><details ${n === 0 || l.req ? "open" : ""}><summary>Setup & running instructions</summary>
  <p>${isMac ? "This optional lab requires an Apple silicon Mac. " : ""}Use Python 3.11–3.13. From a local checkout, create a virtual environment, activate it and install the dependencies once. Alternatively, use the module notebook. This website displays Python and runs the visual experiments in JavaScript.</p>
  <pre>git clone ${repo}.git
 cd pytorch-atlas
@@ -215,6 +216,7 @@ source .venv/bin/activate
 python -m pip install -r ${l.req && !isMac ? "extended" : "requirements"}.txt${isMac ? "\npython -m pip install coremltools==9.0" : ""}
 python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate with <code>.venv\\Scripts\\Activate.ps1</code> in PowerShell. ${external(repo + "#readme", "Full setup")}</p></details>
  <div class="code"><div class="row"><small>${id}.py</small><button id="copy">${icon("copy", 15)} Copy</button><a href="labs/${id}.py" download>${icon("download", 16)} Download</a></div><pre tabindex="0"><code>${syntax(l.code)}</code></pre></div>
+ <details id="example"><summary>Compare with a recorded run</summary><p>Example output from Python 3.13 and PyTorch 2.16 on Apple silicon. Numerical results and timings can vary by system.</p><pre tabindex="0">Loading example…</pre>${id === "plots" ? '<img src="assets/curves.png" alt="Training and validation error fall rapidly. The best validation error occurs at step 68.">' : ""}</details>
  <h2>Try it yourself</h2><p>${esc(l.exercise)}</p>
  <details><summary>Show worked answer</summary><p>${esc(l.answer)}</p></details>
  <section class="quiz"><h2>Knowledge check ${state.passed.includes(id) ? icon("circle-check", 23) : ""}</h2><p>${esc(l.question)}</p>
@@ -223,6 +225,18 @@ python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate wi
  <small>Saved in this browser · <a href="#progress">Export progress</a></small>
  <div class="reading">${external(l.ref, "Further reading")} ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
  <div class="row finish">${prev ? `<a href="#lesson/${prev}">${icon("arrow-left")} Previous</a>` : ""}<button class="outline" id="done">${icon("check")} ${done(id) ? "Completed" : "Mark complete"}</button><a class="primary" href="${next ? "#lesson/" + next : "#projects"}">${next ? "Next lesson" : "Projects"} ${icon("arrow-right")}</a></div></article></div>`;
+  $("#example").ontoggle = async (event) => {
+    const panel = event.currentTarget;
+    if (!panel.open) return;
+    const output = panel.querySelector("pre");
+    try {
+      const data = await fetch("results.json").then((r) => r.json());
+      output.textContent = data[id] || "Run the lab to see this result.";
+    } catch {
+      output.textContent =
+        "Example unavailable. Download and run the lab to check the output.";
+    }
+  };
   $("#jump").onchange = (evt) => (location.hash = "lesson/" + evt.target.value);
   $("#copy").onclick = async () => {
     try {
@@ -356,7 +370,7 @@ function projectPage() {
          .map((id) => `<a href="#lesson/${id}">${findLesson(id).title}</a>`)
          .join(
            "",
-         )}</div>${external(forum + "/categories/show-and-tell", "Share your report")}</details>`,
+         )}</div>${i === 5 || i === 6 ? external(repo + "/blob/main/examples/" + (i === 5 ? "next_symbol" : "distributed_fit") + ".py", "Python starter") : ""}${external(forum + "/categories/show-and-tell", "Share your report")}</details>`,
    )
    .join("")}
  <section class="endblock"><h2>Peer review rubric</h2><p>Score each dimension from 0 to 2. A missing result earns 0, partial evidence earns 1 and reproducible evidence earns 2. Review data separation, baseline fairness, code correctness, uncertainty and communication. Include a command you ran and a finding that surprised you.</p>${external(repo + "/blob/main/PROJECTS.md", "Semester schedule and report template")}</section></div>`;
@@ -476,6 +490,11 @@ function render() {
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("button,a");
+  if (el?.classList.contains("skip")) {
+    e.preventDefault();
+    main.focus();
+    return;
+  }
   if (!el) return;
   if (el.matches("[data-mark]")) {
     const id = el.dataset.mark;

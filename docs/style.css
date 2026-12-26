@@ -1434,3 +1434,28 @@ dialog::backdrop {
     transform: none;
   }
 }
+.ear {
+  margin: 22px 0;
+  padding: 25px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 14px;
+}
+.ear p {
+  margin: 12px 0;
+  max-width: 760px;
+}
+.ear .frequencies {
+  font: 14px var(--mono);
+}
+audio {
+  width: min(100%, 550px);
+}
+.runlinks {
+  color: var(--link);
+  margin-bottom: 16px;
+  font-size: 15px;
+}
+#example img {
+  width: min(640px, 100%);
+}
