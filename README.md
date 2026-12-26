@@ -1,5 +1,107 @@
-# PyTorch Atlas
+[![PyTorch Atlas — an interactive deep learning course for computer science and engineering](artwork/banner.png)](https://dmoliveira.github.io/pytorch-atlas/)
 
-An independent, open PyTorch course for computer science and engineering students. Begin on a laptop, build a baseline, then measure what changes as you scale.
+<div align="center">
 
-[Support this free course via Stripe](https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00)
+[![Open the course](https://img.shields.io/badge/Open_the_course-GitHub_Pages-e44920?style=flat-square&logo=github&logoColor=white)](https://dmoliveira.github.io/pytorch-atlas/)
+[![Python](https://img.shields.io/badge/Python-3.11–3.13-326b9b?style=flat-square&logo=python&logoColor=white)](requirements.txt)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c?style=flat-square&logo=pytorch&logoColor=white)](docs/labs/)
+[![Course checks](https://github.com/dmoliveira/pytorch-atlas/actions/workflows/course.yml/badge.svg)](https://github.com/dmoliveira/pytorch-atlas/actions/workflows/course.yml)
+[![License](https://img.shields.io/badge/License-MIT-17745a?style=flat-square)](LICENSE)
+[![Discussions](https://img.shields.io/badge/Community-Discussions-633f97?style=flat-square&logo=github)](https://github.com/dmoliveira/pytorch-atlas/discussions)
+[![Stripe](https://img.shields.io/badge/Support-Stripe-635BFF?style=flat-square&logo=stripe&logoColor=white)](https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00)
+
+**[Start learning](https://dmoliveira.github.io/pytorch-atlas/#lesson/shapes) · [Open the playground](https://dmoliveira.github.io/pytorch-atlas/#play) · [Choose a project](https://dmoliveira.github.io/pytorch-atlas/#projects) · [Ask a question](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/q-a)**
+
+</div>
+
+## 🧭 What happens if you double the learning rate?
+
+[Move the slider](https://dmoliveira.github.io/pytorch-atlas/#play/descent) and watch a point cross a loss surface. Derive the next step on paper. Run [the Python experiment](docs/labs/descent.py) and explain why one trajectory converges while another bounces forever.
+
+That is how this course works. **Predict, experiment, explain, then change one thing.** Each of the 48 lessons includes a small runnable program, a recorded example, an exercise, a worked solution and a knowledge check. The first lesson assumes basic Python. A laptop CPU is enough for the main path. All datasets are generated locally or bundled with a library.
+
+| If you have… | Try this |
+| --- | --- |
+| 10 minutes | [Slide a convolution over an edge](https://dmoliveira.github.io/pytorch-atlas/#play/kernels), [hear aliasing](https://dmoliveira.github.io/pytorch-atlas/#play/signals) or [unmask attention](https://dmoliveira.github.io/pytorch-atlas/#play/attention). |
+| One afternoon | [Train a digit classifier](https://dmoliveira.github.io/pytorch-atlas/#lesson/digits), inspect the confusion matrix and build a linear baseline. |
+| One semester | Pick a [project brief](https://dmoliveira.github.io/pytorch-atlas/#projects), follow the [12-week schedule](PROJECTS.md) and ask a peer to reproduce a claim. |
+| Several years | Work through the eight suggested semesters. Keep your reports, unsuccessful runs and peer reviews as a portfolio. |
+
+## 📚 Curriculum
+
+Each notebook contains four labs. Select a module to open its first lesson. GitHub can display the notebooks without a running Python kernel.
+
+| Module | What you will build or measure | Workbook |
+| --- | --- | --- |
+| **Foundations** | | |
+| 01 · [Tensor fundamentals](https://dmoliveira.github.io/pytorch-atlas/#lesson/shapes) | Shapes, strides, broadcasting and a linear layer by hand | [01](docs/notebooks/01.ipynb) |
+| 02 · [Gradients & optimization](https://dmoliveira.github.io/pytorch-atlas/#lesson/autograd) | Finite differences, gradient descent, accumulation and stable softmax | [02](docs/notebooks/02.ipynb) |
+| 03 · [Data pipelines](https://dmoliveira.github.io/pytorch-atlas/#lesson/tables) | pandas, CSV, Parquet, leakage-free splits, padding and worker sharding | [03](docs/notebooks/03.ipynb) |
+| 04 · [Neural networks](https://dmoliveira.github.io/pytorch-atlas/#lesson/regression) | Calibration, XOR, dropout and checkpoint round trips | [04](docs/notebooks/04.ipynb) |
+| **Applied** | | |
+| 05 · [Prediction & decision trees](https://dmoliveira.github.io/pytorch-atlas/#lesson/baseline) | scikit-learn baselines, matched XGBoost and PyTorch runs, thresholds and anomaly detection | [05](docs/notebooks/05.ipynb) |
+| 06 · [Computer vision](https://dmoliveira.github.io/pytorch-atlas/#lesson/kernels) | Filters, CNNs, segmentation IoU and transfer learning mechanics | [06](docs/notebooks/06.ipynb) |
+| 07 · [Signals & sequences](https://dmoliveira.github.io/pytorch-atlas/#lesson/spectrum) | SciPy FFT, rolling forecasts, GRU state and denoising | [07](docs/notebooks/07.ipynb) |
+| 08 · [Recommender systems](https://dmoliveira.github.io/pytorch-atlas/#lesson/factors) | Factor models, cosine similarity, FAISS retrieval and ranking metrics | [08](docs/notebooks/08.ipynb) |
+| **Advanced** | | |
+| 09 · [Transformers](https://dmoliveira.github.io/pytorch-atlas/#lesson/tokens) | Token positions, causal masks, encoder blocks and a tiny Hugging Face BERT classifier | [09](docs/notebooks/09.ipynb) |
+| 10 · [GPUs & neural engines](https://dmoliveira.github.io/pytorch-atlas/#lesson/devices) | CUDA, Metal, synchronized timing, mixed precision and optional Core ML inference | [10](docs/notebooks/10.ipynb) |
+| 11 · [Distributed learning](https://dmoliveira.github.io/pytorch-atlas/#lesson/sampler) | Rank and worker assignment, two-process DDP and correct metric reduction | [11](docs/notebooks/11.ipynb) |
+| 12 · [Experiments & deployment](https://dmoliveira.github.io/pytorch-atlas/#lesson/sweep) | Paired runs, Matplotlib curves, bootstrap intervals and inference contracts | [12](docs/notebooks/12.ipynb) |
+
+## 🐍 Run your first lab
+
+The [website](https://dmoliveira.github.io/pytorch-atlas/) runs the visual experiments in JavaScript. To edit and execute Python, choose **Open module in Colab** in a lesson, download its Jupyter notebook, or run a script locally. For the very first lab you only need PyTorch.
+
+```bash
+git clone https://github.com/dmoliveira/pytorch-atlas.git
+cd pytorch-atlas
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python docs/labs/shapes.py
+```
+
+On Windows, use `py -m venv .venv` and `.venv\Scripts\Activate.ps1` in PowerShell. On Linux, a CPU-only installation can save space. Choose the matching [PyTorch build](https://pytorch.org/get-started/locally/) before installing the other packages.
+
+- Install `python -m pip install -r extended.txt` for XGBoost, FAISS and Transformers. On macOS, XGBoost may need `brew install libomp`.
+- For local notebooks, install `python -m pip install jupyterlab` and run `jupyter lab docs/notebooks`. Review any package installation instructions in the notebook before running it.
+- [MPS](https://docs.pytorch.org/docs/stable/notes/mps.html) targets the Mac GPU. The optional [Core ML lab](docs/labs/coreml.py) needs Apple silicon and `python -m pip install coremltools==9.0`. Its [compute units](https://apple.github.io/coremltools/source/coremltools.models.html) permit CPU and Neural Engine inference. Inspect a device trace before claiming specific hardware placement.
+- The [BERT exercise](docs/labs/tiny_bert.py) initializes a small random encoder so the lab works offline after installation. Compare it with real transfer learning as an extension.
+
+## 🔬 From a lab to a system
+
+Train a [miniature causal transformer](examples/next_symbol.py) on a sequence grammar. Test that changing future tokens leaves earlier predictions unchanged. Compare teacher-forced validation loss with greedy continuations. The two included designs change both position encoding and attention span. Try all four combinations to isolate their effects.
+
+```bash
+python examples/next_symbol.py
+```
+
+Then compare [one process with two](examples/distributed_fit.py) using the same global batch, data and optimizer schedule. Track validation error alongside throughput. Two workers can easily be slower on this small workload.
+
+```bash
+python examples/distributed_fit.py
+torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py
+# Optional on a machine with two compatible GPUs and NCCL
+torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py --cuda
+```
+
+## 🎧 Study tools
+
+Use **/** to search, bookmark modules and lessons, and write private study notes. [My progress](https://dmoliveira.github.io/pytorch-atlas/#progress) tracks completion separately from correct answers. Export a JSON backup before changing browsers or clearing site data. Import replaces the current record after confirmation. No account or server-side progress storage is provided.
+
+[Gradient descent](https://dmoliveira.github.io/pytorch-atlas/#lesson/descent), [convolution](https://dmoliveira.github.io/pytorch-atlas/#lesson/kernels) and [attention](https://dmoliveira.github.io/pytorch-atlas/#lesson/attention) have short captioned films and transcripts. **Listen** and **Narrated replay** use browser speech synthesis where available. Downloaded MP4 files are silent. Voice availability and processing depend on the browser and operating system.
+
+## 🤝 Learn in public
+
+Ask a [question](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/q-a), [share a result](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/show-and-tell) or [suggest a new experiment](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/ideas). Include the lesson, your prediction, one change, a command and what you observed. Keep personal data out of shared examples.
+
+See [Contributing](CONTRIBUTING.md) for the build, test and review workflow, and [Validation](VALIDATION.md) for what has actually run.
+
+## 💜 Support this project
+
+The study material is free. Optional donations help maintain the labs, improve the illustrations and fund new open learning projects.
+
+[![Donate via Stripe](https://img.shields.io/badge/Donate_via_Stripe-635BFF?style=for-the-badge&logo=stripe&logoColor=white)](https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00)
+
+Created by **Diego Marinho** · [MIT license](LICENSE) · [Artwork and third-party credits](ARTWORK.md) · Independent educational project, unaffiliated with the PyTorch Foundation.

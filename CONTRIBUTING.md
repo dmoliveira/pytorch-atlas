@@ -1,0 +1,45 @@
+# Contributing to PyTorch Atlas
+
+Ask for help in [Q&A](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/q-a). Post a replication or counterexample in [Show and tell](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/show-and-tell). For a bug, include the lesson URL, reproduction steps, expected result, actual result and environment. Omit private or identifying inputs.
+
+## Edit a lesson
+
+1. Start with a falsifiable prediction. Choose a small example that works on a laptop with generated data or a redistributable library dataset.
+2. Edit the corresponding `docs/labs/*.py`. The opening docstring has seven paragraphs in order. They are the title, motivating example, explanation, exercise, worked answer, a pipe-separated question with the correct option first and two distractors, and the explanation of the correct answer. The site changes the displayed answer order.
+3. Keep the lesson ID stable. Bookmarks, notes and course links use that ID. The module order and further reading live in `scripts/build.py`. Run `python scripts/build.py` to rebuild `docs/course.json` and the 12 notebooks.
+4. Run the changed example. To capture candidate outputs, run `python scripts/run_labs.py --record candidate.json shapes` with the desired IDs. Inspect and copy the corresponding entries into `docs/results.json`. Remove machine paths, sensitive values and user data. Keep the displayed environment description accurate. Never publish a fabricated result.
+5. Link exact documentation for any new library. Explain the expected shapes, data split, metrics and limits of the experiment. Add an explicit hardware fallback or label a device-only lesson.
+
+## Check the Python material
+
+Use a fresh environment from [the setup instructions](README.md#-run-your-first-lab).
+
+```bash
+python scripts/build.py --check
+python tests/content.py
+python scripts/run_labs.py --core
+python -m pip install -r extended.txt
+python scripts/run_labs.py
+python examples/next_symbol.py
+python examples/distributed_fit.py
+torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py
+```
+
+The runner starts each lab in its own interpreter and writes temporary artifacts outside the checkout. The portable run excludes Core ML. For all 48 labs on Apple silicon, install `coremltools==9.0` and run `python scripts/run_labs.py --mac`. A single lab can also be run directly, for example `python docs/labs/plots.py` creates `runs/curves.png`.
+
+## Check the reader
+
+The published site is the static `docs/` tree. The site needs HTTP for modules, data and media. With Node 24 or newer and Python 3 installed, run the following commands.
+
+```bash
+npm ci
+npx playwright install chromium
+npm test
+npm run serve
+```
+
+Open [localhost](http://127.0.0.1:8080/). Tests launch a separate loopback server. They exercise routing, controls, progress backups, mobile layouts, captions, playback and selected axe rules. Use `ATLAS_CAPTURE=1 npm test` to save local screenshots. For a deployed copy, set `ATLAS_URL` to its full address including the final slash. Browser speech availability requires a separate listening check.
+
+## Submit a reviewable change
+
+Keep code, generated outputs and documentation together by topic. Include the command you ran and a short account of the result. For visual changes, attach desktop and mobile screenshots. Respect authorship, licenses and privacy. Give feedback about the evidence and treat other learners respectfully. Use the [media guide](ARTWORK.md) for artwork and film reproduction.
