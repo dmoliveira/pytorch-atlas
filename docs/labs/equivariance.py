@@ -6,6 +6,8 @@ Reorder both axes of the adjacency matrix and the rows of the feature matrix. Ke
 
 After a permutation, should the first output row equal the original first row or the row selected by the first permutation index?
 
+The first output follows the first permutation index. Here it matches the old row at index 2, which was the third node.
+
 Append the current row number as a new feature after each reordering. Why can this break the test?
 
 The row number is tied to storage order. Recomputing it after the permutation changes the node’s features. If a stable external identifier is genuinely needed, it must travel with the node just like any other feature.

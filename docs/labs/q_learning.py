@@ -6,6 +6,8 @@ During exploration the walker sometimes moves randomly. The learning target stil
 
 A walker at square three goes right. Should the target include a discounted estimate of a next action?
 
+No. Entering square four ends the episode. The target is exactly the immediate reward of one.
+
 Start every episode at square three. What happens to coverage of earlier states as exploration decreases?
 
 After learning the last step, a greedy walker immediately terminates. Reaching earlier states requires exploratory left moves. Without enough visits their action values can remain inaccurate even though the policy at the starting square succeeds.

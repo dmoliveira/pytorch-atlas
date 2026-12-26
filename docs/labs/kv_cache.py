@@ -6,6 +6,8 @@ The new query has length one and the cached keys have length t. All t keys are l
 
 For batch one, two heads, six positions, head width four and float32, how many bytes do the keys and values together occupy?
 
+Two tensors × one batch × two heads × six positions × four features × four bytes = 384 bytes for this layer.
+
 Set is_causal=True in the one-query call and compare the outputs. Why can an upper-left-aligned triangular mask give the wrong result?
 
 The only query is placed at row zero in a one-by-t mask, so an upper-left triangle permits only the first key. For a single new token with a complete prefix, every cached key is legal. For multiple new queries, build a position-aware offset mask.

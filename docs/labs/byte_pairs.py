@@ -6,6 +6,8 @@ At inference, replay the learned rules in their original order. Never count new 
 
 Can this vocabulary round-trip an unseen orange emoji without learning a special token for it?
 
+Yes. The four UTF-8 bytes of the orange are 240, 159, 141 and 138. The initial vocabulary already represents each of them. Decode after concatenating them.
+
 Train on aaaa for a single merge. Compare the number of overlapping pair occurrences with the number of replacements.
 
 The adjacent pair aa occurs at offsets zero, one and two. The left-to-right pass consumes non-overlapping pairs, so it performs two replacements. The stream shrinks to two symbols.

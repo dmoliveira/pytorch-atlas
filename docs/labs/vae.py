@@ -6,6 +6,8 @@ A KL term encourages each approximate posterior to stay close to a standard norm
 
 If four independent fair bits were generated without using the data, what fraction of the 16 possible strings would be valid?
 
+Only 1100 and 0011 are valid. With four independent fair bits the probability is 2/16 = 12.5%.
+
 Try KL weights 0 and 5. Record reconstruction loss, KL, validity and frequency of each valid pattern under matched random draws.
 
 A zero penalty allows codes far from typical prior samples. A strong penalty can make the decoder ignore the code. Compare both metrics and sample counts because validity alone can miss collapse to one pattern.

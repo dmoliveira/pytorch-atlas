@@ -6,6 +6,8 @@ For a fixed clean value x₀, the noisy variable has mean √ᾱ x₀ and varia
 
 If the cumulative retention ᾱ is 0.25 and x₀ is 2, what mean and variance should the noisy observations have?
 
+The mean is √0.25 × 2 = 1. The conditional variance is 1 − 0.25 = 0.75. In the program the schedule determines a different retention.
+
 Set every step’s retention to one. What changes about the distribution? What would happen at a step with retention zero?
 
 All ones preserve the clean value exactly. A zero step replaces it with independent standard Gaussian noise, and the cumulative product stays zero afterward. The original value cannot be recovered from that sample alone.

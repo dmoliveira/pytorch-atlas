@@ -143,6 +143,56 @@ def catalog():
             yield title, intro, ids, demo, None, name, {"guide": guide}
 
 
+def reading_guide(course):
+    """Keep the source index and direct teaching links in sync with the labs."""
+    site = "https://dmoliveira.github.io/pytorch-atlas/"
+    lines = [
+        "# Classic experiments · Reading guide",
+        "",
+        "Start with a question. Before looking at the code, sketch the predicted result and name a condition that could change it. Follow a lab link for the executable version and its worked explanation. Then compare the small model with the original work.",
+        "",
+        "Each entry pairs an independently written experiment with a primary paper, an educator’s project or technical documentation. Cite the original work in your reports. Match its assumptions and evaluation protocol before comparing scores.",
+        "",
+        "[Open the course]("
+        + site
+        + ") · [Four-year project plan](PROJECTS.md) · [Download and run the labs](README.md#-run-your-first-lab)",
+    ]
+    for title, summary, art, prerequisite, _ in TRACKS:
+        lines.extend(
+            [
+                "",
+                f"## {title}",
+                "",
+                f'[<img alt="{title} study path" src="docs/assets/editions/{art}.webp" width="480">]({site}#classics/{art})',
+                "",
+                summary,
+                "",
+                f"[Review the prerequisite]({site}#lesson/{prerequisite}) · [Open this path]({site}#classics/{art})",
+            ]
+        )
+        for i, m in enumerate(course, 1):
+            if m["level"] != title:
+                continue
+            lines.extend(
+                [
+                    "",
+                    f"### {i:02} · {m['title']}",
+                    "",
+                    m["intro"],
+                    "",
+                    f"[Explore the diagram]({site}#play/{m['demo']}) · [Open notebook](docs/notebooks/{i:02}.ipynb)",
+                    "",
+                    "| Lab | Before you run | Original reading |",
+                    "| --- | --- | --- |",
+                ]
+            )
+            for lesson in m["lessons"]:
+                lines.append(
+                    f"| [{lesson['title']}]({site}#lesson/{lesson['id']}) · [Python](docs/labs/{lesson['id']}.py) | {lesson['predict']} | [{lesson['credit']}]({lesson['ref']}) |"
+                )
+    return "\n".join(lines) + "\n"
+
+
 def build():
     course = []
     used = set()
@@ -167,7 +217,10 @@ def build():
             if extra:
                 reading, ref = parts.pop().split("|")
                 prediction = parts.pop(3)
-                context = dict(predict=prediction, credit=reading)
+                explanation = parts.pop(3)
+                context = dict(
+                    predict=prediction, resolution=explanation, credit=reading
+                )
                 anticipate = f"\n\n**Before you run** — {prediction}"
             heading, lead, detail, exercise, answer, check, why = parts
             question, correct, other, last = check.split("|")
@@ -228,6 +281,13 @@ def build():
                 )
             else:
                 cells.append(cell("code", code))
+            if extra:
+                cells.append(
+                    cell(
+                        "markdown",
+                        f"<details><summary>Compare your prediction</summary>\n\n{explanation}\n</details>",
+                    )
+                )
             cells.extend(
                 [
                     cell(
@@ -270,6 +330,7 @@ def build():
         )
     assert used == {p.stem for p in (DOCS / "labs").glob("*.py")}
     emit(DOCS / "course.json", json.dumps(course, ensure_ascii=False, indent=2) + "\n")
+    emit(ROOT / "CLASSICS.md", reading_guide(course))
     print(f"{len(course)} modules, {len(used)} validated Python lessons")
 
 

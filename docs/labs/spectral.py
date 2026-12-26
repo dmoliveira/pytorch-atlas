@@ -6,6 +6,8 @@ The smallest eigenvectors minimize this cost under orthogonality constraints. Us
 
 What happens to a constant vector when multiplied by the Laplacian?
 
+The zero vector. The degree term at a node equals the sum of the matching row of the adjacency matrix, so their contributions cancel.
+
 Increase the neighbor count to 80. Inspect connected components, the second eigenvalue and the clustering score. Why can too many neighbors hurt?
 
 Extra edges create shortcuts across the gap. Once the graph is connected only one zero eigenvalue remains. A smooth coordinate may then separate the broad left and right sides instead of following the crescents.

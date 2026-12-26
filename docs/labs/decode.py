@@ -6,6 +6,8 @@ Lower temperatures sharpen the odds and higher temperatures flatten them. Trunca
 
 If k is one and every row has a unique maximum, can raising the temperature introduce a different character?
 
+No. A positive finite temperature preserves logit order in exact arithmetic. With one candidate, all probability goes to that same symbol.
+
 Remove truncation and make the temperature 1000. What value does first-step entropy approach in bits?
 
 With four allowed symbols, near-equal scaled logits make probabilities approach one quarter each. The entropy approaches two bits. Keep only two candidates and the ceiling falls to one bit.

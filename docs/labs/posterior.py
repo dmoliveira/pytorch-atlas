@@ -6,6 +6,8 @@ Under squared loss the best deterministic estimate is this conditional mean. At 
 
 What should the estimate be at y = 0, and is that estimate a possible clean sample?
 
+The conditional mean is zero. Each origin has probability one half. A clean draw can only be −1 or +1, so the mean is not a possible clean draw.
+
 Keep a fixed, double the noise standard deviation and find the new posterior log odds for y = 1.
 
 Doubling the standard deviation multiplies variance by four. The log odds shrink to one quarter of the original value. With a = 0.8 and σ changing from 0.6 to 1.2 the new log odds are about 1.11.

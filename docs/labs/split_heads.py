@@ -6,6 +6,8 @@ A triangular mask prevents the first position from borrowing information from la
 
 With embedding width 12 and three heads, what number divides each head's raw scores?
 
+Each head has four channels, so divide by √4 = 2. Using the full embedding width would reduce score differences too much.
+
 Try four heads at width 12. Predict the new query shape and change in attention scaling.
 
 The query shape becomes [2, 4, 5, 3]. Divide by the square root of three instead of two. Output width stays 12. Keeping the projection fixed changes how its features are grouped.

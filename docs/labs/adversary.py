@@ -6,6 +6,8 @@ For the discriminator step detach fake data from the generator graph. For the ge
 
 If both distributions have the same unit variance, which shift would make them identical?
 
+A shift of two turns a standard normal draw into a normal draw centered at two with the same unit variance.
+
 Double the standard deviation of the real samples without changing the generator. Can agreement of the two means certify success?
 
 A translation preserves variance, so the generator family cannot match the new spread. A linear discriminator also has limited ability to distinguish symmetric scale changes. Compare standard deviations and distributions alongside the two losses.

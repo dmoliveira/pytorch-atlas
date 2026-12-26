@@ -6,6 +6,8 @@ At an initial state of zero this network stays exactly at zero, yet the derivati
 
 With w = 1.2, h₀ = 0 and 30 steps, does a zero final state imply a zero gradient?
 
+No. At zero, tanh has unit slope. The derivative product is 1.2³⁰, about 237.38, despite the zero output.
+
 Replace the recurrence with a linear one. How does the derivative depend on the initial state? Compare it with tanh at an initial state of 0.5.
 
 For the linear map the derivative is w raised to the number of steps regardless of the input. With tanh the local factors also include 1 − h² and depend on the trajectory. Update the manual slope calculation to match each variant.

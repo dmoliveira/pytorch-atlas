@@ -6,6 +6,8 @@ An image with three channels and spatial size 8 by 8 yields four nonoverlapping 
 
 How many input coefficients does a single 4 by 4 RGB patch contain? What shape reaches the encoder at width 12 and batch size two?
 
+Each RGB patch contains 4 × 4 × 3 = 48 coefficients. Four image tokens and one class token produce a sequence tensor of shape [2, 5, 12].
+
 Reduce the patch width to two. Recompute the sequence length and the number of pairwise score entries per attention head.
 
 There are sixteen image tokens and one class token. Each head now has 17² = 289 scores per image, up from 5² = 25. Update the position table and the shape assertion too.

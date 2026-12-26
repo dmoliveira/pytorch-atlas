@@ -6,6 +6,8 @@ Train on all sixteen possible prefixes. Targets are shifted one step left relati
 
 Predict the best possible mean loss over four positions if the last prediction is perfect and the first three remain fair coins.
 
+Each fair bit contributes log(2) nats. The mean approaches 3 log(2) / 4, about 0.5199. The final prediction contributes zero in this limit.
+
 Replace the last label with the most recent bit. Which model could now solve that step without attention? Compare final-position accuracy and per-position losses.
 
 A two-row transition table can copy the immediate predecessor at that position. A separate position indicator lets it predict uniform probabilities at earlier positions. Inspect each position because the aggregate minimum remains three quarters of log(2) nats.

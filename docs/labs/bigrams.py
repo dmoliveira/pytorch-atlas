@@ -6,6 +6,8 @@ A row of counts becomes a categorical distribution after division by its own sum
 
 From the names below, list all the ways to leave the letter r and predict their probabilities.
 
+The outgoing letters are a in mira and mora, o in miro and i in nori. The probabilities for a, o and i are 1/2, 1/4 and 1/4.
+
 Append the name roro once. Recompute the probability of o after r. How many transitions did the new name add in total?
 
 Initially r leads to a twice, i once and o once. The new name adds two r to o transitions, so o gets three out of six. A four-letter name with boundaries adds five transitions.

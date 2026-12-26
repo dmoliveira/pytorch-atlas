@@ -6,6 +6,8 @@ Add and subtract that ranked residual from each future prediction. Under exchang
 
 With 199 calibration examples and 90 percent target coverage, which one-based rank should you use?
 
+Rank 180 because (199 + 1) × 0.9 is 180. In a zero-based sorted array use index 179.
+
 Request 99.9 percent coverage without increasing the calibration set. What interval does the conservative rule give?
 
 The ceiling of 200 × 0.999 is 200. There is no 200th calibration value. The conservative choice is infinite radius. More calibration examples are needed for a finite interval at that level.

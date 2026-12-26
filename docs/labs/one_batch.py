@@ -6,6 +6,8 @@ Introduce one contradiction by giving the last example the same features as the 
 
 In the contradictory batch, how many of the eight labels can a deterministic model get right at most?
 
+Seven. Identical inputs lead to identical predictions, so at least one member of the contradictory pair must be wrong.
+
 Compute the smallest achievable mean cross-entropy when only the duplicated input is ambiguous. Compare it with the final loss.
 
 The best prediction for that pair is an even split. Both examples cost log(2), so even if the six others cost zero, the mean is 2 log(2) divided by 8, about 0.1733.

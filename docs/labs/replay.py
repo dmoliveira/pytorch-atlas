@@ -6,6 +6,8 @@ Freeze a target copy between periodic synchronizations to slow the movement of t
 
 If a sample enters square four, can arbitrary network predictions for square four change its target?
 
+No. The terminal mask chooses the known reward and discards the bootstrap term. An estimate for a state after termination has no role here.
+
 Set the copy interval longer than the entire training run. What information can propagate back from the goal?
 
 The immediate reward still trains the final right action. Earlier targets always refer to the same untrained copy, so they cannot bootstrap from the learned final value. Parameter sharing may still change earlier predictions.

@@ -30,13 +30,14 @@ for i, m in enumerate(course, 1):
             assert (
                 docs / "assets" / "editions" / (m["guide"]["art"] + ".webp")
             ).stat().st_size > 30000
-            assert lab["credit"] and lab["predict"]
+            assert lab["credit"] and lab["predict"] and lab["resolution"]
             workbook = "".join("".join(cell["source"]) for cell in notebook["cells"])
             assert (
                 lab["credit"] in workbook
                 and lab["predict"] in workbook
                 and lab["ref"] in workbook
             )
+            assert lab["resolution"] in workbook, slug
             assert "assert" in lab["code"], slug
         if slug in {"streams", "parallel", "faiss_search"}:
             assert f"%%writefile atlas_{slug}.py" in source

@@ -6,6 +6,8 @@ Fix the vocabulary in advance. Compare models on the same held-out names by summ
 
 The sequence ro appears in training. Does that guarantee a finite score for the held-out name riva?
 
+No. The start-to-r transition has zero count. Multiplying by this zero makes the whole unsmoothed sequence impossible.
+
 Increase alpha to one million. Compare perplexity with the number of possible next characters, including the dot.
 
 All rows approach the uniform distribution over eight symbols. The average negative log probability approaches log(8) and perplexity approaches eight. Excessive smoothing erases the information in the counts.

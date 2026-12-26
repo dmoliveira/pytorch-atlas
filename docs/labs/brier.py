@@ -6,6 +6,8 @@ The binary Brier score averages the squared difference between probability and o
 
 Which constant probability minimizes the Brier score on these ten observations?
 
+Use 0.7. The mean outcome minimizes average squared error among constants. Here its Brier score is 0.7 × 0.3 = 0.21.
+
 Add two dry days. Find the new best constant probability and explain why this is an empirical calculation.
 
 The wet fraction is now 7/12, about 0.583. It minimizes the loss on those twelve observations. Forecast performance on future weather requires separate dates and attention to changing conditions.

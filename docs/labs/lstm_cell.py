@@ -6,6 +6,8 @@ The forget gate scales the old memory. The input gate scales a proposed update. 
 
 With input gates shut and a constant forget factor of 0.9, what fraction of a stored value remains after ten steps?
 
+About 34.87% remains. With no new input, the multiplier is 0.9¹⁰. The output gate can hide this stored value without erasing it.
+
 Set the output gate close to zero using a large negative output bias. Does that force the new memory to zero in the same step?
 
 The output gate multiplies tanh of the new memory after the memory update. The exposed state nearly vanishes but the stored state can remain nonzero. In later steps the changed hidden state can affect the other gates.

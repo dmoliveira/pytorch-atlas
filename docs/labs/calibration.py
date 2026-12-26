@@ -6,6 +6,8 @@ The sign of a binary logit survives division by a positive number, so class pred
 
 If the logits were multiplied by three, which temperature would restore the original probabilities in the population?
 
+A temperature of three undoes the multiplication. A finite sample may give a slightly different estimate because its labels are random.
+
 Evaluate a decision rule at probability 0.8 before and after scaling. Is the prediction count invariant?
 
 The original boundary on the raw score is log(4). After scaling the same probability threshold requires a raw score of T times log(4). For T greater than one fewer examples may pass it.

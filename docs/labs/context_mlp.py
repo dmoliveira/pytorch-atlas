@@ -6,6 +6,8 @@ Look up a short embedding for each context character. Flatten in chronological o
 
 For training names mira, miro, niva and nivo, what is the best possible accuracy at that ambiguous step given only i?
 
+Half. The four names contain two examples of i followed by r and two followed by v. Any single deterministic guess can match at most two of them.
+
 Swap the two characters in each test context without retraining. Explain any failure of the longer model.
 
 The two positions occupy different columns after flattening. Reversing the context changes its meaning and creates prefixes missing from training. Position-aware features need consistent ordering at inference.

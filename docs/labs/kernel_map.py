@@ -6,6 +6,8 @@ That identity is the kernel trick. A polynomial kernel with degree two, scale on
 
 Which vector in the three-dimensional feature space computes squared radius by a dot product?
 
+Weights [1, 0, 1] select x² + y². A threshold on this linear score produces a circular boundary in the original coordinates.
+
 Remove the square root of two from the middle coordinate. Is radius still representable? Does the kernel identity still hold?
 
 Weights [1, 0, 1] still return x² + y². The cross term in the inner product now has coefficient one where the expanded square requires two. The identity fails even if the rings remain easy to separate.

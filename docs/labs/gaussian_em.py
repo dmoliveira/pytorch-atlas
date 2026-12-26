@@ -6,6 +6,8 @@ Expectation maximization alternates between computing responsibilities and updat
 
 If both Gaussians have equal variance and equal prior mass, how much responsibility does each take for a point exactly halfway between their means?
 
+Each receives one half. Equal distances, variances and prior masses produce identical unnormalized likelihoods.
+
 Keep the means at −1 and 1 and variances at one. Set initial masses to 0.8 and 0.2. Predict the first responsibilities at zero.
 
 The two densities are identical there, so the posterior matches the prior masses of 0.8 and 0.2. Inspect the first expectation step before updating the parameters.

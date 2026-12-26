@@ -6,6 +6,8 @@ Measure accuracy on untouched images and the same images translated one column w
 
 After two 2 by 2 pooling steps, how many features reach the first dense layer if the second convolution has 16 channels?
 
+The two pooling operations reduce 8 × 8 to 4 × 4 and then 2 × 2. Sixteen maps with four values each yield 64 features per image.
+
 Train a second model with random horizontal shifts of −1, 0 or 1 applied only to training images. Design a fair comparison.
 
 Reuse the split, initial weights, minibatch order, number of updates and clean and shifted evaluation sets. Draw augmentation choices from a separate generator so that they do not change the shuffling sequence. Report both scores across several paired seeds.

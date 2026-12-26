@@ -6,6 +6,8 @@ Use the same contractive linear branch in both networks to isolate the skip. A b
 
 What is the input derivative of the sum of the final coordinates after eight residual blocks?
 
+Each block scales the signal by 1 − 0.1 = 0.9. Eight blocks give 0.9⁸, about 0.43047, for each coordinate of the input gradient.
+
 Set the branch coefficient to −1. Which path now has zero gradient? What does this tell you about the identity contribution?
 
 The residual sum is x − x, so its derivative vanishes. The plain branch alternates sign and preserves magnitude. The identity can be canceled by the learned derivative.

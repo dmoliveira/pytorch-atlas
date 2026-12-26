@@ -6,6 +6,8 @@ Start with all values zero. In a synchronous sweep each state reads only from th
 
 At discount 0.9, what value reaches the upper-left corner after four sweeps?
 
+The shortest route takes four moves, with three discounts before the reward is paid. The value is 0.9³ = 0.729.
+
 Change the discount to 0.5. Derive the new start value. Does the preferred path length change for discounts strictly between zero and one?
 
 A four-move trip pays after three discounts, giving 0.5³ = 0.125. With only a positive terminal reward, shorter paths retain more value at any discount strictly between zero and one.

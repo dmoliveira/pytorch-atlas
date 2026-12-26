@@ -6,6 +6,8 @@ Measure the objective after each half step. Neither move can increase it, but th
 
 All addresses assigned to one depot lie at 0, 1 and 8. Which location minimizes squared distance? Would absolute distance give the same answer?
 
+Squared distance picks the mean, (0 + 1 + 8) / 3 = 3. Absolute distance picks the median, 1. The distant point pulls the mean farther right.
+
 Initialize both centers at zero. Inspect the first labels and explain how an empty cluster can recover on the next step.
 
 Equal distances go to the first center. It moves to the global mean while the second stays at zero. The leftmost addresses now prefer the previously empty second center. In other datasets a center may stay empty.

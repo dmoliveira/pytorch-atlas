@@ -317,6 +317,7 @@ python -m pip install -r ${l.req && !isMac ? "extended" : "requirements"}.txt${i
 python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate with <code>.venv\\Scripts\\Activate.ps1</code> in PowerShell. ${external(repo + "#readme", "Full setup")}</p></details>
  <div class="code"><div class="row"><small>${id}.py</small><button id="copy">${icon("copy", 15)} Copy</button><a href="labs/${id}.py" download>${icon("download", 16)} Download</a></div><pre tabindex="0"><code>${syntax(l.code)}</code></pre></div>
  <details id="example"><summary>Compare with a recorded run</summary><p>Example output from Python 3.13 and PyTorch 2.16 on Apple silicon. Numerical results and timings can vary by system.</p><pre tabindex="0">Loading example…</pre>${id === "plots" ? '<img src="assets/curves.png" alt="Training and validation error fall rapidly. The best validation error occurs at step 68.">' : ""}</details>
+ ${l.resolution ? `<details class="resolve"><summary>Compare your prediction</summary><p class="your-guess" hidden></p><p>${esc(l.resolution)}</p></details>` : ""}
  ${studyFrom(id)}
  <h2>Try it yourself</h2><p>${esc(l.exercise)}</p>
  <details><summary>Show worked answer</summary><p>${esc(l.answer)}</p></details>
@@ -353,7 +354,14 @@ python docs/labs/${id}.py</pre><p>On Windows use <code>py</code> and activate wi
   if (l.predict) {
     const field = $("#prediction");
     field.value = state.predictions[id] || "";
+    const showPrediction = () => {
+      const preview = $(".your-guess");
+      preview.hidden = !field.value;
+      preview.textContent = "You predicted “" + field.value + "”";
+    };
+    showPrediction();
     field.oninput = () => {
+      showPrediction();
       if (field.value) state.predictions[id] = field.value;
       else delete state.predictions[id];
       save();

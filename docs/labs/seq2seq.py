@@ -6,6 +6,8 @@ During teacher forcing, each decoder input after the start symbol is the previou
 
 For an input [1, 2, 3], what should the three teacher-forced decoder inputs be if zero is the start symbol?
 
+Use [0, 3, 2]. The desired output is [3, 2, 1]. Insert the start token and withhold the final answer when preparing decoder inputs.
+
 Evaluate the held-out strings using the correct prefix at every step and compare the count of exact matches with free generation.
 
 With deterministic greedy decoding the exact-match counts must agree. Before the first mistake both runs see the same prefix. After it the string is already incorrect. Token-level accuracy can still differ as later inputs diverge.

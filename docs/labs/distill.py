@@ -6,6 +6,8 @@ Fit a tiny linear student to a frozen table of teacher logits. Multiply the soft
 
 For teacher scores [7, 3, 0], which of the two losing classes should receive more probability after smoothing?
 
+The middle score, 3, still wins over 0. A positive temperature preserves ranks and changes the relative probability gaps.
+
 Add the same constant to each of the teacher’s scores within one row. Will the soft targets change? Why?
 
 The common exponential factor cancels between numerator and denominator. A shift changes neither the distribution nor the teacher’s preferred class. Relative gaps carry the information.

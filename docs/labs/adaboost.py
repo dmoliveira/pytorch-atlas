@@ -6,6 +6,8 @@ For binary labels −1 and +1, the exponential update shrinks correctly classifi
 
 A stump misses two of eight equally weighted labels. What is its vote, and what fraction of the next round’s weight will those two labels share?
 
+The error is 1/4, so the vote is log(3) / 2, about 0.5493. After reweighting, the two mistakes have half the total mass.
+
 Compute the update when the error is one half. Why is a perfectly accurate stump handled separately?
 
 At one half the vote is zero and weights stay fixed. At zero the log odds diverge. A practical loop stops when a learner is perfect or explicitly bounds its vote to keep arithmetic finite.

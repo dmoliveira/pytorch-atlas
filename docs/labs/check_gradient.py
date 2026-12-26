@@ -6,6 +6,8 @@ There is a planted mistake in the candidate derivative. Use double precision, ce
 
 Which candidate should agree with the numerical slope at a step of 0.0001?
 
+The corrected expression includes the factor two from differentiating a square. At this step size it should agree to many decimal places. The faulty expression gives half the slope.
+
 Replace mean by sum in the loss. Adapt the correct derivative and check it in three random directions.
 
 Remove division by the vector length in the derivative. With a sum, each term has unit weight. Directions orthogonal to the error can hide a bug, so repeat the probe.

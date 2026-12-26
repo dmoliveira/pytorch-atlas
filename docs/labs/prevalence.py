@@ -6,6 +6,8 @@ Hold both conditional rates fixed and vary the fault fraction. Compute expected 
 
 At a 1 percent fault rate in a batch of 10,000 parts, how many true and false alerts do you expect?
 
+There are 100 faulty and 9,900 good parts. Expect 90 true alerts and 198 false alerts, so 90 out of 288 alerts, or 31.25%, refer to real faults.
+
 Solve for the largest false-positive rate that still permits precision of at least 50 percent at the 1 percent fault rate.
 
 Expected true alerts are 90. False alerts must be at most 90 among 9,900 good parts. The false-positive rate must therefore be at most 90/9900, or about 0.91 percent. Check whether reducing it costs recall on a validation set.

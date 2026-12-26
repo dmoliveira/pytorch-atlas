@@ -6,6 +6,8 @@ Use signed integers from −127 through 127 and store a floating-point scale for
 
 If the largest magnitude is 127, which weights round to zero under a single tensor-wide scale?
 
+A scale of one rounds magnitudes below 0.5 to zero. PyTorch rounds ties to even, so exactly ±0.5 also maps to zero.
+
 Replace one row with all zeros. Why is a special case needed when computing that row’s scale?
 
 Its maximum is zero, so naive division gives an invalid ratio. Choose any positive fallback scale such as one. An all-zero code then reconstructs that row exactly.

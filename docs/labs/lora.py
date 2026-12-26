@@ -6,6 +6,8 @@ Create a synthetic target differing from the base by a rank-two map. Train only 
 
 With 16 inputs, 12 outputs and rank two, how many weights can the adapter train? How many would a full update need?
 
+There are 2 × 16 + 12 × 2 = 56 trainable entries in the two factors, compared with 12 × 16 = 192 entries for a full update.
+
 Initialize both factors to zero. Inspect their gradients on the first backward pass and explain why optimization stalls.
 
 Each factor’s derivative contains the other factor. When both are zero their gradients both vanish, even though the target differs from the base. One random factor makes the first update possible.

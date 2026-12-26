@@ -6,6 +6,8 @@ Use four observed interactions and four explicit comparison items. Training succ
 
 Add five to all scores for one user. Should that user’s pairwise data loss move?
 
+It stays the same. The added fives cancel when subtracting the scores of the two items belonging to that user.
+
 Replace the first comparison item with the first positive item. Explain why this triple cannot teach a preference.
 
 Its score difference is always zero. The data loss is log(2) and the two derivative contributions to the same item cancel. A sampler should exclude known positives from the pool of unobserved items.

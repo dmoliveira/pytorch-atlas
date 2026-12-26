@@ -6,6 +6,8 @@ This is transductive learning. The model sees the graph it will be evaluated on,
 
 Can unlabeled nodes influence training even though their target labels are absent from the loss?
 
+Yes. Their features participate in the graph multiplications. Their labels are not required to compute the loss on the two selected nodes.
+
 Replace all edges except self-loops with zeros. What computation remains, and how should you compare the results?
 
 The normalized adjacency becomes the identity. Each node passes independently through the same two-layer perceptron. Reuse features, initial weights, label mask and optimizer budget over several seeds to estimate the effect of graph structure.

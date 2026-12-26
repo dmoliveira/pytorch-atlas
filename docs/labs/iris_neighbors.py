@@ -6,6 +6,8 @@ Hold out the same stratified test rows for both methods. Put standardization ins
 
 Which species is likely to be easier to distinguish if its petals are much shorter than those of the other two?
 
+Setosa. The petal measurements put these flowers in a distinct region. Inspect the first row and column of the confusion matrix for errors.
+
 Repeat the comparison using only the first two features. Before doing so, set aside a new validation split inside the training rows for choosing features. Why?
 
 Selecting features by the highest test score turns the test set into training feedback. Compare all four measurements with the sepal-only pair on validation rows, then evaluate one frozen choice on new untouched data.

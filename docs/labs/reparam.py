@@ -6,6 +6,8 @@ Use z² as a simple loss. Under a normal distribution its expectation is mean² 
 
 At mean 0.7 and log variance zero, what are the two population derivatives?
 
+The expectation is μ² + exp(log variance). Its derivatives are 2μ = 1.4 and exp(0) = 1. The sample estimates should be close.
+
 Replace every noise sample with zero. What happens to the estimated derivative of the reconstruction loss with respect to log variance?
 
 Every sample becomes exactly the mean. The reconstruction term loses its dependence on log variance, so that gradient vanishes. The KL term may still contribute a variance gradient if included.

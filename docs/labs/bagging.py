@@ -6,6 +6,8 @@ Build a small forest by hand, drawing fresh samples and allowing random subsets 
 
 With 60 trees on 150 rows, roughly how many eligible votes do you expect per row?
 
+About 22 votes. A row is absent from each bootstrap with probability (149/150)¹⁵⁰, which is close to 0.367. Multiply by 60.
+
 Reduce the forest to two trees. Why would including rows with no votes in the reported accuracy be misleading?
 
 Many rows appear in both training draws. Their all-zero vote vectors have no prediction. Taking argmax would invent class zero for them, confounding coverage with class frequency.

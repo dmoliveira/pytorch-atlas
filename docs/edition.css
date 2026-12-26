@@ -971,3 +971,10 @@ main:focus-visible {
     max-width: 100%;
   }
 }
+
+.reader .your-guess {
+  border-left: 3px solid var(--accent);
+  background: #f7f3e9;
+  padding: 10px 15px;
+  overflow-wrap: anywhere;
+}

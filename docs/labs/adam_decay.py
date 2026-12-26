@@ -6,6 +6,8 @@ AdamW applies multiplicative shrinkage separately from the loss update. With lea
 
 Which optimizer will subtract nearly the same absolute amount from both starting values?
 
+Adam with coupled regularization subtracts approximately 0.1 from each positive weight in this first step. AdamW subtracts 0.02 from the first weight and 0.2 from the second.
+
 Replace the explicit zero tensor with None and run a fresh optimizer. Compare its state and parameters.
 
 Both optimizers skip the parameter in this test. It stays at [1, 10] and no per-parameter moment buffers are initialized. Disable the final numeric assertions when testing this change.

@@ -6,6 +6,8 @@ Hold out a fixed collection of noise draws and clean points. Compare mean square
 
 Near pure noise, should a good predictor return something closer to the noisy input or to zero?
 
+The noisy input. Near the high-noise end the observation is almost entirely the sampled disturbance, scaled by a factor close to one.
+
 Remove the time feature from both the model and inputs. Compare errors within each noise range over several seeds. Why might the impact differ by range?
 
 At a given noisy position a low-noise point may be close to its original corner, while a high-noise point may be almost pure noise. A model without the level averages incompatible targets when these regions overlap. Keep the evaluation draws fixed.

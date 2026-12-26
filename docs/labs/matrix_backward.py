@@ -6,6 +6,8 @@ Write the preactivation gradient as a matrix D with the same shape as the predic
 
 Three rows each produce two outputs. Should the derivative of the mean squared error divide by three or six?
 
+Divide by six. The loss averages the squares of six scalar errors, even though there are only three input examples.
+
 Repeat each input and target twice along the batch axis. Compare the weight gradient and the first input gradient to their original values.
 
 The mean denominator doubles. Each input copy receives half the original row gradient. Each training example also contributes twice to the weight gradient, leaving that sum unchanged.

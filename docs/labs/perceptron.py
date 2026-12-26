@@ -6,6 +6,8 @@ Try two Boolean functions on exactly the same inputs in exactly the same order. 
 
 The weights start at zero. On the first negative example [0, 0, 1], what is the first update?
 
+Add the negative example multiplied by its label. The first update is [0, 0, −1], changing only the intercept.
+
 Insert a feature equal to the product of the two original switches. Find weights that separate XOR by hand.
 
 Using features [a, b, ab, 1], weights [1, 1, −2, −0.5] yield −0.5 on both equal pairs and 0.5 on both unequal pairs. The rule is linear in the expanded coordinates.

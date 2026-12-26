@@ -6,6 +6,8 @@ Walk from the output to its parents to find all the nodes, then reverse their fi
 
 At x = 3, write the three contributions to the input gradient before running the program.
 
+Both incoming product edges contribute 3 and the direct addition contributes 1. The sum is 7. As a check, the slope of x² + x is 2x + 1.
+
 Replace the final expression with y = (x * x + x).relu() and try x = −0.5. What happens to all three paths?
 
 The preactivation is −0.25. ReLU transmits zero through its incoming edge, so each earlier contribution is zero. At exactly zero our chosen subgradient is also zero.

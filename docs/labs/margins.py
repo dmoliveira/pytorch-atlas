@@ -6,6 +6,8 @@ Add a positive point close to the negative cluster. Compare two values of C, the
 
 If the signed score of a point is 0.4, is it classified correctly and how much hinge loss does it incur?
 
+The sign is correct because 0.4 is positive. The point is inside the unit margin, so hinge loss is 1 − 0.4 = 0.6.
+
 Multiply both the fitted weights and the intercept by three at prediction time. What changes for a fixed input?
 
 The sign and geometric distance to the decision boundary stay the same. Raw scores triple. The score contours at ±1 move closer to the boundary so the hinge penalties change. The rescaled parameters need not minimize the SVM objective.

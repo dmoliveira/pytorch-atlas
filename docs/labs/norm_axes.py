@@ -6,6 +6,8 @@ Turn off affine parameters and implement both operations with elementary reducti
 
 Change only the last row by a large amount. Which normalization can alter the first row in training mode?
 
+Training-mode BatchNorm pools across examples. LayerNorm over the feature width touches only values within each row.
+
 Add ten to every feature of just the first row. Which transformation cancels this offset in that row?
 
 LayerNorm subtracts the row mean, which also rises by ten. Its centered row and variance are unchanged. Column means in BatchNorm absorb only a fraction of the shift.

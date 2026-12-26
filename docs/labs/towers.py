@@ -6,6 +6,8 @@ Here each query and passage starts as a small bag of word counts. A learned proj
 
 After reordering the passage vectors, is the correct index still the same as the query row?
 
+No. The scores refer to the reordered cache. Map a winning cache index through the order vector to recover the original passage ID.
+
 Duplicate one passage and its query in the batch. What lower bound appears on the loss of either identical query with one designated correct column?
 
 Two indistinguishable columns receive equal logits. The labeled column can get at most one half of the probability, so its loss is at least log(2). Deduplicate candidates or sum probability over all valid positives.

@@ -6,6 +6,8 @@ Split the attention vector into receiver and sender parts to avoid concatenating
 
 Node zero can hear itself and node one. If node three changes, which entries of node zero’s attention row can move in one layer?
 
+None. The only visible senders to node zero are zero and one. A change at three cannot alter the unmasked scores or their normalizer in this layer.
+
 Remove every edge to node zero in its receiver row, including the self-loop. What do you need to handle?
 
 Softmax over an all-masked row is undefined. Restore a self-loop, reject empty neighborhoods, or implement a deliberate fallback such as an all-zero message for isolated nodes.

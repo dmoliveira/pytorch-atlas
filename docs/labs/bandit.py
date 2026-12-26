@@ -6,6 +6,8 @@ Generate a shared table of potential outcomes for paired trials. Every policy se
 
 For true means 0.4, 0.55 and 0.7, what is the one-step pseudo-regret of choosing the first route if it succeeds?
 
+The gap is 0.7 − 0.4 = 0.3, even after a success. Pseudo-regret compares expected rewards under the chosen and best actions.
+
 Raise exploration to one after the three warm-up pulls. Compute expected cumulative pseudo-regret over 300 rounds.
 
 Each uniform pull costs 0.15 on average. The three warm-up pulls cost 0.45 in total, so expected regret is 0.45 + 297 × 0.15 = 45. The realized selection sequence will fluctuate.

@@ -6,6 +6,8 @@ Grad-CAM averages those gradients spatially to get a weight for each channel, th
 
 For 8 by 8 maps and a linear head after global averaging, what constant divides each classifier weight in the gradient?
 
+Divide the head weight by 64. The spatial mean assigns 1/64 of each feature map’s averaged value to the derivative at each location.
+
 Remove the three columns with the largest average activation heat and recompute the vertical score. Which control would help interpret the change?
 
 Compare with masking three low-heat columns and random sets of the same size on many inputs. Masking creates unusual images, so a logit drop is evidence for sensitivity to that edit and may also reflect distribution shift.

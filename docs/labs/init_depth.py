@@ -6,6 +6,8 @@ Reuse exactly the same random matrices at different scales. Measure mean squared
 
 If the second moment halves at every layer, what fraction remains after twenty layers?
 
+The multiplier is (1/2)²⁰, about 9.54 × 10⁻⁷. The measured ratio can vary with finite-width random layers.
+
 Replace ReLU with the identity. Which of the two initialization scales now keeps the expected second moment roughly constant?
 
 Without the rectifier, the factor of one half disappears. Variance 1/fan-in is the neutral choice for these square linear layers. The larger variance then doubles the second moment in expectation.

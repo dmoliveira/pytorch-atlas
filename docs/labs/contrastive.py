@@ -6,6 +6,8 @@ Arrange the first four views together and the second four together. The partner 
 
 What is the loss per anchor if all eight embeddings collapse to the same nonzero vector?
 
+All seven alternatives are equally likely after masking the anchor. The loss is −log(1/7) = log(7), about 1.946 nats.
+
 Interleave original and augmented views. Which partner-index rule replaces the shift by four?
 
 For pairs in successive rows, even rows pair with the next row and odd rows pair with the previous row. Flipping the least significant bit of the index implements exactly this permutation. Update feature order and labels together.

@@ -6,6 +6,8 @@ Evaluate all midpoints between distinct weights. Subtract the weighted child imp
 
 For four packages of each class at the root, what is the initial impurity?
 
+Each class has probability one half. The impurity is 1 − (1/2)² − (1/2)² = 0.5.
+
 Change the first label to one. Recompute the best split and compare its gain. Can a perfectly pure child ever have negative impurity?
 
 The best split after the change is 5.5, with a gain of 0.16875 instead of the original 0.3. The right child contains only ones. A pure node always has impurity zero because one class has probability one.

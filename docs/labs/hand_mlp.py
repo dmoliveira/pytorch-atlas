@@ -6,6 +6,8 @@ For binary cross-entropy with logits, the derivative with respect to each logit 
 
 If tanh becomes the identity, can the two affine layers still represent XOR?
 
+No. Composing affine maps leaves a single affine map. A threshold on that score makes a line in the original plane, and no line separates the opposite corners.
+
 Make all hidden columns identical at initialization and give them identical output weights. Compare hidden activations after training.
 
 Identical units receive identical gradients and remain interchangeable. The network effectively has one scalar tanh feature, which can only yield a linear decision boundary here. Independent initialization breaks this symmetry.

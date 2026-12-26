@@ -6,6 +6,8 @@ Use six invented two-word fragments and a tiny, explicit negative sampler. For c
 
 What signs should the dot products have for “drum beat” and “drum orbit” after training?
 
+Expect a positive score for drum and beat. Drum and orbit form a sampled negative and should receive a negative score.
+
 Allow negative draws from all four contexts. Can a training pair receive opposing instructions?
 
 Yes. A sampled negative may also be an observed context. In that case both terms affect the learned score. The optimum depends on the ratio of positive to negative occurrences, so even familiar words can have modest scores.

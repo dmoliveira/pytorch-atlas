@@ -6,6 +6,8 @@ The same batch can contain sequences of different lengths. Mask padded source po
 
 Two examples have four and two real source tokens. How many nonzero probabilities should each query row have for each example?
 
+Four and two respectively. Each row normalizes its real source positions, while the two padded columns of the shorter input receive exactly zero.
+
 Set one length to zero. What fails? Design a policy for empty input instead of accepting the result.
 
 An entirely masked row has only negative infinities and ordinary softmax yields undefined values. Reject empty inputs before scoring, or assign a valid sentinel state and train the model with that convention.

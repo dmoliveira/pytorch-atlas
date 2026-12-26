@@ -6,6 +6,8 @@ Hold initial noise fixed when comparing schedules. The denoiser here is analytic
 
 With a single jump from almost pure noise to a clean estimate, will most samples land near zero or near the valid modes?
 
+Near zero. At very low signal strength the conditional mean is close to zero, and a single jump has no later step to refine that estimate.
+
 Force all starting values positive. Why can output distance look excellent while the generator remains inadequate?
 
 The posterior mean preserves sign in this symmetric example, and positive starts lead to positive results on this schedule. Samples can sit close to +1 while missing the entire negative mode. Measure coverage alongside distance.

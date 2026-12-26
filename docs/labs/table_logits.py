@@ -6,6 +6,8 @@ Initialize the weights to the logarithms of positive, smoothed counts. Row norma
 
 If every logit in one row increases by 30, which probabilities move?
 
+All probabilities stay fixed up to floating-point error. A shift multiplies each exponential and their sum by the same positive factor.
+
 Remove the pseudo-counts only from the loss weights. Which direction will gradient descent push the zero-count entries?
 
 With unsmoothed targets, those entries should have probability zero. Their gradient is the row frequency times a positive predicted probability, divided by total frequency. A descent step lowers their logits.

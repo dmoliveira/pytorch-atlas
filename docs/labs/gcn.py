@@ -6,6 +6,8 @@ The symmetric mixing matrix is D⁻¹ᐟ² (A + I) D⁻¹ᐟ² where D includes 
 
 How many rounds are required before a signal at the first sensor can change the fourth?
 
+Three. Every path from sensor one to sensor four contains at least three edges. Self-loops allow waiting but never shorten this path.
+
 Delete the self-loops and rerun four rounds. At which times can the first node have a positive value?
 
 On this bipartite path each step switches sides. With a pulse at the first node, only even steps can return to that side. Self-loops permit an additional wait at each node.

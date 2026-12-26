@@ -1031,6 +1031,7 @@
         "minutes": 35,
         "req": null,
         "predict": "At x = 3, write the three contributions to the input gradient before running the program.",
+        "resolution": "Both incoming product edges contribute 3 and the direct addition contributes 1. The sum is 7. As a check, the slope of x² + x is 2x + 1.",
         "credit": "Andrej Karpathy · micrograd"
       },
       {
@@ -1052,6 +1053,7 @@
         "minutes": 35,
         "req": null,
         "predict": "Three rows each produce two outputs. Should the derivative of the mean squared error divide by three or six?",
+        "resolution": "Divide by six. The loss averages the squares of six scalar errors, even though there are only three input examples.",
         "credit": "Rumelhart, Hinton & Williams · Learning representations by back-propagating errors (1986)"
       },
       {
@@ -1073,6 +1075,7 @@
         "minutes": 30,
         "req": null,
         "predict": "Which candidate should agree with the numerical slope at a step of 0.0001?",
+        "resolution": "The corrected expression includes the factor two from differentiating a square. At this step size it should agree to many decimal places. The faulty expression gives half the slope.",
         "credit": "Stanford CS231n · Gradient checks"
       },
       {
@@ -1094,6 +1097,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If tanh becomes the identity, can the two affine layers still represent XOR?",
+        "resolution": "No. Composing affine maps leaves a single affine map. A threshold on that score makes a line in the original plane, and no line separates the opposite corners.",
         "credit": "Andrej Karpathy · Neural Networks Zero to Hero"
       }
     ],
@@ -1128,6 +1132,7 @@
         "minutes": 35,
         "req": null,
         "predict": "From the names below, list all the ways to leave the letter r and predict their probabilities.",
+        "resolution": "The outgoing letters are a in mira and mora, o in miro and i in nori. The probabilities for a, o and i are 1/2, 1/4 and 1/4.",
         "credit": "Andrej Karpathy · makemore"
       },
       {
@@ -1149,6 +1154,7 @@
         "minutes": 35,
         "req": null,
         "predict": "The sequence ro appears in training. Does that guarantee a finite score for the held-out name riva?",
+        "resolution": "No. The start-to-r transition has zero count. Multiplying by this zero makes the whole unsmoothed sequence impossible.",
         "credit": "Jurafsky & Martin · N-gram Language Models"
       },
       {
@@ -1170,6 +1176,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If every logit in one row increases by 30, which probabilities move?",
+        "resolution": "All probabilities stay fixed up to floating-point error. A shift multiplies each exponential and their sum by the same positive factor.",
         "credit": "Andrej Karpathy · makemore, bigram models"
       },
       {
@@ -1191,6 +1198,7 @@
         "minutes": 35,
         "req": null,
         "predict": "For training names mira, miro, niva and nivo, what is the best possible accuracy at that ambiguous step given only i?",
+        "resolution": "Half. The four names contain two examples of i followed by r and two followed by v. Any single deterministic guess can match at most two of them.",
         "credit": "Bengio et al. · A Neural Probabilistic Language Model (2003)"
       }
     ],
@@ -1225,6 +1233,7 @@
         "minutes": 35,
         "req": null,
         "predict": "Can this vocabulary round-trip an unseen orange emoji without learning a special token for it?",
+        "resolution": "Yes. The four UTF-8 bytes of the orange are 240, 159, 141 and 138. The initial vocabulary already represents each of them. Decode after concatenating them.",
         "credit": "Andrej Karpathy · minbpe"
       },
       {
@@ -1246,6 +1255,7 @@
         "minutes": 35,
         "req": null,
         "predict": "With embedding width 12 and three heads, what number divides each head's raw scores?",
+        "resolution": "Each head has four channels, so divide by √4 = 2. Using the full embedding width would reduce score differences too much.",
         "credit": "Vaswani et al. · Attention Is All You Need (2017)"
       },
       {
@@ -1267,6 +1277,7 @@
         "minutes": 45,
         "req": null,
         "predict": "Predict the best possible mean loss over four positions if the last prediction is perfect and the first three remain fair coins.",
+        "resolution": "Each fair bit contributes log(2) nats. The mean approaches 3 log(2) / 4, about 0.5199. The final prediction contributes zero in this limit.",
         "credit": "Andrej Karpathy · nanoGPT"
       },
       {
@@ -1288,6 +1299,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If k is one and every row has a unique maximum, can raising the temperature introduce a different character?",
+        "resolution": "No. A positive finite temperature preserves logit order in exact arithmetic. With one candidate, all probability goes to that same symbol.",
         "credit": "Andrej Karpathy · The Unreasonable Effectiveness of Recurrent Neural Networks (2015)"
       }
     ],
@@ -1322,6 +1334,7 @@
         "minutes": 35,
         "req": null,
         "predict": "In the contradictory batch, how many of the eight labels can a deterministic model get right at most?",
+        "resolution": "Seven. Identical inputs lead to identical predictions, so at least one member of the contradictory pair must be wrong.",
         "credit": "Andrej Karpathy · A Recipe for Training Neural Networks (2019)"
       },
       {
@@ -1343,6 +1356,7 @@
         "minutes": 30,
         "req": null,
         "predict": "If the second moment halves at every layer, what fraction remains after twenty layers?",
+        "resolution": "The multiplier is (1/2)²⁰, about 9.54 × 10⁻⁷. The measured ratio can vary with finite-width random layers.",
         "credit": "He et al. · Delving Deep into Rectifiers (2015)"
       },
       {
@@ -1364,6 +1378,7 @@
         "minutes": 35,
         "req": null,
         "predict": "Change only the last row by a large amount. Which normalization can alter the first row in training mode?",
+        "resolution": "Training-mode BatchNorm pools across examples. LayerNorm over the feature width touches only values within each row.",
         "credit": "Ioffe & Szegedy · Batch Normalization (2015)"
       },
       {
@@ -1385,6 +1400,7 @@
         "minutes": 30,
         "req": null,
         "predict": "Which optimizer will subtract nearly the same absolute amount from both starting values?",
+        "resolution": "Adam with coupled regularization subtracts approximately 0.1 from each positive weight in this first step. AdamW subtracts 0.02 from the first weight and 0.2 from the second.",
         "credit": "Loshchilov & Hutter · Decoupled Weight Decay Regularization (2017)"
       }
     ],
@@ -1419,6 +1435,7 @@
         "minutes": 35,
         "req": null,
         "predict": "Which species is likely to be easier to distinguish if its petals are much shorter than those of the other two?",
+        "resolution": "Setosa. The petal measurements put these flowers in a distinct region. Inspect the first row and column of the confusion matrix for errors.",
         "credit": "Fisher · Iris dataset (1936), UCI Machine Learning Repository"
       },
       {
@@ -1440,6 +1457,7 @@
         "minutes": 30,
         "req": null,
         "predict": "The weights start at zero. On the first negative example [0, 0, 1], what is the first update?",
+        "resolution": "Add the negative example multiplied by its label. The first update is [0, 0, −1], changing only the intercept.",
         "credit": "Rosenblatt · The Perceptron (1958)"
       },
       {
@@ -1461,6 +1479,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If the signed score of a point is 0.4, is it classified correctly and how much hinge loss does it incur?",
+        "resolution": "The sign is correct because 0.4 is positive. The point is inside the unit margin, so hinge loss is 1 − 0.4 = 0.6.",
         "credit": "Cortes & Vapnik · Support-Vector Networks (1995)"
       },
       {
@@ -1482,6 +1501,7 @@
         "minutes": 35,
         "req": null,
         "predict": "Which vector in the three-dimensional feature space computes squared radius by a dot product?",
+        "resolution": "Weights [1, 0, 1] select x² + y². A threshold on this linear score produces a circular boundary in the original coordinates.",
         "credit": "scikit-learn · Support vector machines and kernels"
       }
     ],
@@ -1516,6 +1536,7 @@
         "minutes": 35,
         "req": null,
         "predict": "What would a decoder with zero retained directions show for every image?",
+        "resolution": "The training mean image. The projection has no columns, so the projected-back contribution is zero and only the mean is added.",
         "credit": "scikit-learn · Principal component analysis"
       },
       {
@@ -1537,6 +1558,7 @@
         "minutes": 35,
         "req": null,
         "predict": "All addresses assigned to one depot lie at 0, 1 and 8. Which location minimizes squared distance? Would absolute distance give the same answer?",
+        "resolution": "Squared distance picks the mean, (0 + 1 + 8) / 3 = 3. Absolute distance picks the median, 1. The distant point pulls the mean farther right.",
         "credit": "Lloyd · Least Squares Quantization in PCM (1982)"
       },
       {
@@ -1558,6 +1580,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If both Gaussians have equal variance and equal prior mass, how much responsibility does each take for a point exactly halfway between their means?",
+        "resolution": "Each receives one half. Equal distances, variances and prior masses produce identical unnormalized likelihoods.",
         "credit": "scikit-learn · Gaussian mixture models and EM"
       },
       {
@@ -1579,6 +1602,7 @@
         "minutes": 35,
         "req": null,
         "predict": "What happens to a constant vector when multiplied by the Laplacian?",
+        "resolution": "The zero vector. The degree term at a node equals the sum of the matching row of the adjacency matrix, so their contributions cancel.",
         "credit": "von Luxburg · A Tutorial on Spectral Clustering (2007)"
       }
     ],
@@ -1613,6 +1637,7 @@
         "minutes": 35,
         "req": null,
         "predict": "For four packages of each class at the root, what is the initial impurity?",
+        "resolution": "Each class has probability one half. The impurity is 1 − (1/2)² − (1/2)² = 0.5.",
         "credit": "scikit-learn · Decision trees and CART"
       },
       {
@@ -1634,6 +1659,7 @@
         "minutes": 35,
         "req": null,
         "predict": "With 60 trees on 150 rows, roughly how many eligible votes do you expect per row?",
+        "resolution": "About 22 votes. A row is absent from each bootstrap with probability (149/150)¹⁵⁰, which is close to 0.367. Multiply by 60.",
         "credit": "Breiman · Random Forests (2001)"
       },
       {
@@ -1655,6 +1681,7 @@
         "minutes": 35,
         "req": null,
         "predict": "A stump misses two of eight equally weighted labels. What is its vote, and what fraction of the next round’s weight will those two labels share?",
+        "resolution": "The error is 1/4, so the vote is log(3) / 2, about 0.5493. After reweighting, the two mistakes have half the total mass.",
         "credit": "Freund & Schapire · A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting (1997)"
       },
       {
@@ -1676,6 +1703,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If the starting prediction is the training mean, what is the mean of the first residual vector?",
+        "resolution": "Zero up to rounding. Subtracting a sample mean from every observation centers the residuals. This does not mean every individual residual vanishes.",
         "credit": "Friedman · Greedy Function Approximation, A Gradient Boosting Machine (2001)"
       }
     ],
@@ -1710,6 +1738,7 @@
         "minutes": 30,
         "req": null,
         "predict": "Which constant probability minimizes the Brier score on these ten observations?",
+        "resolution": "Use 0.7. The mean outcome minimizes average squared error among constants. Here its Brier score is 0.7 × 0.3 = 0.21.",
         "credit": "scikit-learn · Probability calibration"
       },
       {
@@ -1731,6 +1760,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If the logits were multiplied by three, which temperature would restore the original probabilities in the population?",
+        "resolution": "A temperature of three undoes the multiplication. A finite sample may give a slightly different estimate because its labels are random.",
         "credit": "Guo et al. · On Calibration of Modern Neural Networks (2017)"
       },
       {
@@ -1752,6 +1782,7 @@
         "minutes": 30,
         "req": null,
         "predict": "At a 1 percent fault rate in a batch of 10,000 parts, how many true and false alerts do you expect?",
+        "resolution": "There are 100 faulty and 9,900 good parts. Expect 90 true alerts and 198 false alerts, so 90 out of 288 alerts, or 31.25%, refer to real faults.",
         "credit": "Saito & Rehmsmeier · Precision and recall for imbalanced datasets (2015)"
       },
       {
@@ -1773,6 +1804,7 @@
         "minutes": 35,
         "req": null,
         "predict": "With 199 calibration examples and 90 percent target coverage, which one-based rank should you use?",
+        "resolution": "Rank 180 because (199 + 1) × 0.9 is 180. In a zero-based sorted array use index 179.",
         "credit": "Angelopoulos & Bates · A Gentle Introduction to Conformal Prediction (2021)"
       }
     ],
@@ -1807,6 +1839,7 @@
         "minutes": 35,
         "req": null,
         "predict": "After two 2 by 2 pooling steps, how many features reach the first dense layer if the second convolution has 16 channels?",
+        "resolution": "The two pooling operations reduce 8 × 8 to 4 × 4 and then 2 × 2. Sixteen maps with four values each yield 64 features per image.",
         "credit": "LeCun et al. · Gradient-Based Learning Applied to Document Recognition (1998)"
       },
       {
@@ -1828,6 +1861,7 @@
         "minutes": 30,
         "req": null,
         "predict": "What is the input derivative of the sum of the final coordinates after eight residual blocks?",
+        "resolution": "Each block scales the signal by 1 − 0.1 = 0.9. Eight blocks give 0.9⁸, about 0.43047, for each coordinate of the input gradient.",
         "credit": "He et al. · Deep Residual Learning for Image Recognition (2015)"
       },
       {
@@ -1849,6 +1883,7 @@
         "minutes": 35,
         "req": null,
         "predict": "For 8 by 8 maps and a linear head after global averaging, what constant divides each classifier weight in the gradient?",
+        "resolution": "Divide the head weight by 64. The spatial mean assigns 1/64 of each feature map’s averaged value to the derivative at each location.",
         "credit": "Selvaraju et al. · Grad-CAM (2017)"
       },
       {
@@ -1870,6 +1905,7 @@
         "minutes": 35,
         "req": null,
         "predict": "How many input coefficients does a single 4 by 4 RGB patch contain? What shape reaches the encoder at width 12 and batch size two?",
+        "resolution": "Each RGB patch contains 4 × 4 × 3 = 48 coefficients. Four image tokens and one class token produce a sequence tensor of shape [2, 5, 12].",
         "credit": "Dosovitskiy et al. · An Image Is Worth 16x16 Words (2020)"
       }
     ],
@@ -1904,6 +1940,7 @@
         "minutes": 30,
         "req": null,
         "predict": "With w = 1.2, h₀ = 0 and 30 steps, does a zero final state imply a zero gradient?",
+        "resolution": "No. At zero, tanh has unit slope. The derivative product is 1.2³⁰, about 237.38, despite the zero output.",
         "credit": "Pascanu, Mikolov & Bengio · On the difficulty of training recurrent neural networks (2013)"
       },
       {
@@ -1925,6 +1962,7 @@
         "minutes": 35,
         "req": null,
         "predict": "With input gates shut and a constant forget factor of 0.9, what fraction of a stored value remains after ten steps?",
+        "resolution": "About 34.87% remains. With no new input, the multiplier is 0.9¹⁰. The output gate can hide this stored value without erasing it.",
         "credit": "Hochreiter & Schmidhuber · Long Short-Term Memory (1997)"
       },
       {
@@ -1946,6 +1984,7 @@
         "minutes": 45,
         "req": null,
         "predict": "For an input [1, 2, 3], what should the three teacher-forced decoder inputs be if zero is the start symbol?",
+        "resolution": "Use [0, 3, 2]. The desired output is [3, 2, 1]. Insert the start token and withhold the final answer when preparing decoder inputs.",
         "credit": "Sutskever, Vinyals & Le · Sequence to Sequence Learning with Neural Networks (2014)"
       },
       {
@@ -1967,6 +2006,7 @@
         "minutes": 35,
         "req": null,
         "predict": "Two examples have four and two real source tokens. How many nonzero probabilities should each query row have for each example?",
+        "resolution": "Four and two respectively. Each row normalizes its real source positions, while the two padded columns of the shorter input receive exactly zero.",
         "credit": "Bahdanau, Cho & Bengio · Neural Machine Translation by Jointly Learning to Align and Translate (2014)"
       }
     ],
@@ -2001,6 +2041,7 @@
         "minutes": 35,
         "req": null,
         "predict": "What signs should the dot products have for “drum beat” and “drum orbit” after training?",
+        "resolution": "Expect a positive score for drum and beat. Drum and orbit form a sampled negative and should receive a negative score.",
         "credit": "Mikolov et al. · Distributed Representations of Words and Phrases (2013)"
       },
       {
@@ -2022,6 +2063,7 @@
         "minutes": 35,
         "req": null,
         "predict": "After reordering the passage vectors, is the correct index still the same as the query row?",
+        "resolution": "No. The scores refer to the reordered cache. Map a winning cache index through the order vector to recover the original passage ID.",
         "credit": "Karpukhin et al. · Dense Passage Retrieval (2020)"
       },
       {
@@ -2043,6 +2085,7 @@
         "minutes": 35,
         "req": null,
         "predict": "Add five to all scores for one user. Should that user’s pairwise data loss move?",
+        "resolution": "It stays the same. The added fives cancel when subtracting the scores of the two items belonging to that user.",
         "credit": "Rendle et al. · BPR, Bayesian Personalized Ranking from Implicit Feedback (2009)"
       },
       {
@@ -2064,6 +2107,7 @@
         "minutes": 35,
         "req": null,
         "predict": "What is the loss per anchor if all eight embeddings collapse to the same nonzero vector?",
+        "resolution": "All seven alternatives are equally likely after masking the anchor. The loss is −log(1/7) = log(7), about 1.946 nats.",
         "credit": "Chen et al. · A Simple Framework for Contrastive Learning of Visual Representations (2020)"
       }
     ],
@@ -2098,6 +2142,7 @@
         "minutes": 30,
         "req": null,
         "predict": "How many rounds are required before a signal at the first sensor can change the fourth?",
+        "resolution": "Three. Every path from sensor one to sensor four contains at least three edges. Self-loops allow waiting but never shorten this path.",
         "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)"
       },
       {
@@ -2119,6 +2164,7 @@
         "minutes": 35,
         "req": null,
         "predict": "After a permutation, should the first output row equal the original first row or the row selected by the first permutation index?",
+        "resolution": "The first output follows the first permutation index. Here it matches the old row at index 2, which was the third node.",
         "credit": "Bronstein et al. · Geometric Deep Learning (2021)"
       },
       {
@@ -2140,6 +2186,7 @@
         "minutes": 35,
         "req": null,
         "predict": "Node zero can hear itself and node one. If node three changes, which entries of node zero’s attention row can move in one layer?",
+        "resolution": "None. The only visible senders to node zero are zero and one. A change at three cannot alter the unmasked scores or their normalizer in this layer.",
         "credit": "Veličković et al. · Graph Attention Networks (2017)"
       },
       {
@@ -2161,6 +2208,7 @@
         "minutes": 35,
         "req": null,
         "predict": "Can unlabeled nodes influence training even though their target labels are absent from the loss?",
+        "resolution": "Yes. Their features participate in the graph multiplications. Their labels are not required to compute the loss on the two selected nodes.",
         "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)"
       }
     ],
@@ -2195,6 +2243,7 @@
         "minutes": 35,
         "req": null,
         "predict": "For true means 0.4, 0.55 and 0.7, what is the one-step pseudo-regret of choosing the first route if it succeeds?",
+        "resolution": "The gap is 0.7 − 0.4 = 0.3, even after a success. Pseudo-regret compares expected rewards under the chosen and best actions.",
         "credit": "Sutton & Barto · Reinforcement Learning, An Introduction (2nd ed., 2018)"
       },
       {
@@ -2216,6 +2265,7 @@
         "minutes": 35,
         "req": null,
         "predict": "At discount 0.9, what value reaches the upper-left corner after four sweeps?",
+        "resolution": "The shortest route takes four moves, with three discounts before the reward is paid. The value is 0.9³ = 0.729.",
         "credit": "David Silver · Reinforcement Learning, Planning by Dynamic Programming"
       },
       {
@@ -2237,6 +2287,7 @@
         "minutes": 35,
         "req": null,
         "predict": "A walker at square three goes right. Should the target include a discounted estimate of a next action?",
+        "resolution": "No. Entering square four ends the episode. The target is exactly the immediate reward of one.",
         "credit": "Watkins & Dayan · Q-learning (1992)"
       },
       {
@@ -2258,6 +2309,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If a sample enters square four, can arbitrary network predictions for square four change its target?",
+        "resolution": "No. The terminal mask chooses the known reward and discards the bootstrap term. An estimate for a state after termination has no role here.",
         "credit": "Mnih et al. · Playing Atari with Deep Reinforcement Learning (2013)"
       }
     ],
@@ -2292,6 +2344,7 @@
         "minutes": 30,
         "req": null,
         "predict": "At mean 0.7 and log variance zero, what are the two population derivatives?",
+        "resolution": "The expectation is μ² + exp(log variance). Its derivatives are 2μ = 1.4 and exp(0) = 1. The sample estimates should be close.",
         "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)"
       },
       {
@@ -2313,6 +2366,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If four independent fair bits were generated without using the data, what fraction of the 16 possible strings would be valid?",
+        "resolution": "Only 1100 and 0011 are valid. With four independent fair bits the probability is 2/16 = 12.5%.",
         "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)"
       },
       {
@@ -2334,6 +2388,7 @@
         "minutes": 30,
         "req": null,
         "predict": "At a fake logit of −10, which objective gives a derivative with magnitude close to one?",
+        "resolution": "The non-saturating derivative D − 1 is about −0.99995, while the minimax derivative −D is about −0.000045.",
         "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)"
       },
       {
@@ -2355,6 +2410,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If both distributions have the same unit variance, which shift would make them identical?",
+        "resolution": "A shift of two turns a standard normal draw into a normal draw centered at two with the same unit variance.",
         "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)"
       }
     ],
@@ -2389,6 +2445,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If the cumulative retention ᾱ is 0.25 and x₀ is 2, what mean and variance should the noisy observations have?",
+        "resolution": "The mean is √0.25 × 2 = 1. The conditional variance is 1 − 0.25 = 0.75. In the program the schedule determines a different retention.",
         "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)"
       },
       {
@@ -2410,6 +2467,7 @@
         "minutes": 30,
         "req": null,
         "predict": "What should the estimate be at y = 0, and is that estimate a possible clean sample?",
+        "resolution": "The conditional mean is zero. Each origin has probability one half. A clean draw can only be −1 or +1, so the mean is not a possible clean draw.",
         "credit": "Luo · Understanding Diffusion Models, A Unified Perspective (2022)"
       },
       {
@@ -2431,6 +2489,7 @@
         "minutes": 35,
         "req": null,
         "predict": "Near pure noise, should a good predictor return something closer to the noisy input or to zero?",
+        "resolution": "The noisy input. Near the high-noise end the observation is almost entirely the sampled disturbance, scaled by a factor close to one.",
         "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)"
       },
       {
@@ -2452,6 +2511,7 @@
         "minutes": 35,
         "req": null,
         "predict": "With a single jump from almost pure noise to a clean estimate, will most samples land near zero or near the valid modes?",
+        "resolution": "Near zero. At very low signal strength the conditional mean is close to zero, and a single jump has no later step to refine that estimate.",
         "credit": "Song, Meng & Ermon · Denoising Diffusion Implicit Models (2020)"
       }
     ],
@@ -2486,6 +2546,7 @@
         "minutes": 35,
         "req": null,
         "predict": "For teacher scores [7, 3, 0], which of the two losing classes should receive more probability after smoothing?",
+        "resolution": "The middle score, 3, still wins over 0. A positive temperature preserves ranks and changes the relative probability gaps.",
         "credit": "Hinton, Vinyals & Dean · Distilling the Knowledge in a Neural Network (2015)"
       },
       {
@@ -2507,6 +2568,7 @@
         "minutes": 35,
         "req": null,
         "predict": "With 16 inputs, 12 outputs and rank two, how many weights can the adapter train? How many would a full update need?",
+        "resolution": "There are 2 × 16 + 12 × 2 = 56 trainable entries in the two factors, compared with 12 × 16 = 192 entries for a full update.",
         "credit": "Hu et al. · LoRA, Low-Rank Adaptation of Large Language Models (2021)"
       },
       {
@@ -2528,6 +2590,7 @@
         "minutes": 35,
         "req": null,
         "predict": "If the largest magnitude is 127, which weights round to zero under a single tensor-wide scale?",
+        "resolution": "A scale of one rounds magnitudes below 0.5 to zero. PyTorch rounds ties to even, so exactly ±0.5 also maps to zero.",
         "credit": "Jacob et al. · Quantization and Training of Neural Networks (2017)"
       },
       {
@@ -2549,6 +2612,7 @@
         "minutes": 35,
         "req": null,
         "predict": "For batch one, two heads, six positions, head width four and float32, how many bytes do the keys and values together occupy?",
+        "resolution": "Two tensors × one batch × two heads × six positions × four features × four bytes = 384 bytes for this layer.",
         "credit": "Hugging Face Transformers · How caching works"
       }
     ],

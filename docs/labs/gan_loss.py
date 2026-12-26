@@ -6,6 +6,8 @@ The non-saturating alternative minimizes −log(D), whose derivative is D − 1.
 
 At a fake logit of −10, which objective gives a derivative with magnitude close to one?
 
+The non-saturating derivative D − 1 is about −0.99995, while the minimax derivative −D is about −0.000045.
+
 Derive both derivatives at score zero. Does the larger gradient at negative scores guarantee useful generator updates?
 
 At zero both derivatives are −0.5. If the discriminator is locally constant with respect to its input, its input Jacobian can still block both gradients. Changing the scalar objective addresses only one source of saturation.

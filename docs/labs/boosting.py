@@ -6,6 +6,8 @@ Unlike independently trained trees, every stage depends on the predictions from 
 
 If the starting prediction is the training mean, what is the mean of the first residual vector?
 
+Zero up to rounding. Subtracting a sample mean from every observation centers the residuals. This does not mean every individual residual vanishes.
+
 Try a learning rate of 0.05 and compare validation errors after the same number of trees. What additional comparison would be fair?
 
 A smaller rate moves less per stage. Compare at matched compute first, then tune the number of stages separately on validation rows. Use untouched observations for any final performance claim.

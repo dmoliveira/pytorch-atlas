@@ -162,6 +162,11 @@ try {
   await page.reload();
   await page.waitForSelector("#prediction");
   assert.equal(await page.inputValue("#prediction"), "My answer <7> & why");
+  await page.click(".resolve summary");
+  assert.equal(
+    await page.innerText(".your-guess"),
+    "You predicted “My answer <7> & why”",
+  );
   await page.fill(".inline-demo input[type=range] >> nth=0", "-2");
   await page.click(".inline-demo .controls a");
   await page.waitForSelector(".calc form");

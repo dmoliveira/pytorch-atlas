@@ -6,6 +6,8 @@ Encode a new image by projecting it onto the first k directions. Decode by proje
 
 What would a decoder with zero retained directions show for every image?
 
+The training mean image. The projection has no columns, so the projected-back contribution is zero and only the mean is added.
+
 Negate one row of the basis before both encoding and decoding. What changes about the reconstruction?
 
 That coordinate in the code changes sign. Multiplying by the negated direction flips it back, leaving the same reconstruction. This is why two correct SVD routines can disagree on individual vector signs.
