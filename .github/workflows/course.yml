@@ -52,3 +52,5 @@ jobs:
         run: |
           python examples/export_models.py runs/verify
           node tests/models.js runs/verify
+          python examples/decision_surface.py --reference runs/surfaces
+          node tests/training.js runs/surfaces
