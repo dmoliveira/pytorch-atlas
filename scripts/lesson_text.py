@@ -13,6 +13,10 @@ def read_chapter(module, slug):
     if not path.exists():
         return None
     text = path.read_text().strip()
+    # Pull the fenced example out first. Its Python comments can resemble headings.
+    intro, fenced = text.split("\n\n```python\n")
+    code, ending = fenced.split("\n```\n\n")
+    text = intro + "\n\n```\n\n" + ending
     pieces = re.split(r"^#{1,2} (.+)$", text, flags=re.MULTILINE)
     assert len(pieces) == 11 and not pieces[0], path
     chapter = {}
@@ -37,8 +41,7 @@ def read_chapter(module, slug):
     ), path
 
     experiment = chapter["experiment"]
-    experiment["text"], rest = experiment["text"].split("\n\n```python\n")
-    code, experiment["after"] = rest.split("\n```\n\n")
+    experiment["text"], experiment["after"] = experiment["text"].split("\n\n```\n\n")
     tree = ast.parse(code, filename=str(path))
     assert any(
         isinstance(node, ast.Assert)
