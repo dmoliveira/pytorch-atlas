@@ -92,3 +92,36 @@ assert study["history"][-1]["sample"] == study["completions"][0]["generated"]
 assert sum(c["target"] == c["generated"] for c in study["completions"]) == 34
 assert study["history"][-1]["validation"] < study["bigram"]
 print("Paired digit trials, all saved predictions and GPT training history checked")
+
+# Check the authored guide links against the published routes and repository files.
+site = "https://dmoliveira.github.io/pytorch-atlas/"
+paths = {m["guide"]["art"] for m in course if "guide" in m}
+routes = {
+    "",
+    "classics",
+    "play",
+    "progress",
+    "projects",
+    "study/digits",
+    "study/language",
+    *(f"lesson/{slug}" for slug in ids),
+    *(f"play/{m['demo']}" for m in course),
+    *(f"classics/{art}" for art in paths),
+}
+checked = set()
+for page in docs.parent.glob("*.md"):
+    body = page.read_text()
+    for target in re.findall(r"\]\(([^)\s]+)\)", body):
+        if target.startswith(site):
+            assert target[len(site) :].lstrip("#") in routes, (page, target)
+        elif not target.startswith(("https://", "http://", "#")):
+            assert (page.parent / target.split("#")[0]).exists(), (page, target)
+        else:
+            continue
+        checked.add(target)
+    if page.name == "CLASSICS.md":
+        for m in course:
+            if "guide" in m:
+                for lab in m["lessons"]:
+                    assert f"#lesson/{lab['id']})" in body and lab["ref"] in body
+print(f"{len(checked)} distinct course and repository links checked")
