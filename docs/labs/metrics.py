@@ -15,6 +15,8 @@ The simple mean is 70 percent. The actual accuracy is 42 divided by 102, about 4
 Which pair should ranks sum for global MAE?|Absolute error sum and count|Local medians and rank IDs|Local means and variances only
 
 Sum absolute residuals and divide by the number of evaluated observations.
+
+PyTorch · All-reduce collective|https://docs.pytorch.org/docs/stable/distributed.html#torch.distributed.all_reduce
 """
 
 import torch

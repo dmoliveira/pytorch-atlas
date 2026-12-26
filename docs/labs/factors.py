@@ -15,6 +15,8 @@ The item loses its direct supervision. For a cold item, start with content featu
 How many embedding parameters for 100 users, 50 items and width 8?|1200|5000|40000
 
 Storage scales with the sum of the two table sizes times the embedding width.
+
+PyTorch · Embedding lookup tables|https://docs.pytorch.org/docs/stable/generated/torch.nn.Embedding.html
 """
 
 import torch

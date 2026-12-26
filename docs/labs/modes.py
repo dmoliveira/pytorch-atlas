@@ -15,6 +15,8 @@ Training dropout still draws masks inside inference_mode. An eval linear layer s
 What switches off standard dropout?|model.eval()|optimizer.zero_grad()|torch.manual_seed(1)
 
 Evaluation mode makes the dropout module an identity. Seeding only controls the random sequence.
+
+PyTorch · Evaluation mode and gradient recording|https://docs.pytorch.org/docs/stable/notes/autograd.html#evaluation-mode-nn-module-eval
 """
 
 import torch

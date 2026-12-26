@@ -15,6 +15,8 @@ The fractional tone spreads across bins. Compare sidelobes relative to the stron
 What is the highest representable frequency at this sample rate?|128 Hz|256 Hz|512 Hz
 
 The Nyquist frequency is half the sampling rate. Frequencies above it alias without appropriate filtering.
+
+SciPy · Fourier transforms|https://docs.scipy.org/doc/scipy/tutorial/fft.html
 """
 
 import numpy as np

@@ -15,6 +15,8 @@ x has strides (4, 1) and y has (1, 4). The write reaches x[0, 1]. The copy z kee
 Which operation guarantees independent storage here?|clone()|transpose(0, 1)|view(-1) on x
 
 A clone allocates its own storage. Shape alone cannot tell you whether two tensors share memory.
+
+PyTorch · Tensor views and contiguity|https://docs.pytorch.org/docs/stable/tensor_view.html
 """
 
 import torch

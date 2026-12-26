@@ -15,6 +15,8 @@ A masked key cannot influence the real queries. The padded query can still read 
 Which head count divides a width of eight evenly?|4|3|5
 
 Each head gets an equal slice of the model dimension in this implementation.
+
+PyTorch · Transformer encoder layers|https://docs.pytorch.org/docs/stable/generated/torch.nn.TransformerEncoderLayer.html
 """
 
 import torch

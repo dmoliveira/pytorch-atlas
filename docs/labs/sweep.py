@@ -15,6 +15,8 @@ Use pandas groupby on lr and aggregate mean and std. After selecting a rate, ass
 Why reset the seed inside the rate loop?|Match initial weights across rates|Change the validation labels|Make every rate converge
 
 A paired design reduces variation due to different starting parameters.
+
+PyTorch · Reproducibility and randomness|https://docs.pytorch.org/docs/stable/notes/randomness.html
 """
 
 import json

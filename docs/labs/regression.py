@@ -15,6 +15,8 @@ The best slope is still 2 because x has mean zero. A constant residual of one re
 Why keep the target shaped [N, 1]?|It aligns each prediction with one label|It disables autograd|It makes the model nonlinear
 
 An [N] target and [N, 1] prediction can broadcast to [N, N].
+
+PyTorch · Fitting a model by minimizing loss|https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html
 """
 
 import torch

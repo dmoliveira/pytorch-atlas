@@ -15,6 +15,8 @@ The first observation then gets weight 1/2 instead of 1/4. Scale each chunk mean
 When should gradients be cleared?|Before the first chunk of each update|After every chunk|Only at the end of training
 
 Clearing inside the accumulation window discards earlier contributions.
+
+PyTorch · Gradient accumulation|https://docs.pytorch.org/docs/stable/notes/amp_examples.html#gradient-accumulation
 """
 
 import torch

@@ -15,6 +15,8 @@ The two-class head has 16 × 2 + 2 = 34 parameters. Random contextual features m
 What does BertConfig supply?|Architecture settings|Pretrained knowledge|Training examples
 
 Constructing from configuration initializes fresh parameters. Loading weights is a separate operation.
+
+Hugging Face · BERT for sequence classification|https://huggingface.co/docs/transformers/model_doc/bert#transformers.BertForSequenceClassification
 """
 
 import torch

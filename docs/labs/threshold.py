@@ -15,6 +15,8 @@ At 0.3 there are two false alarms and no misses, cost 2. At 0.5 one false alarm 
 If a missed defect becomes much more expensive, which direction tends to help?|Lower the threshold|Raise the threshold|Discard all positive predictions
 
 A lower cutoff includes more cases and cannot reduce recall on a fixed scored sample.
+
+scikit-learn · Tuning the decision threshold|https://scikit-learn.org/stable/modules/classification_threshold.html
 """
 
 import numpy as np

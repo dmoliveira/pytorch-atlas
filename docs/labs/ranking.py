@@ -15,6 +15,8 @@ The top-three set stays fixed so precision and recall stay at 2/3. The first hit
 Why exclude seen items in a discovery task?|They would occupy slots meant for new items|They have zero embeddings|They always reduce precision
 
 Eligibility must reflect the product objective. Repeat-consumption products may need a different evaluation.
+
+TorchMetrics · Retrieval precision at k|https://lightning.ai/docs/torchmetrics/stable/retrieval/precision.html
 """
 
 ranked = [1, 3, 5, 4, 2, 6]

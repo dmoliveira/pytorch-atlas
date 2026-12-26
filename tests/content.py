@@ -79,13 +79,12 @@ for i, m in enumerate(course, 1):
             assert outputs[slug].count("tensor(") == 1 and outputs[slug].endswith("34")
         assert len(lab["predict"]) > 35 and lab["predict"] in workbook, slug
         assert len(lab["resolution"]) > 60 and lab["resolution"] in workbook, slug
-        assert lab["ref"] in workbook, slug
+        assert lab["credit"] and f"[{lab['credit']}]({lab['ref']})" in workbook, slug
         if i > 12:
             assert m["guide"]["prerequisite"] in ids
             assert (
                 docs / "assets" / "editions" / (m["guide"]["art"] + ".webp")
             ).stat().st_size > 30000
-            assert lab["credit"] in workbook, slug
             assert "assert" in lab["code"], slug
         if slug in {"streams", "parallel", "faiss_search"}:
             assert f"%%writefile atlas_{slug}.py" in source

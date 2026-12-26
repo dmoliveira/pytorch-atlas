@@ -15,6 +15,8 @@ Both word lookups are identical. Positions zero and two add distinct vectors. Re
 Why pass padding_idx to the token embedding?|Suppress updates to the padding row|Mask every attention layer automatically|Sort tokens by length
 
 The embedding controls one lookup table. Later operations still need a padding policy.
+
+Vaswani et al. · Attention Is All You Need|https://arxiv.org/abs/1706.03762
 """
 
 import torch

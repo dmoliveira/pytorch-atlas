@@ -15,6 +15,8 @@ The shifted overlap is two pixels and the union is six. IoU is 1/3 and accuracy 
 What is the denominator in IoU?|Size of the union|All pixels|Size of the intersection
 
 The union counts all locations claimed by the reference, prediction or both, once each.
+
+scikit-learn · Jaccard overlap score|https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html
 """
 
 import torch

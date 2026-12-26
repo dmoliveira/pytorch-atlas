@@ -15,6 +15,8 @@ The first candidate stays best by cosine. The second wins by raw dot product and
 What makes cosine and dot product equal for each pair?|Unit normalization of both vectors|Adding the same offset|Doubling both norms
 
 When both norms are one, dividing by their product leaves the dot product unchanged.
+
+FAISS · Inner product, cosine and L2 distance|https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances
 """
 
 import torch

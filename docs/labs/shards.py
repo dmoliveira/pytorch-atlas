@@ -15,6 +15,8 @@ One reader gets four files and five get three. If file sizes vary widely, balanc
 When should the file assignment happen?|Before opening file contents|After every rank reads all bytes|Only after decoding images
 
 Partitioning at the file boundary saves network and decoding work.
+
+PyTorch · Multi-process data loading|https://docs.pytorch.org/docs/stable/utils/data.html#multi-process-data-loading
 """
 
 from itertools import chain

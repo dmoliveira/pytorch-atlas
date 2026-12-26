@@ -16,7 +16,7 @@ Which axis disappears when differentiating the shared bias?|Batch|Output feature
 
 The same bias vector is broadcast across rows. Every row adds to that vector's derivative.
 
-Rumelhart, Hinton & Williams · Learning representations by back-propagating errors (1986)|https://doi.org/10.1038/323533a0
+Rumelhart, Hinton & Williams · Learning representations by back-propagating errors (1986)|https://www.cs.toronto.edu/~hinton/absps/naturebp.pdf
 """
 
 import torch

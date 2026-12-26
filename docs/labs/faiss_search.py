@@ -15,6 +15,8 @@ One million times 128 times four bytes is 512 MB in decimal units, before IDs an
 Which result should an exact cosine index match?|Top normalized dot products|Largest vector norms|First inserted rows
 
 IndexFlatIP computes inner products, so unit vectors give cosine scores.
+
+FAISS · Build and search a vector index|https://github.com/facebookresearch/faiss/wiki/Getting-started
 """
 
 import faiss

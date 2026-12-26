@@ -15,6 +15,8 @@ The guard keeps newly spawned interpreters from recursively starting loaders. Bo
 Worker one of three owns which stream with stride three?|1, 4, 7, 10|1, 2, 3, 4|0, 3, 6, 9
 
 Assign the worker ID as the initial offset and the worker count as the stride.
+
+PyTorch · Iterable datasets and worker replicas|https://docs.pytorch.org/docs/stable/utils/data.html#torch.utils.data.IterableDataset
 """
 
 from torch.utils.data import DataLoader, IterableDataset, get_worker_info

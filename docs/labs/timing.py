@@ -15,6 +15,8 @@ A copy forces results to become available to the host and moves data. The slowdo
 What does a final synchronization include?|Completion of pending device work|Only Python dispatch time|The next epoch
 
 Without the synchronization a host stopwatch can miss queued work.
+
+PyTorch · CUDA asynchronous execution and timing|https://docs.pytorch.org/docs/stable/notes/cuda.html#asynchronous-execution
 """
 
 import os

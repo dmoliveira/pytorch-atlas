@@ -15,6 +15,8 @@ Batch normalization changes its running mean, running variance and batch counter
 What does the linear probe update?|Only the classification head|Every batch norm buffer by design|The input labels
 
 The optimizer holds only head parameters and the backbone stays in eval mode.
+
+PyTorch · Transfer learning for computer vision|https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html
 """
 
 import torch

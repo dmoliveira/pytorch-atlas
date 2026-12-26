@@ -15,6 +15,8 @@ Scaling both inputs by 100 scales exact products by 10000. Absolute error may gr
 Why keep a float32 reference?|Measure accuracy changes|Guarantee identical execution time|Eliminate memory traffic
 
 A throughput improvement matters only if the output remains useful.
+
+PyTorch · Automatic mixed precision|https://docs.pytorch.org/docs/stable/amp.html
 """
 
 import torch

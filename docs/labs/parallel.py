@@ -15,6 +15,8 @@ The mean of x squared is 7.5. The gradient is −6 × 7.5 = −45 and the new we
 What does DDP communicate during ordinary backward?|Gradients|All raw input examples|The Python source code
 
 Each replica evaluates its own input and participates in matching gradient reductions.
+
+PyTorch · Distributed data parallel training|https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html
 """
 
 from pathlib import Path

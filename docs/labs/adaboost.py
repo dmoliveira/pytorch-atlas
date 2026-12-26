@@ -16,7 +16,7 @@ Which observations get a larger relative weight in the next round?|Those the cur
 
 For a positive vote, multiplying by exp(vote) increases a mistake’s weight relative to a correct prediction.
 
-Freund & Schapire · A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting (1997)|https://doi.org/10.1006/jcss.1997.1504
+Freund & Schapire · A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting (1997)|https://cseweb.ucsd.edu/~yfreund/papers/adaboost.pdf
 """
 
 import numpy as np

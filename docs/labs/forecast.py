@@ -15,6 +15,8 @@ Use unfold(0, 12, 1), take columns 0 through 7 as input and column 11 as target.
 Why can a random split inflate validation performance?|Overlapping windows can expose future values|It removes periodicity|It prevents gradient computation
 
 Adjacent windows often share almost all readings and a later training window can contain an earlier test target.
+
+scikit-learn · Time series splits and gaps|https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html
 """
 
 import torch

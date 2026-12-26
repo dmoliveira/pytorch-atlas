@@ -15,6 +15,8 @@ A rank-one product cannot represent two independent directions. Two units can sp
 What should serve as the target in this paired denoising task?|The clean signal|The injected noise alone|A random row
 
 The network is optimized to return clean readings from corrupted observations.
+
+Vincent et al. · Stacked denoising autoencoders|https://www.jmlr.org/papers/v11/vincent10a.html
 """
 
 import torch

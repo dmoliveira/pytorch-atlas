@@ -15,6 +15,8 @@ Record a device trace showing execution on that unit, along with hardware, OS an
 Which component selects eligible operations for the Neural Engine?|Core ML runtime|torch.device("mps")|A PyTorch DataLoader
 
 The selected compute units constrain Core ML scheduling. Unsupported operations may still use CPU.
+
+Apple · Convert a PyTorch model to Core ML|https://apple.github.io/coremltools/docs-guides/source/convert-pytorch-workflow.html
 """
 
 import platform

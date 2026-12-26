@@ -21,100 +21,74 @@ MODULES = [
         "Index, reshape and combine multidimensional data.",
         "shapes strides broadcast matmul",
         "tensors",
-        "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
     ),
     (
         "Gradients & optimization",
         "Trace derivatives and steer a training loop.",
         "autograd descent accumulate stability",
         "descent",
-        "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
     ),
     (
         "Data pipelines",
         "Read tables, batch samples and stream records.",
         "tables splits batches streams",
         "shards",
-        "https://docs.pytorch.org/docs/stable/data.html",
     ),
     (
         "Neural networks",
         "Fit, evaluate and restore your first models.",
         "regression nonlinear modes checkpoints",
         "fit",
-        "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
     ),
     (
         "Prediction & decision trees",
         "Compare statistical, neural and tree baselines.",
         "baseline trees threshold anomalies",
         "threshold",
-        "https://scikit-learn.org/stable/model_selection.html",
     ),
     (
         "Computer vision",
         "Detect edges, classify digits and score masks.",
         "kernels digits segment transfer",
         "kernels",
-        "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
     ),
     (
         "Signals & sequences",
         "Analyze frequencies, forecast and remove noise.",
         "spectrum forecast recurrent denoise",
         "signals",
-        "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
     ),
     (
         "Recommender systems",
         "Learn embeddings, retrieve candidates and rank.",
         "factors cosine faiss_search ranking",
         "cosine",
-        "https://github.com/facebookresearch/faiss/wiki/Getting-started",
     ),
     (
         "Transformers",
         "Build attention, mask tokens and train a BERT head.",
         "tokens attention encoder tiny_bert",
         "attention",
-        "https://huggingface.co/docs/transformers/model_doc/bert",
     ),
     (
         "GPUs & neural engines",
         "Profile devices, precision and Core ML inference.",
         "devices timing precision coreml",
         "memory",
-        "https://docs.pytorch.org/docs/stable/notes/cuda.html",
     ),
     (
         "Distributed learning",
         "Partition data and synchronize training replicas.",
         "sampler shards parallel metrics",
         "shards",
-        "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
     ),
     (
         "Experiments & deployment",
         "Visualize runs, quantify uncertainty and test inputs.",
         "sweep plots uncertainty serving",
         "fit",
-        "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html",
     ),
 ]
-SOURCES = {
-    "tables": "https://pandas.pydata.org/docs/user_guide/io.html",
-    "trees": "https://xgboost.readthedocs.io/en/stable/python/sklearn_estimator.html",
-    "attention": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html",
-    "devices": "https://docs.pytorch.org/docs/stable/notes/mps.html",
-    "precision": "https://docs.pytorch.org/docs/stable/amp.html",
-    "coreml": "https://apple.github.io/coremltools/docs-guides/source/convert-pytorch-workflow.html",
-    "parallel": "https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html",
-    "plots": "https://matplotlib.org/stable/users/explain/quick_start.html",
-    "serving": "https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html",
-    "sweep": "https://docs.pytorch.org/docs/stable/notes/randomness.html",
-    "recurrent": "https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html",
-    "ranking": "https://scikit-learn.org/stable/modules/model_evaluation.html",
-}
 EXTENDED = {
     "trees": "xgboost",
     "tiny_bert": "transformers>=4.48,<5",
@@ -140,13 +114,13 @@ def cell(kind, text):
 
 
 def catalog():
-    for i, (title, intro, ids, demo, url) in enumerate(MODULES):
+    for i, (title, intro, ids, demo) in enumerate(MODULES):
         level = ["Foundations", "Applied", "Advanced"][i // 4]
-        yield title, intro, ids, demo, url, level, {}
+        yield title, intro, ids, demo, level, {}
     for name, summary, art, prerequisite, modules in TRACKS:
         for title, intro, ids, demo in modules:
             guide = dict(summary=summary, art=art, prerequisite=prerequisite)
-            yield title, intro, ids, demo, None, name, {"guide": guide}
+            yield title, intro, ids, demo, name, {"guide": guide}
 
 
 def reading_guide(course):
@@ -204,7 +178,7 @@ def build():
     used = set()
     chapters = set()
     figures = build_figures()
-    for i, (title, intro, ids, demo, url, level, extra) in enumerate(catalog()):
+    for i, (title, intro, ids, demo, level, extra) in enumerate(catalog()):
         lessons = []
         cells = [
             cell(
@@ -219,12 +193,8 @@ def build():
             source = (DOCS / "labs" / filename).read_text()
             module = ast.parse(source)
             parts = ast.get_docstring(module).split("\n\n")
-            ref = SOURCES.get(slug, url)
-            reading = "Further reading"
-            context = {}
-            if extra:
-                reading, ref = parts.pop().split("|")
-                context["credit"] = reading
+            reading, ref = parts.pop().split("|")
+            context = {"credit": reading}
             prediction = parts.pop(3)
             explanation = parts.pop(3)
             context.update(predict=prediction, resolution=explanation)

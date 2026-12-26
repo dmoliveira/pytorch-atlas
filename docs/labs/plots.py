@@ -15,6 +15,8 @@ When validation improves, save a deep copy of the state dictionary. Reload it be
 Why use item() for a scalar loss history?|Avoid retaining autograd graphs|Increase the batch size|Guarantee higher accuracy
 
 A Python float is sufficient for plotting and carries no backward graph.
+
+Matplotlib · Figures, axes and labels|https://matplotlib.org/stable/users/explain/quick_start.html
 """
 
 from pathlib import Path

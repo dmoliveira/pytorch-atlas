@@ -15,6 +15,8 @@ The direct ratio becomes undefined in float32. Stable probabilities remain about
 What happens when both logits increase by 12?|The probabilities stay fixed|Both double|The first becomes zero
 
 Softmax depends on score differences. A shared shift cancels algebraically.
+
+PyTorch · Log-softmax and numerical stability|https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.log_softmax.html
 """
 
 import torch

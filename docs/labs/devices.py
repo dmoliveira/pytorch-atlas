@@ -15,6 +15,8 @@ Parallel reductions, precision settings and kernel implementations can change ro
 Which processor does PyTorch MPS target?|Apple-compatible GPU|Apple Neural Engine|A remote CPU
 
 Metal Performance Shaders is a GPU path. Core ML provides a separate route to eligible Neural Engine inference.
+
+PyTorch · GPU acceleration with Metal|https://docs.pytorch.org/docs/stable/notes/mps.html
 """
 
 import os

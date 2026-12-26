@@ -15,6 +15,8 @@ At 0.5 the factor is zero. At 0.25 and 0.75 the error halves in magnitude. At 1 
 At which rate does this quadratic alternate while converging?|0.75|0.25|1.1
 
 The multiplier is −0.5, so each step crosses the minimum with a smaller error.
+
+PyTorch · Stochastic gradient descent|https://docs.pytorch.org/docs/stable/generated/torch.optim.SGD.html
 """
 
 import torch

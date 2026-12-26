@@ -15,6 +15,8 @@ Use valid = df.dropna(subset=["temp"]) then valid[["temp"]].to_numpy(dtype="floa
 What is lost if 001 is inferred as an integer?|The leading zeros|The row order|The decimal point of temp
 
 An identifier represents identity. Numeric parsing can erase part of its representation.
+
+pandas · Reading and writing tabular data|https://pandas.pydata.org/docs/user_guide/io.html
 """
 
 from io import BytesIO, StringIO

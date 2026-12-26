@@ -15,6 +15,8 @@ A large outlier moves the mean by its size divided by the training count. The me
 Which constant minimizes training squared error?|Mean|Median in every case|Maximum
 
 Differentiating the sum of squared deviations gives zero at the arithmetic mean.
+
+scikit-learn · Constant regression strategies|https://scikit-learn.org/stable/modules/generated/sklearn.dummy.DummyRegressor.html
 """
 
 import numpy as np

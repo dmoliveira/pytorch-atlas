@@ -16,7 +16,7 @@ Which votes can estimate an out-of-bag prediction for one flower?|Trees whose bo
 
 Inclusion in a training draw can make the prediction optimistic. An omitted flower receives a prediction from a tree fitted without its row.
 
-Breiman · Random Forests (2001)|https://veridicaldatasciencebook.stat.berkeley.edu/~breiman/randomforest2001.pdf
+Breiman · Random Forests (2001)|https://www.stat.berkeley.edu/~breiman/randomforest2001.pdf
 """
 
 import numpy as np

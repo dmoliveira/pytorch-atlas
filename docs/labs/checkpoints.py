@@ -15,6 +15,8 @@ Save input and output dimensions, feature order, normalization statistics and a 
 Which test catches a silent change to the forward computation?|Compare predictions on fixed inputs|Check the file extension|Count bytes
 
 Parameter names can match even when a different activation changes the function.
+
+PyTorch · Saving and reloading model state|https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html
 """
 
 from io import BytesIO

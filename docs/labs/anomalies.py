@@ -15,6 +15,8 @@ An explicit guard should trigger a diagnostic. A justified physical noise floor 
 Why keep a separate reference period?|Anomalies can distort a fitted baseline|It guarantees no false alarms|It removes the need for validation
 
 Even robust statistics can drift when many unusual readings enter the reference.
+
+SciPy · Median absolute deviation|https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html
 """
 
 import numpy as np

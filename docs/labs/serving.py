@@ -15,6 +15,8 @@ Reordering named fields is safe because the schema controls construction. Reject
 Which test detects a silent feature swap?|A known input and expected prediction|A file-size comparison|A count of layer names
 
 A reference case with distinct feature values and weights tests the whole preprocessing path.
+
+PyTorch · Exported program input constraints|https://docs.pytorch.org/tutorials/intermediate/torch_export_tutorial.html
 """
 
 import torch

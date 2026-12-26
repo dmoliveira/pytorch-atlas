@@ -15,6 +15,8 @@ Resetting state discards history. Detaching preserves its numerical value while 
 Which dimension indexes time in this input?|Axis 1|Axis 0|Axis 2
 
 The batch-first input has dimensions [2, 10, 3]. The hidden state has shape [1, 2, 5].
+
+PyTorch · Gated recurrent units|https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html
 """
 
 import torch

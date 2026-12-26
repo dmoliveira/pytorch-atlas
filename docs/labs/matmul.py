@@ -15,6 +15,8 @@ Concatenate a row to w and an element to b. The new column is [-1, -1] because b
 How many trainable scalars are in Linear(2, 3) with bias?|9|6|8
 
 Six weights plus one bias per output gives nine.
+
+PyTorch · Linear layer shapes and weights|https://docs.pytorch.org/docs/stable/generated/torch.nn.Linear.html
 """
 
 import torch

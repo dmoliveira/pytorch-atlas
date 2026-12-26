@@ -15,6 +15,8 @@ Padding gives four rows per rank and two repeats globally. Dropping gives three 
 What should be different across ranks?|Rank ID|Shuffle seed for the same sampler epoch|Dataset order before sampling
 
 Different ranks take different slices of a common order.
+
+PyTorch · DistributedSampler and epoch shuffling|https://docs.pytorch.org/docs/stable/utils/data.html#torch.utils.data.distributed.DistributedSampler
 """
 
 from torch.utils.data import DistributedSampler

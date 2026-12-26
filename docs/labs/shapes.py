@@ -15,6 +15,8 @@ Use x - x.mean(dim=0, keepdim=True). The means are 1.5, 3.5 and 5.5. Every colum
 Which shape does x.mean(1) return for a 2 × 3 tensor?|[2]|[3]|[2, 1]
 
 The time dimension disappears, leaving one number per sensor. To retain it, pass keepdim=True.
+
+PyTorch · Tensor fundamentals|https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html
 """
 
 import torch

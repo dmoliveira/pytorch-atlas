@@ -15,6 +15,8 @@ With error B minus error A, negative favors B. A large positive outlier shifts t
 Why resample paired differences?|Preserve per-example difficulty|Force an interval below zero|Increase the test set size
 
 Each resampled case contributes both models’ errors on exactly the same target.
+
+SciPy · Paired bootstrap intervals|https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html
 """
 
 import numpy as np

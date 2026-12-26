@@ -15,6 +15,8 @@ The linear baseline has 650 parameters. The CNN has 80 convolutional and 1290 cl
 Which shape goes into this convolution?|[N, 1, 8, 8]|[N, 8, 8, 1]|[N, 64]
 
 By default Conv2d interprets a batch as NCHW, with the channel before height and width.
+
+scikit-learn · Handwritten digits dataset|https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html
 """
 
 import torch

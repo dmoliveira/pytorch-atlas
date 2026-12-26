@@ -15,6 +15,8 @@ Training values become 1, 2, 3 after median imputation and the mean stays 2. A c
 Which rows may estimate the imputation median for a validation fold?|Its training rows|Its validation rows|All available rows
 
 Each fold must learn its own preprocessing inside the training boundary.
+
+scikit-learn · Data leakage and preprocessing|https://scikit-learn.org/stable/common_pitfalls.html#data-leakage
 """
 
 import numpy as np

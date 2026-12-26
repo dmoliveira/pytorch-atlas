@@ -15,6 +15,8 @@ Composing affine maps yields one affine map, since C(Ax + b) + d = CAx + Cb + d.
 Which logit corresponds to probability 0.5?|0|0.5|1
 
 The sigmoid of zero is one half, so sign gives the decision at this threshold.
+
+PyTorch · Layers and nonlinear activations|https://docs.pytorch.org/tutorials/beginner/basics/buildmodel_tutorial.html
 """
 
 import torch

@@ -15,6 +15,8 @@ The first expression subtracts 1 from every channel of column zero. The second s
 Which trailing shape applies a constant per channel to NCHW?|[C, 1, 1]|[C]|[1, 1, C]
 
 Right alignment puts the two singleton axes over the spatial dimensions.
+
+PyTorch · Broadcasting semantics|https://docs.pytorch.org/docs/stable/notes/broadcasting.html
 """
 
 import torch

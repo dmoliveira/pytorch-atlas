@@ -15,6 +15,8 @@ One batch uses 32 slots for 14 tokens. Pairing lengths 1 and 2, then 3 and 8, us
 What does collate_fn receive with automatic batching?|A list of selected samples|An optimizer|An entire epoch
 
 The collator merges samples after index selection and before the training loop consumes them.
+
+PyTorch · Padding variable-length sequences|https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pad_sequence.html
 """
 
 import torch

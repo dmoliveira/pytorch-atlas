@@ -15,6 +15,8 @@ None of the earlier rows can access the last column. The last output changes acc
 Which dimension should sum to one in a query-by-key matrix?|Keys within each query|Queries within each key|Embedding features
 
 Softmax over the last dimension creates one probability distribution per query.
+
+PyTorch · Scaled dot-product attention|https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html
 """
 
 import torch

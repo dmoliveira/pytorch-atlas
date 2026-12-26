@@ -16,7 +16,7 @@ Why average across many trials?|Early random outcomes can lock a greedy policy o
 
 A lucky first success may keep a weaker arm in use. Paired opportunities and repeated trials help separate this variation from differences between policies.
 
-Sutton & Barto · Reinforcement Learning, An Introduction (2nd ed., 2018)|https://mitpress.mit.edu/9780262039246/reinforcement-learning/
+Sutton & Barto · Reinforcement Learning, An Introduction (2nd ed., 2018)|https://www.stat.cmu.edu/~brian/peem/brainstorming%20talk%20I%20gave%20in%20networkshop/Reinforcement%20Learning/RLbook2018.pdf
 """
 
 import numpy as np

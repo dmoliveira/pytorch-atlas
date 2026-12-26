@@ -15,6 +15,8 @@ The gradient is +18. A small negative step now lowers the loss. Both cases point
 What does loss.backward() store on w?|The derivative of loss with respect to w|The updated weight|A prediction
 
 Backward accumulates gradients. An optimizer performs the update separately.
+
+PyTorch · Automatic differentiation|https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html
 """
 
 import torch

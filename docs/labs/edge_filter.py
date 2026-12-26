@@ -15,6 +15,8 @@ The transposed kernel compares rows and gives zeros on a vertical step. Rotating
 What spatial size results from padding by one at stride one here?|5 × 5|3 × 3|7 × 7
 
 Each border adds one pixel, leaving 7 − 3 + 1 windows.
+
+PyTorch · 2D convolution and cross-correlation|https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html
 """
 
 import torch

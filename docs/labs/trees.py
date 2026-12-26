@@ -15,6 +15,8 @@ Subtract model scores within each seed before computing the mean and spread. A d
 What must remain identical across the two validation scores?|Row IDs and metric|Number of layers|Optimizer
 
 A comparison loses meaning if one system sees an easier set of examples.
+
+XGBoost · Training with the scikit-learn API|https://xgboost.readthedocs.io/en/stable/python/sklearn_estimator.html
 """
 
 import torch
