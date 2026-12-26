@@ -930,10 +930,40 @@
         "why": "Differentiating the sum of squared deviations gives zero at the arithmetic mean.",
         "code": "import numpy as np\nfrom sklearn.dummy import DummyRegressor\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\nfrom sklearn.model_selection import train_test_split\n\nrng = np.random.default_rng(5)\nx = rng.uniform(1, 20, (200, 1))\ny = 4 + 2 * x[:, 0] + rng.normal(size=200)\na, b, c, d = train_test_split(x, y, test_size=0.25, random_state=1)\nfor model in (DummyRegressor(strategy=\"median\"), LinearRegression()):\n    pred = model.fit(a, c).predict(b)\n    print(type(model).__name__, \"validation MAE\", mean_absolute_error(d, pred))",
         "ref": "https://scikit-learn.org/stable/model_selection.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "How many examples are available for fitting and validation? What signal does a median-only predictor ignore?",
-        "resolution": "A quarter of 200 gives 50 validation rows and leaves 150 for fitting. The median predictor ignores x. With a target that increases by two per unit of x plus small noise, the linear model should usually have lower validation MAE."
+        "resolution": "A quarter of 200 gives 50 validation rows and leaves 150 for fitting. The median predictor ignores x. With a target that increases by two per unit of x plus small noise, the linear model should usually have lower validation MAE.",
+        "chapter": {
+          "idea": {
+            "title": "What would you predict with no features?",
+            "text": "A courier service wants arrival-time estimates. Before building a model, imagine a broken scanner that loses every input feature but retains a history of completed trips. The system must still display one number for every new trip. What constant should it use? The answer depends on how the service measures errors.\n\nFor mean absolute error, MAE, a mistake of ten minutes counts twice as much as a mistake of five minutes. For mean squared error, MSE, it counts four times as much. A constant that performs well under one rule can be unnecessarily sensitive or insensitive to long delays under the other. Choose the unit of evaluation before comparing algorithms.\n\nA useful baseline solves a smaller version of the same decision problem using information that would genuinely be available. Fit it on the same training labels, score it on exactly the same evaluation rows and report it next to the proposed predictor. Then the improvement estimates how much the extra information and model contribute together."
+          },
+          "worked": {
+            "title": "Find the best constant for an uneven route",
+            "text": "Five completed trips took 8, 9, 10, 11 and 32 minutes. Their median is 10 and their mean is 14. Compare the absolute errors for those two proposals.\n\n| Trip duration | Error at 10 | Error at 14 |\n| --- | --- | --- |\n| 8 | 2 | 6 |\n| 9 | 1 | 5 |\n| 10 | 0 | 4 |\n| 11 | 1 | 3 |\n| 32 | 22 | 18 |\n\nThe absolute totals are 26 and 36, giving MAEs of 5.2 and 7.2 minutes. Imagine sliding the prediction a little to the right from 10. The three trips at or below 10 each get a larger error, while the other two improve. Moving left from 10 also increases the total. This counting argument explains why any median minimizes the absolute-error objective.\n\nFor squared error, the two totals are 490 and 410. The large residual on the final trip matters more. Differentiating the sum of squared residuals gives twice the sum of signed prediction errors. The derivative vanishes at their arithmetic mean, making 14 the preferred constant for MSE.",
+            "question": "A sixth completed trip took 12 minutes. Choose the midpoint of the two middle durations as the new median. What value do you get?",
+            "hint": "Insert 12 into the ordered list before choosing the middle pair.",
+            "answer": "10.5",
+            "reason": " minutes. The middle durations are now 10 and 11. Every point between them attains the same total absolute error."
+          },
+          "walkthrough": {
+            "title": "Quantify the value of the lab feature",
+            "text": "The generator simulates 200 trips. Its one feature varies between 1 and 20 and the expected duration changes by two units for each additional feature unit. The random term spreads observations around that relationship. The fixed split assigns 150 rows to fitting and 50 to validation. Both estimators receive identical arrays.\n\nThe median predictor returns one training-derived number. The linear model learns a slope and intercept. The recorded validation MAEs are about 9.03 and 0.84, a reduction of about 8.19 time units on these rows. The data-generating rule is particularly favorable to a linear model. Test routes with bends, changing traffic patterns or new regions before expecting a similar reduction elsewhere."
+          },
+          "experiment": {
+            "title": "Compare against a stronger constant",
+            "text": "A line can beat a global constant simply by identifying two kinds of trip. Add a route-specific median and see how much improvement remains on a small held-out set.",
+            "after": "The global median is 19. The two route medians are 9 and 29. Knowing only the route cuts the held-out MAE by nine minutes. A proposed network should now compete with that cheap lookup when route identity is available. For an unseen route, define a fallback before you score any test rows.",
+            "code": "import numpy as np\n\ntrain = np.array([[8., 9., 10.], [28., 29., 30.]])\nobserved = np.array([10., 28., 9., 30.])\nroute = np.array([0, 1, 0, 1])\nglobal_error = abs(observed - np.median(train))\nroute_error = abs(observed - np.median(train, axis=1)[route])\nprint(global_error.mean(), route_error.mean())\nnp.testing.assert_allclose([global_error.mean(), route_error.mean()], [9.75, .75])"
+          },
+          "challenge": {
+            "title": "Decide whether one average settles a comparison",
+            "text": "Two methods have absolute errors of `[1, 1, 1, 17]` and `[4, 4, 4, 4]` minutes on the same four trips. Which wins by MAE? Which wins most individual trips? Recommend an additional diagnostic for a service sensitive to very late arrivals.",
+            "hint": "Subtract the errors trip by trip. A win count discards the size of each difference.",
+            "solution": "The first MAE is 5 and the second is 4. The first method wins three trips by three minutes each, then loses one by thirteen. Its nine minutes of savings fail to cover the final loss. Inspect signed arrival errors to distinguish early from late predictions and report the fraction exceeding a predefined lateness tolerance on a much larger evaluation period. Four trips cannot establish a reliable tail rate."
+          }
+        }
       },
       {
         "id": "trees",
@@ -952,10 +982,40 @@
         "why": "A comparison loses meaning if one system sees an easier set of examples.",
         "code": "import torch\nfrom sklearn.metrics import mean_absolute_error\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom torch import nn\nfrom xgboost import XGBRegressor\n\ntorch.manual_seed(8)\nx = torch.randn(600, 4)\ny = (x[:, 0] > 0).float() * 3 + x[:, 1].square()\na, b, c, d = train_test_split(x.numpy(), y.numpy(), random_state=8)\nscale = StandardScaler().fit(a)\na, b = scale.transform(a), scale.transform(b)\ntree = XGBRegressor(\n    booster=\"gbtree\", max_depth=3, n_estimators=60, n_jobs=1, random_state=8\n)\nprint(\"tree\", mean_absolute_error(d, tree.fit(a, c).predict(b)))\nnet = nn.Sequential(nn.Linear(4, 24), nn.ReLU(), nn.Linear(24, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.03)\nfor _ in range(120):\n    loss = (net(torch.from_numpy(a)).flatten() - torch.from_numpy(c)).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.inference_mode():\n    print(\"net\", mean_absolute_error(d, net(torch.from_numpy(b)).flatten().numpy()))",
         "ref": "https://xgboost.readthedocs.io/en/stable/python/sklearn_estimator.html",
-        "minutes": 30,
+        "minutes": 45,
         "req": "xgboost",
         "predict": "Hold the last three inputs fixed. How much does the target change when the first coordinate goes from −0.001 to +0.001?",
-        "resolution": "Crossing zero activates a term of size 3. The squared second coordinate stays fixed. A tree can put a split close to zero, while this ReLU network must approximate the jump with a continuous function. The outcome still depends on the training procedure."
+        "resolution": "Crossing zero activates a term of size 3. The squared second coordinate stays fixed. A tree can put a split close to zero, while this ReLU network must approximate the jump with a continuous function. The outcome still depends on the training procedure.",
+        "chapter": {
+          "idea": {
+            "title": "What happens at the edge of a decision rule?",
+            "text": "A warehouse adds a fixed handling delay whenever an item crosses a size limit. Travel time also rises smoothly with distance. A useful predictor has to represent a sudden jump and a smooth trend at the same time. Before fitting a model, draw both components separately. This picture tells you where two model families might make quite different errors.\n\nA regression tree asks threshold questions about coordinates and assigns a constant value to each final region, called a leaf. A single split can represent an abrupt step if the data locate its boundary. Approximating a curved surface with flat regions takes additional splits. Boosting adds trees sequentially, each seeking improvements to the current prediction under a chosen objective.\n\nA network built from affine layers and ReLUs produces a continuous piecewise affine function. It can create a steep ramp between nearby observations. It cannot make an actual jump with finite weights. With a finite sample, however, a sufficiently narrow ramp can agree with a discontinuous rule at every observed point. Test the small region where the explanations differ."
+          },
+          "worked": {
+            "title": "Compare a split and a narrow ramp",
+            "text": "Let a rule add four minutes only for positive size margins `s`. A proposed continuous approximation is `20 × (ReLU(s + 0.1) − ReLU(s − 0.1))`. Below −0.1 both terms are zero. Above 0.1 their difference is 0.2. Between them only the first contributes.\n\n| Margin | Exact step | Ramp | Absolute miss |\n| --- | --- | --- | --- |\n| −0.2 | 0 | 0 | 0 |\n| −0.05 | 0 | 1 | 1 |\n| 0 | 0 | 2 | 2 |\n| 0.05 | 4 | 3 | 1 |\n| 0.2 | 4 | 4 | 0 |\n\nThe overall MAE on these five rows is 0.8. If the test data contained only the endpoints, the models would appear identical. The exact convention at equality also matters when a device rounds measurements to discrete units. A rare boundary case on continuous synthetic data could be common in production.",
+            "question": "At a margin of 0.075, how many minutes does the ramp add?",
+            "hint": "Only the first ReLU contributes. Add 0.1 to the margin before multiplying by 20.",
+            "answer": "3.5",
+            "reason": " minutes. The exact step adds four, so the ramp still has a half-minute error."
+          },
+          "walkthrough": {
+            "title": "Audit the fairness of the comparison",
+            "text": "The target in the lab combines a jump of three at the first feature’s zero crossing with the square of the second feature. The remaining two features are independent distractions. A single call to `train_test_split` keeps the two methods paired. Fitting `StandardScaler` only on the training rows avoids letting the evaluation distribution set the input scale.\n\nThe XGBoost model uses `booster=\"gbtree\"` and 60 trees of maximum depth three. The PyTorch network uses 24 hidden responses and 120 full-batch Adam updates. Both are scored by validation MAE. The recorded tree score near 0.14 and network score near 0.44 describe these particular settings. A tree count and a gradient-step count are different units of effort. Record wall time, hardware, tuning trials and the held-out split when comparing them."
+          },
+          "experiment": {
+            "title": "Move the same errors into different test sets",
+            "text": "Build the ramp explicitly and score the boundary separately. Alter the fraction of near-boundary examples while keeping every model parameter fixed.",
+            "after": "Each boundary example misses by one. The outer examples are exact up to rounding. Weighting the boundary at 10 percent yields an MAE of 0.1. At 90 percent it becomes 0.9. When two datasets disagree about model quality, check the density near consequential thresholds as well as the overall feature ranges.",
+            "code": "import torch\n\ns = torch.tensor([-1., -.05, .05, 1.])\nstep = 4 * (s > 0).float()\nramp = 20 * ((s + .1).relu() - (s - .1).relu())\nnear = s.abs() < .1\nerrors = (step - ramp).abs()\nby_region = torch.stack([errors[near].mean(), errors[~near].mean()])\nweights = torch.tensor([[.1, .9], [.9, .1]])\nprint(by_region.tolist(), (weights @ by_region).tolist())\ntorch.testing.assert_close(weights @ by_region, torch.tensor([.1, .9]))"
+          },
+          "challenge": {
+            "title": "Separate the two sources of error",
+            "text": "Design a controlled experiment to learn whether the apparent tree advantage comes from the step, the square or their combination. Specify what remains fixed, how you will select hyperparameters and which results would support your explanation.",
+            "hint": "Generate several targets for one fixed feature matrix. Pair the split and evaluation rows across methods for each target.",
+            "solution": "Use three tasks on the same inputs, one with the step alone, one with the square alone and one with their sum. Keep row assignments fixed, tune each family on training and validation data under a common resource budget, then score a reserved test set. Report the difference in MAE within each task for several seeds, separating near-zero margins from the rest. A large advantage concentrated on the step task and the narrow band would support the boundary explanation. A similar gap on the smooth task would motivate checks of optimization, capacity and the search budget."
+          }
+        }
       },
       {
         "id": "threshold",
@@ -974,10 +1034,40 @@
         "why": "A lower cutoff includes more cases and cannot reduce recall on a fixed scored sample.",
         "code": "import numpy as np\nfrom sklearn.metrics import confusion_matrix\n\nscores = np.array([0.1, 0.31, 0.4, 0.6, 0.7, 0.9])\ntruth = [0, 1, 0, 0, 1, 1]\nfor t in (0.3, 0.5, 0.8):\n    tn, fp, fn, tp = confusion_matrix(truth, scores >= t, labels=[0, 1]).ravel()\n    print(t, \"cost\", fp + 5 * fn, \"precision\", tp / (tp + fp), \"recall\", tp / (tp + fn))",
         "ref": "https://scikit-learn.org/stable/model_selection.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "At threshold 0.5, count false alarms and missed defects. What is the cost if a miss costs five times as much?",
-        "resolution": "The scores 0.6, 0.7 and 0.9 are flagged. The first is a false alarm and the positive example at 0.31 is missed. Cost is 1 + 5 = 6, even though two of the three alerts are correct."
+        "resolution": "The scores 0.6, 0.7 and 0.9 are flagged. The first is a false alarm and the positive example at 0.31 is missed. Cost is 1 + 5 = 6, even though two of the three alerts are correct.",
+        "chapter": {
+          "idea": {
+            "title": "Which scores deserve an inspection?",
+            "text": "A machine-vision model scores parts before packaging. Inspecting a good part uses time. Shipping a defective part creates rework. A model score alone cannot decide how to trade those outcomes. The decision requires a threshold, an explicit cost for each mistake and sometimes a limit on inspection capacity.\n\nCall an inspection a positive prediction. A false positive is a good part sent for inspection. A false negative is a defective part that escapes. Precision measures the share of inspected parts that are defective. Recall measures the share of all defective parts that are inspected. These quantities have different denominators. Drawing the four counts first makes the distinction concrete.\n\nSuppose the score is a well-calibrated probability `p` of a defect. Assume correct decisions cost zero, a false alarm costs 2 and a miss costs 8. Inspecting incurs expected cost `2(1 − p)`. Passing a part incurs `8p`. Inspection is cheaper when `2 < 10p`. The break-even probability is 0.2. A raw ranking score has no automatic claim to that interpretation."
+          },
+          "worked": {
+            "title": "Walk down the ranked queue",
+            "text": "Five held-out parts arrive with scores 0.90, 0.70, 0.45, 0.25 and 0.10. Their defect labels in that order are 1, 0, 1, 0 and 0. Move the threshold downward. Each newly admitted part changes one of the two error counts.\n\n| Threshold | Inspected | False alarms | Misses | Cost |\n| --- | --- | --- | --- | --- |\n| 0.95 | 0 | 0 | 2 | 16 |\n| 0.90 | 1 | 0 | 1 | 8 |\n| 0.70 | 2 | 1 | 1 | 10 |\n| 0.45 | 3 | 1 | 0 | 2 |\n| 0.25 | 4 | 2 | 0 | 4 |\n\nThe threshold includes ties. At 0.45, two of three inspections find a defect, giving precision `2/3` and recall `2/2`. At 0.90 precision rises to one while recall falls to one half. The lowest observed cost in this table occurs at 0.45. Five outcomes offer little evidence about the calibration assumption behind the theoretical threshold. Choose and validate the policy on separate data.",
+            "question": "Keep threshold 0.70 and change the cost of a missed defect to 12. With a false alarm still costing 2, what is the total cost on the five parts?",
+            "hint": "Read the false alarm and miss counts from the same row. The scores do not change.",
+            "answer": "14",
+            "reason": " cost units. The policy makes one error of each type. Repricing the errors adds four units to the old cost."
+          },
+          "walkthrough": {
+            "title": "Trace the confusion matrix in the lab",
+            "text": "The Python example uses six scores and a different cost ratio. `labels=[0, 1]` fixes the ordering even when one class has no predictions. Rows represent truth and columns represent decisions. Flattening the matrix produces true negatives, false positives, false negatives and true positives in that order.\n\nAt threshold 0.5, scores 0.6, 0.7 and 0.9 enter the queue. The first is a false alarm. The defect scored 0.31 is missed. With the lab’s costs the total is six. If you extend the sweep past the largest score, the queue is empty and precision has denominator zero. Decide how to report an undefined value and always show the queue size."
+          },
+          "experiment": {
+            "title": "Discover how ties affect capacity",
+            "text": "A supervisor can inspect at most two parts. Several parts have exactly the same score after rounding. Enumerate every distinct queue achievable using a single inclusive threshold.",
+            "after": "The queue jumps from one item to four. A stable ordering can fill exactly two places, but the second item now depends on input order. A production system should document its tie policy. If arrival order systematically favors one supplier, evaluate that effect and consider a reproducible rotation among tied items.",
+            "code": "import numpy as np\n\nscores = np.array([.9, .7, .7, .7, .1])\nthresholds = [np.inf, *np.unique(scores)[::-1]]\nsizes = [int((scores >= t).sum()) for t in thresholds]\nprint(sizes)\nassert sizes == [0, 1, 4, 5]\norder = np.argsort(-scores, kind=\"stable\")\nassert order[:2].tolist() == [0, 1]"
+          },
+          "challenge": {
+            "title": "Choose a policy when inspection has its own cost",
+            "text": "Every inspection now takes 1 unit of labor even when the part is defective. This cost is additional to the earlier false-alarm cost of 2. A missed defect still costs 8. Derive the new break-even probability for a calibrated model without a capacity constraint. Explain the change.",
+            "hint": "Add the labor term to the expected cost of every inspection. Keep the cost of passing unchanged.",
+            "solution": "Inspecting costs `1 + 2(1 − p) = 3 − 2p` in expectation. Passing costs `8p`. The two match at `3 = 10p`, giving 0.3. The extra labor raises the amount of evidence required to justify inspection. Under a hard capacity limit, rank eligible parts by expected savings and stop when capacity is exhausted or the next saving is nonpositive."
+          }
+        }
       },
       {
         "id": "anomalies",
@@ -996,10 +1086,40 @@
         "why": "Even robust statistics can drift when many unusual readings enter the reference.",
         "code": "import numpy as np\nfrom scipy.stats import median_abs_deviation\n\nreference = np.array([8, 9, 9, 10, 11, 11, 12])\nincoming = np.array([10, 12, 35])\nscale = median_abs_deviation(reference, scale=\"normal\")\nif scale == 0:\n    raise ValueError(\"Review the sensor noise floor\")\nz = abs(incoming - np.median(reference)) / scale\nprint(z, incoming[z > 3])\nassert (z > 3).tolist() == [False, False, True]",
         "ref": "https://scikit-learn.org/stable/model_selection.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "Find the reference median and the median absolute deviation before scaling. Which incoming value is most suspicious?",
-        "resolution": "The reference median is 10. The ordered absolute deviations are 0, 1, 1, 1, 1, 2, 2, so the raw median deviation is 1. The normal-consistency correction changes the scale to about 1.483. The value 35 is about 16.86 such units from the median."
+        "resolution": "The reference median is 10. The ordered absolute deviations are 0, 1, 1, 1, 1, 2, 2, so the raw median deviation is 1. The normal-consistency correction changes the scale to about 1.483. The value 35 is about 16.86 such units from the median.",
+        "chapter": {
+          "idea": {
+            "title": "How unusual is a reading of 35?",
+            "text": "A vibration monitor reports 35 units. During startup this might be routine. At idle it might be the largest value seen all week. An anomaly score begins with a reference population. Decide which operating mode, instrument and time period define ordinary behavior. Mixing incompatible regimes can hide a meaningful deviation.\n\nOne simple detector measures distance from a typical value in units of typical spread. The mean and standard deviation work well in many settings, but a few extreme reference values can move both quantities in the direction of a fault. A robust alternative uses the median for location and the median absolute deviation, MAD, for scale.\n\nTo obtain MAD, first find the middle observation in sorted order. Compute each observation’s absolute distance from that center, sort the distances and take their median. A distant point can get farther away without changing most distances or the middle rank. Robustness has limits. A sustained change can eventually become the majority of the reference window and redefine what the detector considers ordinary."
+          },
+          "worked": {
+            "title": "Score a short reference window",
+            "text": "Consider five confirmed idle readings, 18, 19, 20, 21 and 30. The middle reading is 20. Work out the distances before applying a scaling convention.\n\n| Reading | Signed distance | Absolute distance |\n| --- | --- | --- |\n| 18 | −2 | 2 |\n| 19 | −1 | 1 |\n| 20 | 0 | 0 |\n| 21 | 1 | 1 |\n| 30 | 10 | 10 |\n\nThe sorted distances are `[0, 1, 1, 2, 10]`. Raw MAD is 1. For a standard normal variable, the middle half lies roughly between −0.67449 and +0.67449. Dividing raw MAD by 0.67449 expresses spread on a scale comparable to the standard deviation of a normal population. Here that gives about 1.4826 units.\n\nA new value of 25 has absolute deviation 5, so its score is about `5 / 1.4826 = 3.37`. A threshold of three would flag it for investigation. This score measures distance. It does not assign a probability to a fault. Real sensor distributions can be asymmetric, discrete or strongly dependent across time.",
+            "question": "Replace the largest reference reading, 30, with 300. What is the new raw MAD?",
+            "hint": "Check the center first. Then locate the middle absolute distance after replacing only the largest one.",
+            "answer": "1",
+            "reason": ". The median stays at 20. The largest distance changes to 280, while the third smallest distance remains 1."
+          },
+          "walkthrough": {
+            "title": "Understand the scale argument and the guard",
+            "text": "The reference window in the lab is symmetric around 10. Its sorted absolute distances are `[0, 1, 1, 1, 1, 2, 2]`. The call to `median_abs_deviation` with `scale=\"normal\"` performs the normal-scale conversion. Applying that factor a second time would shrink the resulting scores.\n\nThe incoming array is scored against the fixed reference. A value of 12 sits about 1.35 scale units away. The value 35 sits about 16.86 units away. The guard for a zero scale protects the division. With a coarsely rounded instrument, even a window containing several distinct values can have zero MAD if a majority exactly equal the median. Inspect sensor resolution before picking a fallback."
+          },
+          "experiment": {
+            "title": "Detect a point hidden by the reference mean",
+            "text": "Contaminate a small reference period with a single extreme reading. Compare the distance of the same new observation using two choices of center and spread.",
+            "after": "The mean moves above 22 and the standard deviation exceeds 30, giving a score below 0.2. The median stays at 10 and the raw MAD is 1. The robust score is about 5.4. Remove 100 and repeat. Compare how far each score moves and say which reference assumptions match the equipment.",
+            "code": "import numpy as np\nfrom scipy.stats import median_abs_deviation\n\nref = np.array([8., 9., 10., 10., 11., 12., 100.])\nnew = 18.\nordinary = abs(new - ref.mean()) / ref.std()\nrobust = abs(new - np.median(ref)) / median_abs_deviation(ref, scale=\"normal\")\nprint(round(ordinary, 2), round(robust, 2))\nassert ordinary < 1 and robust > 5"
+          },
+          "challenge": {
+            "title": "Diagnose a detector that goes quiet",
+            "text": "A detector recomputes its reference from the latest 101 readings. A genuine shift raises every new reading by ten units. Alerts start immediately and gradually disappear while the equipment remains shifted. Explain the pattern and propose a monitoring design that distinguishes isolated spikes from persistent drift.",
+            "hint": "Count how many new-regime values are needed to control the median. Consider keeping a second reference.",
+            "solution": "Once at least 51 well-separated shifted values occupy the window, the median lies in the new regime. During the transition, spread can also increase and suppress scores. Track a rolling detector for short-lived spikes alongside a fixed, reviewed reference for changes in location. Plot the rolling median against that baseline and flag sustained deviations with a documented persistence rule. Only refresh the long-term reference after confirming an intended operating change. Evaluate both detection delay and false alarms on historical periods with known transitions."
+          }
+        }
       }
     ],
     "demo": "threshold"
@@ -1035,10 +1155,40 @@
         "why": "Each border adds one pixel, leaving 7 − 3 + 1 windows.",
         "code": "import torch\nfrom torch.nn.functional import conv2d\n\nx = torch.zeros(1, 1, 5, 5)\nx[:, :, :, 2:] = 1\nk = torch.tensor([[-1.0, 0.0, 1.0]]).repeat(3, 1)[None, None]\nedges = conv2d(x, k)\nprint(edges[0, 0])\nassert edges.shape == (1, 1, 3, 3) and edges.max() == 3",
         "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "The step starts at zero-based column 2. What are the three responses in the first output row?",
-        "resolution": "The three patches see column patterns [0, 0, 1], [0, 1, 1] and [1, 1, 1]. Right minus left gives 1, 1 and 0 per row. The kernel spans three identical rows, giving [3, 3, 0]."
+        "resolution": "The three patches see column patterns [0, 0, 1], [0, 1, 1] and [1, 1, 1]. Right minus left gives 1, 1 and 0 per row. The kernel spans three identical rows, giving [3, 3, 0].",
+        "chapter": {
+          "idea": {
+            "title": "Where does a bright region begin?",
+            "text": "A camera watches sheets of material moving across a belt. The light intensity varies as the room brightens during the day. The edge of a sheet still produces a local contrast. A detector built from differences can respond to that contrast while ignoring a constant added to every pixel.\n\nPlace a small grid of coefficients, the kernel, over a patch of pixels. Multiply corresponding entries and sum the products. Move the same grid one position to the right and repeat. Reusing the coefficients at every position is weight sharing. One learned pattern can therefore detect a similar feature in many locations without a new set of parameters for every pixel.\n\nPyTorch’s `conv2d` uses the cross-correlation convention, so you can read the kernel in the order it appears on the screen. A mathematical convolution would flip it along both spatial axes first. With an asymmetric edge detector that choice can reverse the sign of the response. Always test on a known transition before naming the positive and negative directions."
+          },
+          "worked": {
+            "title": "Slide a difference operator across a row",
+            "text": "Consider a row of six intensity values `[2, 2, 2, 7, 7, 7]`. Slide `[−1, 0, 1]` with stride one, keeping only positions where the kernel fits. The central pixel receives weight zero. The response is the right neighbor minus the left neighbor.\n\n| Start column | Three pixels | Arithmetic | Response |\n| --- | --- | --- | --- |\n| 0 | 2, 2, 2 | −2 + 2 | 0 |\n| 1 | 2, 2, 7 | −2 + 7 | 5 |\n| 2 | 2, 7, 7 | −2 + 7 | 5 |\n| 3 | 7, 7, 7 | −7 + 7 | 0 |\n\nTwo neighboring positions respond because two windows straddle the same transition. A wide response can therefore come from one sharp edge. Reversing the sequence would produce two negative responses. Taking the absolute value preserves edge strength and loses the direction of the brightness change.\n\nAdding a constant `c` contributes `c × (−1 + 0 + 1) = 0` to each complete window. In contrast, multiplying the intensities by two doubles every response. Robustness to a shift in brightness does not guarantee robustness to a change in gain.",
+            "question": "Repeat the row on three consecutive image rows and also repeat the filter vertically three times. What response do you get for the window starting at column 1?",
+            "hint": "The three horizontal differences contribute to the same output pixel.",
+            "answer": "15",
+            "reason": ". Each row contributes five. Dividing the entire filter by three would average those differences instead of summing them."
+          },
+          "walkthrough": {
+            "title": "Decode the four dimensions of the lab",
+            "text": "The image shape is `[batch, channel, height, width]`. Setting columns 2 onward to one creates a vertical boundary. The repeated kernel starts as a three-by-three matrix. The two leading singleton axes specify one output filter and one input channel. With stride one and no padding a five-by-five input admits three vertical starts and three horizontal starts.\n\nIn the first horizontal window each row sees `[0, 0, 1]`. The next sees `[0, 1, 1]`. Both produce one per row, then three after summation. The final window lies entirely inside the bright region and returns zero. This kernel measures change along the horizontal coordinate and therefore lights up a vertical edge."
+          },
+          "experiment": {
+            "title": "Make a border appear out of nowhere",
+            "text": "Apply the same kernel to a perfectly uniform square. Compare two ways of supplying pixels outside the observed region. Predict whether a constant image can trigger a response.",
+            "after": "Zero padding invents a dark exterior. Replication continues the nearest pixel across the border. Only the first convention creates a transition here. In real scenes neither assumption is guaranteed to describe the unseen region. Check border responses separately if a decision depends on the edges of the frame.",
+            "code": "import torch\nfrom torch.nn.functional import conv2d, pad\n\nimage = torch.ones(1, 1, 4, 4)\nkernel = torch.tensor([-1., 0., 1.]).repeat(3, 1)[None, None]\nzero = conv2d(image, kernel, padding=1)\nextended = conv2d(pad(image, (1, 1, 1, 1), mode=\"replicate\"), kernel)\nprint(zero[0, 0, 1].tolist(), extended.abs().max().item())\nassert zero[0, 0, 1].tolist() == [3., 0., 0., -3.]\nassert extended.count_nonzero().item() == 0"
+          },
+          "challenge": {
+            "title": "Track the sampling grid through two layers",
+            "text": "Two valid three-by-three filters operate in sequence on an eleven-by-eleven image. The first uses stride two and the second uses stride one. Find the final spatial size and the width of the original input region influencing one final pixel. Assume unit dilation.",
+            "hint": "Count legal starting positions at each stage. Then map three adjacent first-layer locations back to their original start columns.",
+            "solution": "The first layer can start at 0, 2, 4, 6 or 8, giving five positions on each axis. The second leaves three positions on each axis. Its first output uses first-layer columns 0, 1 and 2, whose original windows cover columns 0 through 2, 2 through 4 and 4 through 6. The union is seven columns wide. Repeating vertically yields a seven-by-seven receptive field and a three-by-three output."
+          }
+        }
       },
       {
         "id": "digits",
@@ -1057,10 +1207,40 @@
         "why": "By default Conv2d interprets a batch as NCHW, with the channel before height and width.",
         "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.metrics import confusion_matrix\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(2)\ndata = load_digits()\nx = torch.tensor(data.images, dtype=torch.float32)[:, None] / 16\ny = torch.tensor(data.target, dtype=torch.long)\na, b = train_test_split(range(len(y)), stratify=y, random_state=2)\nnet = nn.Sequential(\n    nn.Conv2d(1, 8, 3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(128, 10),\n)\nopt = torch.optim.Adam(net.parameters(), lr=0.01)\nfor epoch in range(5):\n    for ids in torch.tensor(a)[torch.randperm(len(a))].split(64):\n        loss = nn.functional.cross_entropy(net(x[ids]), y[ids])\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\nwith torch.inference_mode():\n    pred = net.eval()(x[b]).argmax(1)\n    print(\"accuracy\", (pred == y[b]).float().mean().item())\n    print(confusion_matrix(y[b], pred))",
         "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "predict": "How many values reach the classifier after the first convolution and pooling? Include channels in your count.",
-        "resolution": "Padding keeps the convolution at 8 × 8 and produces eight channels. Max pooling halves each side to 4. The flattened row contains 8 × 4 × 4 = 128 features, which the final layer maps to ten scores."
+        "resolution": "Padding keeps the convolution at 8 × 8 and produces eight channels. Max pooling halves each side to 4. The flattened row contains 8 × 4 × 4 = 128 features, which the final layer maps to ten scores.",
+        "chapter": {
+          "idea": {
+            "title": "What does a digit recognizer spend its parameters on?",
+            "text": "A handwritten three can shift by a pixel, grow a thicker loop or lose a stroke. A fully connected classifier assigns an independent coefficient to every pixel for every class. A convolutional network first searches for local patterns using shared filters, then combines their responses. Whether this helps depends on how the images vary and where the model keeps spatial information.\n\nThink of a feature map as a grid of responses to one filter. A positive response after ReLU says a local weighted combination exceeded its threshold. Max pooling keeps the strongest response in a small neighborhood. It reduces the number of positions and can make small movements less important, although crossing a pooling boundary can still change the result abruptly.\n\nTwo separate budgets matter. Parameters are learned quantities stored in the model. Activations are values produced for a particular input, many of which training may need for backward computation. Counting both is a practical way to catch a classifier wired to the wrong image size."
+          },
+          "worked": {
+            "title": "Account for a miniature image classifier",
+            "text": "Start with one grayscale image of size 12 by 12. Use four three-by-three filters with one pixel of padding, unit stride and a bias per filter. Follow with ReLU, two-by-two max pooling at stride two and a dense layer predicting five classes.\n\n| Stage | Shape per image | Activations | Learned scalars |\n| --- | --- | --- | --- |\n| Input | 1 × 12 × 12 | 144 | 0 |\n| Convolution | 4 × 12 × 12 | 576 | 40 |\n| Pool after ReLU | 4 × 6 × 6 | 144 | 0 |\n| Classifier | 5 | 5 | 725 |\n\nEach filter needs nine weights and a bias, independent of the number of positions. The classifier consumes `4 × 6 × 6 = 144` features. Five outputs each require 144 weights and one bias. Together the model has 765 learned scalars. Most live in the final projection. A seemingly small change to the input resolution can therefore have a large effect on storage if you keep a flattened classifier.",
+            "question": "Keep the feature extractor and replace five output classes with seven. How many learned scalars does the new classifier alone contain?",
+            "hint": "Each output needs its own 144 weights and one bias.",
+            "answer": "1015",
+            "reason": ". Seven rows of 145 scalars are required. The convolutional filters remain unchanged."
+          },
+          "walkthrough": {
+            "title": "Trace the eight-by-eight training run",
+            "text": "The digits dataset stores gray levels from zero through sixteen. Dividing by 16 converts them to a convenient input range. The singleton axis in `[:, None]` marks the one channel. Stratifying the index split helps preserve digit frequencies. Training batches sample only the fitting indices, with a fresh permutation each epoch.\n\nThe eight filters produce eight maps at the original resolution. Pooling leaves four by four per channel. Flattening therefore supplies 128 inputs to each of ten logits. The network contains `8 × 10 + 10 × 129 = 1370` parameters. Cross-entropy receives raw logits and integer labels. At evaluation, `argmax(1)` chooses the largest score for each image.\n\nThe recorded run gets about 94.7 percent correct. In the confusion matrix, row 9 has four entries under predicted 3. Inspect those images before changing the model. A class-specific error can come from handwriting, cropping or ambiguous labels. Overall accuracy gives no explanation for the confusion."
+          },
+          "experiment": {
+            "title": "Test the limits of pooling with one bright pixel",
+            "text": "Move an isolated response one position at a time. A two-by-two pooling grid will erase some motion and expose other motion. Predict when the pooled output first changes.",
+            "after": "The first two pixels occupy the top-left pool. Moving to column two places the maximum in the top-right pool. The global sum stays one throughout. A dense classifier can distinguish the two locations. A global average over the same pooled maps would drop that information, which may help or hurt depending on the task.",
+            "code": "import torch\nfrom torch.nn.functional import max_pool2d\n\nimages = torch.zeros(3, 1, 4, 4)\nimages[torch.arange(3), 0, 1, torch.arange(3)] = 1\npooled = max_pool2d(images, 2).flatten(1)\nprint(pooled.tolist())\nassert torch.equal(pooled[0], pooled[1])\nassert not torch.equal(pooled[1], pooled[2])\nassert pooled.sum(1).tolist() == [1., 1., 1.]"
+          },
+          "challenge": {
+            "title": "Compare two recognition systems on the same images",
+            "text": "Two models are evaluated on 100 digits. Model A gets 92 correct and model B gets 94. They agree on 90 correct predictions. Count the cases only A gets right, only B gets right and both miss. Which images would you show in an error review?",
+            "hint": "Partition the examples into four disjoint groups. Start with the shared successes.",
+            "solution": "A alone gets two correct and B alone gets four. Their union covers 96 examples, leaving four failures shared by both. Examine all six disagreements to see what the replacement gains and loses. Then inspect the four shared errors for systematic problems such as missing strokes or uncertain annotations. A two-point difference from this sample deserves a paired uncertainty estimate and confirmation on new handwriting before claiming a dependable improvement."
+          }
+        }
       },
       {
         "id": "segment",
@@ -1079,10 +1259,40 @@
         "why": "The union counts all locations claimed by the reference, prediction or both, once each.",
         "code": "import torch\n\ntarget = torch.zeros(8, 8, dtype=torch.bool)\ntarget[2:4, 2:4] = True\nfor p in (target.roll(1, 1), torch.zeros_like(target)):\n    union = (target | p).sum()\n    iou = (target & p).sum() / union if union else torch.tensor(1.0)\n    print((p == target).float().mean().item(), iou.item())",
         "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "The square contains four foreground pixels. Shift it one column. What are the intersection, union and number of correct pixels?",
-        "resolution": "The squares share one column of two pixels. The union has 4 + 4 − 2 = 6 pixels, so IoU is 2/6. Four pixels change status. The remaining 60 of 64 are correct, the same accuracy as predicting only background."
+        "resolution": "The squares share one column of two pixels. The union has 4 + 4 − 2 = 6 pixels, so IoU is 2/6. Four pixels change status. The remaining 60 of 64 are correct, the same accuracy as predicting only background.",
+        "chapter": {
+          "idea": {
+            "title": "Can a model miss every object and still score highly?",
+            "text": "A camera looks for small paint defects on a large panel. Nearly every pixel belongs to the clean surface. Predicting background everywhere would classify those pixels correctly. A high fraction of correct pixels could therefore describe a system that never locates a defect.\n\nIn semantic segmentation each pixel receives a class. For one foreground class, draw the set of pixels marked by the reference and the set marked by the model. Their intersection contains the correctly localized foreground. Their union contains every pixel that either side calls foreground. Intersection over union, IoU, divides the first area by the second. Correct background pixels disappear from this ratio.\n\nUse three counts to explain the score. True positives occupy both sets. False positives occupy only the prediction. False negatives occupy only the reference. Then `IoU = TP / (TP + FP + FN)`. False detections and missed pixels both enlarge the denominator. The formula leaves one convention to define separately when both masks are empty."
+          },
+          "worked": {
+            "title": "Shift an object without changing its area",
+            "text": "A ten-by-ten image contains a two-by-three rectangular defect. Predict a rectangle of the same shape one column to the right, fully within the frame. The true and predicted rectangles share two columns and two rows. Compare the shift with two other proposals.\n\n| Prediction | TP | FP | FN | Accuracy | IoU |\n| --- | --- | --- | --- | --- | --- |\n| Exact | 6 | 0 | 0 | 1.00 | 1.00 |\n| Shifted | 4 | 2 | 2 | 0.96 | 0.50 |\n| Empty | 0 | 0 | 6 | 0.94 | 0.00 |\n\nThe shift changes four pixels out of a hundred. Yet the overlap is only four out of eight foreground locations in the union. The empty prediction has even fewer correct foreground pixels, while its accuracy is only two percentage points lower. Enlarging the background around all three masks would raise both imperfect accuracy values without changing either IoU.\n\nA related measure is the Dice coefficient, `2TP / (2TP + FP + FN)`. The shifted rectangle gets `8 / 12`, about 0.667. For a single nonempty union the relation is `Dice = 2 × IoU / (1 + IoU)`. Convert each case before averaging if you need mean Dice.",
+            "question": "Predict only the left half of a four-by-four foreground square with no extra pixels. What is the foreground IoU?",
+            "hint": "Eight pixels are found. The union still includes all sixteen reference pixels.",
+            "answer": "0.5",
+            "reason": ". With no false positives the union equals the reference area. In this special case IoU equals foreground recall."
+          },
+          "walkthrough": {
+            "title": "Read the mask operations as set arithmetic",
+            "text": "The baseline creates an eight-by-eight Boolean array. Slices `2:4` include indices 2 and 3. Applying the slice to both axes produces a four-pixel square. Rolling one column leaves two pixels in common and six pixels in the union. `&` implements intersection, `|` implements union and summing the Boolean array counts true positions.\n\nBoth the shifted and empty predictions get 60 pixels correct out of 64. Their IoUs are one third and zero. The conditional assigns one when both masks are empty. Publish that convention if empty images occur often. Also remember that `roll` wraps values across a border. Use explicit padding and cropping to simulate a physical translation near the edge."
+          },
+          "experiment": {
+            "title": "Change only the averaging rule",
+            "text": "A validation set contains one large object and one tiny object. The model gets the large object exactly right and entirely misses the small one. Compare equal-image averaging with pooling the counts first.",
+            "after": "The first image contributes 90 overlapping pixels. The second contributes one missed pixel. Pooling gives `90 / 91`, while the per-image average gives equal influence to scores one and zero. If tiny defects are important, report a size breakdown and object-level detection rate beside the overlap statistic.",
+            "code": "import torch\n\ntruth = torch.zeros(2, 10, 10, dtype=torch.bool)\ntruth[0, :9] = True\ntruth[1, 0, 0] = True\npred = truth.clone()\npred[1] = False\nhits = (truth & pred).sum((1, 2))\nareas = (truth | pred).sum((1, 2))\nmacro = (hits / areas).mean()\npooled = hits.sum() / areas.sum()\nprint(macro.item(), pooled.item())\nassert macro == 0.5 and pooled > 0.98"
+          },
+          "challenge": {
+            "title": "Choose an empty-mask convention",
+            "text": "A dataset has 80 empty panels and 20 panels with one defect each. A model always predicts empty. Compute mean IoU when matching empty masks score one, then compute mean IoU restricted to panels that contain a true defect. Explain what additional rate would make the report informative.",
+            "hint": "Split the evaluation into a clean-panel decision and a localization problem on defective panels.",
+            "solution": "The first convention gives `(80 × 1 + 20 × 0) / 100 = 0.8`. The defective-panel mean is zero. The clean-panel false alarm rate is also zero, while the fraction of defective panels with a detected object is zero. Reporting both rates makes the behavior explicit. Specify a minimum overlap for calling an object detected and keep its definition fixed when comparing systems."
+          }
+        }
       },
       {
         "id": "transfer",
@@ -1101,10 +1311,40 @@
         "why": "The optimizer holds only head parameters and the backbone stays in eval mode.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(1)\nbody = nn.Sequential(nn.Linear(4, 8), nn.BatchNorm1d(8), nn.ReLU())\nbody.requires_grad_(False).eval()\nbefore = {k: v.clone() for k, v in body.state_dict().items()}\nhead = nn.Linear(8, 2)\nopt = torch.optim.SGD(head.parameters(), lr=0.1)\nx = torch.randn(16, 4)\nloss = nn.functional.cross_entropy(head(body(x)), (x[:, 0] > 0).long())\nloss.backward()\nopt.step()\nprint(loss.item())\nfor key, value in body.state_dict().items():\n    torch.testing.assert_close(value, before[key])",
         "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "How many parameters does the new classification head train? What other state could drift if the feature extractor stayed in training mode?",
-        "resolution": "The new head has 8 × 2 weights and 2 biases, or 18 scalars. Batch normalization can update its running mean, variance and batch counter even with frozen parameters. Evaluation mode keeps those buffers fixed here."
+        "resolution": "The new head has 8 × 2 weights and 2 biases, or 18 scalars. Batch normalization can update its running mean, variance and batch counter even with frozen parameters. Evaluation mode keeps those buffers fixed here.",
+        "chapter": {
+          "idea": {
+            "title": "What can change inside a frozen model?",
+            "text": "A lab has a visual encoder trained on many images but only a small set of labeled parts from a new camera. One economical experiment keeps the encoder fixed and learns a new classifier on its output vectors. This is a linear probe when the classifier consists of one affine layer. It asks how accessible the new labels already are in the existing representation.\n\nThink of the model as two functions. The body maps an image to features. The head maps those features to logits. A frozen body makes this a smaller optimization problem and can let you cache feature vectors. Caching is valid only if you intend to reuse exactly those representations. Random crops, stochastic layers or later encoder updates would make a stale feature table describe a different experiment.\n\nFreezing requires attention to three mechanisms. Parameter flags control whether autograd computes parameter gradients. Optimizer parameter groups determine which values a step can update. Module mode controls behaviors such as dropout and running statistics. A reliable freeze checks the state and outputs you actually intend to preserve."
+          },
+          "worked": {
+            "title": "Budget a new head and a feature cache",
+            "text": "An encoder produces a 128-value vector per image. You have 1,000 images and want to predict six part types. Give every logit its own weight row and bias. Estimate space for single-precision values before adding optimizer buffers or file metadata.\n\n| Quantity | Value count | Bytes |\n| --- | --- | --- |\n| Weight matrix | 6 × 128 = 768 | 3072 |\n| Bias vector | 6 | 24 |\n| Cached features | 1000 × 128 | 512000 |\n\nThe head contains 774 learned scalars. Each cached image costs 512 bytes. Once you have a deterministic cache, trying several heads can avoid recomputing the body each epoch. Keep row identifiers, split assignments and the encoder version with the vectors. Otherwise an apparently valid cache can pair old features with new labels.",
+            "question": "Replace the six-way head with a single binary logit while keeping all 128 features. How many learned scalars will the new head contain?",
+            "hint": "One output needs one weight per feature and one offset.",
+            "answer": "129",
+            "reason": ". A binary loss that accepts a single logit can represent a two-class decision with one row of weights and one bias."
+          },
+          "walkthrough": {
+            "title": "Identify what each line actually freezes",
+            "text": "The lab uses a small randomly initialized network to isolate the mechanics. It demonstrates state preservation. Evidence that pretraining improves a particular vision task would require a separately trained encoder and a controlled comparison.\n\n`requires_grad_(False)` disables gradient requests on the body’s parameters. `eval()` puts its batch normalization layer in evaluation mode. The dictionary comprehension clones the complete state, including running statistics and a batch counter. The new head receives eight features and produces two outputs, giving `2 × 8 + 2 = 18` adjustable scalars. The optimizer sees only this head.\n\nAfter one training step the final loop compares every stored value in the body. This test can catch a moving buffer that an inspection of `named_parameters()` alone would overlook. If a surrounding model calls `train()` recursively each epoch, reapply the intended evaluation mode to the frozen submodule."
+          },
+          "experiment": {
+            "title": "Move a buffer without taking a gradient",
+            "text": "Use a single normalization feature and two batches whose values are easy to inspect. Predict the running mean after one training pass with momentum 0.5 starting from zero.",
+            "after": "The first batch mean is four. The running estimate combines half the old value and half the new mean, yielding two. The second batch has a much larger mean, but evaluation leaves the stored estimate unchanged. The counter records one training batch. No optimizer appears anywhere in the experiment.",
+            "code": "import torch\n\nnorm = torch.nn.BatchNorm1d(1, momentum=.5)\nnorm.requires_grad_(False)\nbatch = torch.tensor([[2.], [6.]])\nwith torch.no_grad():\n    norm.train()\n    norm(batch)\n    first = norm.running_mean.clone()\n    norm.eval()\n    norm(batch + 10)\nprint(first.item(), norm.running_mean.item(), norm.num_batches_tracked.item())\nassert first.item() == norm.running_mean.item() == 2\nassert norm.num_batches_tracked.item() == 1"
+          },
+          "challenge": {
+            "title": "Test whether transfer is worth its cost",
+            "text": "You can run three training configurations on a small labeled dataset. Propose a comparison that separates the value of pretrained features from the effect of adjusting them. Explain how you would keep repeated views of the same physical part from inflating the result.",
+            "hint": "Include a control with the same architecture and no pretraining. Keep a shared test population outside all tuning decisions.",
+            "solution": "Compare a frozen random encoder with a fitted head, a frozen pretrained encoder with the same head design and a pretrained encoder whose last block can also change. Split by physical part before generating crops or additional views. Use the same metric, training examples and a declared tuning budget for each configuration. Compare the first pair to estimate the value of the representation under a fixed probe. The second pair tests the extra benefit of adaptation. Report time and memory as well as test performance because the third run needs backward computation through additional layers."
+          }
+        }
       }
     ],
     "demo": "kernels"
