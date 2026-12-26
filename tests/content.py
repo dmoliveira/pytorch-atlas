@@ -7,7 +7,13 @@ from pathlib import Path
 docs = Path(__file__).resolve().parents[1] / "docs"
 course = json.loads((docs / "course.json").read_text())
 outputs = json.loads((docs / "results.json").read_text())
+recordings = json.loads((docs / "experiment-results.json").read_text())
 ids = {lab["id"] for m in course for lab in m["lessons"]}
+assert set(recordings) == ids
+for slug, text in recordings.items():
+    assert text.strip() and not re.search(
+        r"/Users/|/private/|/tmp/|Traceback|FAILED|/home/|[A-Za-z]:\\", text
+    ), slug
 assert len({lab["predict"] for m in course for lab in m["lessons"]}) == len(ids)
 assert len(course) >= 28 and len(ids) == 4 * len(course) and ids == set(outputs)
 assert {p.stem for p in (docs / "notebooks").glob("*.ipynb")} == {
@@ -25,6 +31,7 @@ assert (
 assert len({m["challenge"]["name"] for m in course}) == len(course)
 programs = set()
 cases = set()
+questions = set()
 for i, m in enumerate(course, 1):
     notebook = json.loads((docs / "notebooks" / f"{i:02}.ipynb").read_text())
     assert notebook["nbformat"] == 4 and len(m["lessons"]) == 4
@@ -44,21 +51,23 @@ for i, m in enumerate(course, 1):
     for lab in m["lessons"]:
         slug = lab["id"]
         assert lab["code"] in source, slug
-        if "chapter" in lab:
-            chapter = lab["chapter"]
-            for part in chapter.values():
-                assert all(value in workbook for value in part.values()), slug
-            program = chapter["experiment"]["code"]
-            assert (
-                program in source and program != lab["code"] and program not in programs
-            ), slug
-            programs.add(program)
-            case = chapter["challenge"]["text"]
-            assert case not in cases and case != lab["exercise"], slug
-            cases.add(case)
-            assert chapter["worked"]["question"] != lab["question"]
-            assert chapter["challenge"]["solution"] not in source
-            assert len(chapter["walkthrough"]["text"].split()) >= 70, slug
+        chapter = lab["chapter"]
+        for part in chapter.values():
+            assert all(value in workbook for value in part.values()), slug
+        program = chapter["experiment"]["code"]
+        assert (
+            program in source and program != lab["code"] and program not in programs
+        ), slug
+        programs.add(program)
+        case = chapter["challenge"]["text"]
+        assert case not in cases and case != lab["exercise"], slug
+        cases.add(case)
+        assert chapter["worked"]["question"] != lab["question"]
+        assert chapter["challenge"]["solution"] not in source
+        assert len(chapter["walkthrough"]["text"].split()) >= 70, slug
+        question = chapter["worked"]["question"]
+        assert question not in questions, slug
+        questions.add(question)
         assert (docs / "labs" / lab["file"]).is_file()
         if slug == "tiny_bert":
             assert outputs[slug].count("tensor(") == 1 and outputs[slug].endswith("34")
@@ -81,6 +90,7 @@ for i, m in enumerate(course, 1):
         assert outputs[slug].strip() and not re.search(
             r"/Users/|Traceback|FAILED|/home/|[A-Za-z]:\\\\", outputs[slug]
         ), slug
+assert len(programs) == len(cases) == len(questions) == len(ids)
 print(f"{len(cases)} chapter and notebook pairs with distinct experiments checked")
 films = (
     "descent",
@@ -147,6 +157,11 @@ routes = {
     "live/train/spirals,12,0.1,0.001,250,3d,-33,train",
     "study/language",
     *(f"lesson/{slug}" for slug in ids),
+    *(
+        f"lesson/{slug}/{part}"
+        for slug in ids
+        for part in ("idea", "worked", "lab", "walkthrough", "experiment", "challenge")
+    ),
     *(f"play/{m['demo']}" for m in course),
     *(f"classics/{art}" for art in paths),
 }

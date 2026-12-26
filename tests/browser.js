@@ -77,6 +77,9 @@ try {
       ]);
   };
   const catalog = JSON.parse(await readFile("docs/course.json", "utf8"));
+  const recordings = JSON.parse(
+    await readFile("docs/experiment-results.json", "utf8"),
+  );
   const lessons = catalog.flatMap((m) => m.lessons);
   await go("home", ".grid .card");
   await page.evaluate(() => document.fonts.ready);
@@ -126,6 +129,17 @@ try {
     await readFile(await downloadedProgram.path(), "utf8"),
     shapeText.experiment.code + "\n",
   );
+  await page.click("#experimentOutput summary");
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#experimentOutput pre")
+      .textContent.startsWith("[19.0"),
+  );
+  assert.equal(
+    await page.innerText("#experimentOutput pre"),
+    recordings.shapes,
+  );
+  assert.match(await page.innerText(".runExperiment"), /PyTorch/);
   await page.click('.lessonMap a[href$="/challenge"]');
   await page.reload();
   await page.waitForSelector("#chapter-challenge:focus");
@@ -808,21 +822,19 @@ try {
   for (const l of lessons) {
     await go("lesson/" + l.id, '[data-mark="' + l.id + '"]');
     assert.equal(await page.innerText("h1"), l.title);
-    if (l.chapter) {
-      assert.equal(await page.locator(".lessonMap a").count(), 6);
-      assert.equal(await page.locator(".part-worked table").count(), 1);
-      assert.equal(
-        await page.innerText("#chapter-walkthrough"),
-        l.chapter.walkthrough.title,
-      );
-      assert.equal(
-        await page.textContent(".secondProgram pre code"),
-        l.chapter.experiment.code,
-      );
-      await page.fill("#quantityForm input", l.chapter.worked.answer);
-      await page.locator("#quantityForm input").press("Enter");
-      assert.match(await page.innerText(".quantityStatus"), /^Correct/);
-    }
+    assert.equal(await page.locator(".lessonMap a").count(), 6);
+    assert.equal(await page.locator(".part-worked table").count(), 1);
+    assert.equal(
+      await page.innerText("#chapter-walkthrough"),
+      l.chapter.walkthrough.title,
+    );
+    assert.equal(
+      await page.textContent(".secondProgram pre code"),
+      l.chapter.experiment.code,
+    );
+    await page.fill("#quantityForm input", l.chapter.worked.answer);
+    await page.locator("#quantityForm input").press("Enter");
+    assert.match(await page.innerText(".quantityStatus"), /^Correct/);
     assert.equal(
       await page.getAttribute(".code a[download]", "href"),
       "labs/" + l.file,

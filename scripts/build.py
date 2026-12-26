@@ -201,6 +201,7 @@ def reading_guide(course):
 def build():
     course = []
     used = set()
+    chapters = set()
     for i, (title, intro, ids, demo, url, level, extra) in enumerate(catalog()):
         lessons = []
         cells = [
@@ -233,13 +234,13 @@ def build():
             req = "coremltools==9.0" if slug == "coreml" else EXTENDED.get(slug)
             minutes = (
                 (30 if extra else (15, 25, 35)[i // 4])
+                + 15  # Worked calculation, second program and case study
                 + (5 if len(code) > 600 else 0)
                 + (10 if extra and len(code) > 1400 else 0)
             )
             chapter = read_chapter(i + 1, slug)
-            if chapter:
-                context["chapter"] = chapter
-                minutes += 15
+            chapters.add(ROOT / "chapters" / f"{i + 1:02}" / f"{slug}.md")
+            context["chapter"] = chapter
             lessons.append(
                 dict(
                     id=slug,
@@ -265,11 +266,15 @@ def build():
                     f"## {heading}\n\n{lead}\n\n{detail}\n\n[{reading}]({ref})",
                 )
             )
-            if chapter:
-                cells.extend(before_lab(chapter, cell))
+            cells.extend(before_lab(chapter, cell))
             cells.append(cell("markdown", f"### Python lab{anticipate}"))
             if req:
-                info = "Local Apple silicon Mac only. " if slug == "coreml" else ""
+                info = (
+                    "The conversion cell requires an Apple silicon Mac. "
+                    "On other systems, skip it and run the independent CPU experiment below. "
+                    if slug == "coreml"
+                    else ""
+                )
                 cells.append(
                     cell(
                         "markdown",
@@ -299,13 +304,12 @@ def build():
                     f"<details><summary>Compare your prediction</summary>\n\n{explanation}\n</details>",
                 )
             )
-            if chapter:
-                cells.extend(after_lab(chapter, cell))
+            cells.extend(after_lab(chapter, cell))
             cells.extend(
                 [
                     cell(
                         "markdown",
-                        f"### Experiment\n{exercise}\n\n**Check** — {question}",
+                        f"### Try it yourself\n\n{exercise}\n\n**Check** — {question}",
                     ),
                     cell(
                         "code",
@@ -317,8 +321,7 @@ def build():
                     ),
                 ]
             )
-            if chapter:
-                cells.extend(practice(chapter, cell))
+            cells.extend(practice(chapter, cell))
         problem, final_cells = challenge(ROOT, i + 1, cell, emit)
         cells.extend(final_cells)
         course.append(
@@ -350,6 +353,8 @@ def build():
     assert len(files) == len(used) and files == {
         p.name for p in (DOCS / "labs").glob("*.py")
     }
+    stray = set((ROOT / "chapters").glob("*/*.md")) - chapters
+    assert not stray, f"Chapters outside the course: {sorted(stray)}"
     emit(DOCS / "course.json", json.dumps(course, ensure_ascii=False, indent=2) + "\n")
     emit(ROOT / "CLASSICS.md", reading_guide(course))
     emit(ROOT / "EXERCISES.md", exercise_index(course))

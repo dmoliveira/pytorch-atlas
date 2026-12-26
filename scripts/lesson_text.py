@@ -10,15 +10,13 @@ SECTIONS = ("idea", "worked", "walkthrough", "experiment", "challenge")
 
 def read_chapter(module, slug):
     path = ROOT / "chapters" / f"{module:02}" / f"{slug}.md"
-    if not path.exists():
-        return None
     text = path.read_text().strip()
     # Pull the fenced example out first. Its Python comments can resemble headings.
     intro, fenced = text.split("\n\n```python\n")
     code, ending = fenced.split("\n```\n\n")
     text = intro + "\n\n```\n\n" + ending
     pieces = re.split(r"^#{1,2} (.+)$", text, flags=re.MULTILINE)
-    assert len(pieces) == 11 and not pieces[0], path
+    assert len(pieces) == 1 + 2 * len(SECTIONS) and not pieces[0], path
     chapter = {}
     for name, title, body in zip(SECTIONS, pieces[1::2], pieces[2::2]):
         chapter[name] = dict(title=title, text=body.strip())
@@ -59,6 +57,25 @@ def read_chapter(module, slug):
         for node in ast.walk(tree)
     ), path
     experiment["code"] = code
+    dependencies = {
+        "torch": "PyTorch",
+        "sklearn": "scikit-learn",
+        "numpy": "NumPy",
+        "pandas": "pandas",
+        "scipy": "SciPy",
+    }
+    imports = {
+        name.split(".")[0]
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for name in (
+            [node.module]
+            if isinstance(node, ast.ImportFrom)
+            else [item.name for item in node.names]
+        )
+    }
+    packages = [label for name, label in dependencies.items() if name in imports]
+    experiment["packages"] = ", ".join(packages) or "Standard library"
 
     task = chapter["challenge"]
     task["text"], rest = task["text"].split("\n\n> ")
@@ -102,7 +119,11 @@ def after_lab(chapter, cell):
     experiment = chapter["experiment"]
     return [
         cell("markdown", heading(chapter["walkthrough"])),
-        cell("markdown", heading(experiment)),
+        cell(
+            "markdown",
+            heading(experiment)
+            + f"\n\n*Independent CPU experiment · {experiment['packages']}*",
+        ),
         cell("code", experiment["code"]),
         cell("markdown", experiment["after"]),
     ]

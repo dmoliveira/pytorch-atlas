@@ -47,7 +47,6 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
   const link = (part) => `#lesson/${id}/${part}`;
   const title = (part, content) =>
     `<h2 id="chapter-${part}" tabindex="-1"><a href="${link(part)}">${esc(content)}</a></h2>`;
-  if (!chapter) return { lab: "<h2>Python lab</h2>" };
   const { worked, experiment, challenge } = chapter;
   const prose = (s) => markup(s, esc);
   const section = (part, tail = "") =>
@@ -64,11 +63,19 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
       ${prose("`" + worked.answer + "`" + worked.reason)}
     </details></div>`;
   const name = id + "_experiment.py";
-  const code = `<div class="code secondProgram"><div class="row">
+  const code = `<div class="runExperiment">
+     <small>Independent CPU experiment · ${esc(experiment.packages)}</small>
+     <details><summary>Run this file</summary>
+     <p>Download the script and run <code>python ${name}</code> in the download folder using your course environment. This program starts from scratch. The module notebook includes the same code.</p>
+     <a href="${link("lab")}">Setup and notebook →</a></details>
+    </div><div class="code secondProgram"><div class="row">
     <small>${name}</small>
     <button id="copyExperiment" aria-label="Copy experiment">${icon("copy", 15)} Copy</button>
     <a href="data:text/plain;charset=utf-8,${encodeURIComponent(experiment.code + "\n")}" download="${name}" aria-label="Download experiment">${icon("download", 16)} Download</a>
-    </div><pre tabindex="0"><code>${syntax(experiment.code)}</code></pre></div>`;
+    </div><pre tabindex="0"><code>${syntax(experiment.code)}</code></pre></div>
+    <details id="experimentOutput"><summary>Compare with the experiment output</summary>
+    <p>Recorded on CPU with Python 3.12.16 on Apple silicon. Library versions and numerical precision can affect the last digits.</p>
+    <pre tabindex="0">Loading example…</pre></details>`;
   const steps = Object.entries(sections).map(
     ([part, label], index) =>
       `<a href="${link(part)}"><span>0${index + 1}</span>${label}</a>`,

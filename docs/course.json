@@ -55,7 +55,8 @@
             "title": "Test a calibration change",
             "text": "Predict what adding 10 degrees to one entire row will do to the centered signal. Test two properties independently. The baseline should move by a known amount, and differences over time should survive.",
             "after": "The means become 19 and 36. Both output rows still read `[−3, 0, 3]`. Algebra explains the cancellation. Adding a constant to every entry adds that same constant to the mean. A drifting offset would survive because it varies within the row. Try changing only the last reading by 10 and trace which check fails.",
-            "code": "import torch\n\nraw = torch.tensor([[16., 19., 22.], [23., 26., 29.]])\nshift = torch.tensor([[0.], [10.]])\nadjusted = raw + shift\n\ndef center_time(values):\n    return values - values.mean(dim=1, keepdim=True)\n\nsignal = center_time(adjusted)\nprint(adjusted.mean(1).tolist(), signal.tolist())\ntorch.testing.assert_close(signal, center_time(raw))\ntorch.testing.assert_close(signal.diff(dim=1), raw.diff(dim=1))"
+            "code": "import torch\n\nraw = torch.tensor([[16., 19., 22.], [23., 26., 29.]])\nshift = torch.tensor([[0.], [10.]])\nadjusted = raw + shift\n\ndef center_time(values):\n    return values - values.mean(dim=1, keepdim=True)\n\nsignal = center_time(adjusted)\nprint(adjusted.mean(1).tolist(), signal.tolist())\ntorch.testing.assert_close(signal, center_time(raw))\ntorch.testing.assert_close(signal.diff(dim=1), raw.diff(dim=1))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Recover a missing minute",
@@ -107,7 +108,8 @@
             "title": "Catch a copy that never happened",
             "text": "Suppose a function calls `contiguous()` defensively before drawing on a tensor. Predict the effect on an already contiguous argument and a transposed argument. Use the same line of code in both cases.",
             "after": "The print gives −5, 6 and 6. The input already satisfied the first layout request, so `plain` shares its data. The transpose required new storage. A test suite using only transposed inputs could miss the bug for months. For an editing routine, clone the region to edit and keep the original read-only by convention.",
-            "code": "import torch\n\na = torch.arange(12).reshape(3, 4)\nsnapshot = a.clone()\nplain = a.contiguous()\nturned = a.T.contiguous()\nplain[1, 2] = -5\nprint(a[1, 2].item(), turned[2, 1].item(), snapshot[1, 2].item())\nassert a[1, 2].item() == -5\nassert turned[2, 1].item() == snapshot[1, 2].item() == 6"
+            "code": "import torch\n\na = torch.arange(12).reshape(3, 4)\nsnapshot = a.clone()\nplain = a.contiguous()\nturned = a.T.contiguous()\nplain[1, 2] = -5\nprint(a[1, 2].item(), turned[2, 1].item(), snapshot[1, 2].item())\nassert a[1, 2].item() == -5\nassert turned[2, 1].item() == snapshot[1, 2].item() == 6",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Budget a batch of overlapping windows",
@@ -159,7 +161,8 @@
             "title": "Find a silent error in a square batch",
             "text": "The same trap appears in regression. A model returns one value per example as a column, while targets arrive as a vector. Predict the shapes of the two errors below. What would a single-example test miss?",
             "after": "The first subtraction produces all nine pairwise differences. The first row is `[0, −5, −6]`. The sum of squared differences is twice `25 + 36 + 1`, even though every prediction matches its own target. Adding a trailing axis gives three paired errors and a mean square of zero. With one example both paths produce a one-by-one array, so include a batch with several distinct labels in the test.",
-            "code": "import torch\n\npred = torch.tensor([[2.], [7.], [8.]])\ntarget = torch.tensor([2., 7., 8.])\npairwise = pred - target\npaired = pred - target[:, None]\nprint(pairwise, paired.square().mean().item())\nassert pairwise.shape == (3, 3)\nassert pairwise.square().sum().item() == 124\nassert paired.shape == (3, 1) and paired.count_nonzero().item() == 0"
+            "code": "import torch\n\npred = torch.tensor([[2.], [7.], [8.]])\ntarget = torch.tensor([2., 7., 8.])\npairwise = pred - target\npaired = pred - target[:, None]\nprint(pairwise, paired.square().mean().item())\nassert pairwise.shape == (3, 3)\nassert pairwise.square().sum().item() == 124\nassert paired.shape == (3, 1) and paired.count_nonzero().item() == 0",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Mask an irregular sequence",
@@ -211,7 +214,8 @@
             "title": "Recover the weights by probing a layer",
             "text": "Treat a layer as a sealed instrument with accessible inputs and outputs. Query it at zero and at each coordinate vector. Predict which measurement gives the bias and where the first column of the weights will appear.",
             "after": "The observations are `[5, 2, 0]`, `[7, 3, −1]` and `[9, 5, 2]`. Subtracting the first row removes the setup cost. Each remaining probe activates exactly one feature, exposing its contribution to every output. A nonlinear activation such as a clamp could hide negative values and break this reconstruction. Test the recovered rule on an input outside the probe set.",
-            "code": "import torch\nfrom torch.nn.functional import linear\n\nweights = torch.tensor([[2., 4.], [1., 3.], [-1., 2.]])\noffset = torch.tensor([5., 2., 0.])\nprobes = torch.cat([torch.zeros(1, 2), torch.eye(2)])\nobserved = linear(probes, weights, offset)\nrecovered = (observed[1:] - observed[0]).T\nprint(observed.tolist())\ntorch.testing.assert_close(observed[0], offset)\ntorch.testing.assert_close(recovered, weights)"
+            "code": "import torch\nfrom torch.nn.functional import linear\n\nweights = torch.tensor([[2., 4.], [1., 3.], [-1., 2.]])\noffset = torch.tensor([5., 2., 0.])\nprobes = torch.cat([torch.zeros(1, 2), torch.eye(2)])\nobserved = linear(probes, weights, offset)\nrecovered = (observed[1:] - observed[0]).T\nprint(observed.tolist())\ntorch.testing.assert_close(observed[0], offset)\ntorch.testing.assert_close(recovered, weights)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Redesign the input units",
@@ -280,7 +284,8 @@
             "title": "Follow one parameter down two paths",
             "text": "Two calibration runs share one circumference. The first favors a larger value, the second a smaller one. Predict which influence wins when the two squared errors have equal weight.",
             "after": "The two prediction derivatives are −4 and +2. Their contributions to the parameter are `−4 × 4 = −16` and `2 × 2 = 4`. Adding gives −12. Calling `retain_grad()` lets you inspect the intermediate prediction after the backward pass. Without it, this intermediate ordinarily has no populated `.grad` even though its derivatives were used. A mean reduction would halve both contributions.",
-            "code": "import torch\n\nw = torch.tensor(2., requires_grad=True)\np = w * torch.tensor([4., 2.])\np.retain_grad()\nlosses = (p - torch.tensor([10., 3.])).square()\nlosses.sum().backward()\nprint(p.grad.tolist(), w.grad.item())\ntorch.testing.assert_close(p.grad, torch.tensor([-4., 2.]))\nassert w.grad.item() == -12"
+            "code": "import torch\n\nw = torch.tensor(2., requires_grad=True)\np = w * torch.tensor([4., 2.])\np.retain_grad()\nlosses = (p - torch.tensor([10., 3.])).square()\nlosses.sum().backward()\nprint(p.grad.tolist(), w.grad.item())\ntorch.testing.assert_close(p.grad, torch.tensor([-4., 2.]))\nassert w.grad.item() == -12",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Find a misleading zero gradient",
@@ -332,7 +337,8 @@
             "title": "Give two parameters different curvatures",
             "text": "Try the same rate on two directions whose losses have very different steepness. Start both coordinates at 1. Predict which coordinate will move farther in the first update.",
             "after": "The first coordinate shrinks by a factor of 0.7. The second multiplies by `1 − 0.15 × 20 = −2`, reaching −8. The total loss grows as one parameter quietly improves. The steeper direction requires a rate below 0.1 here. Try scaling that coordinate’s update down by ten. Compare the two paths, including the loss, with a single smaller global rate.",
-            "code": "import torch\n\npoint = torch.tensor([1., 1.], requires_grad=True)\nfor _ in range(3):\n    loss = point[0].square() + 10 * point[1].square()\n    loss.backward()\n    with torch.no_grad():\n        point -= 0.15 * point.grad\n    point.grad = None\n    print(point.detach().tolist())\ntorch.testing.assert_close(point, torch.tensor([0.343, -8.]))"
+            "code": "import torch\n\npoint = torch.tensor([1., 1.], requires_grad=True)\nfor _ in range(3):\n    loss = point[0].square() + 10 * point[1].square()\n    loss.backward()\n    with torch.no_grad():\n        point -= 0.15 * point.grad\n    point.grad = None\n    print(point.detach().tolist())\ntorch.testing.assert_close(point, torch.tensor([0.343, -8.]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Debug a batch-size change",
@@ -384,7 +390,8 @@
             "title": "Count valid tokens in padded sentences",
             "text": "For token-level training, two sequences of different lengths should get different weights if the objective averages over valid tokens. Predict the result if you accidentally average the two sentences equally.",
             "after": "The short sentence contains the largest target. Equal sentence weighting gives that target half of the total weight. Token weighting gives it a quarter. If your objective really values every sentence equally, the first choice may be appropriate. Write the objective in the experiment record and use its denominator for validation too.",
-            "code": "import torch\n\ngroups = [torch.tensor([1., 2., 3.]), torch.tensor([10.])]\nw = torch.tensor(0., requires_grad=True)\ntokens = sum(g.numel() for g in groups)\nfor g in groups:\n    ((w - g).square().sum() / tokens).backward()\nreference = -2 * torch.cat(groups).mean()\nequal_sentences = -2 * torch.stack([g.mean() for g in groups]).mean()\nprint(w.grad.item(), equal_sentences.item())\ntorch.testing.assert_close(w.grad, reference)\nassert w.grad.item() == -8 and equal_sentences.item() == -12"
+            "code": "import torch\n\ngroups = [torch.tensor([1., 2., 3.]), torch.tensor([10.])]\nw = torch.tensor(0., requires_grad=True)\ntokens = sum(g.numel() for g in groups)\nfor g in groups:\n    ((w - g).square().sum() / tokens).backward()\nreference = -2 * torch.cat(groups).mean()\nequal_sentences = -2 * torch.stack([g.mean() for g in groups]).mean()\nprint(w.grad.item(), equal_sentences.item())\ntorch.testing.assert_close(w.grad, reference)\nassert w.grad.item() == -8 and equal_sentences.item() == -12",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Investigate a failed equivalence test",
@@ -436,7 +443,8 @@
             "title": "Make the probability underflow on purpose",
             "text": "The common shift controls overflow. Test a different risk by separating the two scores by a thousand. Inspect both the loss and the training signal when the true class is extremely unlikely.",
             "after": "The tiny probability rounds to zero in the default precision. Its logarithm gives negative infinity. Working directly in log space preserves a loss of 1,000 and a gradient of `[1, −1]`. A descent step lowers the mistaken favorite and raises the true class. Clamping the probability to a small constant could hide how wrong the model is and flatten the gradient through the clamped region.",
-            "code": "import torch\nimport torch.nn.functional as F\n\nscores = torch.tensor([[0., -1000.]], requires_grad=True)\ntarget = torch.tensor([1])\nnaive = -scores.softmax(1)[0, 1].log()\nloss = F.cross_entropy(scores, target)\nloss.backward()\nprint(naive.item(), loss.item(), scores.grad.tolist())\nassert torch.isinf(naive) and loss.item() == 1000\ntorch.testing.assert_close(scores.grad, torch.tensor([[1., -1.]]))"
+            "code": "import torch\nimport torch.nn.functional as F\n\nscores = torch.tensor([[0., -1000.]], requires_grad=True)\ntarget = torch.tensor([1])\nnaive = -scores.softmax(1)[0, 1].log()\nloss = F.cross_entropy(scores, target)\nloss.backward()\nprint(naive.item(), loss.item(), scores.grad.tolist())\nassert torch.isinf(naive) and loss.item() == 1000\ntorch.testing.assert_close(scores.grad, torch.tensor([[1., -1.]]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Design an attention mask for an empty row",
@@ -505,7 +513,8 @@
             "title": "Repair a shuffled label file",
             "text": "Inspection results arrive in a different order. Predict how many incorrect labels a positional pairing would produce. Then verify that joining on a unique key repairs the mismatch.",
             "after": "A positional pairing falsely marks 007 and misses the failure on 010. The merge preserves the sensor-side keys. Validation rejects duplicate keys on either side. A missing match is a separate concern, so the program also checks that the label column is complete.",
-            "code": "from io import StringIO\nimport pandas as pd\n\nsensors = pd.read_csv(StringIO(\"id,rpm\\n007,500\\n010,640\\n032,800\\n\"),\n                      dtype={\"id\": \"string\"})\nlabels = pd.DataFrame({\"id\": [\"010\", \"032\", \"007\"], \"fail\": [1, 0, 0]})\njoined = sensors.merge(labels, how=\"left\", on=\"id\", validate=\"one_to_one\")\nprint(joined[[\"id\", \"fail\"]].to_dict(\"records\"))\nassert joined[\"fail\"].notna().all()\nassert joined[\"fail\"].tolist() == [0, 1, 0]\nassert (joined[\"fail\"].to_numpy() != labels[\"fail\"].to_numpy()).sum() == 2"
+            "code": "from io import StringIO\nimport pandas as pd\n\nsensors = pd.read_csv(StringIO(\"id,rpm\\n007,500\\n010,640\\n032,800\\n\"),\n                      dtype={\"id\": \"string\"})\nlabels = pd.DataFrame({\"id\": [\"010\", \"032\", \"007\"], \"fail\": [1, 0, 0]})\njoined = sensors.merge(labels, how=\"left\", on=\"id\", validate=\"one_to_one\")\nprint(joined[[\"id\", \"fail\"]].to_dict(\"records\"))\nassert joined[\"fail\"].notna().all()\nassert joined[\"fail\"].tolist() == [0, 1, 0]\nassert (joined[\"fail\"].to_numpy() != labels[\"fail\"].to_numpy()).sum() == 2",
+            "packages": "pandas"
           },
           "challenge": {
             "title": "Plan a day of multi-file ingestion",
@@ -557,7 +566,8 @@
             "title": "Change the split while keeping the classifier fixed",
             "text": "Suppose each machine has an almost constant signature. Can a nearest-neighbor classifier look perfect while learning to recognize the machine instead of a transferable pattern? Compare two evaluations of the same table.",
             "after": "In the first split every test reading has a nearby partner from its own machine. In the second, all test rows are closest to the training machine near 10, so they all receive class 1. Only half are correct. Four toy machines establish a possible failure mode. You would need many held-out groups to estimate deployment performance precisely.",
-            "code": "import numpy as np\nfrom sklearn.neighbors import KNeighborsClassifier\n\nx = np.array([0., 0.1, 10., 10.1, 20., 20.1, 30., 30.1])[:, None]\ny = np.repeat([0, 1, 0, 1], 2)\n\ndef evaluate(train, test):\n    model = KNeighborsClassifier(n_neighbors=1).fit(x[train], y[train])\n    return model.score(x[test], y[test])\n\nseen = evaluate([0, 2, 4, 6], [1, 3, 5, 7])\nnew = evaluate([0, 1, 2, 3], [4, 5, 6, 7])\nprint(seen, new)\nassert seen == 1.0 and new == 0.5"
+            "code": "import numpy as np\nfrom sklearn.neighbors import KNeighborsClassifier\n\nx = np.array([0., 0.1, 10., 10.1, 20., 20.1, 30., 30.1])[:, None]\ny = np.repeat([0, 1, 0, 1], 2)\n\ndef evaluate(train, test):\n    model = KNeighborsClassifier(n_neighbors=1).fit(x[train], y[train])\n    return model.score(x[test], y[test])\n\nseen = evaluate([0, 2, 4, 6], [1, 3, 5, 7])\nnew = evaluate([0, 1, 2, 3], [4, 5, 6, 7])\nprint(seen, new)\nassert seen == 1.0 and new == 0.5",
+            "packages": "scikit-learn, NumPy"
           },
           "challenge": {
             "title": "Protect a rolling target",
@@ -609,7 +619,8 @@
             "title": "Keep a real zero and an empty row",
             "text": "Build the mask from lengths instead of comparing values. Before running the program, decide what average each row should report and how the empty row should be identified downstream.",
             "after": "The comparison combines a row of position indices with a column of lengths. Position zero is valid for the first two sequences, and only the first sequence includes position one. The clamped denominator avoids division by zero. The third output is a placeholder. Use `lengths > 0` to exclude it from a mean over nonempty messages. Comparing values against zero would have changed the first average from 3 to 6.",
-            "code": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\n\nrows = [torch.tensor([0., 6.]), torch.tensor([4.]), torch.empty(0)]\nlengths = torch.tensor([len(row) for row in rows])\nvalues = pad_sequence(rows, batch_first=True)\nvalid = torch.arange(values.shape[1])[None, :] < lengths[:, None]\naverages = values.masked_fill(~valid, 0).sum(1) / lengths.clamp_min(1)\nprint(valid.tolist(), averages.tolist())\nassert valid.sum().item() == 3 and valid[0, 0]\ntorch.testing.assert_close(averages, torch.tensor([3., 4., 0.]))"
+            "code": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\n\nrows = [torch.tensor([0., 6.]), torch.tensor([4.]), torch.empty(0)]\nlengths = torch.tensor([len(row) for row in rows])\nvalues = pad_sequence(rows, batch_first=True)\nvalid = torch.arange(values.shape[1])[None, :] < lengths[:, None]\naverages = values.masked_fill(~valid, 0).sum(1) / lengths.clamp_min(1)\nprint(valid.tolist(), averages.tolist())\nassert valid.sum().item() == 3 and valid[0, 0]\ntorch.testing.assert_close(averages, torch.tensor([3., 4., 0.]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Design a batch under a token budget",
@@ -661,7 +672,8 @@
             "title": "Reproduce an invisible duplicate",
             "text": "Suppose two workers are assigned complementary positions but shuffle their source independently first. A four-record simulation is enough to expose the error without starting any subprocesses.",
             "after": "The two workers choose different positions and still return identical IDs, 0 and 2. A shared order before partitioning repairs the problem. Another option is to partition by stable ownership first and shuffle only within each private partition. The latter preserves ownership while allowing workers to use independent random seeds.",
-            "code": "from collections import Counter\n\nleft = [0, 1, 2, 3]\nright = [1, 0, 3, 2]\nbroken = left[::2] + right[1::2]\nfixed = left[::2] + left[1::2]\nprint(Counter(broken), Counter(fixed))\nassert len(broken) == len(fixed) == 4\nassert Counter(broken) == {0: 2, 2: 2}\nassert sorted(fixed) == left"
+            "code": "from collections import Counter\n\nleft = [0, 1, 2, 3]\nright = [1, 0, 3, 2]\nbroken = left[::2] + right[1::2]\nfixed = left[::2] + left[1::2]\nprint(Counter(broken), Counter(fixed))\nassert len(broken) == len(fixed) == 4\nassert Counter(broken) == {0: 2, 2: 2}\nassert sorted(fixed) == left",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Recover after a worker crashes",
@@ -730,7 +742,8 @@
             "title": "Expose the effect of a bad reference",
             "text": "Fit the three-point example directly with `torch.linalg.lstsq`. Change only the middle ruler value. Predict which fitted coefficient will remain fixed before running.",
             "after": "The column of ones represents the intercept. Adding six to one of three targets increases its fitted coefficient by two. The altered row has `x = 0` and the design is centered, so it contributes nothing to the slope numerator. Repeat with the rightmost measurement. That change influences both coefficients.",
-            "code": "import torch\n\nx = torch.tensor([-1., 0., 1.], dtype=torch.float64)\ndesign = torch.stack([x, torch.ones_like(x)], dim=1)\ny = torch.tensor([1., 2., 6.], dtype=torch.float64)\nfirst = torch.linalg.lstsq(design, y).solution\ny[1] += 6\nsecond = torch.linalg.lstsq(design, y).solution\nprint(first.tolist(), second.tolist())\ntorch.testing.assert_close(first, x.new_tensor([2.5, 3.]))\ntorch.testing.assert_close(second, x.new_tensor([2.5, 5.]))"
+            "code": "import torch\n\nx = torch.tensor([-1., 0., 1.], dtype=torch.float64)\ndesign = torch.stack([x, torch.ones_like(x)], dim=1)\ny = torch.tensor([1., 2., 6.], dtype=torch.float64)\nfirst = torch.linalg.lstsq(design, y).solution\ny[1] += 6\nsecond = torch.linalg.lstsq(design, y).solution\nprint(first.tolist(), second.tolist())\ntorch.testing.assert_close(first, x.new_tensor([2.5, 3.]))\ntorch.testing.assert_close(second, x.new_tensor([2.5, 5.]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Diagnose an unidentifiable calibration",
@@ -782,7 +795,8 @@
             "title": "Build a second exact solution",
             "text": "An alternative representation looks for a difference between the switches in either direction. Compare it with the sum-based construction on the training corners and at the center of the square.",
             "after": "At the center, the sum equals one but the difference vanishes. The two circuits agree on all observations and disagree completely between them. This ambiguity matters whenever continuous measurements are trained on a few discrete settings. Sample the region where the proposed rules separate, or encode the behavior you want through the feature design.",
-            "code": "import torch\n\nx = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.], [.5, .5]])\ns = x.sum(1)\ntriangle = s.relu() - 2 * (s - 1).relu()\nd = x[:, 0] - x[:, 1]\ndifference = d.relu() + (-d).relu()\nprint(triangle.tolist(), difference.tolist())\ntorch.testing.assert_close(triangle[:4], difference[:4])\nassert triangle[-1].item() == 1 and difference[-1].item() == 0"
+            "code": "import torch\n\nx = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.], [.5, .5]])\ns = x.sum(1)\ntriangle = s.relu() - 2 * (s - 1).relu()\nd = x[:, 0] - x[:, 1]\ndifference = d.relu() + (-d).relu()\nprint(triangle.tolist(), difference.tolist())\ntorch.testing.assert_close(triangle[:4], difference[:4])\nassert triangle[-1].item() == 1 and difference[-1].item() == 0",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Compress a network with no activation",
@@ -834,7 +848,8 @@
             "title": "Differentiate through an evaluation model",
             "text": "Construct a known linear score behind a dropout layer. Put the module in evaluation mode and inspect the sensitivity to its two inputs. Then keep the module flag fixed and switch only the gradient context.",
             "after": "Both calls return 5. The first also reveals a derivative of 2 for the first feature and −3 for the second. The second produces a tensor without a recorded gradient path. If you need to compute sensitivities later, repeat the forward calculation with gradient tracking enabled.",
-            "code": "import torch\nfrom torch import nn\n\nnet = nn.Sequential(nn.Dropout(0.5), nn.Linear(2, 1, bias=False))\nwith torch.no_grad():\n    net[1].weight.copy_(torch.tensor([[2., -3.]]))\nnet.eval()\nx = torch.tensor([[4., 1.]], requires_grad=True)\nscore = net(x)\nscore.backward()\nwith torch.inference_mode():\n    prediction = net(x)\nprint(score.item(), x.grad.tolist(), prediction.requires_grad)\nassert score.item() == prediction.item() == 5\ntorch.testing.assert_close(x.grad, net[1].weight)\nassert not prediction.requires_grad"
+            "code": "import torch\nfrom torch import nn\n\nnet = nn.Sequential(nn.Dropout(0.5), nn.Linear(2, 1, bias=False))\nwith torch.no_grad():\n    net[1].weight.copy_(torch.tensor([[2., -3.]]))\nnet.eval()\nx = torch.tensor([[4., 1.]], requires_grad=True)\nscore = net(x)\nscore.backward()\nwith torch.inference_mode():\n    prediction = net(x)\nprint(score.item(), x.grad.tolist(), prediction.requires_grad)\nassert score.item() == prediction.item() == 5\ntorch.testing.assert_close(x.grad, net[1].weight)\nassert not prediction.requires_grad",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Restore training after validation",
@@ -886,7 +901,8 @@
             "title": "Catch a moving best checkpoint",
             "text": "Suppose the validation loss reaches a new low and you keep `best = model.state_dict()` in memory until training ends. Predict whether a later in-place parameter update can change the value observed through that mapping.",
             "after": "The original mapping still refers to storage affected by the update. The deep copy preserves 2 and restores the earlier prediction of 6. Serializing immediately at the moment of improvement also captures the values then present. When memory is limited, compare the size of an extra in-memory copy with the cost of writing checkpoints.",
-            "code": "from copy import deepcopy\nimport torch\n\nlayer = torch.nn.Linear(1, 1, bias=False)\nwith torch.no_grad():\n    layer.weight.fill_(2.)\nlive = layer.state_dict()\nsaved = deepcopy(live)\nwith torch.no_grad():\n    layer.weight.add_(5.)\nprint(live[\"weight\"].item(), saved[\"weight\"].item())\nassert live[\"weight\"].item() == 7 and saved[\"weight\"].item() == 2\nlayer.load_state_dict(saved)\nassert layer(torch.tensor([[3.]])).item() == 6"
+            "code": "from copy import deepcopy\nimport torch\n\nlayer = torch.nn.Linear(1, 1, bias=False)\nwith torch.no_grad():\n    layer.weight.fill_(2.)\nlive = layer.state_dict()\nsaved = deepcopy(live)\nwith torch.no_grad():\n    layer.weight.add_(5.)\nprint(live[\"weight\"].item(), saved[\"weight\"].item())\nassert live[\"weight\"].item() == 7 and saved[\"weight\"].item() == 2\nlayer.load_state_dict(saved)\nassert layer(torch.tensor([[3.]])).item() == 6",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Explain a diverging restart",
@@ -955,7 +971,8 @@
             "title": "Compare against a stronger constant",
             "text": "A line can beat a global constant simply by identifying two kinds of trip. Add a route-specific median and see how much improvement remains on a small held-out set.",
             "after": "The global median is 19. The two route medians are 9 and 29. Knowing only the route cuts the held-out MAE by nine minutes. A proposed network should now compete with that cheap lookup when route identity is available. For an unseen route, define a fallback before you score any test rows.",
-            "code": "import numpy as np\n\ntrain = np.array([[8., 9., 10.], [28., 29., 30.]])\nobserved = np.array([10., 28., 9., 30.])\nroute = np.array([0, 1, 0, 1])\nglobal_error = abs(observed - np.median(train))\nroute_error = abs(observed - np.median(train, axis=1)[route])\nprint(global_error.mean(), route_error.mean())\nnp.testing.assert_allclose([global_error.mean(), route_error.mean()], [9.75, .75])"
+            "code": "import numpy as np\n\ntrain = np.array([[8., 9., 10.], [28., 29., 30.]])\nobserved = np.array([10., 28., 9., 30.])\nroute = np.array([0, 1, 0, 1])\nglobal_error = abs(observed - np.median(train))\nroute_error = abs(observed - np.median(train, axis=1)[route])\nprint(global_error.mean(), route_error.mean())\nnp.testing.assert_allclose([global_error.mean(), route_error.mean()], [9.75, .75])",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Decide whether one average settles a comparison",
@@ -1007,7 +1024,8 @@
             "title": "Move the same errors into different test sets",
             "text": "Build the ramp explicitly and score the boundary separately. Alter the fraction of near-boundary examples while keeping every model parameter fixed.",
             "after": "Each boundary example misses by one. The outer examples are exact up to rounding. Weighting the boundary at 10 percent yields an MAE of 0.1. At 90 percent it becomes 0.9. When two datasets disagree about model quality, check the density near consequential thresholds as well as the overall feature ranges.",
-            "code": "import torch\n\ns = torch.tensor([-1., -.05, .05, 1.])\nstep = 4 * (s > 0).float()\nramp = 20 * ((s + .1).relu() - (s - .1).relu())\nnear = s.abs() < .1\nerrors = (step - ramp).abs()\nby_region = torch.stack([errors[near].mean(), errors[~near].mean()])\nweights = torch.tensor([[.1, .9], [.9, .1]])\nprint(by_region.tolist(), (weights @ by_region).tolist())\ntorch.testing.assert_close(weights @ by_region, torch.tensor([.1, .9]))"
+            "code": "import torch\n\ns = torch.tensor([-1., -.05, .05, 1.])\nstep = 4 * (s > 0).float()\nramp = 20 * ((s + .1).relu() - (s - .1).relu())\nnear = s.abs() < .1\nerrors = (step - ramp).abs()\nby_region = torch.stack([errors[near].mean(), errors[~near].mean()])\nweights = torch.tensor([[.1, .9], [.9, .1]])\nprint(by_region.tolist(), (weights @ by_region).tolist())\ntorch.testing.assert_close(weights @ by_region, torch.tensor([.1, .9]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Separate the two sources of error",
@@ -1059,7 +1077,8 @@
             "title": "Discover how ties affect capacity",
             "text": "A supervisor can inspect at most two parts. Several parts have exactly the same score after rounding. Enumerate every distinct queue achievable using a single inclusive threshold.",
             "after": "The queue jumps from one item to four. A stable ordering can fill exactly two places, but the second item now depends on input order. A production system should document its tie policy. If arrival order systematically favors one supplier, evaluate that effect and consider a reproducible rotation among tied items.",
-            "code": "import numpy as np\n\nscores = np.array([.9, .7, .7, .7, .1])\nthresholds = [np.inf, *np.unique(scores)[::-1]]\nsizes = [int((scores >= t).sum()) for t in thresholds]\nprint(sizes)\nassert sizes == [0, 1, 4, 5]\norder = np.argsort(-scores, kind=\"stable\")\nassert order[:2].tolist() == [0, 1]"
+            "code": "import numpy as np\n\nscores = np.array([.9, .7, .7, .7, .1])\nthresholds = [np.inf, *np.unique(scores)[::-1]]\nsizes = [int((scores >= t).sum()) for t in thresholds]\nprint(sizes)\nassert sizes == [0, 1, 4, 5]\norder = np.argsort(-scores, kind=\"stable\")\nassert order[:2].tolist() == [0, 1]",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Choose a policy when inspection has its own cost",
@@ -1111,7 +1130,8 @@
             "title": "Detect a point hidden by the reference mean",
             "text": "Contaminate a small reference period with a single extreme reading. Compare the distance of the same new observation using two choices of center and spread.",
             "after": "The mean moves above 22 and the standard deviation exceeds 30, giving a score below 0.2. The median stays at 10 and the raw MAD is 1. The robust score is about 5.4. Remove 100 and repeat. Compare how far each score moves and say which reference assumptions match the equipment.",
-            "code": "import numpy as np\nfrom scipy.stats import median_abs_deviation\n\nref = np.array([8., 9., 10., 10., 11., 12., 100.])\nnew = 18.\nordinary = abs(new - ref.mean()) / ref.std()\nrobust = abs(new - np.median(ref)) / median_abs_deviation(ref, scale=\"normal\")\nprint(round(ordinary, 2), round(robust, 2))\nassert ordinary < 1 and robust > 5"
+            "code": "import numpy as np\nfrom scipy.stats import median_abs_deviation\n\nref = np.array([8., 9., 10., 10., 11., 12., 100.])\nnew = 18.\nordinary = abs(new - ref.mean()) / ref.std()\nrobust = abs(new - np.median(ref)) / median_abs_deviation(ref, scale=\"normal\")\nprint(round(ordinary, 2), round(robust, 2))\nassert ordinary < 1 and robust > 5",
+            "packages": "NumPy, SciPy"
           },
           "challenge": {
             "title": "Diagnose a detector that goes quiet",
@@ -1180,7 +1200,8 @@
             "title": "Make a border appear out of nowhere",
             "text": "Apply the same kernel to a perfectly uniform square. Compare two ways of supplying pixels outside the observed region. Predict whether a constant image can trigger a response.",
             "after": "Zero padding invents a dark exterior. Replication continues the nearest pixel across the border. Only the first convention creates a transition here. In real scenes neither assumption is guaranteed to describe the unseen region. Check border responses separately if a decision depends on the edges of the frame.",
-            "code": "import torch\nfrom torch.nn.functional import conv2d, pad\n\nimage = torch.ones(1, 1, 4, 4)\nkernel = torch.tensor([-1., 0., 1.]).repeat(3, 1)[None, None]\nzero = conv2d(image, kernel, padding=1)\nextended = conv2d(pad(image, (1, 1, 1, 1), mode=\"replicate\"), kernel)\nprint(zero[0, 0, 1].tolist(), extended.abs().max().item())\nassert zero[0, 0, 1].tolist() == [3., 0., 0., -3.]\nassert extended.count_nonzero().item() == 0"
+            "code": "import torch\nfrom torch.nn.functional import conv2d, pad\n\nimage = torch.ones(1, 1, 4, 4)\nkernel = torch.tensor([-1., 0., 1.]).repeat(3, 1)[None, None]\nzero = conv2d(image, kernel, padding=1)\nextended = conv2d(pad(image, (1, 1, 1, 1), mode=\"replicate\"), kernel)\nprint(zero[0, 0, 1].tolist(), extended.abs().max().item())\nassert zero[0, 0, 1].tolist() == [3., 0., 0., -3.]\nassert extended.count_nonzero().item() == 0",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Track the sampling grid through two layers",
@@ -1232,7 +1253,8 @@
             "title": "Test the limits of pooling with one bright pixel",
             "text": "Move an isolated response one position at a time. A two-by-two pooling grid will erase some motion and expose other motion. Predict when the pooled output first changes.",
             "after": "The first two pixels occupy the top-left pool. Moving to column two places the maximum in the top-right pool. The global sum stays one throughout. A dense classifier can distinguish the two locations. A global average over the same pooled maps would drop that information, which may help or hurt depending on the task.",
-            "code": "import torch\nfrom torch.nn.functional import max_pool2d\n\nimages = torch.zeros(3, 1, 4, 4)\nimages[torch.arange(3), 0, 1, torch.arange(3)] = 1\npooled = max_pool2d(images, 2).flatten(1)\nprint(pooled.tolist())\nassert torch.equal(pooled[0], pooled[1])\nassert not torch.equal(pooled[1], pooled[2])\nassert pooled.sum(1).tolist() == [1., 1., 1.]"
+            "code": "import torch\nfrom torch.nn.functional import max_pool2d\n\nimages = torch.zeros(3, 1, 4, 4)\nimages[torch.arange(3), 0, 1, torch.arange(3)] = 1\npooled = max_pool2d(images, 2).flatten(1)\nprint(pooled.tolist())\nassert torch.equal(pooled[0], pooled[1])\nassert not torch.equal(pooled[1], pooled[2])\nassert pooled.sum(1).tolist() == [1., 1., 1.]",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Compare two recognition systems on the same images",
@@ -1284,7 +1306,8 @@
             "title": "Change only the averaging rule",
             "text": "A validation set contains one large object and one tiny object. The model gets the large object exactly right and entirely misses the small one. Compare equal-image averaging with pooling the counts first.",
             "after": "The first image contributes 90 overlapping pixels. The second contributes one missed pixel. Pooling gives `90 / 91`, while the per-image average gives equal influence to scores one and zero. If tiny defects are important, report a size breakdown and object-level detection rate beside the overlap statistic.",
-            "code": "import torch\n\ntruth = torch.zeros(2, 10, 10, dtype=torch.bool)\ntruth[0, :9] = True\ntruth[1, 0, 0] = True\npred = truth.clone()\npred[1] = False\nhits = (truth & pred).sum((1, 2))\nareas = (truth | pred).sum((1, 2))\nmacro = (hits / areas).mean()\npooled = hits.sum() / areas.sum()\nprint(macro.item(), pooled.item())\nassert macro == 0.5 and pooled > 0.98"
+            "code": "import torch\n\ntruth = torch.zeros(2, 10, 10, dtype=torch.bool)\ntruth[0, :9] = True\ntruth[1, 0, 0] = True\npred = truth.clone()\npred[1] = False\nhits = (truth & pred).sum((1, 2))\nareas = (truth | pred).sum((1, 2))\nmacro = (hits / areas).mean()\npooled = hits.sum() / areas.sum()\nprint(macro.item(), pooled.item())\nassert macro == 0.5 and pooled > 0.98",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Choose an empty-mask convention",
@@ -1336,7 +1359,8 @@
             "title": "Move a buffer without taking a gradient",
             "text": "Use a single normalization feature and two batches whose values are easy to inspect. Predict the running mean after one training pass with momentum 0.5 starting from zero.",
             "after": "The first batch mean is four. The running estimate combines half the old value and half the new mean, yielding two. The second batch has a much larger mean, but evaluation leaves the stored estimate unchanged. The counter records one training batch. No optimizer appears anywhere in the experiment.",
-            "code": "import torch\n\nnorm = torch.nn.BatchNorm1d(1, momentum=.5)\nnorm.requires_grad_(False)\nbatch = torch.tensor([[2.], [6.]])\nwith torch.no_grad():\n    norm.train()\n    norm(batch)\n    first = norm.running_mean.clone()\n    norm.eval()\n    norm(batch + 10)\nprint(first.item(), norm.running_mean.item(), norm.num_batches_tracked.item())\nassert first.item() == norm.running_mean.item() == 2\nassert norm.num_batches_tracked.item() == 1"
+            "code": "import torch\n\nnorm = torch.nn.BatchNorm1d(1, momentum=.5)\nnorm.requires_grad_(False)\nbatch = torch.tensor([[2.], [6.]])\nwith torch.no_grad():\n    norm.train()\n    norm(batch)\n    first = norm.running_mean.clone()\n    norm.eval()\n    norm(batch + 10)\nprint(first.item(), norm.running_mean.item(), norm.num_batches_tracked.item())\nassert first.item() == norm.running_mean.item() == 2\nassert norm.num_batches_tracked.item() == 1",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Test whether transfer is worth its cost",
@@ -1405,7 +1429,8 @@
             "title": "Create two frequencies that look identical",
             "text": "Keep the sample rate fixed and compare two cosine waves, one below and one above half the rate. Predict which frequency a spectrum of the faster wave will report.",
             "after": "The 13 Hz wave produces a peak at 3 Hz. At sample index `n` its angle equals `2πn − 2π × 3n / 16`. Cosine repeats every full turn and is symmetric about zero. The samples therefore coincide. This ambiguity is aliasing. A longer recording at the same rate cannot separate these two signals. A suitable acquisition filter and sampling rate must address it before the measurements are collected.",
-            "code": "import numpy as np\n\nrate = 16\ntime = np.arange(32) / rate\nslow = np.cos(2 * np.pi * 3 * time)\nfast = np.cos(2 * np.pi * 13 * time)\nbins = np.fft.rfftfreq(len(time), d=1 / rate)\npeak = bins[np.abs(np.fft.rfft(fast)).argmax()]\nprint(peak, np.max(np.abs(slow - fast)))\nnp.testing.assert_allclose(slow, fast, atol=1e-12)\nassert peak == 3"
+            "code": "import numpy as np\n\nrate = 16\ntime = np.arange(32) / rate\nslow = np.cos(2 * np.pi * 3 * time)\nfast = np.cos(2 * np.pi * 13 * time)\nbins = np.fft.rfftfreq(len(time), d=1 / rate)\npeak = bins[np.abs(np.fft.rfft(fast)).argmax()]\nprint(peak, np.max(np.abs(slow - fast)))\nnp.testing.assert_allclose(slow, fast, atol=1e-12)\nassert peak == 3",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Evaluate a proposed resolution upgrade",
@@ -1457,7 +1482,8 @@
             "title": "Contrast rolling observations with a single issue date",
             "text": "Imagine being asked for a three-step forecast at one instant. Compare persistence with and without receiving updates after the original issue time.",
             "after": "Rolling predictions are 6, 8 and 10. The fixed-origin prediction repeats 6 three times. Its final error is six units. Both methods obey a persistence rule, but only one gets updates. Label the evaluation protocol beside the metric so a reader can tell which service was actually tested.",
-            "code": "import torch\n\nseries = torch.tensor([2., 4., 6., 8., 10., 12.])\nfuture = series[3:]\nupdated = series[2:-1]\nfrozen = series[2].expand_as(future)\n\ndef mae(pred):\n    return (pred - future).abs().mean()\n\nprint(updated.tolist(), frozen.tolist(), mae(updated).item(), mae(frozen).item())\nassert mae(updated) == 2 and mae(frozen) == 4"
+            "code": "import torch\n\nseries = torch.tensor([2., 4., 6., 8., 10., 12.])\nfuture = series[3:]\nupdated = series[2:-1]\nfrozen = series[2].expand_as(future)\n\ndef mae(pred):\n    return (pred - future).abs().mean()\n\nprint(updated.tolist(), frozen.tolist(), mae(updated).item(), mae(frozen).item())\nassert mae(updated) == 2 and mae(frozen) == 4",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Plan a four-step backtest",
@@ -1509,7 +1535,8 @@
             "title": "Break continuity without changing any shapes",
             "text": "A streaming scheduler reverses the batch order before the second packet. Try passing the old hidden tensor unchanged and compare with reordering it along its batch dimension.",
             "after": "Both calls return the same shape. Only the reordered state reproduces the reference. Keep a mapping from stable stream IDs to states, and remove a state when that stream ends. Test transitions where one stream finishes early and a new one enters the batch.",
-            "code": "import torch\n\ntorch.manual_seed(11)\ncell = torch.nn.GRU(1, 2, batch_first=True)\nx = torch.tensor([[[1.], [2.]], [[-3.], [-4.]]])\nfull, _ = cell(x)\n_, h = cell(x[:, :1])\norder = torch.tensor([1, 0])\nsecond = x[order, 1:]\nbad, _ = cell(second, h)\ngood, _ = cell(second, h[:, order])\nprint((bad - good).abs().max().item())\ntorch.testing.assert_close(good, full[order, 1:])\nassert not torch.allclose(bad, good)"
+            "code": "import torch\n\ntorch.manual_seed(11)\ncell = torch.nn.GRU(1, 2, batch_first=True)\nx = torch.tensor([[[1.], [2.]], [[-3.], [-4.]]])\nfull, _ = cell(x)\n_, h = cell(x[:, :1])\norder = torch.tensor([1, 0])\nsecond = x[order, 1:]\nbad, _ = cell(second, h)\ngood, _ = cell(second, h[:, order])\nprint((bad - good).abs().max().item())\ntorch.testing.assert_close(good, full[order, 1:])\nassert not torch.allclose(bad, good)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Bound the training history",
@@ -1561,7 +1588,8 @@
             "title": "Construct noise that no diagonal projection removes",
             "text": "Give two identical clean channels the same noise in one trial and opposite noise in another. Both trials should begin with equal MSE. Predict the errors after reconstruction.",
             "after": "Both raw noise patterns contribute the same squared magnitudes. Their directions decide what the bottleneck removes. A single aggregate noise level cannot describe this distinction. Inspect cross-channel residual correlations when the system performs well on simulated independent noise and poorly on real devices.",
-            "code": "import torch\n\nlevel = torch.tensor([2., 5., -1.])\nclean = level[:, None].repeat(1, 2)\nerror = torch.tensor([1., -2., 2.])\ncommon = torch.stack([error, error], 1)\nopposed = torch.stack([error, -error], 1)\nlosses = []\nfor noise in (common, opposed):\n    raw = clean + noise\n    restored = raw.mean(1, keepdim=True).expand_as(raw)\n    losses.append((restored - clean).square().mean().item())\nprint(losses)\nassert losses == [3., 0.]\ntorch.testing.assert_close(common.square().mean(), opposed.square().mean())"
+            "code": "import torch\n\nlevel = torch.tensor([2., 5., -1.])\nclean = level[:, None].repeat(1, 2)\nerror = torch.tensor([1., -2., 2.])\ncommon = torch.stack([error, error], 1)\nopposed = torch.stack([error, -error], 1)\nlosses = []\nfor noise in (common, opposed):\n    raw = clean + noise\n    restored = raw.mean(1, keepdim=True).expand_as(raw)\n    losses.append((restored - clean).square().mean().item())\nprint(losses)\nassert losses == [3., 0.]\ntorch.testing.assert_close(common.square().mean(), opposed.square().mean())",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Audit a changing installation",
@@ -1630,7 +1658,8 @@
             "title": "Give an unknown item an accidental label",
             "text": "Train one student vector against just the first of two fixed items. Compare its gradient with the result of adding an invented zero rating for the unseen second item. Use a sum in both versions to isolate the extra term.",
             "after": "The extra target introduces a gradient of four along a coordinate with no observed feedback. An implicit-feedback system may deliberately sample unobserved pairs as negatives. That decision defines a new objective whose sampling assumptions need evaluation. An accidental zero fill can implement it without anyone noticing.",
-            "code": "import torch\n\nperson = torch.tensor([1., 2.], requires_grad=True)\nitems = torch.eye(2)\nscores = items @ person\nobserved = (scores[0] - 3).square()\ng_real, = torch.autograd.grad(observed, person, retain_graph=True)\ng_filled, = torch.autograd.grad(observed + scores[1].square(), person)\nprint(g_real.tolist(), g_filled.tolist())\ntorch.testing.assert_close(g_real, torch.tensor([-4., 0.]))\ntorch.testing.assert_close(g_filled, torch.tensor([-4., 4.]))"
+            "code": "import torch\n\nperson = torch.tensor([1., 2.], requires_grad=True)\nitems = torch.eye(2)\nscores = items @ person\nobserved = (scores[0] - 3).square()\ng_real, = torch.autograd.grad(observed, person, retain_graph=True)\ng_filled, = torch.autograd.grad(observed + scores[1].square(), person)\nprint(g_real.tolist(), g_filled.tolist())\ntorch.testing.assert_close(g_real, torch.tensor([-4., 0.]))\ntorch.testing.assert_close(g_filled, torch.tensor([-4., 4.]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Design a cold-start evaluation",
@@ -1682,7 +1711,8 @@
             "title": "Catch a zero vector in the catalog",
             "text": "An empty document receives the all-zero vector. Examine how the numerical normalization behaves and find which assumption behind the geometric identity breaks.",
             "after": "The zero row stays zero under the numerical safeguard. Its computed dot product is zero, above the opposite vector’s score of −1. Geometrically it has no defined direction. A production system needs a policy for empty inputs, such as excluding invalid items or routing empty queries to a fallback. Track how often this policy fires.",
-            "code": "import torch\nfrom torch.nn.functional import normalize\n\nq = torch.tensor([[1., 0.]])\nitems = torch.tensor([[0., 0.], [-1., 0.], [1., 0.]])\nunit = normalize(items, dim=1)\nscore = (unit @ q.T).flatten()\ndistance = (unit - q).square().sum(1)\nkeep = items.norm(dim=1) > 0\nprint(score.tolist(), distance.tolist())\ntorch.testing.assert_close(distance[keep], 2 - 2 * score[keep])\nassert distance[0] == 1 and 2 - 2 * score[0] == 2"
+            "code": "import torch\nfrom torch.nn.functional import normalize\n\nq = torch.tensor([[1., 0.]])\nitems = torch.tensor([[0., 0.], [-1., 0.], [1., 0.]])\nunit = normalize(items, dim=1)\nscore = (unit @ q.T).flatten()\ndistance = (unit - q).square().sum(1)\nkeep = items.norm(dim=1) > 0\nprint(score.tolist(), distance.tolist())\ntorch.testing.assert_close(distance[keep], 2 - 2 * score[keep])\nassert distance[0] == 1 and 2 - 2 * score[0] == 2",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Decide where normalization belongs",
@@ -1734,7 +1764,8 @@
             "title": "Reproduce a stale metadata lookup",
             "text": "Simulate exact retrieval with NumPy and reorder the metadata independently. Predict what the incorrect application will display for the highest-scoring row.",
             "after": "The incorrectly displayed first tutorial is 450. Its real vector points in the opposite direction from the query. The numerical score check still passes because it examines the correct row in the vector array. Add an end-to-end test that starts with a known query and ends with an expected application ID.",
-            "code": "import numpy as np\n\nitems = np.array([[0., 1.], [.8, .6], [1., 0.], [-1., 0.]])\ncatalog = np.array([204, 821, 106, 450])\nq = np.array([1., 0.])\nscores = items @ q\nrows = np.argsort(-scores)[:2]\ncorrect = catalog[rows]\nstale = np.sort(catalog)[rows]\nprint(rows.tolist(), correct.tolist(), stale.tolist())\nassert correct.tolist() == [106, 821]\nassert stale.tolist() == [450, 204]\nnp.testing.assert_allclose(items[rows] @ q, [1., .8])"
+            "code": "import numpy as np\n\nitems = np.array([[0., 1.], [.8, .6], [1., 0.], [-1., 0.]])\ncatalog = np.array([204, 821, 106, 450])\nq = np.array([1., 0.])\nscores = items @ q\nrows = np.argsort(-scores)[:2]\ncorrect = catalog[rows]\nstale = np.sort(catalog)[rows]\nprint(rows.tolist(), correct.tolist(), stale.tolist())\nassert correct.tolist() == [106, 821]\nassert stale.tolist() == [450, 204]\nnp.testing.assert_allclose(items[rows] @ q, [1., .8])",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Assess a faster index",
@@ -1786,7 +1817,8 @@
             "title": "Let two users disagree about the average",
             "text": "One student has one known relevant project. Another has nine. Both see three recommendations. Compute the mean of their individual recalls and the ratio of their combined hit count to their combined relevant count.",
             "after": "The first student has perfect recall and the second gets two ninths. Giving each student equal weight yields about 0.611. Pooling all known relevant items yields 0.3. The latter gives the more active student nine times as much influence. Report both if your stakeholders care about individual experience and total coverage.",
-            "code": "import numpy as np\n\nrankings = [[4, 1, 2], [7, 8, 40]]\nrelevant = [{4}, set(range(1, 10))]\nhits = np.array([len(set(row) & truth)\n                 for row, truth in zip(rankings, relevant)])\nsizes = np.array([len(truth) for truth in relevant])\nmacro = (hits / sizes).mean()\npooled = hits.sum() / sizes.sum()\nprint(hits.tolist(), macro, pooled)\nnp.testing.assert_allclose([macro, pooled], [11 / 18, .3])"
+            "code": "import numpy as np\n\nrankings = [[4, 1, 2], [7, 8, 40]]\nrelevant = [{4}, set(range(1, 10))]\nhits = np.array([len(set(row) & truth)\n                 for row, truth in zip(rankings, relevant)])\nsizes = np.array([len(truth) for truth in relevant])\nmacro = (hits / sizes).mean()\npooled = hits.sum() / sizes.sum()\nprint(hits.tolist(), macro, pooled)\nnp.testing.assert_allclose([macro, pooled], [11 / 18, .3])",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Locate the loss in a two-stage system",
@@ -1855,7 +1887,8 @@
             "title": "Count the gradients sent to repeated rows",
             "text": "Make every token contribute the sum of its embedding coordinates to one scalar loss. Predict which lookup rows receive a gradient of two, one or zero. Include one unknown token and a padding ID.",
             "after": "Every selected coordinate has local derivative one. Row 2 participates twice and receives two additions in each coordinate. Row 3 is absent. Row 0 is present but its embedding gradient is suppressed by `padding_idx`. The unknown row receives a normal update. With a contextual loss the two occurrences could supply very different gradient vectors, still added into the same parameter row.",
-            "code": "import torch\n\ntable = torch.nn.Embedding(5, 2, padding_idx=0)\nids = torch.tensor([2, 1, 2, 0, 4])\ntable(ids).sum().backward()\ngrad = table.weight.grad\nprint(grad.tolist())\nexpected = torch.tensor([0., 1., 2., 0., 1.])\ntorch.testing.assert_close(grad[:, 0], expected)\ntorch.testing.assert_close(grad[:, 1], expected)"
+            "code": "import torch\n\ntable = torch.nn.Embedding(5, 2, padding_idx=0)\nids = torch.tensor([2, 1, 2, 0, 4])\ntable(ids).sum().backward()\ngrad = table.weight.grad\nprint(grad.tolist())\nexpected = torch.tensor([0., 1., 2., 0., 1.])\ntorch.testing.assert_close(grad[:, 0], expected)\ntorch.testing.assert_close(grad[:, 1], expected)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Diagnose a vocabulary migration",
@@ -1907,7 +1940,8 @@
             "title": "Test causality through a gradient",
             "text": "Put all compatible scores at zero so each row averages its permitted values. Differentiate the output of the second position with respect to every value in the sequence. Predict which entries can influence that output.",
             "after": "The derivative exposes the two equal paths into the selected output. Both future values have exactly zero influence. Here the scores are independent of the values. In a full model each input can affect queries, keys and values, so attention weights alone do not describe the entire derivative of a prediction.",
-            "code": "import torch\n\nscores = torch.zeros(4, 4)\nallowed = torch.ones_like(scores, dtype=torch.bool).tril()\nweights = scores.masked_fill(~allowed, -torch.inf).softmax(-1)\nvalues = torch.tensor([2., 6., 10., 14.], requires_grad=True)\nout = weights @ values\nout[1].backward()\nprint(out.tolist(), values.grad.tolist())\ntorch.testing.assert_close(out, torch.tensor([2., 4., 6., 8.]))\ntorch.testing.assert_close(values.grad, torch.tensor([.5, .5, 0., 0.]))"
+            "code": "import torch\n\nscores = torch.zeros(4, 4)\nallowed = torch.ones_like(scores, dtype=torch.bool).tril()\nweights = scores.masked_fill(~allowed, -torch.inf).softmax(-1)\nvalues = torch.tensor([2., 6., 10., 14.], requires_grad=True)\nout = weights @ values\nout[1].backward()\nprint(out.tolist(), values.grad.tolist())\ntorch.testing.assert_close(out, torch.tensor([2., 4., 6., 8.]))\ntorch.testing.assert_close(values.grad, torch.tensor([.5, .5, 0., 0.]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Check whether a decoder can see its answer",
@@ -1959,7 +1993,8 @@
             "title": "Add a padding-invariance test",
             "text": "Compare a sequence processed on its own with the same sequence followed by two large, irrelevant vectors. Use a mask in the encoder and a second application of that mask when forming the summary.",
             "after": "The masked and unpadded summaries agree to floating-point tolerance. The ordinary mean includes two extra states. A useful regression test repeats this experiment at several lengths with different padding values. Define a separate policy for entirely empty descriptions before attempting a division by the valid count.",
-            "code": "import torch\n\ntorch.manual_seed(31)\nlayer = torch.nn.TransformerEncoderLayer(4, 2, 8, dropout=0., batch_first=True).eval()\nreal = torch.randn(1, 2, 4)\nextra = 20 * torch.randn(1, 2, 4)\npadded = torch.cat([real, extra], dim=1)\npad = torch.tensor([[False, False, True, True]])\nexpected = layer(real).mean(1)\nstates = layer(padded, src_key_padding_mask=pad)\nsummary = states.masked_fill(pad[..., None], 0).sum(1) / (~pad).sum(1, keepdim=True)\nprint((summary - expected).abs().max().item())\ntorch.testing.assert_close(summary, expected, atol=1e-5, rtol=1e-5)\nassert not torch.allclose(states.mean(1), expected)"
+            "code": "import torch\n\ntorch.manual_seed(31)\nlayer = torch.nn.TransformerEncoderLayer(4, 2, 8, dropout=0., batch_first=True).eval()\nreal = torch.randn(1, 2, 4)\nextra = 20 * torch.randn(1, 2, 4)\npadded = torch.cat([real, extra], dim=1)\npad = torch.tensor([[False, False, True, True]])\nexpected = layer(real).mean(1)\nstates = layer(padded, src_key_padding_mask=pad)\nsummary = states.masked_fill(pad[..., None], 0).sum(1) / (~pad).sum(1, keepdim=True)\nprint((summary - expected).abs().max().item())\ntorch.testing.assert_close(summary, expected, atol=1e-5, rtol=1e-5)\nassert not torch.allclose(states.mean(1), expected)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Audit a bidirectional encoder used for prediction",
@@ -2011,7 +2046,8 @@
             "title": "Construct two reports that a head cannot separate",
             "text": "Give the same fixed vector to two rows with opposite labels. Initialize a linear classifier so its class probabilities are equal. Inspect both the batch loss and the gradient at this point using plain PyTorch.",
             "after": "Each example alone requests a nonzero update. Their feature vectors match and their opposite requests cancel. The mean loss is about 0.693. Predicting higher probability for either class improves one example while hurting the other. Inspect duplicate inputs, token truncation and pooled representations before increasing the number of training epochs.",
-            "code": "import math\nimport torch\nfrom torch.nn.functional import cross_entropy\n\nfeatures = torch.tensor([[2., -1., 3.], [2., -1., 3.]])\nweight = torch.zeros(2, 3, requires_grad=True)\ntarget = torch.tensor([0, 1])\nlogits = features @ weight.T\nloss = cross_entropy(logits, target)\nloss.backward()\nprint(loss.item(), weight.grad.tolist())\nassert abs(loss.item() - math.log(2)) < 1e-6\ntorch.testing.assert_close(weight.grad, torch.zeros_like(weight))"
+            "code": "import math\nimport torch\nfrom torch.nn.functional import cross_entropy\n\nfeatures = torch.tensor([[2., -1., 3.], [2., -1., 3.]])\nweight = torch.zeros(2, 3, requires_grad=True)\ntarget = torch.tensor([0, 1])\nlogits = features @ weight.T\nloss = cross_entropy(logits, target)\nloss.backward()\nprint(loss.item(), weight.grad.tolist())\nassert abs(loss.item() - math.log(2)) < 1e-6\ntorch.testing.assert_close(weight.grad, torch.zeros_like(weight))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Separate pretraining from architectural effects",
@@ -2080,7 +2116,8 @@
             "title": "Keep a constant beside the model",
             "text": "A custom layer stores a calibration offset. Register it as a buffer so it travels with the module and appears in checkpoints without becoming an optimizer parameter. Use a dtype conversion on CPU to make this behavior visible on any machine.",
             "after": "The output is `[3, 4]`. The registered offset follows the conversion. The ordinary attribute keeps its original dtype. The same distinction matters for device moves. For a temporary tensor needed only inside a call, use a factory such as `x.new_zeros(...)` or `torch.zeros_like(x)` so it inherits the relevant placement.",
-            "code": "import torch\n\nclass Correct(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.register_buffer(\"offset\", torch.tensor([1., 2.]))\n        self.plain = torch.tensor([1., 2.])\n\n    def forward(self, x):\n        return x - self.offset\n\nlayer = Correct().to(dtype=torch.float64)\nx = torch.tensor([[4., 6.]], dtype=torch.float64)\nprint(layer(x).tolist(), list(layer.state_dict()))\nassert layer.offset.dtype == x.dtype and layer.plain.dtype == torch.float32\nassert list(layer.state_dict()) == [\"offset\"] and not list(layer.parameters())"
+            "code": "import torch\n\nclass Correct(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.register_buffer(\"offset\", torch.tensor([1., 2.]))\n        self.plain = torch.tensor([1., 2.])\n\n    def forward(self, x):\n        return x - self.offset\n\nlayer = Correct().to(dtype=torch.float64)\nx = torch.tensor([[4., 6.]], dtype=torch.float64)\nprint(layer(x).tolist(), list(layer.state_dict()))\nassert layer.offset.dtype == x.dtype and layer.plain.dtype == torch.float32\nassert list(layer.state_dict()) == [\"offset\"] and not list(layer.parameters())",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Choose a measurement for a deployment decision",
@@ -2132,7 +2169,8 @@
             "title": "Compare two ways of averaging rates",
             "text": "A benchmark submits differently sized batches. A quick report averages their throughputs and gives a different answer from counting all completed examples. Use recorded durations here so the calculation is reproducible on any CPU.",
             "after": "The two rates are 2,000 and 4,000 examples per second. The long block dominates elapsed time. Across the full 20 ms the system actually finishes 72 examples, giving 3,600 per second. The reciprocal gives about 0.278 ms per example in aggregate. An individual example in the large batch can still wait for the whole batch to finish.",
-            "code": "from statistics import mean\nfrom math import isclose\n\nbatches = [8, 64]\ndurations_ms = [4, 16]\nrates = [1000 * n / t for n, t in zip(batches, durations_ms)]\noverall = 1000 * sum(batches) / sum(durations_ms)\nper_item_ms = sum(durations_ms) / sum(batches)\nprint(mean(rates), overall, per_item_ms)\nassert mean(rates) == 3000 and overall == 3600\nassert isclose(per_item_ms * overall, 1000)"
+            "code": "from statistics import mean\nfrom math import isclose\n\nbatches = [8, 64]\ndurations_ms = [4, 16]\nrates = [1000 * n / t for n, t in zip(batches, durations_ms)]\noverall = 1000 * sum(batches) / sum(durations_ms)\nper_item_ms = sum(durations_ms) / sum(batches)\nprint(mean(rates), overall, per_item_ms)\nassert mean(rates) == 3000 and overall == 3600\nassert isclose(per_item_ms * overall, 1000)",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Find the cause of a suspicious speedup",
@@ -2184,7 +2222,8 @@
             "title": "Collapse two distinct logits into one tie",
             "text": "Build a high-confidence numerical comparison between formats with two values near one. Use a CPU round trip so a particular accelerator is unnecessary. Predict the winner before and after conversion.",
             "after": "The second score wins in float32 and float16. Both become one in bfloat16. The first maximum wins the tie. The error is below 0.003, yet the class changes. Count decision flips near the operating threshold or top-ranked boundary separately from the mean numerical error.",
-            "code": "import torch\n\nlogits = torch.tensor([[1., 1.002]])\nhalf = logits.to(torch.float16).float()\nbrain = logits.to(torch.bfloat16).float()\nprint(half.tolist(), brain.tolist())\nassert logits.argmax(1).item() == half.argmax(1).item() == 1\nassert brain[0, 0] == brain[0, 1]\nassert brain.argmax(1).item() == 0\nassert (brain - logits).abs().max() < .003"
+            "code": "import torch\n\nlogits = torch.tensor([[1., 1.002]])\nhalf = logits.to(torch.float16).float()\nbrain = logits.to(torch.bfloat16).float()\nprint(half.tolist(), brain.tolist())\nassert logits.argmax(1).item() == half.argmax(1).item() == 1\nassert brain[0, 0] == brain[0, 1]\nassert brain.argmax(1).item() == 0\nassert (brain - logits).abs().max() < .003",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Guarantee a stable winner",
@@ -2236,7 +2275,8 @@
             "title": "Turn output parity into a decision test",
             "text": "Use two simulated outputs to test the acceptance procedure without Core ML. Their values are close enough for a chosen numerical tolerance. Predict whether both labels still match.",
             "after": "The first example changes its winning class. The second preserves it. These numbers illustrate a test design and contain no measurements of Apple hardware. In an actual deployment record the input distribution, maximum and percentile errors, decision disagreements and task metrics. Review the mismatches before setting a final tolerance.",
-            "code": "import torch\n\nreference = torch.tensor([[.30, .301], [.9, .1]])\ncandidate = torch.tensor([[.302, .299], [.899, .101]])\ntorch.testing.assert_close(candidate, reference, atol=.005, rtol=0)\ndelta = (candidate - reference).abs().amax(1)\nflipped = candidate.argmax(1) != reference.argmax(1)\nprint(delta.tolist(), flipped.tolist())\nassert flipped.tolist() == [True, False]\nassert torch.isfinite(candidate).all()"
+            "code": "import torch\n\nreference = torch.tensor([[.30, .301], [.9, .1]])\ncandidate = torch.tensor([[.302, .299], [.899, .101]])\ntorch.testing.assert_close(candidate, reference, atol=.005, rtol=0)\ndelta = (candidate - reference).abs().amax(1)\nflipped = candidate.argmax(1) != reference.argmax(1)\nprint(delta.tolist(), flipped.tolist())\nassert flipped.tolist() == [True, False]\nassert torch.isfinite(candidate).all()",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Design a defensible device comparison",
@@ -2305,7 +2345,8 @@
             "title": "Separate sampler trimming from batch trimming",
             "text": "PyTorch exposes a second `drop_last` option on the data loader. Observe what happens when each rank has three assigned examples and its local batch size is two. Use sequential ordering to make every missing ID visible.",
             "after": "The sampler gives rank zero `[0, 3, 6]`, rank one `[1, 4, 0]` and rank two `[2, 5, 1]`. The data loader independently removes each final one-item batch. The two replicas disappear, and so does the original ID 6. A sampler reporting full coverage does not guarantee that the training loop processes every sample.",
-            "code": "from torch.utils.data import DataLoader, DistributedSampler\n\ndata = list(range(7))\nseen = []\nfor rank in range(3):\n    sampler = DistributedSampler(data, 3, rank, shuffle=False, drop_last=False)\n    loader = DataLoader(data, sampler=sampler, batch_size=2, drop_last=True)\n    batches = [batch.tolist() for batch in loader]\n    print(rank, list(sampler), batches)\n    seen.extend(batches[0])\nassert sorted(seen) == list(range(6))"
+            "code": "from torch.utils.data import DataLoader, DistributedSampler\n\ndata = list(range(7))\nseen = []\nfor rank in range(3):\n    sampler = DistributedSampler(data, 3, rank, shuffle=False, drop_last=False)\n    loader = DataLoader(data, sampler=sampler, batch_size=2, drop_last=True)\n    batches = [batch.tolist() for batch in loader]\n    print(rank, list(sampler), batches)\n    seen.extend(batches[0])\nassert sorted(seen) == list(range(6))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Preserve an unbiased evaluation count",
@@ -2357,7 +2398,8 @@
             "title": "Schedule large files first",
             "text": "Build a deterministic plan that assigns the next largest file to the reader with the smallest accumulated cost. Predict how far this simple heuristic gets from the twelve-second lower bound.",
             "after": "The loads become 12, 10, 6 and 6 seconds. This schedule meets the lower bound for the example. Greedy assignment does not always find the optimum. Real timings can also change with network contention, decompression ratios and cached pages. Keep a deterministic tie-breaking rule so every rank constructs an identical plan.",
-            "code": "costs = [12, 2, 2, 2, 10, 2, 2, 2]\nplan = [[] for _ in range(4)]\nload = [0] * len(plan)\nfor index in sorted(range(len(costs)), key=costs.__getitem__, reverse=True):\n    reader = min(range(len(plan)), key=load.__getitem__)\n    plan[reader].append(index)\n    load[reader] += costs[index]\nprint(plan, load)\nassert sorted(i for group in plan for i in group) == list(range(8))\nassert max(load) == 12 and sum(load) == 34"
+            "code": "costs = [12, 2, 2, 2, 10, 2, 2, 2]\nplan = [[] for _ in range(4)]\nload = [0] * len(plan)\nfor index in sorted(range(len(costs)), key=costs.__getitem__, reverse=True):\n    reader = min(range(len(plan)), key=load.__getitem__)\n    plan[reader].append(index)\n    load[reader] += costs[index]\nprint(plan, load)\nassert sorted(i for group in plan for i in group) == list(range(8))\nassert max(load) == 12 and sum(load) == 34",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Handle an uneven number of training batches",
@@ -2409,7 +2451,8 @@
             "title": "Simulate unequal gradient contributions",
             "text": "Change the partition to one example on the first rank and three on the second. Compare a plain rank average with the actual full-batch derivative. Then scale the local means to compensate for the final division by world size.",
             "after": "The ordinary rank mean is about −10.67. The first rank’s single example receives half the total influence. Scaling each local mean by `world_size × local_count / global_count` restores the sample mean of −15. A real implementation must agree on the global count before the backward pass, especially when the valid tokens vary by rank.",
-            "code": "import torch\n\nx = torch.arange(1., 5.)\nparts = x.split([1, 3])\nper_rank = torch.stack([(-2 * chunk.square()).mean() for chunk in parts])\ncounts = torch.tensor([len(chunk) for chunk in parts])\nplain = per_rank.mean()\nscaled = (per_rank * len(parts) * counts / counts.sum()).mean()\nreference = (-2 * x.square()).mean()\nprint(plain.item(), scaled.item(), reference.item())\ntorch.testing.assert_close(scaled, reference)\nassert not torch.isclose(plain, reference)"
+            "code": "import torch\n\nx = torch.arange(1., 5.)\nparts = x.split([1, 3])\nper_rank = torch.stack([(-2 * chunk.square()).mean() for chunk in parts])\ncounts = torch.tensor([len(chunk) for chunk in parts])\nplain = per_rank.mean()\nscaled = (per_rank * len(parts) * counts / counts.sum()).mean()\nreference = (-2 * x.square()).mean()\nprint(plain.item(), scaled.item(), reference.item())\ntorch.testing.assert_close(scaled, reference)\nassert not torch.isclose(plain, reference)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Diagnose a factor-of-two mismatch",
@@ -2461,7 +2504,8 @@
             "title": "Give a rank no positive examples",
             "text": "Construct a partition on which local recall would divide by zero. Compare the correct global calculation with one that silently replaces an undefined local recall by zero before averaging.",
             "after": "The empty-positive shard contributes zero to both pooled counts. The combined recall is four sixths. Zero-filling and averaging gives about 0.417. For a global dataset containing no positive examples, recall remains undefined. Publish the convention and the supporting counts instead of relying on a hidden denominator adjustment.",
-            "code": "import torch\n\n# Columns hold true positives and false negatives.\ncounts = torch.tensor([[0, 0], [3, 1], [1, 1]])\npositives = counts.sum(1)\nlocal_zero_fill = counts[:, 0] / positives.clamp_min(1)\nglobal_recall = counts[:, 0].sum() / positives.sum()\nprint(local_zero_fill.tolist(), global_recall.item())\ntorch.testing.assert_close(global_recall, torch.tensor(4 / 6))\nassert not torch.isclose(local_zero_fill.mean(), global_recall)"
+            "code": "import torch\n\n# Columns hold true positives and false negatives.\ncounts = torch.tensor([[0, 0], [3, 1], [1, 1]])\npositives = counts.sum(1)\nlocal_zero_fill = counts[:, 0] / positives.clamp_min(1)\nglobal_recall = counts[:, 0].sum() / positives.sum()\nprint(local_zero_fill.tolist(), global_recall.item())\ntorch.testing.assert_close(global_recall, torch.tensor(4 / 6))\nassert not torch.isclose(local_zero_fill.mean(), global_recall)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Determine whether local AUCs are enough",
@@ -2530,7 +2574,8 @@
             "title": "Catch a broken pairing in a results file",
             "text": "A worker returns its measurements in a different order. Combine them using seed IDs, then see how pairing by row position would change the apparent win count. Use deliberately simple data to isolate this bookkeeping issue.",
             "after": "The mean difference remains unchanged because subtraction is linear and all observations are present. The individual comparisons change, which can corrupt win counts, error bars and any investigation of a difficult seed. Use explicit run identifiers and reject duplicate or missing pairs before summarizing.",
-            "code": "import numpy as np\n\nslow = {0: .30, 1: .12, 2: .48}\nfast = {2: .31, 0: .20, 1: .15}\nassert slow.keys() == fast.keys()\npaired = np.array([fast[k] - slow[k] for k in sorted(slow)])\nby_row = np.array(list(fast.values())) - np.array(list(slow.values()))\nprint(paired, by_row)\nnp.testing.assert_allclose(paired.mean(), by_row.mean())\nassert (paired < 0).sum() == 2 and (by_row < 0).sum() == 1"
+            "code": "import numpy as np\n\nslow = {0: .30, 1: .12, 2: .48}\nfast = {2: .31, 0: .20, 1: .15}\nassert slow.keys() == fast.keys()\npaired = np.array([fast[k] - slow[k] for k in sorted(slow)])\nby_row = np.array(list(fast.values())) - np.array(list(slow.values()))\nprint(paired, by_row)\nnp.testing.assert_allclose(paired.mean(), by_row.mean())\nassert (paired < 0).sum() == 2 and (by_row < 0).sum() == 1",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Budget a confirmatory experiment",
@@ -2582,7 +2627,8 @@
             "title": "Compare patience with a minimum improvement",
             "text": "An experiment shows tiny changes comparable to measurement noise. Introduce a rule that saves a checkpoint only when the decrease exceeds a specified margin. Follow the rule with two margin choices.",
             "after": "With no margin the small improvements keep training alive through check five. With a margin of 0.01 the procedure stops at check four and misses the later decrease. This counterexample explains why the stopping rule itself is a hyperparameter. Choose its scale in the units of the monitored metric.",
-            "code": "curve = [.30, .20, .198, .197, .16, .17, .18]\n\ndef select(values, margin):\n    best, at, misses = float(\"inf\"), 0, 0\n    for step, value in enumerate(values, 1):\n        if value < best - margin:\n            best, at, misses = value, step, 0\n        else:\n            misses += 1\n            if misses == 2:\n                return at, step\n    return at, len(values)\n\nprint(select(curve, 0), select(curve, .01))\nassert select(curve, 0) == (5, 7)\nassert select(curve, .01) == (2, 4)"
+            "code": "curve = [.30, .20, .198, .197, .16, .17, .18]\n\ndef select(values, margin):\n    best, at, misses = float(\"inf\"), 0, 0\n    for step, value in enumerate(values, 1):\n        if value < best - margin:\n            best, at, misses = value, step, 0\n        else:\n            misses += 1\n            if misses == 2:\n                return at, step\n    return at, len(values)\n\nprint(select(curve, 0), select(curve, .01))\nassert select(curve, 0) == (5, 7)\nassert select(curve, .01) == (2, 4)",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Investigate a misleading plot",
@@ -2634,7 +2680,8 @@
             "title": "Enumerate every draw for a tiny dataset",
             "text": "With three observations and three ordered choices made with replacement, only 27 ordered draws exist. Enumerate them exactly and count how often the resampled mean is positive. This removes the randomness of a finite simulation.",
             "after": "The four possible means are −2, −1, 0 and 1 with counts 8, 12, 6 and 1. A positive average requires selecting the only unfavorable order three times. These counts describe resampling from this empirical distribution. They are not a posterior probability that one model is better.",
-            "code": "from itertools import product\nimport numpy as np\n\ndifferences = np.array([-2., 1., -2.])\nindices = np.array(list(product(range(3), repeat=3)))\nmeans = differences[indices].mean(axis=1)\nprint(np.unique(means, return_counts=True))\nassert len(means) == 27 and (means > 0).sum() == 1\nassert (means == 0).sum() == 6\nnp.testing.assert_allclose(means.mean(), differences.mean())"
+            "code": "from itertools import product\nimport numpy as np\n\ndifferences = np.array([-2., 1., -2.])\nindices = np.array(list(product(range(3), repeat=3)))\nmeans = differences[indices].mean(axis=1)\nprint(np.unique(means, return_counts=True))\nassert len(means) == 27 and (means > 0).sum() == 1\nassert (means == 0).sum() == 6\nnp.testing.assert_allclose(means.mean(), differences.mean())",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Identify the independent unit",
@@ -2686,7 +2733,8 @@
             "title": "Enforce units and a count type before conversion",
             "text": "Adapt a client that always supplies distance in meters. Use an explicit field name for the unit. Decide how the adapter should treat a Boolean stop count, which Python otherwise accepts as a kind of integer.",
             "after": "The adapter returns `[3.5, 2]`. The upper limits define an illustrative service region and should come from a real product specification. Rejecting unsupported requests is often easier to diagnose than silently clipping them into plausible-looking predictions. Record validation failures by reason and examine changes after client releases.",
-            "code": "import math\n\ndef encode(row):\n    if set(row) != {\"distance_m\", \"stops\"}:\n        raise ValueError(\"Unexpected fields\")\n    d, n = row[\"distance_m\"], row[\"stops\"]\n    if type(d) not in (int, float) or not (0 <= d <= 1_000_000) or not math.isfinite(d):\n        raise ValueError(\"Distance outside service range\")\n    if type(n) is not int or not 0 <= n <= 500:\n        raise ValueError(\"Invalid stop count\")\n    return [d / 1000, n]\n\nfeatures = encode({\"stops\": 2, \"distance_m\": 3500})\nprint(features)\nassert features == [3.5, 2]\nfor bad in [True, -1, 1.5]:\n    try:\n        encode({\"distance_m\": 3500, \"stops\": bad})\n    except ValueError:\n        continue\n    raise AssertionError(\"Accepted invalid stop count\")"
+            "code": "import math\n\ndef encode(row):\n    if set(row) != {\"distance_m\", \"stops\"}:\n        raise ValueError(\"Unexpected fields\")\n    d, n = row[\"distance_m\"], row[\"stops\"]\n    if type(d) not in (int, float) or not (0 <= d <= 1_000_000) or not math.isfinite(d):\n        raise ValueError(\"Distance outside service range\")\n    if type(n) is not int or not 0 <= n <= 500:\n        raise ValueError(\"Invalid stop count\")\n    return [d / 1000, n]\n\nfeatures = encode({\"stops\": 2, \"distance_m\": 3500})\nprint(features)\nassert features == [3.5, 2]\nfor bad in [True, -1, 1.5]:\n    try:\n        encode({\"distance_m\": 3500, \"stops\": bad})\n    except ValueError:\n        continue\n    raise AssertionError(\"Accepted invalid stop count\")",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Recover from a preprocessing change",
@@ -2756,7 +2804,8 @@
             "title": "Inspect the same graph inside PyTorch",
             "text": "Rebuild the four-node trace, retain the intermediate gradients you want to inspect, and compare the result against a separately expanded polynomial. Predict which intermediate has the largest derivative before the input itself.",
             "after": "Expanding the expression gives `L = x⁴ + 2x²`, with derivative `4x³ + 4x`. Agreement at the input confirms the total. Agreement at each intermediate localizes failures. Retaining every activation on a large network costs memory, so start with a few nodes near a suspected branch.",
-            "code": "import torch\n\nx = torch.tensor(2., requires_grad=True)\na = x * x\nb = a + 1\nc = a * b\nfor node in (a, b, c):\n    node.retain_grad()\nloss = c + a\nloss.backward()\ntrace = [node.grad.item() for node in (c, b, a, x)]\nprint(loss.item(), trace)\nassert trace == [1., 4., 10., 40.]\nassert x.grad == 4 * x.detach() ** 3 + 4 * x.detach()"
+            "code": "import torch\n\nx = torch.tensor(2., requires_grad=True)\na = x * x\nb = a + 1\nc = a * b\nfor node in (a, b, c):\n    node.retain_grad()\nloss = c + a\nloss.backward()\ntrace = [node.grad.item() for node in (c, b, a, x)]\nprint(loss.item(), trace)\nassert trace == [1., 4., 10., 40.]\nassert x.grad == 4 * x.detach() ** 3 + 4 * x.detach()",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Fix a backward pass that doubles on the second call",
@@ -2809,7 +2858,8 @@
             "title": "Isolate saturation before matrix multiplication",
             "text": "Set two scalar preactivations to zero and four. Give the final activations identical upstream sensitivities. Predict the ratio of gradient magnitudes that reaches the preactivations.",
             "after": "The second derivative component is about 0.00134. Equal signals arriving from the next layer turn into very different sensitivities because tanh is nearly flat at four. Across multiple layers these factors can repeatedly attenuate a signal. Inspect preactivation distributions as well as gradient norms when a network trains slowly.",
-            "code": "import torch\n\nz = torch.tensor([0., 4.], dtype=torch.float64, requires_grad=True)\na = z.tanh()\nupstream = torch.ones_like(a)\ngradient, = torch.autograd.grad(a, z, grad_outputs=upstream)\nmanual = 1 - a.detach().square()\nprint(a.tolist(), gradient.tolist())\ntorch.testing.assert_close(gradient, manual)\nassert gradient[0] == 1 and 0 < gradient[1] < .002"
+            "code": "import torch\n\nz = torch.tensor([0., 4.], dtype=torch.float64, requires_grad=True)\na = z.tanh()\nupstream = torch.ones_like(a)\ngradient, = torch.autograd.grad(a, z, grad_outputs=upstream)\nmanual = 1 - a.detach().square()\nprint(a.tolist(), gradient.tolist())\ntorch.testing.assert_close(gradient, manual)\nassert gradient[0] == 1 and 0 < gradient[1] < .002",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Change the reduction without changing the forward layer",
@@ -2862,7 +2912,8 @@
             "title": "Construct a direction that hides a bug",
             "text": "Use the loss `L(w) = sum(w²)` and add an incorrect vector to the true derivative. Design two unit directions, one blind to the error and another aligned with it.",
             "after": "The first projection adds the two erroneous components and cancels them. The second subtracts them, exposing a discrepancy of √2. If the model has stochastic layers, first make the forward evaluations reproducible. Otherwise two different dropout masks can dominate the tiny perturbation you are measuring.",
-            "code": "import torch\n\nw = torch.tensor([1., 2.], dtype=torch.float64)\nwrong = 2 * w + torch.tensor([1., -1.])\ndirections = w.new_tensor([[1., 1.], [1., -1.]]) / 2**.5\nh = 1e-4\nplus = (w + h * directions).square().sum(1)\nminus = (w - h * directions).square().sum(1)\nerror = ((plus - minus) / (2 * h) - directions @ wrong).abs()\nprint(error.tolist())\ntorch.testing.assert_close(error, w.new_tensor([0., 2**.5]), atol=1e-9, rtol=0)"
+            "code": "import torch\n\nw = torch.tensor([1., 2.], dtype=torch.float64)\nwrong = 2 * w + torch.tensor([1., -1.])\ndirections = w.new_tensor([[1., 1.], [1., -1.]]) / 2**.5\nh = 1e-4\nplus = (w + h * directions).square().sum(1)\nminus = (w - h * directions).square().sum(1)\nerror = ((plus - minus) / (2 * h) - directions @ wrong).abs()\nprint(error.tolist())\ntorch.testing.assert_close(error, w.new_tensor([0., 2**.5]), atol=1e-9, rtol=0)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Explain a failed check at a ReLU corner",
@@ -2915,7 +2966,8 @@
             "title": "Test why hidden weights can get a zero gradient",
             "text": "Give two hidden activations different values but initialize every output weight to zero. Compare the derivative for the output layer with the one returned to the hidden coordinates on the first pass.",
             "after": "The hidden derivative contains the old output weight, so it vanishes. The head still sees useful features and moves. On the next forward pass the output weight can transmit a signal back into the body. A zero gradient in one layer on the first step alone does not prove that training will remain stuck.",
-            "code": "import torch\n\nh = torch.tensor([[-.5], [.5]], requires_grad=True)\nv = torch.zeros(1, 1, requires_grad=True)\ny = torch.tensor([[0.], [1.]])\nlogits = h @ v\nloss = torch.nn.functional.binary_cross_entropy_with_logits(logits, y)\ndh, dv = torch.autograd.grad(loss, (h, v))\nprint(dh.tolist(), dv.item())\nassert dh.count_nonzero() == 0 and dv.item() == -.25\nv_new = v.detach() - .5 * dv\nassert v_new.item() == .125"
+            "code": "import torch\n\nh = torch.tensor([[-.5], [.5]], requires_grad=True)\nv = torch.zeros(1, 1, requires_grad=True)\ny = torch.tensor([[0.], [1.]])\nlogits = h @ v\nloss = torch.nn.functional.binary_cross_entropy_with_logits(logits, y)\ndh, dv = torch.autograd.grad(loss, (h, v))\nprint(dh.tolist(), dv.item())\nassert dh.count_nonzero() == 0 and dv.item() == -.25\nv_new = v.detach() - .5 * dv\nassert v_new.item() == .125",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Audit a learning curve that looks correct",
@@ -2990,7 +3042,8 @@
             "title": "Erase the initial history and verify the consequence",
             "text": "Construct the three-name model in plain Python. Score two unseen strings and compare their probabilities. Trace exactly where the stop factor enters each calculation.",
             "after": "The shorter unseen string `a` receives more probability than the observed `an`. A locally consistent probability table can give a surprising global ranking. For long strings, adding log probabilities is numerically more practical than multiplying many small floating-point values.",
-            "code": "from collections import Counter\nfrom fractions import Fraction\nfrom math import prod\n\npairs = Counter((a, b) for w in [\"ana\", \"an\", \"na\"]\n                for a, b in zip(\".\" + w, w + \".\"))\ntotals = Counter()\nfor (a, b), count in pairs.items():\n    totals[a] += count\n\ndef probability(word):\n    return prod(Fraction(pairs[a, b], totals[a])\n                for a, b in zip(\".\" + word, word + \".\"))\n\nprint(probability(\"a\"), probability(\"n\"), probability(\"an\"))\nassert probability(\"a\") == Fraction(1, 3)\nassert probability(\"n\") == probability(\"an\") == Fraction(1, 9)"
+            "code": "from collections import Counter\nfrom fractions import Fraction\nfrom math import prod\n\npairs = Counter((a, b) for w in [\"ana\", \"an\", \"na\"]\n                for a, b in zip(\".\" + w, w + \".\"))\ntotals = Counter()\nfor (a, b), count in pairs.items():\n    totals[a] += count\n\ndef probability(word):\n    return prod(Fraction(pairs[a, b], totals[a])\n                for a, b in zip(\".\" + word, word + \".\"))\n\nprint(probability(\"a\"), probability(\"n\"), probability(\"an\"))\nassert probability(\"a\") == Fraction(1, 3)\nassert probability(\"n\") == probability(\"an\") == Fraction(1, 9)",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Prove a limit on memory",
@@ -3043,7 +3096,8 @@
             "title": "Compare two ways to reserve probability mass",
             "text": "One engineer adds the same pseudo-count to two rows. A colleague mixes each empirical distribution with ten percent uniform probability. Predict which method will have a stronger effect on the rare context.",
             "after": "Adding one gives the unseen successor a third of the rare row and under one percent of the frequent row. Fixed interpolation gives it five percent in both. The methods answer different questions about how confidence should grow with evidence. The empirical division in this interpolation example assumes both rows have observations. An empty row needs a separate fallback.",
-            "code": "import torch\n\ncounts = torch.tensor([[1., 0.], [100., 0.]])\nsmoothed = (counts + 1) / (counts + 1).sum(1, keepdim=True)\nempirical = counts / counts.sum(1, keepdim=True)\nmixed = .9 * empirical + .1 / counts.shape[1]\nprint(smoothed[:, 1].tolist(), mixed[:, 1].tolist())\ntorch.testing.assert_close(smoothed[:, 1], torch.tensor([1/3, 1/102]))\ntorch.testing.assert_close(mixed[:, 1], torch.tensor([.05, .05]))"
+            "code": "import torch\n\ncounts = torch.tensor([[1., 0.], [100., 0.]])\nsmoothed = (counts + 1) / (counts + 1).sum(1, keepdim=True)\nempirical = counts / counts.sum(1, keepdim=True)\nmixed = .9 * empirical + .1 / counts.shape[1]\nprint(smoothed[:, 1].tolist(), mixed[:, 1].tolist())\ntorch.testing.assert_close(smoothed[:, 1], torch.tensor([1/3, 1/102]))\ntorch.testing.assert_close(mixed[:, 1], torch.tensor([.05, .05]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Fix an evaluation involving new characters",
@@ -3096,7 +3150,8 @@
             "title": "Shift only one row and watch the gradient",
             "text": "Choose logits away from their optimum. Compare the total likelihood and gradient before and after a common shift. Then inspect the sum of the gradient coordinates.",
             "after": "The loss and derivatives agree. Summing the derivatives gives `NΣpⱼ − Σcⱼ = 0`. A step that moves every logit equally has zero directional derivative. This property is a useful check on a hand-written softmax backward pass without knowing the correct value of every entry.",
-            "code": "import torch\n\ncounts = torch.tensor([2., 3., 5.], dtype=torch.float64)\nw = torch.tensor([.4, -.2, .1], dtype=counts.dtype, requires_grad=True)\n\ndef objective(z):\n    return -(counts * z.log_softmax(0)).sum()\n\nfirst = objective(w)\nshifted = objective(w + 20)\ng, = torch.autograd.grad(first, w)\ng_shifted, = torch.autograd.grad(shifted, w)\nprint(g.tolist(), g.sum().item())\ntorch.testing.assert_close(first, shifted)\ntorch.testing.assert_close(g, g_shifted)\nassert abs(g.sum().item()) < 1e-12"
+            "code": "import torch\n\ncounts = torch.tensor([2., 3., 5.], dtype=torch.float64)\nw = torch.tensor([.4, -.2, .1], dtype=counts.dtype, requires_grad=True)\n\ndef objective(z):\n    return -(counts * z.log_softmax(0)).sum()\n\nfirst = objective(w)\nshifted = objective(w + 20)\ng, = torch.autograd.grad(first, w)\ng_shifted, = torch.autograd.grad(shifted, w)\nprint(g.tolist(), g.sum().item())\ntorch.testing.assert_close(first, shifted)\ntorch.testing.assert_close(g, g_shifted)\nassert abs(g.sum().item()) < 1e-12",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Distinguish smoothing from shrinking logits",
@@ -3149,7 +3204,8 @@
             "title": "Show how pooling can erase order again",
             "text": "Even with two tokens available, averaging their embeddings removes order. Construct two reversed contexts and compare a pooled representation with an ordered concatenation. Design a linear score that reads the first position differently from the second.",
             "after": "Both pooled rows are `[0.5, 0.5]`. The signed score changes because concatenation preserves the positions. Wider context helps only when the representation and prediction layers can exploit the distinctions it contains.",
-            "code": "import torch\n\nembedding = torch.eye(2)\nids = torch.tensor([[0, 1], [1, 0]])\ntokens = embedding[ids]\npooled = tokens.mean(1)\nordered = tokens.flatten(1)\nscore = ordered @ torch.tensor([1., 0., -1., 0.])\nprint(pooled.tolist(), score.tolist())\ntorch.testing.assert_close(pooled[0], pooled[1])\ntorch.testing.assert_close(score, torch.tensor([1., -1.]))"
+            "code": "import torch\n\nembedding = torch.eye(2)\nids = torch.tensor([[0, 1], [1, 0]])\ntokens = embedding[ids]\npooled = tokens.mean(1)\nordered = tokens.flatten(1)\nscore = ordered @ torch.tensor([1., 0., -1., 0.])\nprint(pooled.tolist(), score.tolist())\ntorch.testing.assert_close(pooled[0], pooled[1])\ntorch.testing.assert_close(score, torch.tensor([1., -1.]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Replace the hard-coded evaluation stride",
@@ -3224,7 +3280,8 @@
             "title": "Make a merge cross a character boundary",
             "text": "Use the two-letter string `éa`. Create a token that begins at the second byte of the first character and extends into the following character. Test whether decoding each token independently preserves the original string.",
             "after": "The first token ends with an incomplete UTF-8 sequence. The next starts with a continuation byte. Independent decoding inserts replacement characters. The concatenated bytes reconstruct the accent exactly. This matters for streaming output as well. A decoder may need to retain an incomplete byte prefix until the next generated token arrives.",
-            "code": "text = \"éa\"\nraw = text.encode(\"utf-8\")\nspell = {i: bytes([i]) for i in range(256)}\nspell[256] = raw[1:]\nids = [raw[0], 256]\nseparate = \"\".join(spell[i].decode(\"utf-8\", errors=\"replace\") for i in ids)\njoined = b\"\".join(spell[i] for i in ids).decode(\"utf-8\")\nprint(list(raw), separate, joined)\nassert list(raw) == [195, 169, 97]\nassert separate != text and joined == text"
+            "code": "text = \"éa\"\nraw = text.encode(\"utf-8\")\nspell = {i: bytes([i]) for i in range(256)}\nspell[256] = raw[1:]\nids = [raw[0], 256]\nseparate = \"\".join(spell[i].decode(\"utf-8\", errors=\"replace\") for i in ids)\njoined = b\"\".join(spell[i] for i in ids).decode(\"utf-8\")\nprint(list(raw), separate, joined)\nassert list(raw) == [195, 169, 97]\nassert separate != text and joined == text",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Compare token budgets fairly",
@@ -3277,7 +3334,8 @@
             "title": "Write an incorrect reshape that passes a shape test",
             "text": "Label every coordinate with a distinct integer. Compare a proper time-head exchange with a direct reshape that produces the same dimensions. Inspect which tokens the first head actually receives.",
             "after": "The wrong version gives the first head `[0, 1]`, `[2, 3]` and `[4, 5]`. The first two pairs belong to the same token. Such a bug can mix future information into an earlier position before the causal mask is applied. A numbered tensor is often more informative than a random tensor for checking index semantics.",
-            "code": "import torch\n\nx = torch.arange(12).reshape(1, 3, 4)\ncorrect = x.reshape(1, 3, 2, 2).transpose(1, 2)\nwrong = x.reshape(1, 2, 3, 2)\nprint(correct[0, 0].tolist(), wrong[0, 0].tolist())\nassert correct.shape == wrong.shape\nassert correct[0, 0].tolist() == [[0, 1], [4, 5], [8, 9]]\nassert not torch.equal(correct, wrong)\ntorch.testing.assert_close(correct.transpose(1, 2).reshape_as(x), x)"
+            "code": "import torch\n\nx = torch.arange(12).reshape(1, 3, 4)\ncorrect = x.reshape(1, 3, 2, 2).transpose(1, 2)\nwrong = x.reshape(1, 2, 3, 2)\nprint(correct[0, 0].tolist(), wrong[0, 0].tolist())\nassert correct.shape == wrong.shape\nassert correct[0, 0].tolist() == [[0, 1], [4, 5], [8, 9]]\nassert not torch.equal(correct, wrong)\ntorch.testing.assert_close(correct.transpose(1, 2).reshape_as(x), x)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Estimate the memory cost of adding heads",
@@ -3330,7 +3388,8 @@
             "title": "Certify the information limit by counting prefixes",
             "text": "Compute the best achievable log loss for every position directly from the empirical target distribution within each visible prefix. This experiment needs no trained model or optimization.",
             "after": "Each prefix group contributes its count times its empirical entropy. Extending the visible slice by one extra token would reveal the answer for the first three positions. Try that change and predict which assertion breaks. This test gives a way to detect an impossible training result before inspecting every network weight.",
-            "code": "from collections import Counter, defaultdict\nfrom itertools import product\nfrom math import isclose, log\n\nrows = list(product((0, 1), repeat=4))\nfloors = []\nfor t in range(4):\n    groups = defaultdict(Counter)\n    for row in rows:\n        groups[row[:t+1]][row[(t+1) % 4]] += 1\n    cost = sum(-n * log(n / sum(group.values()))\n               for group in groups.values() for n in group.values())\n    floors.append(cost / len(rows))\nprint(floors)\nassert all(isclose(v, log(2)) for v in floors[:3])\nassert floors[3] == 0"
+            "code": "from collections import Counter, defaultdict\nfrom itertools import product\nfrom math import isclose, log\n\nrows = list(product((0, 1), repeat=4))\nfloors = []\nfor t in range(4):\n    groups = defaultdict(Counter)\n    for row in rows:\n        groups[row[:t+1]][row[(t+1) % 4]] += 1\n    cost = sum(-n * log(n / sum(group.values()))\n               for group in groups.values() for n in group.values())\n    floors.append(cost / len(rows))\nprint(floors)\nassert all(isclose(v, log(2)) for v in floors[:3])\nassert floors[3] == 0",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Decide whether copying proves algorithmic generalization",
@@ -3383,7 +3442,8 @@
             "title": "Prove a decoding bug with a two-token shortlist",
             "text": "Use a vocabulary where the two favorites have IDs far from zero. Compare the selected local indices with their original IDs and compute the entropy limit for the retained candidates.",
             "after": "Interpreting local positions as vocabulary IDs would emit 0 and 1, both explicitly excluded. With an extremely large temperature the two surviving probabilities approach one half and their entropy approaches one bit. The other three tokens remain unavailable. Testing this mapping directly is more reliable than hoping a sampled string looks plausible.",
-            "code": "import math\nimport torch\n\nscores = torch.tensor([-4., -1., 0., 4., 2.])\nvalues, ids = scores.topk(2)\np = (values / 1e6).softmax(0)\nentropy = -(p * p.log2()).sum()\nchoices = torch.tensor([0, 1, 0])\ntokens = ids[choices]\nprint(ids.tolist(), tokens.tolist(), entropy.item())\nassert tokens.tolist() == [3, 4, 3]\nassert math.isclose(entropy.item(), 1., abs_tol=1e-5)"
+            "code": "import math\nimport torch\n\nscores = torch.tensor([-4., -1., 0., 4., 2.])\nvalues, ids = scores.topk(2)\np = (values / 1e6).softmax(0)\nentropy = -(p * p.log2()).sum()\nchoices = torch.tensor([0, 1, 0])\ntokens = ids[choices]\nprint(ids.tolist(), tokens.tolist(), entropy.item())\nassert tokens.tolist() == [3, 4, 3]\nassert math.isclose(entropy.item(), 1., abs_tol=1e-5)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Compare decoders without confusing chance with quality",
@@ -3458,7 +3518,8 @@
             "title": "Detect collisions introduced by a transform",
             "text": "Compare a tiny table before and after rounding. Compute an accuracy ceiling by summing majority counts over groups of identical feature rows. This procedure can expose a preprocessing problem without running an optimizer.",
             "after": "The first pair collapses to zero with opposite labels. The next pair also collides but agrees on class one. A duplicate count alone cannot distinguish harmless repetition from a contradiction. This ceiling assumes a deterministic predictor that depends only on the supplied value. A small model might fall below the bound because it cannot express every mapping.",
-            "code": "from collections import Counter, defaultdict\n\nraw = [.12, .18, .71, .82, 1.9]\nlabels = [0, 1, 1, 1, 0]\n\ndef limit(features):\n    counts = defaultdict(Counter)\n    for value, label in zip(features, labels):\n        counts[value][label] += 1\n    return sum(max(row.values()) for row in counts.values())\n\nrounded = [round(x) for x in raw]\nprint(rounded, limit(raw), limit(rounded))\nassert limit(raw) == 5 and limit(rounded) == 4"
+            "code": "from collections import Counter, defaultdict\n\nraw = [.12, .18, .71, .82, 1.9]\nlabels = [0, 1, 1, 1, 0]\n\ndef limit(features):\n    counts = defaultdict(Counter)\n    for value, label in zip(features, labels):\n        counts[value][label] += 1\n    return sum(max(row.values()) for row in counts.values())\n\nrounded = [round(x) for x in raw]\nprint(rounded, limit(raw), limit(rounded))\nassert limit(raw) == 5 and limit(rounded) == 4",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Investigate a clean batch that still fails",
@@ -3511,7 +3572,8 @@
             "title": "Break the scaling law with a bias",
             "text": "Use fixed small matrices to compare two depth-three networks that share all weights apart from a gain. Then give every layer the same additive bias and see which identity fails.",
             "after": "Doubling every weight makes the bias-free output eight times larger. With a fixed added offset the last layer receives contributions with different numbers of gain factors. A single common multiplier can no longer be extracted. Residual paths also combine signals that have passed through different numbers of transformations.",
-            "code": "import torch\n\nw = torch.tensor([[1., -.1], [.2, .8]])\ndef forward(gain, bias):\n    x = torch.tensor([[1., 2.]])\n    for _ in range(3):\n        x = (x @ (w * gain) + bias).relu()\n    return x\n\nplain = forward(1., 0.)\nscaled = forward(2., 0.)\nprint(plain.tolist(), scaled.tolist(), forward(2., 1.).tolist())\ntorch.testing.assert_close(scaled, 8 * plain)\nassert not torch.allclose(forward(2., 1.), 8 * forward(1., 1.))"
+            "code": "import torch\n\nw = torch.tensor([[1., -.1], [.2, .8]])\ndef forward(gain, bias):\n    x = torch.tensor([[1., 2.]])\n    for _ in range(3):\n        x = (x @ (w * gain) + bias).relu()\n    return x\n\nplain = forward(1., 0.)\nscaled = forward(2., 0.)\nprint(plain.tolist(), scaled.tolist(), forward(2., 1.).tolist())\ntorch.testing.assert_close(scaled, 8 * plain)\nassert not torch.allclose(forward(2., 1.), 8 * forward(1., 1.))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Generalize the calculation to a leaky rectifier",
@@ -3564,7 +3626,8 @@
             "title": "Test whether a future token leaks through normalization",
             "text": "A causal model carries an array with shape `[batch, time, channel]`. Compare normalization over channels at each position with normalization over the complete time-by-channel block. Perturb only the final token.",
             "after": "Both calls use layer normalization. Only the wider reduction lets the final token change the first one. A triangular attention mask cannot repair information already mixed by a previous operation. Apply a prefix-invariance test to the complete model, including preprocessing and normalization.",
-            "code": "import torch\nfrom torch.nn.functional import layer_norm\n\nx = torch.tensor([[[1., 2.], [3., 4.], [5., 6.]]])\naltered = x.clone()\naltered[:, -1] += 100\nlocal = layer_norm(x, (2,))\nwide = layer_norm(x, (3, 2))\nprint(local[0, 0].tolist(), wide[0, 0].tolist())\ntorch.testing.assert_close(local[:, 0], layer_norm(altered, (2,))[:, 0])\nassert not torch.allclose(wide[:, 0], layer_norm(altered, (3, 2))[:, 0])"
+            "code": "import torch\nfrom torch.nn.functional import layer_norm\n\nx = torch.tensor([[[1., 2.], [3., 4.], [5., 6.]]])\naltered = x.clone()\naltered[:, -1] += 100\nlocal = layer_norm(x, (2,))\nwide = layer_norm(x, (3, 2))\nprint(local[0, 0].tolist(), wide[0, 0].tolist())\ntorch.testing.assert_close(local[:, 0], layer_norm(altered, (2,))[:, 0])\nassert not torch.allclose(wide[:, 0], layer_norm(altered, (3, 2))[:, 0])",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Design a test for a frozen image encoder",
@@ -3617,7 +3680,8 @@
             "title": "Measure decay over an entire schedule",
             "text": "Three steps with different learning rates compound their shrinkage multiplicatively. Compute an independent prediction for the final value and compare it with a fresh AdamW optimizer whose data gradients remain zero throughout.",
             "after": "The final parameter is about 9.683. The three factors are 0.98, 0.99 and 0.998. Even with a fixed decay coefficient, changing the learning-rate schedule changes cumulative shrinkage. If the optimizer already had nonzero moment estimates, an explicit zero gradient could still leave a nonzero adaptive contribution.",
-            "code": "from math import prod\nimport torch\n\np = torch.nn.Parameter(torch.tensor(10., dtype=torch.float64))\nrates = [.1, .05, .01]\ndecay = .2\nopt = torch.optim.AdamW([p], lr=rates[0], weight_decay=decay)\nfor rate in rates:\n    opt.param_groups[0][\"lr\"] = rate\n    p.grad = torch.zeros_like(p)\n    opt.step()\nexpected = 10 * prod(1 - rate * decay for rate in rates)\nprint(p.item(), expected)\nassert abs(p.item() - expected) < 1e-10"
+            "code": "from math import prod\nimport torch\n\np = torch.nn.Parameter(torch.tensor(10., dtype=torch.float64))\nrates = [.1, .05, .01]\ndecay = .2\nopt = torch.optim.AdamW([p], lr=rates[0], weight_decay=decay)\nfor rate in rates:\n    opt.param_groups[0][\"lr\"] = rate\n    p.grad = torch.zeros_like(p)\n    opt.step()\nexpected = 10 * prod(1 - rate * decay for rate in rates)\nprint(p.item(), expected)\nassert abs(p.item() - expected) < 1e-10",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Compare runs with different batch sizes",
@@ -3692,7 +3756,8 @@
             "title": "Build different error sets with identical reports",
             "text": "Create two prediction arrays for six binary examples. Compute their confusion matrices and inspect the positions where they disagree. Could either matrix alone tell you whether the methods make complementary errors?",
             "after": "Both methods have one false positive and one false negative. They disagree on four rows and never fail together. An observer who knows the answers could always select a correct prediction. A real ensemble would need an additional signal to decide which prediction to trust. A two-way vote ties on every disagreement.",
-            "code": "import numpy as np\nfrom sklearn.metrics import confusion_matrix\n\ntruth = np.array([0, 0, 0, 1, 1, 1])\na = np.array([1, 0, 0, 0, 1, 1])\nb = np.array([0, 1, 0, 1, 0, 1])\nfirst = confusion_matrix(truth, a)\nsecond = confusion_matrix(truth, b)\nprint(first, np.flatnonzero(a != b).tolist())\nnp.testing.assert_array_equal(first, second)\nassert (a != b).sum() == 4\nassert not np.any((a != truth) & (b != truth))"
+            "code": "import numpy as np\nfrom sklearn.metrics import confusion_matrix\n\ntruth = np.array([0, 0, 0, 1, 1, 1])\na = np.array([1, 0, 0, 0, 1, 1])\nb = np.array([0, 1, 0, 1, 0, 1])\nfirst = confusion_matrix(truth, a)\nsecond = confusion_matrix(truth, b)\nprint(first, np.flatnonzero(a != b).tolist())\nnp.testing.assert_array_equal(first, second)\nassert (a != b).sum() == 4\nassert not np.any((a != truth) & (b != truth))",
+            "packages": "scikit-learn, NumPy"
           },
           "challenge": {
             "title": "Evaluate a feature cost reduction",
@@ -3745,7 +3810,8 @@
             "title": "Build a separable problem that needs more than one pass",
             "text": "Change only the order of the three one-dimensional examples above. Record the number of updates on each pass and the final parameters. Test separation directly on all original examples.",
             "after": "The first order reaches `[1, −2]` after two updates. In the second order the initial positive example moves the intercept up. Subsequent corrections must reduce it enough to separate the middle point. Compare the update histories before attributing a longer run to an impossible task. A finite iteration limit alone cannot prove nonseparability.",
-            "code": "import numpy as np\n\nx = np.array([[-2, 1], [1, 1], [3, 1]])\ny = np.array([-1, -1, 1])\nfor order in ([0, 1, 2], [2, 1, 0]):\n    w = np.zeros(2, dtype=int)\n    history = []\n    for _ in range(30):\n        count = 0\n        for i in order:\n            if y[i] * (x[i] @ w) <= 0:\n                w += y[i] * x[i]\n                count += 1\n        history.append(count)\n        if count == 0:\n            break\n    print(history, w.tolist())\n    assert history[-1] == 0 and (y * (x @ w) > 0).all()"
+            "code": "import numpy as np\n\nx = np.array([[-2, 1], [1, 1], [3, 1]])\ny = np.array([-1, -1, 1])\nfor order in ([0, 1, 2], [2, 1, 0]):\n    w = np.zeros(2, dtype=int)\n    history = []\n    for _ in range(30):\n        count = 0\n        for i in order:\n            if y[i] * (x[i] @ w) <= 0:\n                w += y[i] * x[i]\n                count += 1\n        history.append(count)\n        if count == 0:\n            break\n    print(history, w.tolist())\n    assert history[-1] == 0 and (y * (x @ w) > 0).all()",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Derive a convergence bound",
@@ -3798,7 +3864,8 @@
             "title": "Scale a separator after fitting",
             "text": "Multiply a separator by four while leaving the data fixed. Predict whether the classifications, signed distances and hinge losses will agree. This tests why a large score alone is weak evidence of a large geometric margin.",
             "after": "The mildly correct point’s loss falls from 0.5 to zero, while the misclassified point’s loss grows from about 1.2 to 1.8. The boundary stays put. The squared weight norm increases sixteenfold. Optimizing the norm and hinge loss jointly gives the otherwise arbitrary score scale a role in the model.",
-            "code": "import torch\n\nx = torch.tensor([.25, .4, 1.])\nlabel = torch.tensor([-1., 1., 1.])\nsigned = label * (2*x - 1)\nscaled = 4 * signed\nbefore = (1 - signed).relu()\nafter = (1 - scaled).relu()\nprint(before.tolist(), after.tolist())\nassert torch.equal(signed.sign(), scaled.sign())\ntorch.testing.assert_close(signed / 2, scaled / 8)\nassert not torch.allclose(before, after)"
+            "code": "import torch\n\nx = torch.tensor([.25, .4, 1.])\nlabel = torch.tensor([-1., 1., 1.])\nsigned = label * (2*x - 1)\nscaled = 4 * signed\nbefore = (1 - signed).relu()\nafter = (1 - scaled).relu()\nprint(before.tolist(), after.tolist())\nassert torch.equal(signed.sign(), scaled.sign())\ntorch.testing.assert_close(signed / 2, scaled / 8)\nassert not torch.allclose(before, after)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Select the better candidate at two costs",
@@ -3851,7 +3918,8 @@
             "title": "Discover a distinction the map erases",
             "text": "Try classifying a point and its exact negative into opposite categories. Check their transformed coordinates and compare their similarities to several reference points. Which information has disappeared?",
             "after": "Every squared or paired product is unchanged by negating both coordinates. The two rows have identical representations. A classifier based only on these features cannot give them different labels. Adding the original linear coordinates would restore the lost sign information. More dimensions can still mean less information about a particular distinction.",
-            "code": "import numpy as np\n\nx = np.array([[2., -3.], [-2., 3.]])\na, b = x.T\nlifted = np.column_stack([a*a, np.sqrt(2)*a*b, b*b])\nrefs = np.array([[1., 0.], [2., 1.], [-4., 2.]])\nkernel = (x @ refs.T) ** 2\nprint(lifted, kernel)\nnp.testing.assert_allclose(lifted[0], lifted[1])\nnp.testing.assert_allclose(kernel[0], kernel[1])\nassert np.sign(x[0, 0]) != np.sign(x[1, 0])"
+            "code": "import numpy as np\n\nx = np.array([[2., -3.], [-2., 3.]])\na, b = x.T\nlifted = np.column_stack([a*a, np.sqrt(2)*a*b, b*b])\nrefs = np.array([[1., 0.], [2., 1.], [-4., 2.]])\nkernel = (x @ refs.T) ** 2\nprint(lifted, kernel)\nnp.testing.assert_allclose(lifted[0], lifted[1])\nnp.testing.assert_allclose(kernel[0], kernel[1])\nassert np.sign(x[0, 0]) != np.sign(x[1, 0])",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Move the center of the target ring",
@@ -3926,7 +3994,8 @@
             "title": "Hide the label in the smallest component",
             "text": "Generate centered two-coordinate samples with a high-variance nuisance variable and a tiny class indicator. Keep the first singular direction and compare how much the two classes separate in the compressed space.",
             "after": "The largest direction captures more than 99.9 percent of the variance. Every retained code occurs with both labels. Perfect reconstruction of most variation and perfect class separation are different objectives. If the compressed representation feeds a classifier, evaluate its predictions alongside reconstruction error.",
-            "code": "import numpy as np\n\nx = np.array([[-10., -.1], [-10., .1], [10., -.1], [10., .1]])\nlabel = x[:, 1] > 0\n_, s, vt = np.linalg.svd(x, full_matrices=False)\ncode = x @ vt[:1].T\nfraction = s[0]**2 / (s**2).sum()\nprint(fraction, code.ravel())\nassert fraction > .999\nnp.testing.assert_allclose(code[label], code[~label], atol=1e-12)\nassert np.all(x[label, 1] > x[~label, 1])"
+            "code": "import numpy as np\n\nx = np.array([[-10., -.1], [-10., .1], [10., -.1], [10., .1]])\nlabel = x[:, 1] > 0\n_, s, vt = np.linalg.svd(x, full_matrices=False)\ncode = x @ vt[:1].T\nfraction = s[0]**2 / (s**2).sum()\nprint(fraction, code.ravel())\nassert fraction > .999\nnp.testing.assert_allclose(code[label], code[~label], atol=1e-12)\nassert np.all(x[label, 1] > x[~label, 1])",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Account for the decoder in a storage claim",
@@ -3979,7 +4048,8 @@
             "title": "Exhibit two stable answers for the same addresses",
             "text": "Use three points with two candidate initializations. Run the same update rule until the centers stop moving. Verify the final assignments and compare total costs.",
             "after": "The first run settles at 0 and 7, costing 18. The second settles at 2 and 10, costing eight. Neither assignment changes under another iteration. Several restarts can help discover a better solution. Report the initialization procedure and the distribution of achieved costs.",
-            "code": "import numpy as np\n\npoints = np.array([0., 4., 10.])\nfor start in ([0., 4.], [4., 10.]):\n    centers = np.array(start)\n    for _ in range(10):\n        labels = ((points[:, None] - centers)**2).argmin(1)\n        new = np.array([points[labels == i].mean() for i in range(2)])\n        if np.allclose(centers, new):\n            break\n        centers = new\n    cost = ((points - centers[labels])**2).sum()\n    print(centers, cost)\n    assert cost == (18 if start[0] == 0 else 8)"
+            "code": "import numpy as np\n\npoints = np.array([0., 4., 10.])\nfor start in ([0., 4.], [4., 10.]):\n    centers = np.array(start)\n    for _ in range(10):\n        labels = ((points[:, None] - centers)**2).argmin(1)\n        new = np.array([points[labels == i].mean() for i in range(2)])\n        if np.allclose(centers, new):\n            break\n        centers = new\n    cost = ((points - centers[labels])**2).sum()\n    print(centers, cost)\n    assert cost == (18 if start[0] == 0 else 8)",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Adapt the method to weighted addresses",
@@ -4032,7 +4102,8 @@
             "title": "Recover a mean from fractional counts",
             "text": "Use three observations and a fixed responsibility table. Compute one mean update, then compare it with hard assignments obtained by taking the larger responsibility in each row.",
             "after": "The first component receives a quarter of the value four and moves from zero to 0.8. The second receives the remaining three quarters and moves to about 7.43. The final assertion checks conservation of the weighted sum because each row distributes exactly one unit of responsibility.",
-            "code": "import numpy as np\n\nx = np.array([0., 4., 10.])\nr = np.array([[1., 0.], [.25, .75], [0., 1.]])\nmass = r.sum(0)\nsoft = (r.T @ x) / mass\nlabel = r.argmax(1)\nhard = np.array([x[label == k].mean() for k in range(2)])\nprint(mass, soft, hard)\nnp.testing.assert_allclose(soft, [.8, 52/7])\nnp.testing.assert_allclose(hard, [0., 7.])\nnp.testing.assert_allclose(mass @ soft, x.sum())"
+            "code": "import numpy as np\n\nx = np.array([0., 4., 10.])\nr = np.array([[1., 0.], [.25, .75], [0., 1.]])\nmass = r.sum(0)\nsoft = (r.T @ x) / mass\nlabel = r.argmax(1)\nhard = np.array([x[label == k].mean() for k in range(2)])\nprint(mass, soft, hard)\nnp.testing.assert_allclose(soft, [.8, 52/7])\nnp.testing.assert_allclose(hard, [0., 7.])\nnp.testing.assert_allclose(mass @ soft, x.sum())",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Explain a label swap across restarts",
@@ -4085,7 +4156,8 @@
             "title": "Connect the components with one weak edge",
             "text": "Increase the weight of the bridge in the four-vertex example and inspect the smallest eigenvalues. Predict how many zero eigenvalues remain after a positive bridge appears.",
             "after": "One weak bridge makes the graph connected, so only the global constant remains at zero. The second eigenvalue stays small because a signal can nearly separate the two pairs while paying little energy. A stronger bridge raises that cost on this graph.",
-            "code": "import numpy as np\n\nsecond = []\nfor bridge in [0., .01, 1.]:\n    a = np.zeros((4, 4))\n    for i, j, w in [(0, 1, 1.), (2, 3, 1.), (1, 2, bridge)]:\n        a[i, j] = a[j, i] = w\n    lap = np.diag(a.sum(1)) - a\n    eig = np.linalg.eigvalsh(lap)\n    second.append(eig[1])\n    print(bridge, eig.round(5))\n    np.testing.assert_allclose(lap @ np.ones(4), 0, atol=1e-12)\nassert abs(second[0]) < 1e-10 and 0 < second[1] < second[2]"
+            "code": "import numpy as np\n\nsecond = []\nfor bridge in [0., .01, 1.]:\n    a = np.zeros((4, 4))\n    for i, j, w in [(0, 1, 1.), (2, 3, 1.), (1, 2, bridge)]:\n        a[i, j] = a[j, i] = w\n    lap = np.diag(a.sum(1)) - a\n    eig = np.linalg.eigvalsh(lap)\n    second.append(eig[1])\n    print(bridge, eig.round(5))\n    np.testing.assert_allclose(lap @ np.ones(4), 0, atol=1e-12)\nassert abs(second[0]) < 1e-10 and 0 < second[1] < second[2]",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Scale the experiment to a large collection",
@@ -4160,7 +4232,8 @@
             "title": "Give an observation extra weight",
             "text": "A rare package represents several identical shipments. Compare a weighted split with the result of literally duplicating its training row. Then compare with the ordinary unweighted fit.",
             "after": "The last point now carries five eighths of the total weight. Isolating it leaves only three units in the mixed child. The two weighted representations agree for this unconstrained stump. A minimum leaf rule based on distinct sample counts can distinguish repeated rows from weights. Keep track of whether a constraint uses observations or mass.",
-            "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeClassifier\n\nx = np.arange(4)[:, None]\ny = np.array([0, 1, 0, 1])\nweight = np.array([1, 1, 1, 5])\ndef stump():\n    return DecisionTreeClassifier(max_depth=1, random_state=0)\n\nweighted = stump().fit(x, y, sample_weight=weight)\nrows = np.repeat(np.arange(4), weight)\nrepeated = stump().fit(x[rows], y[rows])\nplain = stump().fit(x, y)\nprint(plain.tree_.threshold[0], weighted.tree_.threshold[0])\nnp.testing.assert_allclose(weighted.predict_proba(x), repeated.predict_proba(x))\nassert weighted.tree_.threshold[0] == 2.5"
+            "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeClassifier\n\nx = np.arange(4)[:, None]\ny = np.array([0, 1, 0, 1])\nweight = np.array([1, 1, 1, 5])\ndef stump():\n    return DecisionTreeClassifier(max_depth=1, random_state=0)\n\nweighted = stump().fit(x, y, sample_weight=weight)\nrows = np.repeat(np.arange(4), weight)\nrepeated = stump().fit(x[rows], y[rows])\nplain = stump().fit(x, y)\nprint(plain.tree_.threshold[0], weighted.tree_.threshold[0])\nnp.testing.assert_allclose(weighted.predict_proba(x), repeated.predict_proba(x))\nassert weighted.tree_.threshold[0] == 2.5",
+            "packages": "scikit-learn, NumPy"
           },
           "challenge": {
             "title": "Show why a greedy first step can miss a good tree",
@@ -4213,7 +4286,8 @@
             "title": "Estimate coverage before training any trees",
             "text": "Simulate many forests by tracking only whether each ID occurred. Compare the empirical coverage against an exact calculation for a fixed number of independent trees.",
             "after": "By symmetry it is enough to track row zero. For it to receive no eligible vote, every tree must include it. The complement gives coverage near 0.736. Adding trees makes uncovered observations rarer. The simulation uses independent draws across trees, an assumption to revisit when reusing bootstrap samples.",
-            "code": "import numpy as np\n\nrng = np.random.default_rng(6)\nn, trees = 20, 3\ndraws = rng.integers(n, size=(5000, trees, n))\neligible = (draws != 0).all(axis=2)\nobserved = eligible.any(axis=1).mean()\nmiss = (1 - 1/n)**n\nexpected = 1 - (1 - miss)**trees\nprint(round(observed, 3), round(expected, 3))\nassert abs(observed - expected) < .03"
+            "code": "import numpy as np\n\nrng = np.random.default_rng(6)\nn, trees = 20, 3\ndraws = rng.integers(n, size=(5000, trees, n))\neligible = (draws != 0).all(axis=2)\nobserved = eligible.any(axis=1).mean()\nmiss = (1 - 1/n)**n\nexpected = 1 - (1 - miss)**trees\nprint(round(observed, 3), round(expected, 3))\nassert abs(observed - expected) < .03",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Audit a forest trained on repeated sensor readings",
@@ -4266,7 +4340,8 @@
             "title": "Weaken the vote deliberately",
             "text": "Some boosting procedures scale each contribution by a learning rate. Use half the optimal vote on the same error of one fifth. Compute how much mass remains on the previous mistakes after normalization.",
             "after": "The half vote raises the error group to one third. With no vote, the distribution stays unchanged. The equal-mass assertion belongs to the full binary update. Preserving it after introducing a shrinkage factor would incorrectly flag the intended behavior as a bug.",
-            "code": "import numpy as np\n\nerror = .2\nvote = .5 * np.log((1 - error) / error)\nnew_mass = []\nfor rate in (1., .5, 0.):\n    wrong = error * np.exp(rate * vote)\n    right = (1 - error) * np.exp(-rate * vote)\n    new_mass.append(wrong / (wrong + right))\nprint(new_mass)\nnp.testing.assert_allclose(new_mass, [.5, 1/3, .2])"
+            "code": "import numpy as np\n\nerror = .2\nvote = .5 * np.log((1 - error) / error)\nnew_mass = []\nfor rate in (1., .5, 0.):\n    wrong = error * np.exp(rate * vote)\n    right = (1 - error) * np.exp(-rate * vote)\n    new_mass.append(wrong / (wrong + right))\nprint(new_mass)\nnp.testing.assert_allclose(new_mass, [.5, 1/3, .2])",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Investigate an example that never gets fixed",
@@ -4319,7 +4394,8 @@
             "title": "Prove when this correction lowers training loss",
             "text": "For the fixed leaves above, compare several step sizes, including one that overshoots. Use the dot product between the residual and the fitted tree to explain the resulting curve.",
             "after": "Because the tree predicts the residual mean in every leaf, `r · h = h · h`. Expanding the new squared norm gives `‖r‖² − η(2 − η)‖h‖²`. For nonzero h and rates strictly between zero and two this specific training error decreases. The same algebra need not hold on held-out observations or for arbitrary loss functions.",
-            "code": "import numpy as np\n\nr = np.array([-4., -2., 2., 4.])\nh = np.array([-3., -3., 3., 3.])\nrates = np.array([0., .5, 1., 2., 3.])\nmse = ((r[None, :] - rates[:, None] * h)**2).mean(1)\nprint(mse)\nassert r @ h == h @ h\nnp.testing.assert_allclose(mse, [10., 3.25, 1., 10., 37.])"
+            "code": "import numpy as np\n\nr = np.array([-4., -2., 2., 4.])\nh = np.array([-3., -3., 3., 3.])\nrates = np.array([0., .5, 1., 2., 3.])\nmse = ((r[None, :] - rates[:, None] * h)**2).mean(1)\nprint(mse)\nassert r @ h == h @ h\nnp.testing.assert_allclose(mse, [10., 3.25, 1., 10., 37.])",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Adapt the idea to binary outcomes",
@@ -4394,7 +4470,8 @@
             "title": "Compare two calibrated forecasts with different detail",
             "text": "A forecaster can be calibrated on the whole sample yet miss useful differences between groups. Create two equally sized groups with observed event rates one quarter and three quarters. Compare a single global forecast with group-specific forecasts.",
             "after": "Both forecast averages match the overall event rate. The second model separates higher-risk and lower-risk groups and reduces average squared error. Here the probabilities were chosen to explain this exact table. To claim predictive improvement, estimate group rates on earlier observations and score them on fresh ones.",
-            "code": "import numpy as np\n\ny = np.array([[0., 0., 0., 1.], [0., 1., 1., 1.]])\nglobal_p = np.full_like(y, .5)\ngroup_p = np.array([[.25], [.75]])\nfirst = np.mean((global_p - y)**2)\nsecond = np.mean((group_p - y)**2)\nprint(first, second)\nnp.testing.assert_allclose([first, second], [.25, .1875])\nassert global_p.mean() == group_p.mean() == y.mean()"
+            "code": "import numpy as np\n\ny = np.array([[0., 0., 0., 1.], [0., 1., 1., 1.]])\nglobal_p = np.full_like(y, .5)\ngroup_p = np.array([[.25], [.75]])\nfirst = np.mean((global_p - y)**2)\nsecond = np.mean((group_p - y)**2)\nprint(first, second)\nnp.testing.assert_allclose([first, second], [.25, .1875])\nassert global_p.mean() == group_p.mean() == y.mean()",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Compute and interpret a skill score",
@@ -4447,7 +4524,8 @@
             "title": "Find a calibration error that temperature cannot fix",
             "text": "Construct a model that gives every example logit zero while the observed positive rate is 0.8. Sweep several temperatures. Compare with adding an intercept chosen from the known odds for this toy example.",
             "after": "Dividing zero by a positive number always returns zero. The intercept changes the base probability, which temperature alone cannot do. Neither transformation distinguishes individual examples in this constant-score dataset. Estimate an intercept on calibration data and test its value elsewhere before using it in a real service.",
-            "code": "import numpy as np\nfrom scipy.special import expit\n\ny = np.array([1., 1., 1., 1., 0.])\nz = np.zeros_like(y)\ntemps = np.array([.2, 1., 3., 10.])\nscaled = expit(z[None, :] / temps[:, None])\nshifted = expit(z + np.log(4))\nprint(scaled.mean(axis=1), shifted.mean())\nnp.testing.assert_allclose(scaled, .5)\nnp.testing.assert_allclose(shifted, .8)\nassert ((shifted - y)**2).mean() < ((scaled[0] - y)**2).mean()"
+            "code": "import numpy as np\nfrom scipy.special import expit\n\ny = np.array([1., 1., 1., 1., 0.])\nz = np.zeros_like(y)\ntemps = np.array([.2, 1., 3., 10.])\nscaled = expit(z[None, :] / temps[:, None])\nshifted = expit(z + np.log(4))\nprint(scaled.mean(axis=1), shifted.mean())\nnp.testing.assert_allclose(scaled, .5)\nnp.testing.assert_allclose(shifted, .8)\nassert ((shifted - y)**2).mean() < ((scaled[0] - y)**2).mean()",
+            "packages": "NumPy, SciPy"
           },
           "challenge": {
             "title": "Preserve a legacy operating point",
@@ -4500,7 +4578,8 @@
             "title": "Simulate the variability of small shifts",
             "text": "Even stable probabilities can produce large swings in daily precision. Simulate many shifts with five truly faulty items and 495 good ones. Measure the distribution of the resulting precision and compare pooled counts with the population calculation.",
             "after": "The pooled ratio settles near 0.3125. Individual days can differ considerably because both alert counts are random. Pooling gives more weight to days with larger queues. Record days with no alerts separately because their daily precision has no denominator.",
-            "code": "import numpy as np\n\nrng = np.random.default_rng(4)\ntp = rng.binomial(5, .9, 10000)\nfp = rng.binomial(495, .02, 10000)\ntotal = tp + fp\ndaily = tp[total > 0] / total[total > 0]\npooled = tp.sum() / total.sum()\nexpected = 4.5 / (4.5 + 9.9)\nprint(np.quantile(daily, [.1, .5, .9]), pooled)\nassert abs(pooled - expected) < .01\nassert np.quantile(daily, .1) < pooled < np.quantile(daily, .9)"
+            "code": "import numpy as np\n\nrng = np.random.default_rng(4)\ntp = rng.binomial(5, .9, 10000)\nfp = rng.binomial(495, .02, 10000)\ntotal = tp + fp\ndaily = tp[total > 0] / total[total > 0]\npooled = tp.sum() / total.sum()\nexpected = 4.5 / (4.5 + 9.9)\nprint(np.quantile(daily, [.1, .5, .9]), pooled)\nassert abs(pooled - expected) < .01\nassert np.quantile(daily, .1) < pooled < np.quantile(daily, .9)",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Design for a limited review desk",
@@ -4553,7 +4632,8 @@
             "title": "Enumerate the possible held-out ranks",
             "text": "With ten distinct errors, take each one in turn as the unseen score and use the other nine for calibration. Compare the conservative rank for 90 percent coverage with an accidental one-rank reduction.",
             "after": "At rank nine, only the largest held-out score exceeds its calibrated radius. Dropping one rank loses another case. Enumeration makes the exchangeable-rank argument visible without estimating a distribution from random simulation.",
-            "code": "import math\nimport numpy as np\n\nscores = np.arange(1., 11.)\nrank = math.ceil(len(scores) * .9)\ncoverage = []\nfor chosen in (rank, rank - 1):\n    hits = []\n    for i, value in enumerate(scores):\n        calibration = np.sort(np.delete(scores, i))\n        hits.append(value <= calibration[chosen - 1])\n    coverage.append(sum(hits))\nprint(coverage)\nassert coverage == [9, 8]"
+            "code": "import math\nimport numpy as np\n\nscores = np.arange(1., 11.)\nrank = math.ceil(len(scores) * .9)\ncoverage = []\nfor chosen in (rank, rank - 1):\n    hits = []\n    for i, value in enumerate(scores):\n        calibration = np.sort(np.delete(scores, i))\n        hits.append(value <= calibration[chosen - 1])\n    coverage.append(sum(hits))\nprint(coverage)\nassert coverage == [9, 8]",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Improve local usefulness without reusing the test labels",
@@ -4628,7 +4708,8 @@
             "title": "Separate pooling phase from lost ink",
             "text": "Build a small batch of identical strokes at successive offsets. Use a fixed averaging operation and compute both the maximum and total response. Include a control that would change if the shift removed ink.",
             "after": "The peaks alternate between one and one half. Total input and output mass stay constant within their respective scales. This isolates the sampling grid as a sufficient source of variation before any learned layer is involved. Try stride one and inspect the positions of the maxima.",
-            "code": "import torch\nfrom torch.nn.functional import avg_pool1d\n\nrows = torch.zeros(4, 1, 8)\nfor s in range(4):\n    rows[s, 0, s:s+2] = 1\npooled = avg_pool1d(rows, kernel_size=2, stride=2)\npeaks = pooled.amax(dim=(1, 2))\nprint(pooled[:, 0].tolist(), peaks.tolist())\ntorch.testing.assert_close(rows.sum((1, 2)), torch.full((4,), 2.))\ntorch.testing.assert_close(peaks, torch.tensor([1., .5, 1., .5]))\nassert torch.equal(pooled.sum((1, 2)), torch.ones(4))"
+            "code": "import torch\nfrom torch.nn.functional import avg_pool1d\n\nrows = torch.zeros(4, 1, 8)\nfor s in range(4):\n    rows[s, 0, s:s+2] = 1\npooled = avg_pool1d(rows, kernel_size=2, stride=2)\npeaks = pooled.amax(dim=(1, 2))\nprint(pooled[:, 0].tolist(), peaks.tolist())\ntorch.testing.assert_close(rows.sum((1, 2)), torch.full((4,), 2.))\ntorch.testing.assert_close(peaks, torch.tensor([1., .5, 1., .5]))\nassert torch.equal(pooled.sum((1, 2)), torch.ones(4))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Audit the augmentation claim",
@@ -4681,7 +4762,8 @@
             "title": "Cancel one direction and amplify another",
             "text": "Replace the scalar branch by a two-dimensional linear map. Choose a branch that subtracts all of the first coordinate and adds half of the second. Predict the derivative vector after three residual blocks.",
             "after": "The first coordinate vanishes immediately, while the second grows by a factor of 1.5 per layer. The final gradient has a substantial norm despite losing one input direction completely. Monitoring only a single average or norm can hide such selective collapse. Try changing the loss to depend only on the first coordinate and inspect the result.",
-            "code": "import torch\n\nx = torch.tensor([2., 3.], requires_grad=True)\nbranch = torch.diag(torch.tensor([-1., .5]))\nh = x\nfor _ in range(3):\n    h = h + branch @ h\ng, = torch.autograd.grad(h.sum(), x)\nprint(h.tolist(), g.tolist())\ntorch.testing.assert_close(h, torch.tensor([0., 10.125]))\ntorch.testing.assert_close(g, torch.tensor([0., 3.375]))"
+            "code": "import torch\n\nx = torch.tensor([2., 3.], requires_grad=True)\nbranch = torch.diag(torch.tensor([-1., .5]))\nh = x\nfor _ in range(3):\n    h = h + branch @ h\ng, = torch.autograd.grad(h.sum(), x)\nprint(h.tolist(), g.tolist())\ntorch.testing.assert_close(h, torch.tensor([0., 10.125]))\ntorch.testing.assert_close(g, torch.tensor([0., 3.375]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Design a shortcut across a resolution change",
@@ -4734,7 +4816,8 @@
             "title": "Keep negative evidence visible",
             "text": "Reconstruct the worked map with automatic differentiation. Compute both the signed sum and the positive display, and verify which quantity recovers the target logit for this special architecture.",
             "after": "The top-right region suppresses the score. Removing only its map entries would raise the classifier output by 0.5. Removing input pixels in that region could have a different effect because several overlapping convolutional responses would change together.",
-            "code": "import torch\n\nmaps = torch.tensor([[[2., 1.], [0., 3.]], [[0., 4.], [0., 2.]]],\n                    requires_grad=True)\nscore = torch.tensor([2., -1.]) @ maps.mean((1, 2))\ngrad, = torch.autograd.grad(score, maps)\nalpha = grad.mean((1, 2), keepdim=True)\nsigned = (alpha * maps).sum(0)\nprint(score.item(), signed.tolist(), signed.relu().sum().item())\ntorch.testing.assert_close(signed.sum(), score)\nassert signed.relu().sum() == 2 and signed[0, 1] == -.5"
+            "code": "import torch\n\nmaps = torch.tensor([[[2., 1.], [0., 3.]], [[0., 4.], [0., 2.]]],\n                    requires_grad=True)\nscore = torch.tensor([2., -1.]) @ maps.mean((1, 2))\ngrad, = torch.autograd.grad(score, maps)\nalpha = grad.mean((1, 2), keepdim=True)\nsigned = (alpha * maps).sum(0)\nprint(score.item(), signed.tolist(), signed.relu().sum().item())\ntorch.testing.assert_close(signed.sum(), score)\nassert signed.relu().sum() == 2 and signed[0, 1] == -.5",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Test an explanation against a control",
@@ -4787,7 +4870,8 @@
             "title": "Expose a patch-order bug with a numbered grid",
             "text": "Compare the explicit neighborhood extraction with the tempting direct reshape. Apply the two fixed projections from the worked example and verify their outputs using a convolution.",
             "after": "Numbering every pixel makes it easy to locate a misplaced value. Once the order is correct, compare on a batch with several channels and nonzero biases. A grayscale identity alone cannot detect a red-blue channel swap.",
-            "code": "import torch\nfrom torch.nn import functional as F\n\nimage = torch.arange(16.).reshape(1, 1, 4, 4)\npatch = F.unfold(image, 2, stride=2).transpose(1, 2)\nwrong = image.reshape(1, 4, 4)\nw = torch.tensor([[1., 1., 1., 1.], [-1., 1., -1., 1.]])\ntokens = patch @ w.T\nconv = F.conv2d(image, w.reshape(2, 1, 2, 2), stride=2)\nprint(tokens.tolist())\nassert patch.shape == wrong.shape and not torch.equal(patch, wrong)\ntorch.testing.assert_close(tokens, conv.flatten(2).transpose(1, 2))\nassert tokens[0, :, 0].tolist() == [10., 18., 42., 50.]"
+            "code": "import torch\nfrom torch.nn import functional as F\n\nimage = torch.arange(16.).reshape(1, 1, 4, 4)\npatch = F.unfold(image, 2, stride=2).transpose(1, 2)\nwrong = image.reshape(1, 4, 4)\nw = torch.tensor([[1., 1., 1., 1.], [-1., 1., -1., 1.]])\ntokens = patch @ w.T\nconv = F.conv2d(image, w.reshape(2, 1, 2, 2), stride=2)\nprint(tokens.tolist())\nassert patch.shape == wrong.shape and not torch.equal(patch, wrong)\ntorch.testing.assert_close(tokens, conv.flatten(2).transpose(1, 2))\nassert tokens[0, :, 0].tolist() == [10., 18., 42., 50.]",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Choose a patch size for a larger input",
@@ -4862,7 +4946,8 @@
             "title": "Separate remembering a value from training through it",
             "text": "Run a linear recurrence with a learned weight used at all six steps. Detach the state after the third update in one run. Predict how much of the derivative with respect to the shared weight remains.",
             "after": "Both final values are one sixty-fourth. The complete graph has six contributions to the weight derivative, each equal to `0.5⁵`. The detached graph keeps only three. Truncation changes the training signal even when the carried value is numerically identical. This is the key tradeoff in cutting long sequences into manageable blocks.",
-            "code": "import torch\n\nderivatives = []\nfor truncate in (False, True):\n    w = torch.tensor(.5, requires_grad=True)\n    h = torch.tensor(1.)\n    for t in range(6):\n        h = w * h\n        if truncate and t == 2:\n            h = h.detach()\n    grad, = torch.autograd.grad(h, w)\n    derivatives.append(grad.item())\n    assert h.item() == .5**6\nprint(derivatives)\nassert derivatives == [6 * .5**5, 3 * .5**5]"
+            "code": "import torch\n\nderivatives = []\nfor truncate in (False, True):\n    w = torch.tensor(.5, requires_grad=True)\n    h = torch.tensor(1.)\n    for t in range(6):\n        h = w * h\n        if truncate and t == 2:\n            h = h.detach()\n    grad, = torch.autograd.grad(h, w)\n    derivatives.append(grad.item())\n    assert h.item() == .5**6\nprint(derivatives)\nassert derivatives == [6 * .5**5, 3 * .5**5]",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Explain what gradient clipping can repair",
@@ -4915,7 +5000,8 @@
             "title": "Compare memory paths with equal average gates",
             "text": "Use two ten-step schedules with the same arithmetic mean forget factor. Set new writes to zero and compare the amount that remains. Also check the derivative through this simplified memory path.",
             "after": "The constant schedule retains about 0.107. The alternating schedule retains about 0.090. For a common positive arithmetic mean the geometric mean is largest when the factors are equal. Even one small gate can erase a large fraction of past memory.",
-            "code": "import torch\n\ngates = torch.tensor([[.8] * 10, [.65, .95] * 5], dtype=torch.float64)\ninitial = torch.ones(2, dtype=torch.float64, requires_grad=True)\nstate = initial\nfor f in gates.T:\n    state = f * state\ngrad, = torch.autograd.grad(state.sum(), initial)\nprint(gates.mean(1).tolist(), state.tolist())\ntorch.testing.assert_close(gates.mean(1), gates.new_full((2,), .8))\ntorch.testing.assert_close(grad, gates.prod(1))\nassert state[0] > state[1]"
+            "code": "import torch\n\ngates = torch.tensor([[.8] * 10, [.65, .95] * 5], dtype=torch.float64)\ninitial = torch.ones(2, dtype=torch.float64, requires_grad=True)\nstate = initial\nfor f in gates.T:\n    state = f * state\ngrad, = torch.autograd.grad(state.sum(), initial)\nprint(gates.mean(1).tolist(), state.tolist())\ntorch.testing.assert_close(gates.mean(1), gates.new_full((2,), .8))\ntorch.testing.assert_close(grad, gates.prod(1))\nassert state[0] > state[1]",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Choose a gate for a target half-life",
@@ -4968,7 +5054,8 @@
             "title": "Reproduce error propagation without a neural network",
             "text": "Use a lookup rule for the next output. It predicts 2 after start, 2 after 1, 3 after 2 and 1 after 3. Enumerate every possible three-symbol target and verify the exact-match argument directly.",
             "after": "The free sequence is always `[2, 3, 1]`. Some teacher-forced paths gain token matches because the supplied prefix repairs a past error. Others lose matches that free decoding obtained by accident. Report per-step performance alongside exact match when diagnosing a generation system.",
-            "code": "from itertools import product\n\nrule = [2, 2, 3, 1]\nfree = []\nfor _ in range(3):\n    free.append(rule[free[-1] if free else 0])\ndifferences = 0\nfor target in product((1, 2, 3), repeat=3):\n    forced = [rule[previous] for previous in (0, *target[:-1])]\n    a = sum(p == t for p, t in zip(free, target))\n    b = sum(p == t for p, t in zip(forced, target))\n    assert (a == 3) == (b == 3)\n    differences += int(a != b)\nprint(free, differences)\nassert differences > 0"
+            "code": "from itertools import product\n\nrule = [2, 2, 3, 1]\nfree = []\nfor _ in range(3):\n    free.append(rule[free[-1] if free else 0])\ndifferences = 0\nfor target in product((1, 2, 3), repeat=3):\n    forced = [rule[previous] for previous in (0, *target[:-1])]\n    a = sum(p == t for p, t in zip(free, target))\n    b = sum(p == t for p, t in zip(forced, target))\n    assert (a == 3) == (b == 3)\n    differences += int(a != b)\nprint(free, differences)\nassert differences > 0",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Test whether the model learned reversal",
@@ -5021,7 +5108,8 @@
             "title": "Remove the nonlinearity and lose query dependence",
             "text": "Use two scalar queries and three scalar keys. Compare a purely additive score with the same operation followed by tanh. Predict which alignment rows should be identical.",
             "after": "In the first table the query contributes only a common shift. In the second, tanh compresses different parts of the key range depending on the query. The resulting probabilities differ even though the largest key stays the largest in this scalar example. A richer projected space can change the ordering as well.",
-            "code": "import torch\n\nquery = torch.tensor([[-2.], [2.]])\nkey = torch.tensor([[-1., 0., 1.]])\njoint = query + key\nplain = joint.softmax(-1)\ncurved = joint.tanh().softmax(-1)\nprint(plain.tolist(), curved.tolist())\ntorch.testing.assert_close(plain[0], plain[1])\nassert not torch.allclose(curved[0], curved[1])\ntorch.testing.assert_close(curved.sum(1), torch.ones(2))"
+            "code": "import torch\n\nquery = torch.tensor([[-2.], [2.]])\nkey = torch.tensor([[-1., 0., 1.]])\njoint = query + key\nplain = joint.softmax(-1)\ncurved = joint.tanh().softmax(-1)\nprint(plain.tolist(), curved.tolist())\ntorch.testing.assert_close(plain[0], plain[1])\nassert not torch.allclose(curved[0], curved[1])\ntorch.testing.assert_close(curved.sum(1), torch.ones(2))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Design a test for source-order handling",
@@ -5096,7 +5184,8 @@
             "title": "Change the number of negatives for one pair",
             "text": "Fit one scalar score analytically through the observed counts, then verify its derivative with PyTorch. Increase only the number of negative samples and track the change in log odds.",
             "after": "The fitted logit falls from about 1.099 through zero to −1.099. The number of positive co-occurrences stayed fixed. Comparing raw embedding dot products across training runs with different negative sampling rates requires care, especially if a downstream application applies one absolute threshold.",
-            "code": "import math\nimport torch\nfrom torch.nn.functional import logsigmoid\n\nscores = []\nfor negatives in (1, 3, 9):\n    s = torch.tensor(math.log(3 / negatives), dtype=torch.float64, requires_grad=True)\n    loss = -3 * logsigmoid(s) - negatives * logsigmoid(-s)\n    loss.backward()\n    scores.append(s.item())\n    assert abs(s.grad.item()) < 1e-12\nprint(scores)\nassert scores[0] > scores[1] == 0 > scores[2]"
+            "code": "import math\nimport torch\nfrom torch.nn.functional import logsigmoid\n\nscores = []\nfor negatives in (1, 3, 9):\n    s = torch.tensor(math.log(3 / negatives), dtype=torch.float64, requires_grad=True)\n    loss = -3 * logsigmoid(s) - negatives * logsigmoid(-s)\n    loss.backward()\n    scores.append(s.item())\n    assert abs(s.grad.item()) < 1e-12\nprint(scores)\nassert scores[0] > scores[1] == 0 > scores[2]",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Design a tougher evaluation",
@@ -5149,7 +5238,8 @@
             "title": "Give the model two correct passages",
             "text": "Two candidates contain equally valid answers and receive identical scores. Compare cross-entropy with one labeled target against the loss for assigning probability to either valid answer. Keep one irrelevant competitor.",
             "after": "The model puts almost all probability on the two good passages. A one-answer loss still exceeds log two because each matching item competes with the other. Summing probability across the valid set removes that penalty here. This objective rewards finding any good answer. A goal of ranking all relevant items highly may call for a different loss and evaluation.",
-            "code": "import math\nimport torch\n\nlogits = torch.tensor([4., 4., 0.], dtype=torch.float64)\nlogp = logits.log_softmax(0)\nsingle = -logp[0]\neither = -torch.logsumexp(logp[:2], 0)\nprint(single.item(), either.item())\nassert single > math.log(2) and either < .01\ntorch.testing.assert_close(single - either, logits.new_tensor(math.log(2)))"
+            "code": "import math\nimport torch\n\nlogits = torch.tensor([4., 4., 0.], dtype=torch.float64)\nlogp = logits.log_softmax(0)\nsingle = -logp[0]\neither = -torch.logsumexp(logp[:2], 0)\nprint(single.item(), either.item())\nassert single > math.log(2) and either < .01\ntorch.testing.assert_close(single - either, logits.new_tensor(math.log(2)))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Plan an index migration",
@@ -5202,7 +5292,8 @@
             "title": "Contrast a score tie with a repeated item",
             "text": "Use the same numerical score for two distinct items, then use one item on both sides of a comparison. Each case gives a zero gap. Predict whether the gradients match.",
             "after": "The same item produces two paths into the same parameter with opposite signs. They cancel. Two distinct items start at the same value but can move apart. Inspect the sampler for duplicate IDs or aliases when a batch contains many tied comparisons with little gradient.",
-            "code": "import torch\nfrom torch.nn.functional import softplus\n\nscores = torch.tensor([1., 1.], requires_grad=True)\ndistinct = softplus(scores[1] - scores[0])\nrepeated = softplus(scores[0] - scores[0])\ng1, = torch.autograd.grad(distinct, scores)\ng2, = torch.autograd.grad(repeated, scores)\nprint(distinct.item(), g1.tolist(), g2.tolist())\ntorch.testing.assert_close(distinct, repeated)\ntorch.testing.assert_close(g1, torch.tensor([-.5, .5]))\nassert g2.count_nonzero() == 0"
+            "code": "import torch\nfrom torch.nn.functional import softplus\n\nscores = torch.tensor([1., 1.], requires_grad=True)\ndistinct = softplus(scores[1] - scores[0])\nrepeated = softplus(scores[0] - scores[0])\ng1, = torch.autograd.grad(distinct, scores)\ng2, = torch.autograd.grad(repeated, scores)\nprint(distinct.item(), g1.tolist(), g2.tolist())\ntorch.testing.assert_close(distinct, repeated)\ntorch.testing.assert_close(g1, torch.tensor([-.5, .5]))\nassert g2.count_nonzero() == 0",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Identify an impossible preference cycle",
@@ -5255,7 +5346,8 @@
             "title": "Catch a shuffle that keeps the wrong partners",
             "text": "Rearrange two complete view blocks into adjacent pairs. Compare the original half-batch offset with the correct pairing under the new layout. Use exact copies so the target mismatch is easy to diagnose.",
             "after": "Flipping the lowest bit exchanges 0 with 1, 2 with 3 and 4 with 5. The obsolete rule pairs unrelated rows. A high loss can therefore arise from a labeling bug even with perfectly matching embeddings. Retain source IDs and check the partner mapping after shuffling or gathering views across devices.",
-            "code": "import torch\nfrom torch.nn.functional import cross_entropy\n\nz = torch.eye(3).repeat_interleave(2, dim=0)\nidx = torch.arange(6)\nscores = (z @ z.T / .1).masked_fill(torch.eye(6, dtype=torch.bool), -torch.inf)\ncorrect = idx ^ 1\nwrong = (idx + 3) % 6\nloss = cross_entropy(scores, correct)\nmismatch = cross_entropy(scores, wrong)\nprint(correct.tolist(), loss.item(), mismatch.item())\nassert (correct[correct] == idx).all()\nassert loss < .001 and mismatch > 9"
+            "code": "import torch\nfrom torch.nn.functional import cross_entropy\n\nz = torch.eye(3).repeat_interleave(2, dim=0)\nidx = torch.arange(6)\nscores = (z @ z.T / .1).masked_fill(torch.eye(6, dtype=torch.bool), -torch.inf)\ncorrect = idx ^ 1\nwrong = (idx + 3) % 6\nloss = cross_entropy(scores, correct)\nmismatch = cross_entropy(scores, wrong)\nprint(correct.tolist(), loss.item(), mismatch.item())\nassert (correct[correct] == idx).all()\nassert loss < .001 and mismatch > 9",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Defend a batch with several positives",
@@ -5330,7 +5422,8 @@
             "title": "Compare symmetric mixing with a neighborhood mean",
             "text": "Suppose every sensor already reads one. Would one update preserve that agreement? Compare two normalization rules and try a different candidate for a stable signal.",
             "after": "The row average preserves a constant. Symmetric mixing produces about 0.908 at the endpoints and 1.075 in the middle. Its stable vector is proportional to `sqrt(d)`. Multiplying by the sender’s inverse square root first turns those square roots into ones, summing yields degrees, and the receiver factor restores the square roots. This distinction matters when interpreting smooth predictions on a network with hubs.",
-            "code": "import torch\n\na = torch.eye(4) + torch.diag(torch.ones(3), 1) + torch.diag(torch.ones(3), -1)\nd = a.sum(1)\ns = d.rsqrt()\nsymmetric = s[:, None] * a * s[None, :]\naverage = a / d[:, None]\nflat = torch.ones(4)\nprint(average @ flat, symmetric @ flat)\ntorch.testing.assert_close(average @ flat, flat)\ntorch.testing.assert_close(symmetric @ d.sqrt(), d.sqrt())\nassert not torch.allclose(symmetric @ flat, flat)"
+            "code": "import torch\n\na = torch.eye(4) + torch.diag(torch.ones(3), 1) + torch.diag(torch.ones(3), -1)\nd = a.sum(1)\ns = d.rsqrt()\nsymmetric = s[:, None] * a * s[None, :]\naverage = a / d[:, None]\nflat = torch.ones(4)\nprint(average @ flat, symmetric @ flat)\ntorch.testing.assert_close(average @ flat, flat)\ntorch.testing.assert_close(symmetric @ d.sqrt(), d.sqrt())\nassert not torch.allclose(symmetric @ flat, flat)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Choose a depth for two connected buildings",
@@ -5383,7 +5476,8 @@
             "title": "Discover a bug that graph pooling can hide",
             "text": "On a regular graph, all nodes have the same number of outgoing connections. Try shuffling the features alone. Predict whether a check on the total sum will detect the mistake in a linear layer.",
             "after": "Every feature occurs three times in the pooled sum. Both totals are 45 even though individual receivers get the wrong information. A nonlinear activation or irregular degree pattern can expose the issue in some graphs. Keeping the per-node test directly checks the property the layer promises.",
-            "code": "import torch\n\na = torch.eye(4)\na += a.roll(1, 1) + a.roll(-1, 1)\nx = torch.tensor([1., 2., 4., 8.])\np = torch.tensor([0, 2, 1, 3])\nexpected = (a @ x)[p]\nbroken = a @ x[p]\nprint(expected, broken)\ntorch.testing.assert_close(expected.sum(), broken.sum())\nassert not torch.allclose(expected, broken)"
+            "code": "import torch\n\na = torch.eye(4)\na += a.roll(1, 1) + a.roll(-1, 1)\nx = torch.tensor([1., 2., 4., 8.])\np = torch.tensor([0, 2, 1, 3])\nexpected = (a @ x)[p]\nbroken = a @ x[p]\nprint(expected, broken)\ntorch.testing.assert_close(expected.sum(), broken.sum())\nassert not torch.allclose(expected, broken)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Test a graph with two different kinds of nodes",
@@ -5436,7 +5530,8 @@
             "title": "Find a limitation of this scoring rule",
             "text": "Can two receivers reverse their preference between the same two senders? Keep both edges visible and move the receivers to opposite sides of the leaky ReLU threshold.",
             "after": "The second sender receives about 0.599 in the first row and 0.881 in the second. Adding the same receiver scalar to both sender scores and applying a strictly increasing function preserves the ranking. The receiver changes the concentration of probability here. A model that requires genuinely different rankings can use a score with an interaction, such as a dot product of a query with each key.",
-            "code": "import torch\nfrom torch.nn.functional import leaky_relu\n\nreceiver = torch.tensor([-3., 2.])\nsender = torch.tensor([0., 2.])\nscore = leaky_relu(receiver[:, None] + sender[None, :], 0.2)\nweights = score.softmax(1)\nprint(score, weights)\nassert weights.argmax(1).tolist() == [1, 1]\nassert weights[0, 1] < weights[1, 1]"
+            "code": "import torch\nfrom torch.nn.functional import leaky_relu\n\nreceiver = torch.tensor([-3., 2.])\nsender = torch.tensor([0., 2.])\nscore = leaky_relu(receiver[:, None] + sender[None, :], 0.2)\nweights = score.softmax(1)\nprint(score, weights)\nassert weights.argmax(1).tolist() == [1, 1]\nassert weights[0, 1] < weights[1, 1]",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Build two incompatible preferences",
@@ -5489,7 +5584,8 @@
             "title": "Measure which features touch the loss",
             "text": "Replace the learned transformations with two simple neighborhood averages. Differentiate one receiver’s score with respect to all eight readings. Predict which entries should be positive before running the probe.",
             "after": "The only two-step route from four to zero passes through three. The first average assigns it one fifth, the second one quarter, yielding 0.05. The derivatives sum to one because each averaging row does. Reintroducing the trained layers would make the sensitivities depend on their coefficients and the nonlinearities.",
-            "code": "import torch\n\na = torch.block_diag(torch.ones(4, 4), torch.ones(4, 4))\na[3, 4] = a[4, 3] = 1\np = a / a.sum(1, keepdim=True)\nx = torch.arange(8., requires_grad=True)\nscore = (p @ (p @ x))[0]\ngrad, = torch.autograd.grad(score, x)\nprint(grad)\nassert grad.nonzero().flatten().tolist() == [0, 1, 2, 3, 4]\ntorch.testing.assert_close(grad[4], torch.tensor(0.05))\ntorch.testing.assert_close(grad.sum(), torch.tensor(1.))"
+            "code": "import torch\n\na = torch.block_diag(torch.ones(4, 4), torch.ones(4, 4))\na[3, 4] = a[4, 3] = 1\np = a / a.sum(1, keepdim=True)\nx = torch.arange(8., requires_grad=True)\nscore = (p @ (p @ x))[0]\ngrad, = torch.autograd.grad(score, x)\nprint(grad)\nassert grad.nonzero().flatten().tolist() == [0, 1, 2, 3, 4]\ntorch.testing.assert_close(grad[4], torch.tensor(0.05))\ntorch.testing.assert_close(grad.sum(), torch.tensor(1.))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Evaluate new papers without looking ahead",
@@ -5564,7 +5660,8 @@
             "title": "Use the shared randomness to compare policies",
             "text": "Consider two fixed policies that always pick different routes. A common workload makes both routes more likely to succeed on easy jobs. Compare the uncertainty in the paired difference with the estimate obtained by discarding the pairing.",
             "after": "Only intermediate jobs contribute to the difference. Positive covariance cancels much of the variability when subtracting matched observations. For the adaptive strategies in the lab, store one final regret per trial per policy and compute differences at the trial level. Individual rounds within a learner depend on its history.",
-            "code": "import numpy as np\n\nrng = np.random.default_rng(17)\ndifficulty = rng.random(2000)\nfast = (difficulty < 0.70).astype(float)\nslow = (difficulty < 0.55).astype(float)\ndelta = fast - slow\npaired = delta.std(ddof=1) / np.sqrt(len(delta))\nindependent = np.sqrt((fast.var(ddof=1) + slow.var(ddof=1)) / len(delta))\nprint(delta.mean(), paired, independent)\nassert paired < independent\nassert np.array_equal(delta, (difficulty >= 0.55) & (difficulty < 0.70))"
+            "code": "import numpy as np\n\nrng = np.random.default_rng(17)\ndifficulty = rng.random(2000)\nfast = (difficulty < 0.70).astype(float)\nslow = (difficulty < 0.55).astype(float)\ndelta = fast - slow\npaired = delta.std(ddof=1) / np.sqrt(len(delta))\nindependent = np.sqrt((fast.var(ddof=1) + slow.var(ddof=1)) / len(delta))\nprint(delta.mean(), paired, independent)\nassert paired < independent\nassert np.array_equal(delta, (difficulty >= 0.55) & (difficulty < 0.70))",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Budget exploration under a long horizon",
@@ -5617,7 +5714,8 @@
             "title": "Find the discount at which a detour wins",
             "text": "Offer the robot two options. The nearby exit pays three immediately. A distant exit pays five on the third move. Compare the two returns for a range of discounts, then compute the exact switch point.",
             "after": "The delayed payment is worth 2.8125 at 0.75 and 3.2 at 0.8. Equality occurs at about 0.7746. The same physical layout now produces different optimal actions as the discount changes. This is a useful reminder that the discount expresses a preference about timing in addition to helping iterative computation converge.",
-            "code": "from math import isclose, sqrt\n\nthreshold = sqrt(3 / 5)\nfor discount in (0.5, 0.75, 0.8, 0.95):\n    near, far = 3., 5 * discount**2\n    print(discount, near, round(far, 3), \"far\" if far > near else \"near\")\n    assert (far > near) == (discount > threshold)\nassert isclose(5 * threshold**2, 3.)"
+            "code": "from math import isclose, sqrt\n\nthreshold = sqrt(3 / 5)\nfor discount in (0.5, 0.75, 0.8, 0.95):\n    near, far = 3., 5 * discount**2\n    print(discount, near, round(far, 3), \"far\" if far > near else \"near\")\n    assert (far > near) == (discount > threshold)\nassert isclose(5 * threshold**2, 3.)",
+            "packages": "Standard library"
           },
           "challenge": {
             "title": "Plan with an unreliable shortcut",
@@ -5670,7 +5768,8 @@
             "title": "Replay one successful trip in opposite orders",
             "text": "Can we get more information out of the same four recorded transitions? Set the learning rate to one for a deterministic backup. Sweep over the experience once in each direction.",
             "after": "Reverse order makes each new estimate available immediately to its predecessor. This example has a single deterministic chain of successful actions. In a stochastic environment a single reward realization can mislead the learner, and an aggressive learning rate can erase useful evidence from previous visits.",
-            "code": "import numpy as np\n\ndef sweep(order):\n    q = np.zeros((5, 2))\n    for s in order:\n        nxt = s + 1\n        q[s, 1] = 1. if nxt == 4 else 0.9 * q[nxt].max()\n    return q[:4, 1]\n\nforward = sweep(range(4))\nreverse = sweep(reversed(range(4)))\nprint(forward, reverse)\nnp.testing.assert_allclose(forward, [0, 0, 0, 1])\nnp.testing.assert_allclose(reverse, [0.729, 0.81, 0.9, 1])"
+            "code": "import numpy as np\n\ndef sweep(order):\n    q = np.zeros((5, 2))\n    for s in order:\n        nxt = s + 1\n        q[s, 1] = 1. if nxt == 4 else 0.9 * q[nxt].max()\n    return q[:4, 1]\n\nforward = sweep(range(4))\nreverse = sweep(reversed(range(4)))\nprint(forward, reverse)\nnp.testing.assert_allclose(forward, [0, 0, 0, 1])\nnp.testing.assert_allclose(reverse, [0.729, 0.81, 0.9, 1])",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Distinguish a time limit from a real ending",
@@ -5723,7 +5822,8 @@
             "title": "See which action scores receive a gradient",
             "text": "Isolate the gather and loss on two rows. Predict whether the score for an unselected action receives a direct gradient. Also inspect what a large error does to the size of the update signal.",
             "after": "The first residual of −0.2 gives −0.1 after averaging. The second residual of three lies in the linear region, so the gradient is capped at 0.5 for a batch of two. Both unused entries have zero direct gradient. Shared weights inside a network can still change an unselected score during the optimizer step.",
-            "code": "import torch\nfrom torch.nn.functional import smooth_l1_loss\n\nscores = torch.tensor([[0.2, 0.7], [3., 0.1]], requires_grad=True)\nactions = torch.tensor([[1], [0]])\nselected = scores.gather(1, actions).squeeze(1)\ntarget = torch.tensor([0.9, 0.])\nloss = smooth_l1_loss(selected, target)\nloss.backward()\nprint(loss.item(), scores.grad)\ntorch.testing.assert_close(scores.grad, torch.tensor([[0., -0.1], [0.5, 0.]]))"
+            "code": "import torch\nfrom torch.nn.functional import smooth_l1_loss\n\nscores = torch.tensor([[0.2, 0.7], [3., 0.1]], requires_grad=True)\nactions = torch.tensor([[1], [0]])\nselected = scores.gather(1, actions).squeeze(1)\ntarget = torch.tensor([0.9, 0.])\nloss = smooth_l1_loss(selected, target)\nloss.backward()\nprint(loss.item(), scores.grad)\ntorch.testing.assert_close(scores.grad, torch.tensor([[0., -0.1], [0.5, 0.]]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Decouple action selection from evaluation",
@@ -5798,7 +5898,8 @@
             "title": "Cancel the noise in one derivative",
             "text": "Pair every draw with its negative. Predict which of the two estimated derivatives becomes exact for squared cost. Use deliberately uneven magnitudes so the empirical mean square differs from one.",
             "after": "Pairing cancels every term linear in the noise, giving the exact mean derivative. The even term survives in the log variance derivative, which is about 1.137 here. This technique is called antithetic sampling. Its effect on a more complicated decoder depends on the shape of the cost.",
-            "code": "import torch\n\nmu = torch.tensor(0.7, dtype=torch.float64, requires_grad=True)\nv = torch.zeros_like(mu, requires_grad=True)\ne = torch.tensor([0.1, -0.4, 1.8], dtype=mu.dtype)\npaired = torch.cat([e, -e])\nz = mu + (v / 2).exp() * paired\ndm, dv = torch.autograd.grad(z.square().mean(), (mu, v))\nprint(dm.item(), dv.item())\ntorch.testing.assert_close(dm, 2 * mu)\ntorch.testing.assert_close(dv, e.square().mean())\nassert not torch.isclose(dv, v.exp())"
+            "code": "import torch\n\nmu = torch.tensor(0.7, dtype=torch.float64, requires_grad=True)\nv = torch.zeros_like(mu, requires_grad=True)\ne = torch.tensor([0.1, -0.4, 1.8], dtype=mu.dtype)\npaired = torch.cat([e, -e])\nz = mu + (v / 2).exp() * paired\ndm, dv = torch.autograd.grad(z.square().mean(), (mu, v))\nprint(dm.item(), dv.item())\ntorch.testing.assert_close(dm, 2 * mu)\ntorch.testing.assert_close(dv, e.square().mean())\nassert not torch.isclose(dv, v.exp())",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Debug a noisy numerical derivative",
@@ -5851,7 +5952,8 @@
             "title": "Enumerate every string instead of drawing samples",
             "text": "For the two-mode decoder from the table, compute its complete probability distribution. Sum over both possible latent modes and check the marginal probability of every bit exactly up to numerical precision.",
             "after": "The product combines independent bit decisions conditional on a particular mode. Taking the mean over the two modes comes afterward. Reversing these operations destroys the shared cause. Try computing the product of the averaged bit probabilities and inspect the resulting valid mass.",
-            "code": "from itertools import product\nimport torch\n\nstrings = torch.tensor(list(product([0., 1.], repeat=4)))\nmodes = torch.tensor([[1., 1., 0., 0.], [0., 0., 1., 1.]])\nmatch = strings[:, None, :] == modes[None, :, :]\nconditional = torch.where(match, 0.9, 0.1).prod(-1)\nmass = conditional.mean(1)\nvalid = match.all(-1).any(1)\nprint(mass @ strings, mass[valid].sum())\ntorch.testing.assert_close(mass.sum(), torch.tensor(1.))\ntorch.testing.assert_close(mass @ strings, torch.full((4,), 0.5))\ntorch.testing.assert_close(mass[valid].sum(), torch.tensor(0.6562))"
+            "code": "from itertools import product\nimport torch\n\nstrings = torch.tensor(list(product([0., 1.], repeat=4)))\nmodes = torch.tensor([[1., 1., 0., 0.], [0., 0., 1., 1.]])\nmatch = strings[:, None, :] == modes[None, :, :]\nconditional = torch.where(match, 0.9, 0.1).prod(-1)\nmass = conditional.mean(1)\nvalid = match.all(-1).any(1)\nprint(mass @ strings, mass[valid].sum())\ntorch.testing.assert_close(mass.sum(), torch.tensor(1.))\ntorch.testing.assert_close(mass @ strings, torch.full((4,), 0.5))\ntorch.testing.assert_close(mass[valid].sum(), torch.tensor(0.6562))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Choose metrics when a model drops a mode",
@@ -5904,7 +6006,8 @@
             "title": "Put a flat function between the score and the generator",
             "text": "Consider a deliberately simple discriminator `s = w x − 10` and treat the scalar generated value `x` as the trainable parameter. Use the same initial score every time while changing the local slope of the discriminator.",
             "after": "All three scores have a useful non-saturating derivative close to negative one. The first generated value gets no gradient, the second a small negative one and the third a positive one. A gradient diagnosis has to include the discriminator’s local slope and the generator’s own parameterization. Logging one scalar loss can hide all three cases.",
-            "code": "import torch\nfrom torch.nn.functional import softplus\n\nx = torch.zeros(3, requires_grad=True)\nw = torch.tensor([0., 0.1, -2.])\ns = w * x - 10\nloss = softplus(-s).sum()\nds, dx = torch.autograd.grad(loss, (s, x))\nprint(ds, dx)\ntorch.testing.assert_close(dx, ds * w)\nassert dx[0] == 0 and dx[1] < 0 and dx[2] > 0"
+            "code": "import torch\nfrom torch.nn.functional import softplus\n\nx = torch.zeros(3, requires_grad=True)\nw = torch.tensor([0., 0.1, -2.])\ns = w * x - 10\nloss = softplus(-s).sum()\nds, dx = torch.autograd.grad(loss, (s, x))\nprint(ds, dx)\ntorch.testing.assert_close(dx, ds * w)\nassert dx[0] == 0 and dx[1] < 0 and dx[2] > 0",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Diagnose cancellation in a batch",
@@ -5957,7 +6060,8 @@
             "title": "See why matching means can conceal missing variation",
             "text": "Let two empirical distributions share a mean of two but have different spreads. Construct a balanced classification problem and inspect the discriminator gradient at a neutral prediction. Then supply one extra feature.",
             "after": "The intercept and raw-value gradients cancel. The squared deviation has value four on the real samples and one on the generated ones, so its gradient favors a positive coefficient. A richer judge can expose the mismatch. The shift-only generator still lacks a degree of freedom for changing the spread.",
-            "code": "import torch\nfrom torch.nn.functional import binary_cross_entropy_with_logits\n\nx = torch.tensor([0., 4., 1., 3.])\ny = torch.tensor([1., 1., 0., 0.])\nfeatures = torch.stack([torch.ones_like(x), x, (x - 2).square()], 1)\nw = torch.zeros(3, requires_grad=True)\nloss = binary_cross_entropy_with_logits(features @ w, y)\ngrad, = torch.autograd.grad(loss, w)\nprint(grad)\ntorch.testing.assert_close(grad, torch.tensor([0., 0., -0.75]))"
+            "code": "import torch\nfrom torch.nn.functional import binary_cross_entropy_with_logits\n\nx = torch.tensor([0., 4., 1., 3.])\ny = torch.tensor([1., 1., 0., 0.])\nfeatures = torch.stack([torch.ones_like(x), x, (x - 2).square()], 1)\nw = torch.zeros(3, requires_grad=True)\nloss = binary_cross_entropy_with_logits(features @ w, y)\ngrad, = torch.autograd.grad(loss, w)\nprint(grad)\ntorch.testing.assert_close(grad, torch.tensor([0., 0., -0.75]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Design a test for a generator that learns scale",
@@ -6032,7 +6136,8 @@
             "title": "Preserve a trajectory by combining the actual noise",
             "text": "Compute a single effective disturbance from the two noises already used in the chain. Predict whether this direct expression reproduces only the average or each individual sample.",
             "after": "The maximum difference is at floating-point precision. The first noise appears in both observations, producing conditional covariance `0.8 × 0.19 = 0.152` in the population. An independent direct draw for the second observation would preserve its marginal variance and erase that covariance.",
-            "code": "import numpy as np\n\nrng = np.random.default_rng(9)\ne1, e2 = rng.standard_normal((2, 12000))\nx1 = 1.8 + np.sqrt(0.19) * e1\nx2 = 0.8 * x1 + 0.6 * e2\neffective = (0.8 * np.sqrt(0.19) * e1 + 0.6 * e2) / np.sqrt(0.4816)\ndirect = 1.44 + np.sqrt(0.4816) * effective\nprint(np.max(np.abs(x2 - direct)), np.cov(x1, x2)[0, 1])\nnp.testing.assert_allclose(x2, direct, atol=1e-12)"
+            "code": "import numpy as np\n\nrng = np.random.default_rng(9)\ne1, e2 = rng.standard_normal((2, 12000))\nx1 = 1.8 + np.sqrt(0.19) * e1\nx2 = 0.8 * x1 + 0.6 * e2\neffective = (0.8 * np.sqrt(0.19) * e1 + 0.6 * e2) / np.sqrt(0.4816)\ndirect = 1.44 + np.sqrt(0.4816) * effective\nprint(np.max(np.abs(x2 - direct)), np.cov(x1, x2)[0, 1])\nnp.testing.assert_allclose(x2, direct, atol=1e-12)",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Diagnose a variance calculation on a mixed dataset",
@@ -6085,7 +6190,8 @@
             "title": "Give one source a higher prior probability",
             "text": "Suppose +1 occurs three times as often as −1. A zero observation now has equal likelihood under both hypotheses but different prior weights. Locate the new measurement where the hypotheses tie.",
             "after": "The new tie occurs near −0.247. Negative evidence is required to offset the more common positive sign. At zero the posterior mean is 0.5. A denoiser trained on a balanced population would miss this shift if deployed unchanged on the new mixture.",
-            "code": "import numpy as np\nfrom scipy.special import softmax\n\na, sigma = 0.8, 0.6\nsigns = np.array([-1., 1.])\nprior = np.array([0.25, 0.75])\nboundary = -sigma**2 * np.log(3) / (2 * a)\nobs = np.array([boundary, 0.])\nloglik = -(obs[:, None] - a * signs)**2 / (2 * sigma**2)\nposterior = softmax(loglik + np.log(prior), axis=1)\nprint(boundary, posterior @ signs)\nnp.testing.assert_allclose(posterior[0], [0.5, 0.5])\nnp.testing.assert_allclose(posterior[1], prior)"
+            "code": "import numpy as np\nfrom scipy.special import softmax\n\na, sigma = 0.8, 0.6\nsigns = np.array([-1., 1.])\nprior = np.array([0.25, 0.75])\nboundary = -sigma**2 * np.log(3) / (2 * a)\nobs = np.array([boundary, 0.])\nloglik = -(obs[:, None] - a * signs)**2 / (2 * sigma**2)\nposterior = softmax(loglik + np.log(prior), axis=1)\nprint(boundary, posterior @ signs)\nnp.testing.assert_allclose(posterior[0], [0.5, 0.5])\nnp.testing.assert_allclose(posterior[1], prior)",
+            "packages": "NumPy, SciPy"
           },
           "challenge": {
             "title": "Measure uncertainty left after denoising",
@@ -6138,7 +6244,8 @@
             "title": "Construct a baseline with a known error curve",
             "text": "Use clean data and noise with independent, zero-mean, unit-variance coordinates. The observation then has variance one. Its covariance with the noise is `√t`. The best linear estimate through the origin is `√t y`, and its population mean squared error is `1 − t`.",
             "after": "The expected errors are 0.9, 0.5 and 0.1. This experiment removes the small clean jitter to make the variance assumption exact. A nonlinear estimator can also use the discrete sign structure. Compare both methods on identical inputs before attributing an improvement to learned structure.",
-            "code": "import torch\n\ngen = torch.Generator().manual_seed(7)\nx = 2 * torch.randint(2, (40000, 1), generator=gen).float() - 1\neps = torch.randn(40000, 1, generator=gen)\nt = torch.tensor([0.1, 0.5, 0.9])\ny = (1 - t).sqrt() * x + t.sqrt() * eps\npred = t.sqrt() * y\nmse = (pred - eps).square().mean(0)\nprint(mse)\ntorch.testing.assert_close(mse, 1 - t, atol=0.025, rtol=0)"
+            "code": "import torch\n\ngen = torch.Generator().manual_seed(7)\nx = 2 * torch.randint(2, (40000, 1), generator=gen).float() - 1\neps = torch.randn(40000, 1, generator=gen)\nt = torch.tensor([0.1, 0.5, 0.9])\ny = (1 - t).sqrt() * x + t.sqrt() * eps\npred = t.sqrt() * y\nmse = (pred - eps).square().mean(0)\nprint(mse)\ntorch.testing.assert_close(mse, 1 - t, atol=0.025, rtol=0)",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Decide which checkpoint wins",
@@ -6191,7 +6298,8 @@
             "title": "Prove a symmetry of the reverse step",
             "text": "Use paired positive and negative starts and include one exactly zero input. Test whether the trajectory keeps the pairs symmetric. Predict where the zero input will finish.",
             "after": "The hyperbolic tangent is odd. Subtraction and scaling preserve the paired signs at every step, leaving zero fixed. Zero is a possible deterministic trajectory even though it is absent from the target distribution. Exact zero has probability zero under a continuous normal start but can occur with rounded or manually chosen inputs.",
-            "code": "import numpy as np\n\nx = np.array([-1., -0.5, 0., 0.5, 1.])\nlevels = [0.1, 0.6, 1.]\nfor a, b in zip(levels, levels[1:]):\n    clean = np.tanh(a * x / (1 - a*a))\n    eps = (x - a * clean) / np.sqrt(1 - a*a)\n    x = b * clean + np.sqrt(1 - b*b) * eps\n    print(x.round(4))\n    np.testing.assert_allclose(x, -x[::-1], atol=1e-12)\nassert x[2] == 0\nnp.testing.assert_allclose(x[-1], 0.6656081, atol=1e-6)"
+            "code": "import numpy as np\n\nx = np.array([-1., -0.5, 0., 0.5, 1.])\nlevels = [0.1, 0.6, 1.]\nfor a, b in zip(levels, levels[1:]):\n    clean = np.tanh(a * x / (1 - a*a))\n    eps = (x - a * clean) / np.sqrt(1 - a*a)\n    x = b * clean + np.sqrt(1 - b*b) * eps\n    print(x.round(4))\n    np.testing.assert_allclose(x, -x[::-1], atol=1e-12)\nassert x[2] == 0\nnp.testing.assert_allclose(x[-1], 0.6656081, atol=1e-6)",
+            "packages": "NumPy"
           },
           "challenge": {
             "title": "Compare two schedules on a deployment budget",
@@ -6266,7 +6374,8 @@
             "title": "Isolate a correction that hard labels cannot specify",
             "text": "Give two teachers the same winner and opposite runner-up preferences. Start a student with equal logits. Compare the directions of their soft gradients while holding the hard gradient fixed.",
             "after": "Gradient descent subtracts the gradient. The smaller derivative for the second class in row zero favors that class relative to the third. Swapping the losing logits reverses this preference while leaving the hard objective unchanged.",
-            "code": "import torch\nfrom torch.nn import functional as F\n\nteachers = torch.tensor([[5., 3., 0.], [5., 0., 3.]])\nstudent = torch.zeros_like(teachers, requires_grad=True)\nq = (teachers / 2).softmax(1)\nsoft = F.kl_div((student / 2).log_softmax(1), q, reduction=\"batchmean\") * 4\nhard = F.cross_entropy(student, teachers.argmax(1))\ngs, = torch.autograd.grad(soft, student)\ngh, = torch.autograd.grad(hard, student)\nprint(gs, gh)\ntorch.testing.assert_close(gh[0], gh[1])\ntorch.testing.assert_close(gs[0], gs[1, [0, 2, 1]])\nassert gs[0, 1] < gs[0, 2]"
+            "code": "import torch\nfrom torch.nn import functional as F\n\nteachers = torch.tensor([[5., 3., 0.], [5., 0., 3.]])\nstudent = torch.zeros_like(teachers, requires_grad=True)\nq = (teachers / 2).softmax(1)\nsoft = F.kl_div((student / 2).log_softmax(1), q, reduction=\"batchmean\") * 4\nhard = F.cross_entropy(student, teachers.argmax(1))\ngs, = torch.autograd.grad(soft, student)\ngh, = torch.autograd.grad(hard, student)\nprint(gs, gh)\ntorch.testing.assert_close(gh[0], gh[1])\ntorch.testing.assert_close(gs[0], gs[1, [0, 2, 1]])\nassert gs[0, 1] < gs[0, 2]",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Evaluate a student that beats its teacher",
@@ -6319,7 +6428,8 @@
             "title": "Measure an error that more training cannot remove",
             "text": "Take a desired diagonal correction with independent gains five, two and one. Use a singular value decomposition to construct the best approximation at each rank under squared Frobenius error, the sum of squared matrix entries.",
             "after": "Dropping the two smallest singular directions costs `2² + 1² = 5`. Restoring the second leaves one unit. This bound concerns matrix error. If actual inputs rarely activate the omitted directions, the error in layer outputs can be smaller than the raw matrix difference suggests.",
-            "code": "import torch\n\nchange = torch.diag(torch.tensor([5., 2., 1.]))\nu, s, vt = torch.linalg.svd(change)\nerrors = []\nfor rank in (1, 2, 3):\n    b = u[:, :rank] * s[:rank]\n    a = vt[:rank]\n    errors.append((change - b @ a).square().sum())\nprint(torch.stack(errors))\ntorch.testing.assert_close(torch.stack(errors), torch.tensor([5., 1., 0.]))"
+            "code": "import torch\n\nchange = torch.diag(torch.tensor([5., 2., 1.]))\nu, s, vt = torch.linalg.svd(change)\nerrors = []\nfor rank in (1, 2, 3):\n    b = u[:, :rank] * s[:rank]\n    a = vt[:rank]\n    errors.append((change - b @ a).square().sum())\nprint(torch.stack(errors))\ntorch.testing.assert_close(torch.stack(errors), torch.tensor([5., 1., 0.]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Budget several adapters for the same base",
@@ -6372,7 +6482,8 @@
             "title": "Show that the inputs control the output error",
             "text": "Two rounded weights can have small errors that add together or cancel. Hold the quantized matrix fixed and change the direction of the input. Compare the observed error to a worst-case bound from the input’s absolute sum.",
             "after": "The triangle inequality bounds the output error by half the scale times the sum of absolute input coordinates. The first row cancels the two errors. The final row nearly reaches the bound. Representative activations matter when comparing quantizers on task outputs.",
-            "code": "import torch\n\nw = torch.tensor([127., 0.49, 0.49])\nscale = w.abs().max() / 127\nrestored = (w / scale).round() * scale\nx = torch.tensor([[0., 1., -1.], [0., 1., 1.], [0., 10., 10.]])\nerror = (x @ (w - restored)).abs()\nbound = x.abs().sum(1) * scale / 2\nprint(error, bound)\nassert (error <= bound).all()\ntorch.testing.assert_close(error, torch.tensor([0., 0.98, 9.8]))"
+            "code": "import torch\n\nw = torch.tensor([127., 0.49, 0.49])\nscale = w.abs().max() / 127\nrestored = (w / scale).round() * scale\nx = torch.tensor([[0., 1., -1.], [0., 1., 1.], [0., 10., 10.]])\nerror = (x @ (w - restored)).abs()\nbound = x.abs().sum(1) * scale / 2\nprint(error, bound)\nassert (error <= bound).all()\ntorch.testing.assert_close(error, torch.tensor([0., 0.98, 9.8]))",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Decide whether finer scales always save space",
@@ -6425,7 +6536,8 @@
             "title": "Decode two new queries in the same call",
             "text": "Suppose three tokens are already cached and two more arrive together. The first new query must be barred from seeing the second new key. Construct a Boolean mask from absolute positions and compare the result with two rows of full causal attention.",
             "after": "In this functional API a true Boolean mask entry permits attention. The two rows allow four and five keys respectively. A fully unmasked call would leak the fifth value to the earlier query. For a padded batch combine these position comparisons with a mask for valid keys in each sequence.",
-            "code": "import torch\nfrom torch.nn.functional import scaled_dot_product_attention as attend\n\ngen = torch.Generator().manual_seed(11)\nq, k, v = torch.randn(3, 1, 1, 5, 4, generator=gen)\nallowed = torch.arange(5)[None, :] <= torch.arange(3, 5)[:, None]\nfull = attend(q, k, v, is_causal=True)\nchunk = attend(q[:, :, 3:], k, v, attn_mask=allowed)\nprint(allowed, (chunk - full[:, :, 3:]).abs().max())\ntorch.testing.assert_close(chunk, full[:, :, 3:])\nassert allowed.sum(1).tolist() == [4, 5]"
+            "code": "import torch\nfrom torch.nn.functional import scaled_dot_product_attention as attend\n\ngen = torch.Generator().manual_seed(11)\nq, k, v = torch.randn(3, 1, 1, 5, 4, generator=gen)\nallowed = torch.arange(5)[None, :] <= torch.arange(3, 5)[:, None]\nfull = attend(q, k, v, is_causal=True)\nchunk = attend(q[:, :, 3:], k, v, attn_mask=allowed)\nprint(allowed, (chunk - full[:, :, 3:]).abs().max())\ntorch.testing.assert_close(chunk, full[:, :, 3:])\nassert allowed.sum(1).tolist() == [4, 5]",
+            "packages": "PyTorch"
           },
           "challenge": {
             "title": "Budget a cache for a multi-layer model",

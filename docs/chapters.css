@@ -177,3 +177,26 @@
     font-size: 25px;
   }
 }
+
+.runExperiment {
+  margin: 20px 0 10px;
+}
+.runExperiment small {
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: 1.6;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.reader .runExperiment details {
+  border: 0;
+  padding: 0;
+  font-size: 15px;
+}
+.reader #experimentOutput {
+  margin-bottom: 20px;
+}
+.reader #experimentOutput pre {
+  margin-bottom: 20px;
+}

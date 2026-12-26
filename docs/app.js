@@ -330,7 +330,7 @@ function lesson(l) {
  ${l.predict ? `<section class="forecast"><h2>Before you run</h2><p>${esc(l.predict)}</p><label>My prediction<input id="prediction" autocomplete="off" placeholder="Write a prediction to compare later" maxlength="1000"></label></section>` : ""}
  ${page.lab}
  <div class="row runlinks">${isMac ? "" : external("https://colab.research.google.com/github/dmoliveira/pytorch-atlas/blob/main/docs/notebooks/" + num(i) + ".ipynb", "Open module in Colab")}<a href="notebooks/${num(i)}.ipynb" download>${icon("download", 16)} Notebook</a></div><details ${n === 0 || l.req ? "open" : ""}><summary>Setup & running instructions</summary>
- <p>${isMac ? "This optional lab requires an Apple silicon Mac. " : ""}Use Python 3.11–3.13. From a local checkout, create a virtual environment, activate it and install the dependencies once. Alternatively, use the module notebook. This website displays Python and runs the visual experiments in JavaScript.</p>
+ <p>${isMac ? "Only the conversion program requires an Apple silicon Mac. You can run the second experiment on any supported CPU without coremltools. " : ""}Use Python 3.11–3.13. From a local checkout, create a virtual environment, activate it and install the dependencies once. Alternatively, use the module notebook. This website displays Python and runs the visual experiments in JavaScript.</p>
  <p>Run the original program first. Each assertion tests a specific prediction. If your experiment changes the assumptions, write down which checks should fail and replace those predictions with new ones.</p>
  <pre>git clone ${repo}.git
 cd pytorch-atlas
@@ -356,20 +356,24 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
  <div class="reading">${external(l.ref, l.credit ? "Read the original" : "Further reading")} <a class="reviewLink" href="#practice/${num(i)}">Review this module →</a> ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
  <div class="row finish">${prev ? `<a href="#lesson/${prev}">${icon("arrow-left")} Previous</a>` : ""}<button class="outline" id="done">${icon("check")} ${done(id) ? "Completed" : "Mark complete"}</button><a class="primary" href="${next ? "#lesson/" + next : "#projects"}">${next ? "Next lesson" : "Projects"} ${icon("arrow-right")}</a></div></article></div>`;
   if (direct) mount(m.demo, $(".inline-demo"), null, true);
-  $("#example").ontoggle = async (event) => {
-    const panel = event.currentTarget;
-    if (!panel.open) return;
-    const output = panel.querySelector("pre");
-    try {
-      const data = await fetch("results.json").then((r) => r.json());
-      output.textContent = data[id] || "Run the lab to see this result.";
-      if (id === "boosting" && !panel.querySelector("figure"))
-        panel.insertAdjacentHTML("beforeend", boostingCurve(data[id]));
-    } catch {
-      output.textContent =
-        "Example unavailable. Download and run the lab to check the output.";
-    }
-  };
+  const loadResult =
+    (path, baseline = false) =>
+    async (event) => {
+      const panel = event.currentTarget;
+      if (!panel.open) return;
+      const output = panel.querySelector("pre");
+      try {
+        const data = await fetch(path).then((r) => r.json());
+        output.textContent = data[id] || "Run the lab to see this result.";
+        if (baseline && id === "boosting" && !panel.querySelector("figure"))
+          panel.insertAdjacentHTML("beforeend", boostingCurve(data[id]));
+      } catch {
+        output.textContent =
+          "Example unavailable. Download and run the lab to check the output.";
+      }
+    };
+  $("#example").ontoggle = loadResult("results.json", true);
+  $("#experimentOutput").ontoggle = loadResult("experiment-results.json");
   $("#jump").onchange = (evt) => (location.hash = "lesson/" + evt.target.value);
   const copyCode = (source) => async () => {
     try {
@@ -380,10 +384,8 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
     }
   };
   $("#copy").onclick = copyCode(l.code);
-  if (l.chapter) {
-    $("#copyExperiment").onclick = copyCode(l.chapter.experiment.code);
-    wireCheck(l, esc);
-  }
+  $("#copyExperiment").onclick = copyCode(l.chapter.experiment.code);
+  wireCheck(l, esc);
   if (l.predict) {
     const field = $("#prediction");
     field.value = state.predictions[id] || "";
@@ -442,14 +444,14 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
         l.title,
         l.lead,
         l.detail,
-        ...spokenPart(l.chapter?.idea),
-        ...spokenPart(l.chapter?.worked),
+        ...spokenPart(l.chapter.idea),
+        ...spokenPart(l.chapter.worked),
         ...(l.predict ? ["Before you run.", l.predict] : []),
-        ...spokenPart(l.chapter?.walkthrough),
-        ...spokenPart(l.chapter?.experiment),
+        ...spokenPart(l.chapter.walkthrough),
+        ...spokenPart(l.chapter.experiment),
         "Try it yourself.",
         l.exercise,
-        ...spokenPart(l.chapter?.challenge),
+        ...spokenPart(l.chapter.challenge),
         l.question,
       ],
       toast,
