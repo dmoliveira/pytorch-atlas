@@ -1,0 +1,25 @@
+"""Bootstrap a paired difference
+
+A model wins on average. Could a few examples explain the difference? Compute one absolute-error difference for every held-out case and repeatedly resample those paired differences with replacement.
+
+The middle 95 percent of resampled means gives a percentile interval. The exercise assumes independent cases and fixed trained models. Correlated readings need a block or group bootstrap. Training randomness requires repeated fits. A small sample makes the estimate especially rough.
+
+Add one large regression for model B. Check the interval and inspect individual differences. What does a negative sign mean?
+
+With error B minus error A, negative favors B. A large positive outlier shifts the mean upward and can widen the interval to include zero. Report the raw cases alongside it.
+
+Why resample paired differences?|Preserve per-example difficulty|Force an interval below zero|Increase the test set size
+
+Each resampled case contributes both models’ errors on exactly the same target.
+"""
+
+import numpy as np
+from scipy.stats import bootstrap
+
+a = np.array([2.0, 3, 2, 4, 2, 7, 1, 4, 2, 3])
+b = np.array([1.0, 2, 2, 3, 1, 5, 2, 3, 1, 2])
+delta = b - a
+result = bootstrap(
+    (delta,), np.mean, method="percentile", n_resamples=5000, random_state=3
+)
+print("B minus A", delta.mean(), result.confidence_interval)

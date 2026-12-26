@@ -13,8 +13,8 @@ Which result should an exact cosine index match?|Top normalized dot products|Lar
 IndexFlatIP computes inner products, so unit vectors give cosine scores.
 """
 
-import numpy as np
 import faiss
+import numpy as np
 
 rng = np.random.default_rng(9)
 x = rng.normal(size=(1000, 16)).astype("float32")

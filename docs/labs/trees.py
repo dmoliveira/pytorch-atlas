@@ -14,10 +14,10 @@ A comparison loses meaning if one system sees an easier set of examples.
 """
 
 import torch
-from torch import nn
+from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import mean_absolute_error
+from torch import nn
 from xgboost import XGBRegressor
 
 torch.manual_seed(8)

@@ -14,6 +14,7 @@ Parameter names can match even when a different activation changes the function.
 """
 
 from io import BytesIO
+
 import torch
 
 torch.manual_seed(4)

@@ -1,0 +1,29 @@
+"""Reduce metrics correctly
+
+A validation rank with two correct predictions out of two should not count as much as a rank with 40 correct out of 100. Compute additive sufficient statistics on each rank, sum them globally and divide once.
+
+For accuracy, reduce the correct count and total count. For F1, aggregate true positives, false positives and false negatives before taking the ratio. Ranking metrics may require gathering predictions. Make sure the sampler has not padded the dataset with duplicate rows.
+
+Compute the unweighted mean of the two local accuracies and compare to the global value.
+
+The simple mean is 70 percent. The actual accuracy is 42 divided by 102, about 41.18 percent. The small perfect shard was overweighted.
+
+Which pair should ranks sum for global MAE?|Absolute error sum and count|Local medians and rank IDs|Local means and variances only
+
+Sum absolute residuals and divide by the number of evaluated observations.
+"""
+
+import torch
+import torch.distributed as dist
+
+
+def aggregate(counts):
+    total = counts.clone()
+    if dist.is_initialized():
+        dist.all_reduce(total, op=dist.ReduceOp.SUM)
+    return total[0] / total[1]
+
+
+parts = torch.tensor([[2, 2], [40, 100]])
+print("Unweighted", (parts[:, 0] / parts[:, 1]).mean())
+print("Global", aggregate(parts.sum(0)))

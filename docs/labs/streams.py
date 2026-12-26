@@ -13,7 +13,7 @@ Worker one of three owns which stream with stride three?|1, 4, 7, 10|1, 2, 3, 4|
 Assign the worker ID as the initial offset and the worker count as the stride.
 """
 
-from torch.utils.data import IterableDataset, DataLoader, get_worker_info
+from torch.utils.data import DataLoader, IterableDataset, get_worker_info
 
 
 class Records(IterableDataset):

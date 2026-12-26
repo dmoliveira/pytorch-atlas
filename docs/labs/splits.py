@@ -14,8 +14,8 @@ Each fold must learn its own preprocessing inside the training boundary.
 """
 
 import numpy as np
-from sklearn.pipeline import make_pipeline
 from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 train = np.array([[1.0], [np.nan], [3.0]])

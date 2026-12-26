@@ -13,7 +13,8 @@ What is lost if 001 is inferred as an integer?|The leading zeros|The row order|T
 An identifier represents identity. Numeric parsing can erase part of its representation.
 """
 
-from io import StringIO, BytesIO
+from io import BytesIO, StringIO
+
 import pandas as pd
 import torch
 

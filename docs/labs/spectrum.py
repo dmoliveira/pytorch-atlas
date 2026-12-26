@@ -14,9 +14,9 @@ The Nyquist frequency is half the sampling rate. Frequencies above it alias with
 """
 
 import numpy as np
+import torch
 from scipy.fft import rfft, rfftfreq
 from scipy.signal.windows import hann
-import torch
 
 t = np.arange(256) / 256
 x = np.sin(2 * np.pi * 20 * t) + 0.5 * np.sin(2 * np.pi * 60 * t)
