@@ -1394,5 +1394,393 @@
       "art": "language",
       "prerequisite": "autograd"
     }
+  },
+  {
+    "title": "Decision boundaries",
+    "intro": "Compare neighbors, perceptrons and support vectors on small datasets.",
+    "level": "Classical ML",
+    "lessons": [
+      {
+        "id": "iris_neighbors",
+        "title": "Classify Fisher’s iris flowers",
+        "lead": "A botanist measures sepal and petal length and width. Does a nearby flower tend to have the same species? Use the iris data bundled in scikit-learn. A nearest-neighbor classifier stores reference points and votes among the closest ones. Logistic regression learns linear scores instead.",
+        "detail": "Hold out the same stratified test rows for both methods. Put standardization inside each pipeline so that validation examples have no influence on training means or scales. Inspect the entire confusion matrix. On a small test set a difference of one flower can look much larger as a percentage.",
+        "exercise": "Repeat the comparison using only the first two features. Before doing so, set aside a new validation split inside the training rows for choosing features. Why?",
+        "answer": "Selecting features by the highest test score turns the test set into training feedback. Compare all four measurements with the sepal-only pair on validation rows, then evaluate one frozen choice on new untouched data.",
+        "question": "If petal length is recorded in millimeters instead of centimeters, which step protects distances?",
+        "choices": [
+          "Column standardization fitted on training data",
+          "Stratification alone",
+          "Renaming the species"
+        ],
+        "why": "Multiplication by ten scales the column mean and standard deviation by ten too. Standardized differences stay the same.",
+        "code": "from sklearn.datasets import load_iris\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import confusion_matrix\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\n\nflowers = load_iris()\ntrain, test, y, truth = train_test_split(\n    flowers.data,\n    flowers.target,\n    stratify=flowers.target,\n    test_size=0.3,\n    random_state=22,\n)\nprint(\"rows true, columns predicted\", flowers.target_names)\nfor model in (KNeighborsClassifier(n_neighbors=5), LogisticRegression(max_iter=500)):\n    pipe = make_pipeline(StandardScaler(), model).fit(train, y)\n    pred = pipe.predict(test)\n    table = confusion_matrix(truth, pred)\n    print(type(model).__name__, f\"{(truth == pred).mean():.3f}\")\n    print(table)\n    assert table.sum() == 45 and table.trace() == (truth == pred).sum()",
+        "ref": "https://archive.ics.uci.edu/dataset/53/iris",
+        "minutes": 35,
+        "req": null,
+        "predict": "Which species is likely to be easier to distinguish if its petals are much shorter than those of the other two?",
+        "credit": "Fisher · Iris dataset (1936), UCI Machine Learning Repository"
+      },
+      {
+        "id": "perceptron",
+        "title": "Learn a line one mistake at a time",
+        "lead": "A perceptron predicts a sign from a weighted sum. Append a constant one to each feature vector to learn a bias. If the signed margin y times the score is nonpositive, move the weights toward y times that input. A correctly separated point costs no update.",
+        "detail": "Try two Boolean functions on exactly the same inputs in exactly the same order. AND has a linear separator. XOR has no such separator in these features. A finite epoch limit makes the second run safe. In general, hitting a limit alone does not prove a dataset is inseparable.",
+        "exercise": "Insert a feature equal to the product of the two original switches. Find weights that separate XOR by hand.",
+        "answer": "Using features [a, b, ab, 1], weights [1, 1, −2, −0.5] yield −0.5 on both equal pairs and 0.5 on both unequal pairs. The rule is linear in the expanded coordinates.",
+        "question": "Which stopping condition certifies strict separation on all training points?",
+        "choices": [
+          "An entire pass without updates",
+          "One correctly classified point",
+          "A positive bias"
+        ],
+        "why": "A pass without updates leaves the weights unchanged and tests every point against that same separator.",
+        "code": "import numpy as np\n\nx = np.array([[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 1]])\nfor name, y in [(\"AND\", [-1, -1, -1, 1]), (\"XOR\", [-1, 1, 1, -1])]:\n    w = np.zeros(x.shape[1])\n    mistakes = []\n    for _ in range(20):\n        updates = 0\n        for row, label in zip(x, y):\n            if label * (row @ w) <= 0:\n                w += label * row\n                updates += 1\n        mistakes.append(updates)\n        if not updates:\n            break\n    print(name, \"updates\", mistakes)\n    print(\"signed margins\", (y * (x @ w)).tolist())\n    assert (mistakes[-1] == 0) == (name == \"AND\")",
+        "ref": "https://web.stanford.edu/class/psych209a/ReadingsByDate/01_30/Rosenblatt58Perceptron.pdf",
+        "minutes": 30,
+        "req": null,
+        "predict": "The weights start at zero. On the first negative example [0, 0, 1], what is the first update?",
+        "credit": "Rosenblatt · The Perceptron (1958)"
+      },
+      {
+        "id": "margins",
+        "title": "Meet the support vectors",
+        "lead": "Many lines can separate two groups of observations. A linear support vector machine penalizes a large weight norm while charging for examples whose signed scores fall below one. The two parallel score contours +1 and −1 are separated by 2 divided by the norm of the weight vector.",
+        "detail": "Add a positive point close to the negative cluster. Compare two values of C, the cost of violating a margin. Read both the number of support vectors and the total hinge loss. A point can be correctly classified yet still violate the unit margin.",
+        "exercise": "Multiply both the fitted weights and the intercept by three at prediction time. What changes for a fixed input?",
+        "answer": "The sign and geometric distance to the decision boundary stay the same. Raw scores triple. The score contours at ±1 move closer to the boundary so the hinge penalties change. The rescaled parameters need not minimize the SVM objective.",
+        "question": "What is the hinge loss at signed score −0.5?",
+        "choices": [
+          "1.5",
+          "0.5",
+          "0"
+        ],
+        "why": "The penalty is max(0, 1 − signed score). Misclassified points have signed score below zero and cost more than one.",
+        "code": "import numpy as np\nfrom sklearn.svm import SVC\n\nx = np.array([[-3, 1], [-2, -1], [-2, 1], [2, -1], [2, 1], [3, 0], [-1.4, 0]])\ny = np.array([-1, -1, -1, 1, 1, 1, 1])\nlosses = []\nfor cost in (0.05, 20.0):\n    model = SVC(kernel=\"linear\", C=cost, tol=1e-8).fit(x, y)\n    w = model.coef_[0]\n    signed = y * model.decision_function(x)\n    loss = np.maximum(0, 1 - signed).sum()\n    losses.append(loss)\n    print(f\"C={cost:g}   width={2 / np.linalg.norm(w):.3f}   hinge={loss:.3f}\")\n    print(\"support rows\", sorted(model.support_.tolist()))\n    np.testing.assert_allclose(signed, y * (x @ w + model.intercept_[0]), atol=1e-7)\nassert losses[1] <= losses[0] + 1e-5",
+        "ref": "https://homepages.math.uic.edu/~lreyzin/papers/cortes95.pdf",
+        "minutes": 35,
+        "req": null,
+        "predict": "If the signed score of a point is 0.4, is it classified correctly and how much hinge loss does it incur?",
+        "credit": "Cortes & Vapnik · Support-Vector Networks (1995)"
+      },
+      {
+        "id": "kernel_map",
+        "title": "Unroll a circle with a feature map",
+        "lead": "Two concentric rings frustrate a linear classifier. Lift each point [x, y] into [x², √2 xy, y²]. A plane in this new space can threshold the squared radius. The inner product between two lifted points equals the square of their original inner product.",
+        "detail": "That identity is the kernel trick. A polynomial kernel with degree two, scale one and offset zero gives the same Gram matrix as the explicit features. Compare scores on the same test rows and allow for numerical solver tolerances. The kernel avoids materializing the feature map but a full Gram matrix can still cost quadratic memory.",
+        "exercise": "Remove the square root of two from the middle coordinate. Is radius still representable? Does the kernel identity still hold?",
+        "answer": "Weights [1, 0, 1] still return x² + y². The cross term in the inner product now has coefficient one where the expanded square requires two. The identity fails even if the rings remain easy to separate.",
+        "question": "What does a degree-two homogeneous polynomial kernel return here?",
+        "choices": [
+          "The squared dot product",
+          "Squared Euclidean distance",
+          "The dot product of squared lengths"
+        ],
+        "why": "Expanding (x₁x₂ + y₁y₂)² yields the same three terms as the lifted inner product.",
+        "code": "import numpy as np\nfrom sklearn.datasets import make_circles\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.svm import SVC\n\n\ndef lift(x):\n    a, b = x.T\n    return np.column_stack([a * a, np.sqrt(2) * a * b, b * b])\n\n\npoints, labels = make_circles(n_samples=200, factor=0.42, noise=0.05, random_state=9)\nx, test, y, truth = train_test_split(points, labels, random_state=1, stratify=labels)\nnp.testing.assert_allclose(lift(x) @ lift(test).T, (x @ test.T) ** 2, atol=1e-12)\nlinear = SVC(kernel=\"linear\").fit(x, y)\nexplicit = SVC(kernel=\"linear\", tol=1e-8).fit(lift(x), y)\nimplicit = SVC(kernel=\"poly\", degree=2, gamma=1, coef0=0, tol=1e-8).fit(x, y)\nprint(\n    \"linear\",\n    linear.score(test, truth),\n    \"lifted\",\n    explicit.score(lift(test), truth),\n    \"kernel\",\n    implicit.score(test, truth),\n)\nnp.testing.assert_allclose(\n    explicit.decision_function(lift(test)), implicit.decision_function(test), atol=1e-5\n)",
+        "ref": "https://scikit-learn.org/stable/modules/svm.html",
+        "minutes": 35,
+        "req": null,
+        "predict": "Which vector in the three-dimensional feature space computes squared radius by a dot product?",
+        "credit": "scikit-learn · Support vector machines and kernels"
+      }
+    ],
+    "demo": "margin",
+    "guide": {
+      "summary": "Work from Fisher’s iris measurements to uncertainty sets. Compare the boundaries, assumptions and costs of competing models.",
+      "art": "geometry",
+      "prerequisite": "splits"
+    }
+  },
+  {
+    "title": "Unsupervised structure",
+    "intro": "Compress, cluster and separate curved groups with a graph.",
+    "level": "Classical ML",
+    "lessons": [
+      {
+        "id": "pca",
+        "title": "Compress handwritten digits with SVD",
+        "lead": "Treat each 8 by 8 digit as a vector of 64 brightness values. Center the training rows and factor them into left singular vectors, singular values and right singular vectors. The leading right singular vectors are orthogonal directions along which the centered training points vary most.",
+        "detail": "Encode a new image by projecting it onto the first k directions. Decode by projecting back and adding the training mean. Compare the fraction of training variance retained with reconstruction error on unseen digits. A good compressor may still discard small strokes that distinguish two labels.",
+        "exercise": "Negate one row of the basis before both encoding and decoding. What changes about the reconstruction?",
+        "answer": "That coordinate in the code changes sign. Multiplying by the negated direction flips it back, leaving the same reconstruction. This is why two correct SVD routines can disagree on individual vector signs.",
+        "question": "Which quantity is proportional to variance along one principal axis?",
+        "choices": [
+          "The squared singular value",
+          "The sum of that vector’s entries",
+          "The original digit label"
+        ],
+        "why": "The projected training column equals a unit left singular vector scaled by its singular value. Squaring and summing gives that value squared.",
+        "code": "import numpy as np\nfrom sklearn.datasets import load_digits\nfrom sklearn.model_selection import train_test_split\n\nx, test = train_test_split(load_digits().data / 16, test_size=0.25, random_state=8)\nmu = x.mean(0)\n_, s, basis = np.linalg.svd(x - mu, full_matrices=False)\nprevious = np.inf\nfor k in (0, 2, 8, 24, 64):\n    code = (test - mu) @ basis[:k].T\n    decoded = mu + code @ basis[:k]\n    mse = np.mean((test - decoded) ** 2)\n    fraction = (s[:k] ** 2).sum() / (s**2).sum()\n    print(f\"k={k:2d}   variance={fraction:.3f}   held-out MSE={mse:.5f}\")\n    assert mse <= previous + 1e-12\n    previous = mse\nnp.testing.assert_allclose(decoded, test, atol=1e-12)",
+        "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html",
+        "minutes": 35,
+        "req": null,
+        "predict": "What would a decoder with zero retained directions show for every image?",
+        "credit": "scikit-learn · Principal component analysis"
+      },
+      {
+        "id": "lloyd",
+        "title": "Track the two halves of k-means",
+        "lead": "A delivery service needs two depots on a straight road. Minimize the sum of squared distances to assigned depots. With fixed depots each address should choose the nearer one. With fixed assignments each depot should move to the mean of its assigned addresses.",
+        "detail": "Measure the objective after each half step. Neither move can increase it, but the result can depend on the initial centers. This implementation keeps an empty cluster at its previous location. In higher dimensions the same update works one coordinate at a time.",
+        "exercise": "Initialize both centers at zero. Inspect the first labels and explain how an empty cluster can recover on the next step.",
+        "answer": "Equal distances go to the first center. It moves to the global mean while the second stays at zero. The leftmost addresses now prefer the previously empty second center. In other datasets a center may stay empty.",
+        "question": "What value minimizes the sum of squared one-dimensional distances?",
+        "choices": [
+          "The arithmetic mean",
+          "The median in every dataset",
+          "The leftmost point"
+        ],
+        "why": "Setting the derivative to zero makes the signed offsets sum to zero. Absolute distance uses a median instead.",
+        "code": "import numpy as np\n\naddresses = np.array([0.0, 1.0, 2.0, 7.0, 8.0, 9.0, 15.0])\ncenters = np.array([0.0, 1.0])\nprevious = np.inf\nfor step in range(10):\n    distances = (addresses[:, None] - centers) ** 2\n    label = distances.argmin(1)\n    assigned = distances.min(1).sum()\n    new = np.array(\n        [\n            addresses[label == i].mean() if (label == i).any() else c\n            for i, c in enumerate(centers)\n        ]\n    )\n    moved = ((addresses - new[label]) ** 2).sum()\n    print(step, \"assign\", round(assigned, 2), \"move\", round(moved, 2), \"depots\", new)\n    assert moved <= assigned + 1e-9 and assigned <= previous + 1e-9\n    if np.allclose(new, centers):\n        break\n    previous, centers = moved, new",
+        "ref": "https://evasion.inrialpes.fr/Membres/Franck.Hetroy/Teaching/ProjetsImage/2007/Bib/lloyd-1982.pdf",
+        "minutes": 35,
+        "req": null,
+        "predict": "All addresses assigned to one depot lie at 0, 1 and 8. Which location minimizes squared distance? Would absolute distance give the same answer?",
+        "credit": "Lloyd · Least Squares Quantization in PCM (1982)"
+      },
+      {
+        "id": "gaussian_em",
+        "title": "Give a point two possible homes",
+        "lead": "A measurement may belong to either of two overlapping populations. A Gaussian mixture assigns each point a responsibility for every component. These soft weights reflect distance, component spread and prior frequency. Normalize joint log densities with log-sum-exp to avoid multiplying tiny numbers.",
+        "detail": "Expectation maximization alternates between computing responsibilities and updating weighted means, variances and component masses. Track the observed-data log likelihood before each update. It should rise or stay level for exact EM, which can still find local optima. A small variance floor prevents a component from collapsing onto a single measurement.",
+        "exercise": "Keep the means at −1 and 1 and variances at one. Set initial masses to 0.8 and 0.2. Predict the first responsibilities at zero.",
+        "answer": "The two densities are identical there, so the posterior matches the prior masses of 0.8 and 0.2. Inspect the first expectation step before updating the parameters.",
+        "question": "Why use a weighted mean in the maximization step?",
+        "choices": [
+          "Each point contributes in proportion to its component responsibility",
+          "Weights force equal cluster sizes",
+          "They remove the need for normalization"
+        ],
+        "why": "The expected complete-data objective includes each observation once per component with its posterior probability as a coefficient.",
+        "code": "import numpy as np\nfrom scipy.special import logsumexp\nfrom scipy.stats import norm\n\nx = np.array([-2.2, -1.8, -1.2, -0.6, 0.0, 0.8, 1.1, 1.8, 2.4])[:, None]\nmu, variance, mass = np.array([-1.0, 1.0]), np.ones(2), np.array([0.5, 0.5])\nlast = -np.inf\nfor step in range(15):\n    joint = norm.logpdf(x, loc=mu, scale=variance**0.5) + np.log(mass)\n    logp = logsumexp(joint, axis=1, keepdims=True)\n    r = np.exp(joint - logp)\n    if step in (0, 1, 5, 14):\n        print(\n            step, \"log L\", round(logp.sum(), 4), \"zero responsibilities\", r[4].round(3)\n        )\n    assert logp.sum() >= last - 1e-8\n    np.testing.assert_allclose(r.sum(1), 1)\n    last = logp.sum()\n    n = r.sum(0)\n    mass = n / len(x)\n    mu = (r * x).sum(0) / n\n    variance = np.maximum((r * (x - mu) ** 2).sum(0) / n, 1e-6)",
+        "ref": "https://scikit-learn.org/stable/modules/mixture.html",
+        "minutes": 35,
+        "req": null,
+        "predict": "If both Gaussians have equal variance and equal prior mass, how much responsibility does each take for a point exactly halfway between their means?",
+        "credit": "scikit-learn · Gaussian mixture models and EM"
+      },
+      {
+        "id": "spectral",
+        "title": "Separate two moons with a graph",
+        "lead": "Two interlocking crescents challenge algorithms that partition space by the nearest center. Build an undirected graph from local neighbors. The unnormalized graph Laplacian is degree minus adjacency. Its quadratic form charges a high cost when neighboring nodes receive very different coordinates.",
+        "detail": "The smallest eigenvectors minimize this cost under orthogonality constraints. Use two of them as coordinates for clustering. Count connected components first. A graph with two disconnected moons has two zero eigenvalues, and eigenvectors may rotate within that subspace. Compare labels only after fitting, using the adjusted Rand index to ignore arbitrary cluster numbering.",
+        "exercise": "Increase the neighbor count to 80. Inspect connected components, the second eigenvalue and the clustering score. Why can too many neighbors hurt?",
+        "answer": "Extra edges create shortcuts across the gap. Once the graph is connected only one zero eigenvalue remains. A smooth coordinate may then separate the broad left and right sides instead of following the crescents.",
+        "question": "Why avoid comparing cluster IDs directly to class labels?",
+        "choices": [
+          "Cluster numbers can be permuted freely",
+          "The eigenvectors contain labels",
+          "Distances require sorted observations"
+        ],
+        "why": "Swapping cluster zero and one preserves every pairwise grouping. Adjusted Rand compares those groupings and corrects for chance.",
+        "code": "import numpy as np\nfrom scipy.sparse.csgraph import connected_components, laplacian\nfrom sklearn.cluster import KMeans\nfrom sklearn.datasets import make_moons\nfrom sklearn.metrics import adjusted_rand_score\nfrom sklearn.neighbors import kneighbors_graph\n\nx, labels = make_moons(n_samples=240, noise=0.04, random_state=5)\nedges = kneighbors_graph(x, n_neighbors=8, include_self=False)\nedges = edges.maximum(edges.T)\nL = laplacian(edges).toarray()\nvalues, vectors = np.linalg.eigh(L)\nparts = connected_components(edges, directed=False, return_labels=False)\nprint(\"components\", parts, \"eigenvalues\", values[:4].round(5))\nassert (np.abs(values) < 1e-8).sum() == parts\nfor name, features in [(\"raw\", x), (\"spectral\", vectors[:, :2])]:\n    predicted = KMeans(2, n_init=10, random_state=3).fit_predict(features)\n    print(name, \"adjusted Rand\", round(adjusted_rand_score(labels, predicted), 3))",
+        "ref": "https://arxiv.org/abs/0711.0189",
+        "minutes": 35,
+        "req": null,
+        "predict": "What happens to a constant vector when multiplied by the Laplacian?",
+        "credit": "von Luxburg · A Tutorial on Spectral Clustering (2007)"
+      }
+    ],
+    "demo": "cluster",
+    "guide": {
+      "summary": "Work from Fisher’s iris measurements to uncertainty sets. Compare the boundaries, assumptions and costs of competing models.",
+      "art": "geometry",
+      "prerequisite": "splits"
+    }
+  },
+  {
+    "title": "Trees & ensembles",
+    "intro": "Grow a split, vote with trees and correct residuals step by step.",
+    "level": "Classical ML",
+    "lessons": [
+      {
+        "id": "cart",
+        "title": "Choose a split like a tree",
+        "lead": "A conveyor belt routes packages by weight. Each proposed threshold produces two label distributions. Gini impurity is one minus the sum of squared class probabilities. It equals the chance that two independent labels drawn from a node disagree.",
+        "detail": "Evaluate all midpoints between distinct weights. Subtract the weighted child impurities from the parent impurity. Weighting matters because a perfectly pure child of size one explains very little of a large parent. Fit a one-level tree and check your arithmetic against its chosen split.",
+        "exercise": "Change the first label to one. Recompute the best split and compare its gain. Can a perfectly pure child ever have negative impurity?",
+        "answer": "The best split after the change is 5.5, with a gain of 0.16875 instead of the original 0.3. The right child contains only ones. A pure node always has impurity zero because one class has probability one.",
+        "question": "How should two child impurities be combined?",
+        "choices": [
+          "Weight each by its fraction of samples",
+          "Always add them with equal weights",
+          "Keep only the smaller impurity"
+        ],
+        "why": "The split score is the expected impurity of the child reached by a randomly selected training sample.",
+        "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeClassifier\n\nx = np.arange(1.0, 9.0)\ny = np.array([0, 0, 0, 1, 0, 1, 1, 1])\n\n\ndef gini(labels):\n    p = np.bincount(labels) / len(labels)\n    return 1 - p @ p\n\n\ngains = []\nfor i in range(1, len(y)):\n    children = (i * gini(y[:i]) + (len(y) - i) * gini(y[i:])) / len(y)\n    gains.append(gini(y) - children)\nthresholds = (x[1:] + x[:-1]) / 2\ntree = DecisionTreeClassifier(max_depth=1, random_state=4).fit(x[:, None], y)\nchosen = tree.tree_.threshold[0]\nprint(\"midpoints\", thresholds, \"gains\", np.round(gains, 3))\nprint(\"tree chose\", chosen)\nassert np.isclose(gains[list(thresholds).index(chosen)], max(gains))",
+        "ref": "https://scikit-learn.org/stable/modules/tree.html",
+        "minutes": 35,
+        "req": null,
+        "predict": "For four packages of each class at the root, what is the initial impurity?",
+        "credit": "scikit-learn · Decision trees and CART"
+      },
+      {
+        "id": "bagging",
+        "title": "Predict with the trees that missed a row",
+        "lead": "A bootstrap sample draws n rows with replacement from n examples. A specific row is absent with probability (1 − 1/n) raised to n, roughly 37 percent for large n. Each such omission creates an out-of-bag prediction opportunity.",
+        "detail": "Build a small forest by hand, drawing fresh samples and allowing random subsets of features at each split. Accumulate votes only for omitted rows. Report coverage separately from accuracy. An out-of-bag score can help compare settings, but repeated selection on it still calls for an independent final test.",
+        "exercise": "Reduce the forest to two trees. Why would including rows with no votes in the reported accuracy be misleading?",
+        "answer": "Many rows appear in both training draws. Their all-zero vote vectors have no prediction. Taking argmax would invent class zero for them, confounding coverage with class frequency.",
+        "question": "Which votes can estimate an out-of-bag prediction for one flower?",
+        "choices": [
+          "Trees whose bootstrap sample excluded that flower",
+          "Every trained tree",
+          "Only trees that classified it correctly in training"
+        ],
+        "why": "Inclusion in a training draw can make the prediction optimistic. An omitted flower receives a prediction from a tree fitted without its row.",
+        "code": "import numpy as np\nfrom sklearn.datasets import load_iris\nfrom sklearn.tree import DecisionTreeClassifier\n\nx, y = load_iris(return_X_y=True)\nrng = np.random.default_rng(14)\nn = len(y)\nvotes = np.zeros((n, 3), dtype=int)\ntrees = 60\nfor t in range(trees):\n    draw = rng.integers(n, size=n)\n    missing = np.flatnonzero(np.bincount(draw, minlength=n) == 0)\n    tree = DecisionTreeClassifier(max_features=\"sqrt\", random_state=t)\n    tree.fit(x[draw], y[draw])\n    if len(missing):\n        votes[missing, tree.predict(x[missing])] += 1\neligible = votes.sum(1)\ncovered = eligible > 0\nprint(\n    \"expected votes\",\n    round(trees * (1 - 1 / n) ** n, 1),\n    \"observed\",\n    round(eligible.mean(), 1),\n)\nprint(\n    \"coverage\",\n    covered.mean(),\n    \"OOB accuracy\",\n    round((votes[covered].argmax(1) == y[covered]).mean(), 3),\n)\nassert np.all(eligible <= trees) and covered.any()",
+        "ref": "https://veridicaldatasciencebook.stat.berkeley.edu/~breiman/randomforest2001.pdf",
+        "minutes": 35,
+        "req": null,
+        "predict": "With 60 trees on 150 rows, roughly how many eligible votes do you expect per row?",
+        "credit": "Breiman · Random Forests (2001)"
+      },
+      {
+        "id": "adaboost",
+        "title": "Reweight the mistakes of a weak learner",
+        "lead": "AdaBoost fits a sequence of weak classifiers to different weightings of the same observations. Give a learner with weighted error e a vote of half the log odds of being correct. Add its signed predictions to a running score and upweight its mistakes for the next round.",
+        "detail": "For binary labels −1 and +1, the exponential update shrinks correctly classified weights by exp(−vote) and enlarges incorrect ones by exp(vote). Normalize to a probability distribution. With the exact vote and a nondegenerate learner, the current mistakes now carry half the total weight.",
+        "exercise": "Compute the update when the error is one half. Why is a perfectly accurate stump handled separately?",
+        "answer": "At one half the vote is zero and weights stay fixed. At zero the log odds diverge. A practical loop stops when a learner is perfect or explicitly bounds its vote to keep arithmetic finite.",
+        "question": "Which observations get a larger relative weight in the next round?",
+        "choices": [
+          "Those the current stump misclassified",
+          "All positives regardless of predictions",
+          "Those already far from the decision boundary"
+        ],
+        "why": "For a positive vote, multiplying by exp(vote) increases a mistake’s weight relative to a correct prediction.",
+        "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeClassifier\n\nx = np.arange(8)[:, None]\ny = np.array([-1, -1, 1, 1, -1, -1, 1, 1])\nweights = np.ones(8) / 8\nscore = np.zeros(8)\nfor t in range(6):\n    stump = DecisionTreeClassifier(max_depth=1, random_state=t)\n    pred = stump.fit(x, y, sample_weight=weights).predict(x)\n    missed = pred != y\n    error = weights[missed].sum()\n    if not 0 < error < 0.5:\n        break\n    vote = 0.5 * np.log((1 - error) / error)\n    score += vote * pred\n    weights *= np.exp(-vote * y * pred)\n    weights /= weights.sum()\n    print(\n        t,\n        f\"error {error:.3f}   vote {vote:.3f}   old mistakes now {weights[missed].sum():.3f}\",\n    )\n    np.testing.assert_allclose(weights[missed].sum(), 0.5)\nprint(\"ensemble signs\", np.sign(score).astype(int))",
+        "ref": "https://doi.org/10.1006/jcss.1997.1504",
+        "minutes": 35,
+        "req": null,
+        "predict": "A stump misses two of eight equally weighted labels. What is its vote, and what fraction of the next round’s weight will those two labels share?",
+        "credit": "Freund & Schapire · A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting (1997)"
+      },
+      {
+        "id": "boosting",
+        "title": "Fit the errors left by a model",
+        "lead": "Begin with a constant prediction. For half squared error, the negative derivative with respect to that prediction is target minus prediction. Fit a shallow regression tree to these residuals, add a fraction of its output and recalculate the residuals.",
+        "detail": "Unlike independently trained trees, every stage depends on the predictions from earlier stages. Watch training and validation error separately on noisy observations of a smooth curve. This is a small implementation of squared-error gradient boosting. XGBoost adds its own objective terms, regularization and engineering choices.",
+        "exercise": "Try a learning rate of 0.05 and compare validation errors after the same number of trees. What additional comparison would be fair?",
+        "answer": "A smaller rate moves less per stage. Compare at matched compute first, then tune the number of stages separately on validation rows. Use untouched observations for any final performance claim.",
+        "question": "What target does the next tree fit here?",
+        "choices": [
+          "Current training residuals",
+          "Previous tree depths",
+          "Absolute validation errors"
+        ],
+        "why": "The residual is the negative derivative of half squared error in prediction space. Other losses generally yield different fitting targets.",
+        "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeRegressor\n\nrng = np.random.default_rng(10)\nx = rng.uniform(-3, 3, (200, 1))\ny = np.sin(x[:, 0]) + rng.normal(0, 0.18, len(x))\ncut = 140\npred = np.full_like(y, y[:cut].mean())\nold = np.inf\nfor step in range(81):\n    mse = (y - pred) ** 2\n    train, valid = mse[:cut].mean(), mse[cut:].mean()\n    if step in (0, 1, 5, 20, 80):\n        print(f\"{step:2d} trees   train {train:.4f}   validation {valid:.4f}\")\n    assert train <= old + 1e-10\n    if step == 80:\n        break\n    old = train\n    tree = DecisionTreeRegressor(max_depth=2, random_state=step)\n    tree.fit(x[:cut], y[:cut] - pred[:cut])\n    pred += 0.2 * tree.predict(x)",
+        "ref": "https://boosting.org/papers/Fri99.pdf",
+        "minutes": 35,
+        "req": null,
+        "predict": "If the starting prediction is the training mean, what is the mean of the first residual vector?",
+        "credit": "Friedman · Greedy Function Approximation, A Gradient Boosting Machine (2001)"
+      }
+    ],
+    "demo": "tree",
+    "guide": {
+      "summary": "Work from Fisher’s iris measurements to uncertainty sets. Compare the boundaries, assumptions and costs of competing models.",
+      "art": "geometry",
+      "prerequisite": "splits"
+    }
+  },
+  {
+    "title": "Reliable predictions",
+    "intro": "Measure probability quality, calibrate scores and build intervals.",
+    "level": "Classical ML",
+    "lessons": [
+      {
+        "id": "brier",
+        "title": "Score forecasts that make identical decisions",
+        "lead": "Two forecasters both predict rain every day. One assigns a probability of 0.7 and the other 0.99. Seven out of ten days are wet. Accuracy at a threshold of one half gives them the same score. How should we judge the strength of their claims?",
+        "detail": "The binary Brier score averages the squared difference between probability and outcome. Log loss penalizes near-certainty on wrong outcomes especially heavily. For a single constant prediction on this sample, the Brier score is the observed fraction times its complement plus the squared distance from that fraction.",
+        "exercise": "Add two dry days. Find the new best constant probability and explain why this is an empirical calculation.",
+        "answer": "The wet fraction is now 7/12, about 0.583. It minimizes the loss on those twelve observations. Forecast performance on future weather requires separate dates and attention to changing conditions.",
+        "question": "Does a smaller Brier score by itself prove better calibration?",
+        "choices": [
+          "No, the score also rewards informative separation",
+          "Yes, all scores measure only calibration",
+          "Yes, if both models use the same threshold"
+        ],
+        "why": "A forecaster can perform well by separating events from non-events. Check agreement between probabilities and observed frequencies separately.",
+        "code": "import numpy as np\nfrom sklearn.metrics import log_loss\n\nweather = np.array([1, 1, 0, 1, 1, 0, 1, 0, 1, 1])\nrate = weather.mean()\nfor p in (0.51, 0.7, 0.9, 0.99):\n    prob = np.full(weather.shape, p)\n    score = ((prob - weather) ** 2).mean()\n    nll = log_loss(weather, prob)\n    accuracy = ((prob > 0.5) == weather).mean()\n    print(\n        f\"p={p:.2f}   accuracy={accuracy:.1f}   Brier={score:.3f}   log loss={nll:.3f}\"\n    )\n    np.testing.assert_allclose(score, rate * (1 - rate) + (p - rate) ** 2)",
+        "ref": "https://scikit-learn.org/stable/modules/calibration.html",
+        "minutes": 30,
+        "req": null,
+        "predict": "Which constant probability minimizes the Brier score on these ten observations?",
+        "credit": "scikit-learn · Probability calibration"
+      },
+      {
+        "id": "calibration",
+        "title": "Cool an overconfident classifier",
+        "lead": "An instrument emits scores three times larger than the logits used to generate its labels. Fit a positive temperature on a calibration set by minimizing negative log likelihood. Divide future logits by that temperature and evaluate on fresh observations.",
+        "detail": "The sign of a binary logit survives division by a positive number, so class predictions at threshold one half remain unchanged. The probabilities can move substantially. Here a single scale matches the deliberate distortion. Real models can have different errors by region or class that this one parameter cannot repair.",
+        "exercise": "Evaluate a decision rule at probability 0.8 before and after scaling. Is the prediction count invariant?",
+        "answer": "The original boundary on the raw score is log(4). After scaling the same probability threshold requires a raw score of T times log(4). For T greater than one fewer examples may pass it.",
+        "question": "Which data should determine the temperature?",
+        "choices": [
+          "A held-out calibration split",
+          "The final test labels",
+          "Only the maximum logit in each batch"
+        ],
+        "why": "Fitting the scale consumes label information. Keep an independent set for the final assessment.",
+        "code": "import numpy as np\nfrom scipy.optimize import minimize_scalar\nfrom scipy.special import expit\n\nrng = np.random.default_rng(33)\ntrue = rng.normal(0, 1.8, 4000)\ny = rng.binomial(1, expit(true))\nraw = 3 * true\n\n\ndef nll(t, subset):\n    z = raw[subset] / t\n    return (np.logaddexp(0, z) - y[subset] * z).mean()\n\n\ncal, test = slice(0, 2000), slice(2000, None)\nfit = minimize_scalar(lambda t: nll(t, cal), bounds=(0.2, 10), method=\"bounded\")\nassert fit.success\nfor t in (1.0, fit.x):\n    p = expit(raw[test] / t)\n    print(\n        f\"T={t:.3f}   test loss={nll(t, test):.3f}   accuracy={((p > 0.5) == y[test]).mean():.3f}\"\n    )\n    np.testing.assert_array_equal(p > 0.5, raw[test] > 0)",
+        "ref": "https://proceedings.mlr.press/v70/guo17a.html",
+        "minutes": 35,
+        "req": null,
+        "predict": "If the logits were multiplied by three, which temperature would restore the original probabilities in the population?",
+        "credit": "Guo et al. · On Calibration of Modern Neural Networks (2017)"
+      },
+      {
+        "id": "prevalence",
+        "title": "How many alerts will be useful?",
+        "lead": "An automated factory flags 90 percent of faulty parts and mistakenly flags 2 percent of good parts. These rates are conditional on the true state. A technician reading an alert needs the inverse conditional probability. How often is a flagged part actually faulty?",
+        "detail": "Hold both conditional rates fixed and vary the fault fraction. Compute expected counts before dividing. As failures become rare, false alerts from the large pool of good parts can dominate. Recall stays constant here by design. If the input distribution changes within each class, the conditional rates may change too.",
+        "exercise": "Solve for the largest false-positive rate that still permits precision of at least 50 percent at the 1 percent fault rate.",
+        "answer": "Expected true alerts are 90. False alerts must be at most 90 among 9,900 good parts. The false-positive rate must therefore be at most 90/9900, or about 0.91 percent. Check whether reducing it costs recall on a validation set.",
+        "question": "Which denominator gives precision?",
+        "choices": [
+          "All flagged parts",
+          "All faulty parts",
+          "All good parts"
+        ],
+        "why": "Precision conditions on an alert. Recall conditions on a true fault. Exchanging the two questions changes the denominator.",
+        "code": "import numpy as np\n\nn = 10000\ntpr, fpr = 0.9, 0.02\nfor fraction in (0.5, 0.1, 0.01, 0.001):\n    faults = n * fraction\n    tp, fp = tpr * faults, fpr * (n - faults)\n    precision = tp / (tp + fp)\n    recall = tp / faults\n    print(\n        f\"faults {fraction:6.1%}   TP {tp:4.0f}   FP {fp:6.1f}   precision {precision:.1%}   recall {recall:.1%}\"\n    )\n    np.testing.assert_allclose(\n        precision, tpr * fraction / (tpr * fraction + fpr * (1 - fraction))\n    )",
+        "ref": "https://doi.org/10.1371/journal.pone.0118432",
+        "minutes": 30,
+        "req": null,
+        "predict": "At a 1 percent fault rate in a batch of 10,000 parts, how many true and false alerts do you expect?",
+        "credit": "Saito & Rehmsmeier · Precision and recall for imbalanced datasets (2015)"
+      },
+      {
+        "id": "conformal",
+        "title": "Build a prediction interval from residuals",
+        "lead": "A point prediction omits the size of a plausible error. Fit a regression model on training rows, then score fresh calibration rows by absolute residual. For target coverage 1 − alpha, take the ceiling of (n + 1) times (1 − alpha) as a one-based rank among n calibration scores.",
+        "detail": "Add and subtract that ranked residual from each future prediction. Under exchangeability of calibration and future scores this gives marginal coverage for a new observation. It does not guarantee coverage for each feature value or every realized test set. Compare two regions with deliberately different noise scales.",
+        "exercise": "Request 99.9 percent coverage without increasing the calibration set. What interval does the conservative rule give?",
+        "answer": "The ceiling of 200 × 0.999 is 200. There is no 200th calibration value. The conservative choice is infinite radius. More calibration examples are needed for a finite interval at that level.",
+        "question": "Which split should supply the absolute errors used for the radius?",
+        "choices": [
+          "Calibration rows unseen during model fitting",
+          "The training residuals",
+          "The final test targets"
+        ],
+        "why": "Using in-sample errors can make the radius too small. The calibration points must be scored using the same fixed rule as future points.",
+        "code": "import math\n\nimport numpy as np\nfrom sklearn.linear_model import LinearRegression\n\nrng = np.random.default_rng(37)\nx = rng.uniform(-1, 1, size=(2799, 1))\ny = 2 * x[:, 0] + rng.normal(size=len(x)) * np.where(x[:, 0] < 0, 0.2, 1.0)\nmodel = LinearRegression().fit(x[:600], y[:600])\nerrors = np.abs(y - model.predict(x))\nscores = errors[600:799]\nalpha = 0.1\nrank = math.ceil((len(scores) + 1) * (1 - alpha))\nq = np.sort(scores)[rank - 1] if rank <= len(scores) else np.inf\ncovered = errors[799:] <= q\nlow = x[799:, 0] < 0\nprint(f\"rank {rank}   radius {q:.3f}   overall {covered.mean():.3f}\")\nprint(f\"quiet {covered[low].mean():.3f}   noisy {covered[~low].mean():.3f}\")\nassert (scores <= q).sum() >= min(rank, len(scores))",
+        "ref": "https://arxiv.org/abs/2107.07511",
+        "minutes": 35,
+        "req": null,
+        "predict": "With 199 calibration examples and 90 percent target coverage, which one-based rank should you use?",
+        "credit": "Angelopoulos & Bates · A Gentle Introduction to Conformal Prediction (2021)"
+      }
+    ],
+    "demo": "calibrate",
+    "guide": {
+      "summary": "Work from Fisher’s iris measurements to uncertainty sets. Compare the boundaries, assumptions and costs of competing models.",
+      "art": "geometry",
+      "prerequisite": "splits"
+    }
   }
 ]

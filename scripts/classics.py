@@ -34,4 +34,36 @@ TRACKS = [
             ),
         ],
     ),
+    (
+        "Classical ML",
+        "Work from Fisher’s iris measurements to uncertainty sets. Compare the boundaries, assumptions and costs of competing models.",
+        "geometry",
+        "splits",
+        [
+            (
+                "Decision boundaries",
+                "Compare neighbors, perceptrons and support vectors on small datasets.",
+                "iris_neighbors perceptron margins kernel_map",
+                "margin",
+            ),
+            (
+                "Unsupervised structure",
+                "Compress, cluster and separate curved groups with a graph.",
+                "pca lloyd gaussian_em spectral",
+                "cluster",
+            ),
+            (
+                "Trees & ensembles",
+                "Grow a split, vote with trees and correct residuals step by step.",
+                "cart bagging adaboost boosting",
+                "tree",
+            ),
+            (
+                "Reliable predictions",
+                "Measure probability quality, calibrate scores and build intervals.",
+                "brier calibration prevalence conformal",
+                "calibrate",
+            ),
+        ],
+    ),
 ]

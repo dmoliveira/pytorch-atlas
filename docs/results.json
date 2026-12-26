@@ -62,5 +62,21 @@
   "one_batch": "conflict False hits 8 loss 0.0\nconflict True hits 7 loss 0.1733",
   "init_depth": "gain 1.00   depth  1   moment 0.503\ngain 1.00   depth  5   moment 0.0236\ngain 1.00   depth 10   moment 0.0012\ngain 1.00   depth 20   moment 1.83e-06\ngain 1.41   depth  1   moment 1.01\ngain 1.41   depth  5   moment 0.754\ngain 1.41   depth 10   moment 1.23\ngain 1.41   depth 20   moment 1.92",
   "norm_axes": "BatchNorm1d first-row shift 1.889\nLayerNorm first-row shift 0.0\nfrozen statistics pass",
-  "adam_decay": "Adam absolute tensor([0.1000, 0.1000]) relative tensor([0.1000, 0.0100])\nAdamW absolute tensor([0.0200, 0.2000]) relative tensor([0.0200, 0.0200])"
+  "adam_decay": "Adam absolute tensor([0.1000, 0.1000]) relative tensor([0.1000, 0.0100])\nAdamW absolute tensor([0.0200, 0.2000]) relative tensor([0.0200, 0.0200])",
+  "iris_neighbors": "rows true, columns predicted ['setosa' 'versicolor' 'virginica']\nKNeighborsClassifier 0.933\n[[15  0  0]\n [ 0 14  1]\n [ 0  2 13]]\nLogisticRegression 0.933\n[[15  0  0]\n [ 0 14  1]\n [ 0  2 13]]",
+  "perceptron": "AND updates [2, 3, 3, 2, 2, 3, 2, 1, 0]\nsigned margins [4.0, 2.0, 1.0, 1.0]\nXOR updates [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]\nsigned margins [-0.0, 0.0, 0.0, -0.0]",
+  "margins": "C=0.05   width=5.075   hinge=2.204\nsupport rows [0, 1, 2, 3, 4, 6]\nC=20   width=0.600   hinge=0.000\nsupport rows [1, 2, 6]",
+  "kernel_map": "linear 0.5 lifted 1.0 kernel 1.0",
+  "pca": "k= 0   variance=0.000   held-out MSE=0.07306\nk= 2   variance=0.284   held-out MSE=0.05209\nk= 8   variance=0.674   held-out MSE=0.02404\nk=24   variance=0.926   held-out MSE=0.00548\nk=64   variance=1.000   held-out MSE=0.00000",
+  "lloyd": "0 assign 346.0 move 130.0 depots [0. 7.]\n1 assign 74.0 move 40.75 depots [1.   9.75]\n2 assign 40.75 move 40.75 depots [1.   9.75]",
+  "gaussian_em": "0 log L -16.0672 zero responsibilities [0.5 0.5]\n1 log L -15.788 zero responsibilities [0.503 0.497]\n5 log L -15.5549 zero responsibilities [0.467 0.533]\n14 log L -15.5533 zero responsibilities [0.423 0.577]",
+  "spectral": "components 2 eigenvalues [-0.      -0.       0.02312  0.02427]\nraw adjusted Rand 0.23\nspectral adjusted Rand 1.0",
+  "cart": "midpoints [1.5 2.5 3.5 4.5 5.5 6.5 7.5] gains [0.071 0.167 0.3   0.125 0.3   0.167 0.071]\ntree chose 3.5",
+  "bagging": "expected votes 22.0 observed 21.9\ncoverage 1.0 OOB accuracy 0.953",
+  "adaboost": "0 error 0.250   vote 0.549   old mistakes now 0.500\n1 error 0.167   vote 0.805   old mistakes now 0.500\n2 error 0.200   vote 0.693   old mistakes now 0.500\n3 error 0.188   vote 0.733   old mistakes now 0.500\n4 error 0.192   vote 0.718   old mistakes now 0.500\n5 error 0.190   vote 0.723   old mistakes now 0.500\nensemble signs [-1 -1  1  1 -1 -1  1  1]",
+  "boosting": "0 trees   train 0.5808   validation 0.4817\n 1 trees   train 0.3940   validation 0.3211\n 5 trees   train 0.1045   validation 0.0860\n20 trees   train 0.0195   validation 0.0308\n80 trees   train 0.0081   validation 0.0378",
+  "brier": "p=0.51   accuracy=0.7   Brier=0.246   log loss=0.685\np=0.70   accuracy=0.7   Brier=0.210   log loss=0.611\np=0.90   accuracy=0.7   Brier=0.250   log loss=0.765\np=0.99   accuracy=0.7   Brier=0.294   log loss=1.389",
+  "calibration": "T=1.000   test loss=0.668   accuracy=0.771\nT=3.134   test loss=0.479   accuracy=0.771",
+  "prevalence": "faults  50.0%   TP 4500   FP  100.0   precision 97.8%   recall 90.0%\nfaults  10.0%   TP  900   FP  180.0   precision 83.3%   recall 90.0%\nfaults   1.0%   TP   90   FP  198.0   precision 31.2%   recall 90.0%\nfaults   0.1%   TP    9   FP  199.8   precision 4.3%   recall 90.0%",
+  "conformal": "rank 180   radius 1.540   overall 0.933\nquiet 1.000   noisy 0.872"
 }
