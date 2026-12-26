@@ -57,6 +57,7 @@ def figure(title, control, inputs, start, measure, labels, prompt, *, kind="bars
 def build_figures():
     from . import (
         applications,  # noqa: F401
+        architectures,  # noqa: F401
         classical,  # noqa: F401
         foundations,  # noqa: F401
         language,  # noqa: F401

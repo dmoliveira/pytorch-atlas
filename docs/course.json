@@ -14731,6 +14731,69 @@
             "hint": "Express shifted correct count as clean correct count minus losses plus gains for each model.",
             "solution": "The baseline’s shifted count equals its clean count minus 220. The augmented model’s equals its clean count minus 60. You know the change for each model, but the two clean counts could differ by more than 160. Report both clean and shifted scores, paired transitions and counts of cropped foreground pixels. Compare the same split, initializations, update budget and preprocessing. Restrict augmentation to training and reserve a second shift direction for checking whether the improvement generalizes."
           }
+        },
+        "figure": {
+          "title": "Shift the stroke one pixel at a time",
+          "control": "Pixel shift",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "start": 0,
+          "measure": "Two-pixel average pools",
+          "labels": [
+            "Left",
+            "Middle",
+            "Right"
+          ],
+          "prompt": "Start with two adjacent bright pixels in a six-pixel row. The final readout weights are 2, 0 and −1. Track the sum of the pools and the classification score separately.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                1.0,
+                0,
+                0
+              ],
+              "Input [1, 1, 0, 0, 0, 0]. The pooled sum stays at 1. The weighted readout gives 2."
+            ],
+            [
+              [
+                0.5,
+                0.5,
+                0
+              ],
+              "Input [0, 1, 1, 0, 0, 0]. The pooled sum stays at 1. The weighted readout gives 1."
+            ],
+            [
+              [
+                0,
+                1.0,
+                0
+              ],
+              "Input [0, 0, 1, 1, 0, 0]. The pooled sum stays at 1. The weighted readout gives 0."
+            ],
+            [
+              [
+                0,
+                0.5,
+                0.5
+              ],
+              "Input [0, 0, 0, 1, 1, 0]. The pooled sum stays at 1. The weighted readout gives -0.5."
+            ],
+            [
+              [
+                0,
+                0,
+                1.0
+              ],
+              "Input [0, 0, 0, 0, 1, 1]. The pooled sum stays at 1. The weighted readout gives -1."
+            ]
+          ],
+          "source": "architectures.py#L9"
         }
       },
       {
@@ -14785,6 +14848,191 @@
             "hint": "Match both spatial resolution and channel count. Consider a one-by-one convolution with a stride.",
             "solution": "The channel and spatial dimensions differ and cannot be matched by ordinary elementwise addition. A one-by-one convolution with stride two and 64 output channels maps the 32-channel input to the target shape. Its weights contain `64 × 32 = 2048` scalars. Writing the shortcut as `P(x)` gives gradient contribution `J_P(x)ᵀg` in place of g. The shortcut can now select, combine and discard input coordinates. It no longer preserves every direction automatically."
           }
+        },
+        "figure": {
+          "title": "Cancel an identity connection",
+          "control": "Branch coefficient",
+          "inputs": [
+            -1.5,
+            -1.4,
+            -1.3,
+            -1.2,
+            -1.1,
+            -1.0,
+            -0.9,
+            -0.8,
+            -0.7,
+            -0.6,
+            -0.5,
+            -0.4,
+            -0.3,
+            -0.2,
+            -0.1,
+            0.0,
+            0.1,
+            0.2,
+            0.3,
+            0.4,
+            0.5
+          ],
+          "start": 10,
+          "measure": "Derivative after four layers",
+          "labels": [
+            "Plain layers",
+            "Residual layers"
+          ],
+          "prompt": "Compare a⁴ with (1 + a)⁴. Find a coefficient where the identity path vanishes completely and another where the two networks agree.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                5.0625,
+                0.0625
+              ],
+              "The residual stack multiplies by -0.5 at each layer. The four-layer derivative is 0.0625."
+            ],
+            [
+              [
+                3.8416,
+                0.0256
+              ],
+              "The residual stack multiplies by -0.4 at each layer. The four-layer derivative is 0.0256."
+            ],
+            [
+              [
+                2.8561,
+                0.0081
+              ],
+              "The residual stack multiplies by -0.3 at each layer. The four-layer derivative is 0.0081."
+            ],
+            [
+              [
+                2.0736,
+                0.0016
+              ],
+              "The residual stack multiplies by -0.2 at each layer. The four-layer derivative is 0.0016."
+            ],
+            [
+              [
+                1.4641,
+                0.0001
+              ],
+              "The residual stack multiplies by -0.1 at each layer. The four-layer derivative is 0.0001."
+            ],
+            [
+              [
+                1.0,
+                0
+              ],
+              "The residual stack multiplies by 0.0 at each layer. The four-layer derivative is 0."
+            ],
+            [
+              [
+                0.6561,
+                0.0001
+              ],
+              "The residual stack multiplies by 0.1 at each layer. The four-layer derivative is 0.0001."
+            ],
+            [
+              [
+                0.4096,
+                0.0016
+              ],
+              "The residual stack multiplies by 0.2 at each layer. The four-layer derivative is 0.0016."
+            ],
+            [
+              [
+                0.2401,
+                0.0081
+              ],
+              "The residual stack multiplies by 0.3 at each layer. The four-layer derivative is 0.0081."
+            ],
+            [
+              [
+                0.1296,
+                0.0256
+              ],
+              "The residual stack multiplies by 0.4 at each layer. The four-layer derivative is 0.0256."
+            ],
+            [
+              [
+                0.0625,
+                0.0625
+              ],
+              "The residual stack multiplies by 0.5 at each layer. The four-layer derivative is 0.0625."
+            ],
+            [
+              [
+                0.0256,
+                0.1296
+              ],
+              "The residual stack multiplies by 0.6 at each layer. The four-layer derivative is 0.1296."
+            ],
+            [
+              [
+                0.0081,
+                0.2401
+              ],
+              "The residual stack multiplies by 0.7 at each layer. The four-layer derivative is 0.2401."
+            ],
+            [
+              [
+                0.0016,
+                0.4096
+              ],
+              "The residual stack multiplies by 0.8 at each layer. The four-layer derivative is 0.4096."
+            ],
+            [
+              [
+                0.0001,
+                0.6561
+              ],
+              "The residual stack multiplies by 0.9 at each layer. The four-layer derivative is 0.6561."
+            ],
+            [
+              [
+                0,
+                1.0
+              ],
+              "The residual stack multiplies by 1.0 at each layer. The four-layer derivative is 1."
+            ],
+            [
+              [
+                0.0001,
+                1.4641
+              ],
+              "The residual stack multiplies by 1.1 at each layer. The four-layer derivative is 1.464."
+            ],
+            [
+              [
+                0.0016,
+                2.0736
+              ],
+              "The residual stack multiplies by 1.2 at each layer. The four-layer derivative is 2.074."
+            ],
+            [
+              [
+                0.0081,
+                2.8561
+              ],
+              "The residual stack multiplies by 1.3 at each layer. The four-layer derivative is 2.856."
+            ],
+            [
+              [
+                0.0256,
+                3.8416
+              ],
+              "The residual stack multiplies by 1.4 at each layer. The four-layer derivative is 3.842."
+            ],
+            [
+              [
+                0.0625,
+                5.0625
+              ],
+              "The residual stack multiplies by 1.5 at each layer. The four-layer derivative is 5.062."
+            ]
+          ],
+          "source": "architectures.py#L28"
         }
       },
       {
@@ -14839,6 +15087,60 @@
             "hint": "Compare regions of equal area and consider whether the replacement operation itself creates unusual images.",
             "solution": "Measure the change in the same pre-softmax score after replacing high-heat, low-heat and randomly selected patches of equal size. Repeat across many examples, patch sizes and replacement strategies such as local averaging. Include a control for original pixel intensity or foreground coverage. If high-heat removals consistently reduce the score more, the map has evidence of useful localization under those interventions. Correlated features, unrealistic replacements and overlapping receptive fields still limit a causal interpretation."
           }
+        },
+        "figure": {
+          "title": "Reveal what a positive heat map hides",
+          "control": "Map to display",
+          "inputs": [
+            "Activation A",
+            "Activation B",
+            "Signed evidence",
+            "After ReLU"
+          ],
+          "start": 2,
+          "measure": "Two-by-two spatial contributions",
+          "labels": 2,
+          "prompt": "Combine map A with weight 0.5 and map B with weight −0.25. Inspect the top right cell before and after applying ReLU.",
+          "kind": "grid",
+          "frames": [
+            [
+              [
+                2.0,
+                1.0,
+                0,
+                3.0
+              ],
+              "Displayed cells sum to 6. The signed total is 1.5. Discarding the negative top right entry raises that total."
+            ],
+            [
+              [
+                0,
+                4.0,
+                0,
+                2.0
+              ],
+              "Displayed cells sum to 6. The signed total is 1.5. Discarding the negative top right entry raises that total."
+            ],
+            [
+              [
+                1.0,
+                -0.5,
+                0,
+                1.0
+              ],
+              "Displayed cells sum to 1.5. The signed total is 1.5. Discarding the negative top right entry raises that total."
+            ],
+            [
+              [
+                1.0,
+                0,
+                0,
+                1.0
+              ],
+              "Displayed cells sum to 2. The signed total is 1.5. Discarding the negative top right entry raises that total."
+            ]
+          ],
+          "source": "architectures.py#L45"
         }
       },
       {
@@ -14893,6 +15195,108 @@
             "hint": "Halving the side doubles the number of patches along both axes. Square the full sequence length only after adding the extra token.",
             "solution": "The first sequence has `14² + 1 = 197` positions and 38,809 score entries. The second has `28² + 1 = 785` positions and 616,225 entries. The explicit score grid grows by nearly sixteen times. Each projection row shrinks from `3 × 16² = 768` weights to `3 × 8² = 192`. Finer tokenization can preserve smaller visual details while shifting substantially more work into the encoder. Benchmark the complete model at the intended resolution."
           }
+        },
+        "figure": {
+          "title": "Read pixels in patch order",
+          "control": "Patch",
+          "inputs": [
+            "Top left",
+            "Top right",
+            "Bottom left",
+            "Bottom right"
+          ],
+          "start": 0,
+          "measure": "Selected pixels in a 4 × 4 image",
+          "labels": 4,
+          "prompt": "The pixel values run from 0 to 15 in row-major order. The grid shows the selection mask. Gather the active cells row by row to build a patch token.",
+          "kind": "grid",
+          "frames": [
+            [
+              [
+                1.0,
+                1.0,
+                0,
+                0,
+                1.0,
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "Pixels [0, 1, 4, 5] give a sum of 10 and right minus left of 2. Flattening the whole image first would join the wrong neighbors."
+            ],
+            [
+              [
+                0,
+                0,
+                1.0,
+                1.0,
+                0,
+                0,
+                1.0,
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "Pixels [2, 3, 6, 7] give a sum of 18 and right minus left of 2. Flattening the whole image first would join the wrong neighbors."
+            ],
+            [
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1.0,
+                1.0,
+                0,
+                0,
+                1.0,
+                1.0,
+                0,
+                0
+              ],
+              "Pixels [8, 9, 12, 13] give a sum of 42 and right minus left of 2. Flattening the whole image first would join the wrong neighbors."
+            ],
+            [
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1.0,
+                1.0,
+                0,
+                0,
+                1.0,
+                1.0
+              ],
+              "Pixels [10, 11, 14, 15] give a sum of 50 and right minus left of 2. Flattening the whole image first would join the wrong neighbors."
+            ]
+          ],
+          "source": "architectures.py#L70"
         }
       }
     ],
@@ -14969,6 +15373,127 @@
             "hint": "Compute the norm before changing any coordinate. Apply a common multiplier only when the norm exceeds the limit.",
             "solution": "The original norm is five. Scaling by `2/5` gives `[1.2, 1.6]` and keeps the direction. A gradient already below the threshold is left alone. Clipping can limit damaging large parameter updates. It cannot restore derivative paths through saturated units or reconnect detached history. Inspect gradient sizes across time along with the frequency of clipping before choosing among shorter paths, gated recurrence and different optimization settings."
           }
+        },
+        "figure": {
+          "title": "Run beyond the linear approximation",
+          "control": "Recurrent steps",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "start": 10,
+          "measure": "State after starting from 0.001",
+          "labels": [
+            "Linear estimate",
+            "Actual tanh"
+          ],
+          "prompt": "Repeatedly apply tanh(2h). The derivative at the zero trajectory doubles at every step. Compare its local forecast with a small but finite change.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.001,
+                0.001
+              ],
+              "The local sensitivity at zero is 1. The finite perturbation misses its linear forecast by 0."
+            ],
+            [
+              [
+                0.002,
+                0.001999997333
+              ],
+              "The local sensitivity at zero is 2. The finite perturbation misses its linear forecast by 2.667e-09."
+            ],
+            [
+              [
+                0.004,
+                0.003999973334
+              ],
+              "The local sensitivity at zero is 4. The finite perturbation misses its linear forecast by 2.667e-08."
+            ],
+            [
+              [
+                0.008,
+                0.007999776008
+              ],
+              "The local sensitivity at zero is 8. The finite perturbation misses its linear forecast by 2.24e-07."
+            ],
+            [
+              [
+                0.016,
+                0.01599818694
+              ],
+              "The local sensitivity at zero is 16. The finite perturbation misses its linear forecast by 1.813e-06."
+            ],
+            [
+              [
+                0.032,
+                0.03198545939
+              ],
+              "The local sensitivity at zero is 32. The finite perturbation misses its linear forecast by 1.454e-05."
+            ],
+            [
+              [
+                0.064,
+                0.06388379912
+              ],
+              "The local sensitivity at zero is 64. The finite perturbation misses its linear forecast by 0.0001162."
+            ],
+            [
+              [
+                0.128,
+                0.1270768584
+              ],
+              "The local sensitivity at zero is 128. The finite perturbation misses its linear forecast by 0.0009231."
+            ],
+            [
+              [
+                0.256,
+                0.2488192273
+              ],
+              "The local sensitivity at zero is 256. The finite perturbation misses its linear forecast by 0.007181."
+            ],
+            [
+              [
+                0.512,
+                0.4602578996
+              ],
+              "The local sensitivity at zero is 512. The finite perturbation misses its linear forecast by 0.05174."
+            ],
+            [
+              [
+                1.024,
+                0.7261413342
+              ],
+              "The local sensitivity at zero is 1024. The finite perturbation misses its linear forecast by 0.2979."
+            ],
+            [
+              [
+                2.048,
+                0.8961433139
+              ],
+              "The local sensitivity at zero is 2048. The finite perturbation misses its linear forecast by 1.152."
+            ],
+            [
+              [
+                4.096,
+                0.9460013681
+              ],
+              "The local sensitivity at zero is 4096. The finite perturbation misses its linear forecast by 3.15."
+            ]
+          ],
+          "source": "architectures.py#L90"
         }
       },
       {
@@ -15023,6 +15548,55 @@
             "hint": "The direct retention is `f²⁰`. Invert the sigmoid with the natural logarithm of the odds.",
             "solution": "Set `f = 0.5^(1/20)`, about 0.966. The corresponding log odds are `log(f / (1 − f))`, approximately 3.345. In a cell with two bias vectors their forget-block contributions add, so this number describes their combined preactivation when the other inputs vanish. During training, data-dependent gate terms, new writes and other gradient paths can change the effective retention substantially."
           }
+        },
+        "figure": {
+          "title": "Expose a hidden memory",
+          "control": "Step",
+          "inputs": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "start": 1,
+          "measure": "Cell memory and visible state",
+          "labels": [
+            "Cell",
+            "Visible output"
+          ],
+          "prompt": "Start with memory two and a closed output gate. At steps one and two the output gate stays closed. Open it at step three and compare what was stored with what emerges.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                2.0,
+                0
+              ],
+              "Memory is 2. The output gate is closed, giving visible state 0.0000."
+            ],
+            [
+              [
+                1.5,
+                0
+              ],
+              "Memory is 1.5. The output gate is closed, giving visible state 0.0000."
+            ],
+            [
+              [
+                1.5,
+                0
+              ],
+              "Memory is 1.5. The output gate is closed, giving visible state 0.0000."
+            ],
+            [
+              [
+                1.2,
+                0.833654607
+              ],
+              "Memory is 1.2. The output gate is open, giving visible state 0.8337."
+            ]
+          ],
+          "source": "architectures.py#L111"
         }
       },
       {
@@ -15077,6 +15651,56 @@
             "hint": "Vary length and symbol composition independently. Use two sources with identical symbol counts but different order.",
             "solution": "Train on a declared set of lengths and evaluate both unseen permutations at familiar lengths and entirely unseen longer lengths. Include pairs such as `[1, 2, 3]` and `[3, 1, 2]`, which share counts and have different reversals. A bag-of-symbols control or a target that simply sorts the symbols can show whether the data reward ignoring order. Report exact matches by length, the first error position and separate repeated-symbol cases. Genuine reversal requires preserving positional information across all of those tests."
           }
+        },
+        "figure": {
+          "title": "Replay the same decoder two ways",
+          "control": "Tokens generated",
+          "inputs": [
+            1,
+            2,
+            3
+          ],
+          "start": 1,
+          "measure": "Matches so far · 1 correct, −1 wrong, 0 pending",
+          "labels": 3,
+          "prompt": "The top row receives the true previous token. The bottom row feeds the prediction back in. The three target tokens are 3, 1 and 2.",
+          "kind": "grid",
+          "frames": [
+            [
+              [
+                -1.0,
+                0,
+                0,
+                -1.0,
+                0,
+                0
+              ],
+              "Forced prefix [2]. Free prefix [2]. Both already failed exact matching on the first token."
+            ],
+            [
+              [
+                -1.0,
+                1.0,
+                0,
+                -1.0,
+                -1.0,
+                0
+              ],
+              "Forced prefix [2, 1]. Free prefix [2, 3]. Both already failed exact matching on the first token."
+            ],
+            [
+              [
+                -1.0,
+                1.0,
+                1.0,
+                -1.0,
+                -1.0,
+                -1.0
+              ],
+              "Forced prefix [2, 1, 2]. Free prefix [2, 3, 1]. Both already failed exact matching on the first token."
+            ]
+          ],
+          "source": "architectures.py#L136"
         }
       },
       {
@@ -15131,6 +15755,175 @@
             "hint": "Separate the weighted-sum operation from the encoder that produced the states. Write the context as a sum indexed by source position.",
             "solution": "Permuting the states and mask together simply reorders the terms of the same weighted sum when scoring is shared across positions. Each state carries its own score through the permutation. An order-aware encoder may already have stored word position and surrounding context inside each vector. Permute the original input tokens before running the encoder again, then compare the new contexts and decoded outputs. Include examples whose meaning changes with word order. Invariance of one aggregation stage tells you little about information already encoded upstream."
           }
+        },
+        "figure": {
+          "title": "Give padding a very large score",
+          "control": "Padding score",
+          "inputs": [
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "start": 8,
+          "measure": "Context coordinates",
+          "labels": [
+            "Masked x",
+            "Masked y",
+            "No mask x",
+            "No mask y"
+          ],
+          "prompt": "Real states [2, 0] and [0, 4] receive relative weights 1 and 3. Padding has vector [90, 90]. How much does its raw score matter after masking?",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0.5,
+                3.0,
+                0.9079444792,
+                3.396549382
+              ],
+              "Without masking, padding takes 0.46% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                1.600290594,
+                4.06955622
+              ],
+              "Without masking, padding takes 1.23% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                3.429026795,
+                5.847210404
+              ],
+              "Without masking, padding takes 3.27% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                8.038030852,
+                10.32747133
+              ],
+              "Without masking, padding takes 8.42% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                18.4,
+                20.4
+              ],
+              "Without masking, padding takes 20.00% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                36.71256593,
+                38.20104174
+              ],
+              "Without masking, padding takes 40.46% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                58.56631516,
+                59.44435105
+              ],
+              "Without masking, padding takes 64.88% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                75.1363081,
+                75.55149503
+              ],
+              "Without masking, padding takes 83.39% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                83.89059211,
+                84.06124596
+              ],
+              "Without masking, padding takes 93.17% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                87.65112145,
+                87.71673258
+              ],
+              "Without masking, padding takes 97.38% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                89.12131885,
+                89.14586302
+              ],
+              "Without masking, padding takes 99.02% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                89.67473268,
+                89.68381836
+              ],
+              "Without masking, padding takes 99.64% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                89.88006531,
+                89.88341544
+              ],
+              "Without masking, padding takes 99.87% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                89.95584109,
+                89.95707458
+              ],
+              "Without masking, padding takes 99.95% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ],
+            [
+              [
+                0.5,
+                3.0,
+                89.98374978,
+                89.98420369
+              ],
+              "Without masking, padding takes 99.98% of the probability. With masking, the context stays [0.5, 3] even at a score of ten."
+            ]
+          ],
+          "source": "architectures.py#L161"
         }
       }
     ],
@@ -15207,6 +16000,85 @@
             "hint": "List the positive contexts for each center before choosing a competing candidate. A useful competitor should differ from the known relevant answers.",
             "solution": "Collect independent text windows or judged associations that distinguish contexts within each theme. Hold out complete source passages before creating training pairs. For each test center rank plausible same-theme alternatives alongside unrelated items, allowing several correct answers where appropriate. Report separate scores for easy cross-theme pairs and difficult within-theme pairs. The supplied four-word example alone contains centers with both same-theme contexts labeled positive, so declaring one of those contexts incorrect would manufacture a contradiction."
           }
+        },
+        "figure": {
+          "title": "Change what counts as background",
+          "control": "Negative occurrences",
+          "inputs": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "start": 0,
+          "measure": "Optimal score for an isolated pair",
+          "labels": [
+            "Log odds"
+          ],
+          "prompt": "Hold the number of positive observations at three. Increase how often the same pair occurs in the negative sample and watch the optimal sign.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                1.098612289
+              ],
+              "The optimal positive probability is 3 / 4 = 0.750. Score zero means the two kinds of evidence have equal counts."
+            ],
+            [
+              [
+                0.4054651081
+              ],
+              "The optimal positive probability is 3 / 5 = 0.600. Score zero means the two kinds of evidence have equal counts."
+            ],
+            [
+              [
+                0
+              ],
+              "The optimal positive probability is 3 / 6 = 0.500. Score zero means the two kinds of evidence have equal counts."
+            ],
+            [
+              [
+                -0.2876820725
+              ],
+              "The optimal positive probability is 3 / 7 = 0.429. Score zero means the two kinds of evidence have equal counts."
+            ],
+            [
+              [
+                -0.5108256238
+              ],
+              "The optimal positive probability is 3 / 8 = 0.375. Score zero means the two kinds of evidence have equal counts."
+            ],
+            [
+              [
+                -0.6931471806
+              ],
+              "The optimal positive probability is 3 / 9 = 0.333. Score zero means the two kinds of evidence have equal counts."
+            ],
+            [
+              [
+                -0.8472978604
+              ],
+              "The optimal positive probability is 3 / 10 = 0.300. Score zero means the two kinds of evidence have equal counts."
+            ],
+            [
+              [
+                -0.980829253
+              ],
+              "The optimal positive probability is 3 / 11 = 0.273. Score zero means the two kinds of evidence have equal counts."
+            ],
+            [
+              [
+                -1.098612289
+              ],
+              "The optimal positive probability is 3 / 12 = 0.250. Score zero means the two kinds of evidence have equal counts."
+            ]
+          ],
+          "source": "architectures.py#L178"
         }
       },
       {
@@ -15261,6 +16133,119 @@
             "hint": "Imagine both newly trained towers applying the same rotation to every previous vector. Compare matched and mixed dot products.",
             "solution": "A common orthogonal rotation preserves dot products within the new pair of towers. Pairing a rotated query with an old document can change every score. Equal dimensions establish that the multiplication is possible, while compatibility needs empirical evidence. Version both encoders, token mappings, normalization settings, document IDs and the index together. Build and validate the new cache alongside the old one, compare representative queries and switch the matched components as a unit. Maintain a paired rollback path."
           }
+        },
+        "figure": {
+          "title": "Give a second valid passage more weight",
+          "control": "Weight on passage 2",
+          "inputs": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "start": 1,
+          "measure": "Loss in nats",
+          "labels": [
+            "Only passage 1 counts",
+            "Both 1 and 2 count"
+          ],
+          "prompt": "Keep passage weights 0 and 1 at two and six. Increase the last weight. Compare a single accepted answer with an objective that credits probability on either valid passage.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.4054651081,
+                0.2513144283
+              ],
+              "Passage 1 gets 66.7%. The two valid passages together receive 77.8%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                0.5108256238,
+                0.2231435513
+              ],
+              "Passage 1 gets 60.0%. The two valid passages together receive 80.0%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                0.6061358036,
+                0.2006706955
+              ],
+              "Passage 1 gets 54.5%. The two valid passages together receive 81.8%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                0.6931471806,
+                0.1823215568
+              ],
+              "Passage 1 gets 50.0%. The two valid passages together receive 83.3%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                0.7731898882,
+                0.1670540847
+              ],
+              "Passage 1 gets 46.2%. The two valid passages together receive 84.6%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                0.8472978604,
+                0.1541506798
+              ],
+              "Passage 1 gets 42.9%. The two valid passages together receive 85.7%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                0.9162907319,
+                0.1431008436
+              ],
+              "Passage 1 gets 40.0%. The two valid passages together receive 86.7%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                0.980829253,
+                0.1335313926
+              ],
+              "Passage 1 gets 37.5%. The two valid passages together receive 87.5%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                1.041453875,
+                0.125163143
+              ],
+              "Passage 1 gets 35.3%. The two valid passages together receive 88.2%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                1.098612289,
+                0.1177830357
+              ],
+              "Passage 1 gets 33.3%. The two valid passages together receive 88.9%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                1.15267951,
+                0.1112256351
+              ],
+              "Passage 1 gets 31.6%. The two valid passages together receive 89.5%. The two losses move in opposite directions."
+            ],
+            [
+              [
+                1.203972804,
+                0.1053605157
+              ],
+              "Passage 1 gets 30.0%. The two valid passages together receive 90.0%. The two losses move in opposite directions."
+            ]
+          ],
+          "source": "architectures.py#L195"
         }
       },
       {
@@ -15315,6 +16300,191 @@
             "hint": "Add the three requested score differences. Check which terms survive.",
             "solution": "The sum `(A − B) + (B − C) + (C − A)` is zero. Three strictly positive numbers cannot sum to zero. A static ranker must compromise. Check whether the comparisons came from different sessions, budgets or exposure contexts. A user may prefer a beginner tutorial early and more advanced material later. Include context available at recommendation time or evaluate a session-specific model. If the cycle comes from inconsistent labels, quantify that conflict before increasing model capacity."
           }
+        },
+        "figure": {
+          "title": "Close the ranking gap",
+          "control": "Saved item minus comparison item",
+          "inputs": [
+            -5.0,
+            -4.5,
+            -4.0,
+            -3.5,
+            -3.0,
+            -2.5,
+            -2.0,
+            -1.5,
+            -1.0,
+            -0.5,
+            0.0,
+            0.5,
+            1.0,
+            1.5,
+            2.0,
+            2.5,
+            3.0,
+            3.5,
+            4.0,
+            4.5,
+            5.0
+          ],
+          "start": 6,
+          "measure": "Gradient with respect to each score",
+          "labels": [
+            "Saved item",
+            "Comparison"
+          ],
+          "prompt": "Increase the relative score of the saved item. A descent step subtracts these gradients. Which pairs receive most of the training effort?",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                -0.9933071491,
+                0.9933071491
+              ],
+              "Preference probability is 0.007. The loss is 5.0067 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.9890130574,
+                0.9890130574
+              ],
+              "Preference probability is 0.011. The loss is 4.5110 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.98201379,
+                0.98201379
+              ],
+              "Preference probability is 0.018. The loss is 4.0181 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.9706877692,
+                0.9706877692
+              ],
+              "Preference probability is 0.029. The loss is 3.5298 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.9525741268,
+                0.9525741268
+              ],
+              "Preference probability is 0.047. The loss is 3.0486 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.92414182,
+                0.92414182
+              ],
+              "Preference probability is 0.076. The loss is 2.5789 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.880797078,
+                0.880797078
+              ],
+              "Preference probability is 0.119. The loss is 2.1269 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.8175744762,
+                0.8175744762
+              ],
+              "Preference probability is 0.182. The loss is 1.7014 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.7310585786,
+                0.7310585786
+              ],
+              "Preference probability is 0.269. The loss is 1.3133 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.6224593312,
+                0.6224593312
+              ],
+              "Preference probability is 0.378. The loss is 0.9741 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.5,
+                0.5
+              ],
+              "Preference probability is 0.500. The loss is 0.6931 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.3775406688,
+                0.3775406688
+              ],
+              "Preference probability is 0.622. The loss is 0.4741 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.2689414214,
+                0.2689414214
+              ],
+              "Preference probability is 0.731. The loss is 0.3133 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.1824255238,
+                0.1824255238
+              ],
+              "Preference probability is 0.818. The loss is 0.2014 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.119202922,
+                0.119202922
+              ],
+              "Preference probability is 0.881. The loss is 0.1269 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.07585818002,
+                0.07585818002
+              ],
+              "Preference probability is 0.924. The loss is 0.0789 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.04742587318,
+                0.04742587318
+              ],
+              "Preference probability is 0.953. The loss is 0.0486 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.02931223075,
+                0.02931223075
+              ],
+              "Preference probability is 0.971. The loss is 0.0298 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.01798620996,
+                0.01798620996
+              ],
+              "Preference probability is 0.982. The loss is 0.0181 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.01098694263,
+                0.01098694263
+              ],
+              "Preference probability is 0.989. The loss is 0.0110 nats. The gradient sum is zero because only the difference matters."
+            ],
+            [
+              [
+                -0.006692850924,
+                0.006692850924
+              ],
+              "Preference probability is 0.993. The loss is 0.0067 nats. The gradient sum is zero because only the difference matters."
+            ]
+          ],
+          "source": "architectures.py#L215"
         }
       },
       {
@@ -15369,6 +16539,125 @@
             "hint": "Sum the probability mass over all valid siblings. Keep the anchor itself out of the denominator.",
             "solution": "For each anchor, form the log-sum-exp of all allowed scores and subtract the log-sum-exp over its two siblings. This is the negative logarithm of the total probability assigned to a correct match. A model can make the loss small by matching only the easiest crop. If every sibling should be close, compare an objective that averages individual negative log probabilities across the positive set. Evaluate performance on the transformations the final application must tolerate."
           }
+        },
+        "figure": {
+          "title": "Separate a positive pair from distractors",
+          "control": "Temperature",
+          "inputs": [
+            0.05,
+            0.1,
+            0.2,
+            0.25,
+            0.4,
+            0.5,
+            0.75,
+            1,
+            1.5,
+            2
+          ],
+          "start": 5,
+          "measure": "Softmax mass for anchor A₁",
+          "labels": [
+            "Self",
+            "Partner A₂",
+            "B₁",
+            "B₂"
+          ],
+          "prompt": "Use similarities 0.8 for the partner and 0.2 for the other views. Lower the temperature and check that the anchor itself never enters the denominator.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0.9999877117,
+                6.144136852e-06,
+                6.144136852e-06
+              ],
+              "The correct partner has probability 1.0000. The loss is 0.00001 nats. With equal similarities all three permitted candidates would tie."
+            ],
+            [
+              [
+                0,
+                0.9950669513,
+                0.002466524371,
+                0.002466524371
+              ],
+              "The correct partner has probability 0.9951. The loss is 0.00495 nats. With equal similarities all three permitted candidates would tie."
+            ],
+            [
+              [
+                0,
+                0.9094429985,
+                0.04527850074,
+                0.04527850074
+              ],
+              "The correct partner has probability 0.9094. The loss is 0.09492 nats. With equal similarities all three permitted candidates would tie."
+            ],
+            [
+              [
+                0,
+                0.8464276347,
+                0.07678618263,
+                0.07678618263
+              ],
+              "The correct partner has probability 0.8464. The loss is 0.16673 nats. With equal similarities all three permitted candidates would tie."
+            ],
+            [
+              [
+                0,
+                0.691438454,
+                0.154280773,
+                0.154280773
+              ],
+              "The correct partner has probability 0.6914. The loss is 0.36898 nats. With equal similarities all three permitted candidates would tie."
+            ],
+            [
+              [
+                0,
+                0.6240684126,
+                0.1879657937,
+                0.1879657937
+              ],
+              "The correct partner has probability 0.6241. The loss is 0.47150 nats. With equal similarities all three permitted candidates would tie."
+            ],
+            [
+              [
+                0,
+                0.5266878173,
+                0.2366560914,
+                0.2366560914
+              ],
+              "The correct partner has probability 0.5267. The loss is 0.64115 nats. With equal similarities all three permitted candidates would tie."
+            ],
+            [
+              [
+                0,
+                0.4767300274,
+                0.2616349863,
+                0.2616349863
+              ],
+              "The correct partner has probability 0.4767. The loss is 0.74080 nats. With equal similarities all three permitted candidates would tie."
+            ],
+            [
+              [
+                0,
+                0.4272335603,
+                0.2863832198,
+                0.2863832198
+              ],
+              "The correct partner has probability 0.4272. The loss is 0.85042 nats. With equal similarities all three permitted candidates would tie."
+            ],
+            [
+              [
+                0,
+                0.4029599112,
+                0.2985200444,
+                0.2985200444
+              ],
+              "The correct partner has probability 0.4030. The loss is 0.90892 nats. With equal similarities all three permitted candidates would tie."
+            ]
+          ],
+          "source": "architectures.py#L233"
         }
       }
     ],
@@ -15445,6 +16734,125 @@
             "hint": "Count the bridge itself. Then consider which other signals must cross that same edge.",
             "solution": "At least six local layers are needed because the shortest route contains `2 + 1 + 3` edges. Reaching the target is only a structural condition. Many sources must share a limited representation on the bridge, and repeated averaging can make originally different nodes hard to distinguish. Measure the change at the target after perturbing the source and compare depths with residual connections. If physical constraints permit, a justified long-range edge can shorten the path."
           }
+        },
+        "figure": {
+          "title": "Trace every walk on the sensor path",
+          "control": "Mixing rounds",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "start": 2,
+          "measure": "Signal on each node",
+          "labels": [
+            "Sensor 0",
+            "Sensor 1",
+            "Sensor 2",
+            "Sensor 3"
+          ],
+          "prompt": "Start with a pulse at sensor 0. Each round applies the symmetric degree normalization with self-loops. Find the first nonzero reading at the far end.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                1.0,
+                0,
+                0,
+                0
+              ],
+              "Sensor 3 reads 0.00000. The sum of the four readings is 1.00000. Symmetric normalization preserves a degree-weighted sum instead of the ordinary total."
+            ],
+            [
+              [
+                0.5,
+                0.4082482905,
+                0,
+                0
+              ],
+              "Sensor 3 reads 0.00000. The sum of the four readings is 0.90825. Symmetric normalization preserves a degree-weighted sum instead of the ordinary total."
+            ],
+            [
+              [
+                0.4166666667,
+                0.3402069087,
+                0.1360827635,
+                0
+              ],
+              "Sensor 3 reads 0.00000. The sum of the four readings is 0.89296. Symmetric normalization preserves a degree-weighted sum instead of the ordinary total."
+            ],
+            [
+              [
+                0.3472222222,
+                0.3288666784,
+                0.1587632241,
+                0.05555555556
+              ],
+              "Sensor 3 reads 0.05556. The sum of the four readings is 0.89041. Symmetric normalization preserves a degree-weighted sum instead of the ordinary total."
+            ],
+            [
+              [
+                0.3078703704,
+                0.3042961795,
+                0.1852237614,
+                0.09259259259
+              ],
+              "Sensor 3 reads 0.09259. The sum of the four readings is 0.88998. Symmetric normalization preserves a degree-weighted sum instead of the ordinary total."
+            ],
+            [
+              [
+                0.2781635802,
+                0.288860866,
+                0.2009740813,
+                0.1219135802
+              ],
+              "Sensor 3 reads 0.12191. The sum of the four readings is 0.88991. Symmetric normalization preserves a degree-weighted sum instead of the ordinary total."
+            ],
+            [
+              [
+                0.2570087449,
+                0.2768381219,
+                0.2130493265,
+                0.1430041152
+              ],
+              "Sensor 3 reads 0.14300. The sum of the four readings is 0.88990. Symmetric normalization preserves a degree-weighted sum instead of the ordinary total."
+            ],
+            [
+              [
+                0.2415230624,
+                0.2682191968,
+                0.2216770017,
+                0.1584790809
+              ],
+              "Sensor 3 reads 0.15848. The sum of the four readings is 0.88990. Symmetric normalization preserves a degree-weighted sum instead of the ordinary total."
+            ],
+            [
+              [
+                0.2302615598,
+                0.2619001102,
+                0.2279975467,
+                0.1697387974
+              ],
+              "Sensor 3 reads 0.16974. The sum of the four readings is 0.88990. Symmetric normalization preserves a degree-weighted sum instead of the ordinary total."
+            ],
+            [
+              [
+                0.2220510521,
+                0.2573031071,
+                0.2325947928,
+                0.1779490074
+              ],
+              "Sensor 3 reads 0.17795. The sum of the four readings is 0.88990. Symmetric normalization preserves a degree-weighted sum instead of the ordinary total."
+            ]
+          ],
+          "source": "architectures.py#L251"
         }
       },
       {
@@ -15499,6 +16907,78 @@
             "hint": "Identify the index that disappears during the product and make its two transformations cancel.",
             "solution": "Use `P X`, `Q Y` and `P E Qᵀ`. Then `(P E Qᵀ)(Q Y) = P E Y`. The result should follow the student ordering. An implementation can randomly reorder the two sets independently and compare the new student rows with the gathered original output. Reusing the student permutation on both dimensions would assume a correspondence between two unrelated sets, and can fail silently when the two counts happen to match."
           }
+        },
+        "figure": {
+          "title": "Sort the station file",
+          "control": "Order in file",
+          "inputs": [
+            "ABC",
+            "ACB",
+            "BAC",
+            "BCA",
+            "CAB",
+            "CBA"
+          ],
+          "start": 4,
+          "measure": "Difference from the expected sum if only features move",
+          "labels": [
+            "Row 0",
+            "Row 1",
+            "Row 2"
+          ],
+          "prompt": "Keep the old adjacency and reorder only the readings. Try reversing the path. Which incorrect tests can pass because a particular reordering preserves all the edges?",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0,
+                0
+              ],
+              "Expected sums are [7, 18, 16]. The mismatched calculation gives [7, 18, 16]. This ordering preserves the graph."
+            ],
+            [
+              [
+                6.0,
+                2.0,
+                -2.0
+              ],
+              "Expected sums are [7, 16, 18]. The mismatched calculation gives [13, 18, 16]. A mismatch is visible."
+            ],
+            [
+              [
+                -11.0,
+                11.0,
+                -3.0
+              ],
+              "Expected sums are [18, 7, 16]. The mismatched calculation gives [7, 18, 13]. A mismatch is visible."
+            ],
+            [
+              [
+                -2.0,
+                2.0,
+                6.0
+              ],
+              "Expected sums are [18, 16, 7]. The mismatched calculation gives [16, 18, 13]. A mismatch is visible."
+            ],
+            [
+              [
+                -3.0,
+                11.0,
+                -11.0
+              ],
+              "Expected sums are [16, 7, 18]. The mismatched calculation gives [13, 18, 7]. A mismatch is visible."
+            ],
+            [
+              [
+                0,
+                0,
+                0
+              ],
+              "Expected sums are [16, 18, 7]. The mismatched calculation gives [16, 18, 7]. This ordering preserves the graph."
+            ]
+          ],
+          "source": "architectures.py#L274"
         }
       },
       {
@@ -15553,6 +17033,60 @@
             "hint": "Two probabilities in the ratio three to one need a logit difference of log three.",
             "solution": "Use `[log 3, 0]` for the first query and `[0, log 3]` for the second. Each produces exponentials three and one in the desired order. The additive head supplies a single sender ranking across both receivers when they share the same candidates. It cannot invert that ranking with receiver offsets alone. Changing edge masks could change the winner by excluding a key, which would also remove the required quarter of the mass."
           }
+        },
+        "figure": {
+          "title": "Mask one weather station",
+          "control": "Removed sender",
+          "inputs": [
+            "None",
+            "Valley",
+            "Local",
+            "Ridge"
+          ],
+          "start": 0,
+          "measure": "Contribution to the weighted forecast",
+          "labels": [
+            "Valley",
+            "Local",
+            "Ridge"
+          ],
+          "prompt": "The unnormalized weights are 1, 2 and 1. Remove one sender and renormalize. Can you remove the largest contributor and keep the forecast unchanged?",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0.5,
+                3.0,
+                2.5
+              ],
+              "Remaining weight is 4. The forecast is 6.000. Each bar includes its share of the new denominator."
+            ],
+            [
+              [
+                0,
+                4.0,
+                3.333333333
+              ],
+              "Remaining weight is 3. The forecast is 7.333. Each bar includes its share of the new denominator."
+            ],
+            [
+              [
+                1.0,
+                0,
+                5.0
+              ],
+              "Remaining weight is 2. The forecast is 6.000. Each bar includes its share of the new denominator."
+            ],
+            [
+              [
+                0.6666666667,
+                4.0,
+                0
+              ],
+              "Remaining weight is 3. The forecast is 4.667. Each bar includes its share of the new denominator."
+            ]
+          ],
+          "source": "architectures.py#L300"
         }
       },
       {
@@ -15607,6 +17141,76 @@
             "hint": "Ask which citations could be observed the moment each June paper arrived.",
             "solution": "The December graph includes later papers and incoming citations that June authors could never have observed. Their edges can alter both messages and normalized degrees. Reconstruct a snapshot up to each decision time, permit only features and references available then, and fit preprocessing on past data. Choose settings on an earlier time window and reserve June for final evaluation.\n\nCompare with a text-only classifier on the same arriving papers. Break down results by the number of available links, especially for papers with no references. That reveals whether the graph helps under the actual constraints of the task."
           }
+        },
+        "figure": {
+          "title": "Trace a labeled receiver’s neighborhood",
+          "control": "Message-passing rounds",
+          "inputs": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "start": 1,
+          "measure": "Input rows that can reach the label at node 0",
+          "labels": 4,
+          "prompt": "Read nodes 0–3 on the top row and 4–7 below. Each group is fully connected, with a single bridge from 3 to 4. A one means the feature could matter.",
+          "kind": "grid",
+          "frames": [
+            [
+              [
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "Potential inputs now include [0]. Only the training labels at zero and seven enter the loss."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "Potential inputs now include [0, 1, 2, 3]. Only the training labels at zero and seven enter the loss."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                0,
+                0
+              ],
+              "Potential inputs now include [0, 1, 2, 3, 4]. Only the training labels at zero and seven enter the loss."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "Potential inputs now include [0, 1, 2, 3, 4, 5, 6, 7]. Only the training labels at zero and seven enter the loss."
+            ]
+          ],
+          "source": "architectures.py#L321"
         }
       }
     ],
