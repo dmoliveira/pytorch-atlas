@@ -68,13 +68,12 @@ for i, m in enumerate(course, 1):
         question = chapter["worked"]["question"]
         assert question not in questions, slug
         questions.add(question)
-        if "figure" in lab:
-            figure = lab["figure"]
-            assert f"#lesson/{slug}/figure)" in workbook, slug
-            assert figure["prompt"] in workbook and figure["title"] in workbook
-            path, line = figure["source"].split("#L")
-            script = docs.parent / "scripts" / "figures" / path
-            assert script.read_text().splitlines()[int(line) - 1].startswith("@figure(")
+        figure = lab["figure"]
+        assert f"#lesson/{slug}/figure)" in workbook, slug
+        assert figure["prompt"] in workbook and figure["title"] in workbook
+        path, line = figure["source"].split("#L")
+        script = docs.parent / "scripts" / "figures" / path
+        assert script.read_text().splitlines()[int(line) - 1].startswith("@figure(")
         assert (docs / "labs" / lab["file"]).is_file()
         if slug == "tiny_bert":
             assert outputs[slug].count("tensor(") == 1 and outputs[slug].endswith("34")

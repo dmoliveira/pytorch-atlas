@@ -23,6 +23,7 @@ jobs:
           python3 scripts/build.py --check
           python3 tests/content.py
           python3 tests/calculations.py
+          python3 tests/figures.py
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test

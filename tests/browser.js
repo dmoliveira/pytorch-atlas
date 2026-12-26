@@ -134,10 +134,15 @@ try {
   await page.click(".workedGraphic [data-reset]");
   assert.equal(await page.innerText("#setting"), "22");
   await page.locator("#figureInput").press("Home");
+  assert.equal(await numeric.inputValue(), shapeText.worked.answer);
   await page.click("#chapter-figure a");
+  await page.waitForSelector("#chapter-figure:focus");
+  await page.reload();
   await page.waitForSelector("#chapter-figure:focus");
   assert.match(page.url(), /#lesson\/shapes\/figure\/0$/);
   assert.equal(await page.innerText("#setting"), "10");
+  assert.equal(await page.isVisible("#quantityPassed"), true);
+  await numeric.fill(shapeText.worked.answer);
   await page.click('.lessonMap a[href$="/experiment"]');
   await page.waitForSelector("#chapter-experiment:focus");
   assert.equal(await numeric.inputValue(), shapeText.worked.answer);
@@ -847,7 +852,7 @@ try {
     assert.equal(await page.innerText("h1"), l.title);
     assert.equal(await page.locator(".lessonMap a").count(), 6);
     assert.equal(await page.locator(".part-worked table").count(), 1);
-    if (l.figure) {
+    {
       const { frames, start, inputs } = l.figure;
       assert.equal(await page.inputValue("#figureInput"), String(start), l.id);
       const observed = await page.evaluate(() => {
