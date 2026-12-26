@@ -67,7 +67,7 @@ function playScene(video, index, still, finished) {
   return cleanup;
 }
 
-export function speak(button, lines, notify, video) {
+function speak(button, lines, notify, video, controls) {
   const toggled = active?.button === button;
   stopSpeech();
   if (toggled) return;
@@ -75,12 +75,13 @@ export function speak(button, lines, notify, video) {
     return notify("Speech is unavailable here. Use the written text.");
   const film = video?.closest(".film");
   const current = film?.querySelector(".nowReading");
-  const rate = film?.querySelector(".voiceSpeed");
+  const rate = controls?.speed ?? film?.querySelector(".voiceSpeed");
   const previousControls = video?.controls;
   const captions = video?.textTracks[0];
   const previousMode = captions?.mode;
   const label = button.innerHTML;
-  let disposeScene,
+  let generation = 0,
+    disposeScene,
     timer,
     lineIndex = -1;
   const session = {
@@ -96,6 +97,12 @@ export function speak(button, lines, notify, video) {
         current.hidden = true;
         current.textContent = "";
         rate.disabled = false;
+      }
+      if (controls) {
+        controls.panel.hidden = true;
+        controls.section.onchange = null;
+        controls.pause.onclick = null;
+        controls.speed.onchange = null;
       }
       button.innerHTML = label;
       button.setAttribute("aria-pressed", "false");
@@ -115,7 +122,9 @@ export function speak(button, lines, notify, video) {
     if (active !== session) return;
     if (index >= lines.length) return stopSpeech();
     lineIndex = index;
-    const valid = () => active === session && lineIndex === index;
+    const token = ++generation;
+    const valid = () => active === session && generation === token;
+    if (controls) controls.section.selectedIndex = controls.groups[index];
     const line = new SpeechSynthesisUtterance(lines[index]);
     line.lang = "en-US";
     if (rate) line.rate = Number(rate.value);
@@ -164,7 +173,72 @@ export function speak(button, lines, notify, video) {
       fail();
     }
   };
+  if (controls) {
+    const { panel, section, pause, speed, groups } = controls;
+    panel.hidden = false;
+    let paused = false;
+    pause.textContent = "Pause";
+    // Cancel and restart the current sentence on resume. Some voices omit
+    // pause events, and callbacks for cancelled utterances can arrive late.
+    const interrupt = () => {
+      generation++;
+      clearTimeout(timer);
+      window.speechSynthesis.cancel();
+    };
+    pause.onclick = () => {
+      paused = !paused;
+      pause.textContent = paused ? "Resume" : "Pause";
+      if (paused) interrupt();
+      else read(lineIndex);
+    };
+    section.onchange = () => {
+      interrupt();
+      lineIndex = groups.indexOf(section.selectedIndex);
+      if (!paused) read(lineIndex);
+    };
+    speed.onchange = () => {
+      if (paused) return;
+      interrupt();
+      read(lineIndex);
+    };
+  }
   read(0);
+}
+
+export function wireLessonVoice(button, guide, notify) {
+  const panel = document.createElement("div");
+  panel.className = "lessonAudio";
+  panel.hidden = true;
+  panel.setAttribute("role", "group");
+  panel.setAttribute("aria-label", "Lesson narration");
+  panel.innerHTML = `<select aria-label="Narration section"></select>
+    <select aria-label="Lesson voice speed"><option value="0.8">0.8×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option><option value="1.5">1.5×</option></select>
+    <button type="button">Pause</button><button type="button">Stop</button>`;
+  panel.prepend(button.querySelector("svg").cloneNode(true));
+  const [section, speed] = panel.querySelectorAll("select");
+  const [pause, stop] = panel.querySelectorAll("button");
+  const groups = [],
+    lines = [];
+  for (const [index, [title, part]] of guide.entries()) {
+    section.add(new Option(title));
+    for (const phrase of part) {
+      groups.push(index);
+      lines.push(phrase);
+    }
+  }
+  document.querySelector(".lessonMap").append(panel);
+  button.onclick = () =>
+    speak(button, lines, notify, null, {
+      panel,
+      section,
+      speed,
+      pause,
+      groups,
+    });
+  stop.onclick = () => {
+    stopSpeech();
+    button.focus({ preventScroll: true });
+  };
 }
 
 export function wireNarration(film, lines, notify) {

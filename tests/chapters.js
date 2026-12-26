@@ -15,7 +15,20 @@ for (const [id, chapter] of Object.entries(chapters)) {
     false,
     id,
   );
-  assert(spokenPart(check).every((s) => !s.startsWith("|")));
+  const narration = spokenPart(check);
+  assert(narration.every((s) => !s.startsWith("|")));
+  assert(narration.includes("Table."));
+  assert(!narration.includes(check.hint));
+  const rows = check.text.split("\n").filter((line) => line.startsWith("|"));
+  const first = narration.indexOf("Table.") + 1;
+  for (const [row, line] of rows.slice(2).entries()) {
+    for (const cell of line.slice(1, -1).split("|")) {
+      assert(
+        narration[first + row].includes(cell.trim().replaceAll("`", "")),
+        id,
+      );
+    }
+  }
 }
 for (const [id, answer] of [
   ["shapes", " 42 / 2 "],

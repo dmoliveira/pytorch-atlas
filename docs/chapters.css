@@ -63,10 +63,10 @@
 }
 /* Leave room for the pinned outline when following a link or using Tab. */
 .reader :is(a, button, input, summary, select, textarea, [tabindex]) {
-  scroll-margin-top: 70px;
+  scroll-margin-top: calc(70px + var(--audio-offset, 0px));
 }
 .reader h2[id] {
-  scroll-margin-top: 74px;
+  scroll-margin-top: calc(74px + var(--audio-offset, 0px));
   line-height: 1.22;
   text-wrap: pretty;
 }
@@ -277,7 +277,7 @@
 }
 .reader #chapter-debug {
   margin: 8px 0 14px;
-  scroll-margin-top: 114px;
+  scroll-margin-top: calc(114px + var(--audio-offset, 0px));
 }
 .debugCase .code {
   border-radius: 10px;
@@ -390,4 +390,46 @@
     padding-inline: 10px;
     gap: 8px;
   }
+}
+
+/* Narration follows the outline only while the student is listening. */
+.lessonAudio:not([hidden]) {
+  border-top: 1px solid var(--line);
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lessonAudio svg {
+  color: var(--link);
+  flex: none;
+}
+.lessonAudio select {
+  font-size: 15px;
+  border: 1px solid #bdbdb4;
+  border-radius: 6px;
+  padding: 4px;
+  background-color: white;
+  height: 36px;
+}
+.lessonAudio select:first-child {
+  flex: 1;
+}
+.lessonAudio button {
+  color: var(--link);
+  min-height: 40px;
+  padding-inline: 6px;
+}
+@container (max-width: 32rem) {
+  .lessonAudio:not([hidden]) {
+    gap: 5px;
+  }
+  .lessonAudio select,
+  .lessonAudio button {
+    font-size: 14px;
+    padding-inline: 2px;
+  }
+}
+.reader:has(.lessonAudio:not([hidden])) {
+  --audio-offset: 50px;
 }

@@ -28,10 +28,11 @@ function markSection() {
   if (!outline) return;
   const picker = outline.querySelector("select");
   const links = outline.querySelectorAll("[data-section]");
+  const boundary = outline.offsetHeight + 95;
   let current = null;
   for (const link of links) {
     const target = document.getElementById("chapter-" + link.dataset.section);
-    if (!target || target.getBoundingClientRect().top > 148) break;
+    if (!target || target.getBoundingClientRect().top > boundary) break;
     current = link;
   }
   const previous = outline.querySelector("[aria-current]");
@@ -62,18 +63,22 @@ export function wireOutline(id) {
   markSection();
 }
 
+function tableRows(block) {
+  return block.split("\n").map((row) =>
+    row
+      .slice(1, -1)
+      .split("|")
+      .map((s) => s.trim()),
+  );
+}
+
 function markup(text, esc) {
   const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
   return text
     .split("\n\n")
     .map((p) => {
       if (!p.startsWith("|")) return "<p>" + inline(p) + "</p>";
-      const [header, , ...rows] = p.split("\n").map((row) =>
-        row
-          .slice(1, -1)
-          .split("|")
-          .map((s) => inline(s.trim())),
-      );
+      const [header, , ...rows] = tableRows(p).map((row) => row.map(inline));
       const headings = header.map((s) => `<th scope="col">${s}</th>`).join("");
       const body = rows
         .map(
@@ -214,6 +219,46 @@ export function spokenPart(section) {
     section.after,
     section.question,
   ]
-    .filter((p) => p && !p.startsWith("|"))
-    .flatMap((p) => p.replaceAll("`", "").split(/(?<=[.!?]) (?=[A-Z])/));
+    .filter(Boolean)
+    .flatMap((p) => {
+      const text = p.replaceAll("`", "");
+      if (!text.startsWith("|")) return text.split(/(?<=[.!?]) (?=[A-Z])/);
+      const [headings, , ...rows] = tableRows(text);
+      return [
+        "Table.",
+        ...rows.map(
+          (row) =>
+            row.map((cell, i) => headings[i] + " " + cell).join(", ") + ".",
+        ),
+      ];
+    });
+}
+
+// Keep hints, answers, student text and raw programs out of narration.
+export function listeningGuide(lesson, order) {
+  const { chapter, figure, repair } = lesson;
+  return [
+    ["Intro", [lesson.title, lesson.lead, lesson.detail]],
+    [sections.idea, spokenPart(chapter.idea)],
+    [sections.worked, spokenPart(chapter.worked)],
+    [sections.figure, ["Interactive figure.", figure.title, figure.prompt]],
+    [sections.lab, ["Before you run.", lesson.predict]],
+    [sections.walkthrough, spokenPart(chapter.walkthrough)],
+    [sections.experiment, spokenPart(chapter.experiment)],
+    [sections.debug, ["Debugging exercise.", repair.title, repair.prompt]],
+    [
+      sections.challenge,
+      [
+        "Try it yourself.",
+        lesson.exercise,
+        ...spokenPart(chapter.challenge),
+        "Knowledge check.",
+        lesson.question,
+        ...order.map(
+          (choice, i) =>
+            String.fromCharCode(65 + i) + ". " + lesson.choices[choice],
+        ),
+      ],
+    ],
+  ];
 }

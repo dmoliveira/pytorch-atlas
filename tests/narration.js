@@ -111,6 +111,58 @@ export async function checkNarration(page, go, snaps) {
   assert(await page.isEnabled(".voiceSpeed"));
   await page.locator(".reader > .row .listen").click();
   assert.equal(await latest(), await page.innerText("h1"));
+  const section = page.getByLabel("Narration section");
+  const speed = page.getByLabel("Lesson voice speed");
+  const player = page.locator(".lessonAudio");
+  await player.getByText("Pause").click();
+  const paused = await page.evaluate(() => speechSynthesis.queue.length);
+  await end();
+  await section.selectOption("Example");
+  await speed.selectOption("1.5");
+  assert.equal(await page.evaluate(() => speechSynthesis.queue.length), paused);
+  await player.getByText("Resume").click();
+  assert.equal(await latest(), await page.innerText("#chapter-worked"));
+  assert.equal(
+    await page.evaluate(() => speechSynthesis.queue.at(-1).rate),
+    1.5,
+  );
+  await speed.selectOption("1.2");
+  await page.evaluate(() => speechSynthesis.queue.at(-2).onerror());
+  assert.equal(
+    await page.evaluate(() => speechSynthesis.queue.at(-1).rate),
+    1.2,
+  );
+  assert(await player.isVisible());
+  await section.selectOption("Debug");
+  assert.equal(await latest(), "Debugging exercise.");
+  await end();
+  assert.equal(await latest(), await page.innerText("#chapter-debug"));
+  await player.getByText("Stop", { exact: true }).click();
+  assert(await player.isHidden());
+  await go("lesson/shapes", '[data-mark="shapes"]');
+  const originalSize = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 730 });
+  await page.locator(".reader > .row .listen").click();
+  await section.selectOption("Example");
+  for (let i = 0; i < 10 && (await latest()) !== "Table."; i++) await end();
+  assert.equal(await latest(), "Table.");
+  await end();
+  assert.equal(
+    await latest(),
+    "Probe A, 0 s 16, 5 s 19, 10 s 22, Row mean 19.",
+  );
+  await page.getByLabel("Jump to lesson section").selectOption("worked");
+  await page.waitForSelector("#chapter-worked:focus");
+  assert(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        document.getElementById("chapter-worked").getBoundingClientRect().top >
+          document.querySelector(".lessonMap").getBoundingClientRect().bottom,
+    ),
+  );
+  await snaps("audio-lesson");
+  await page.setViewportSize(originalSize);
   await go("projects", ".project");
   const count = await page.evaluate(() => speechSynthesis.queue.length);
   await end();
@@ -118,6 +170,6 @@ export async function checkNarration(page, go, snaps) {
   await page.reload();
   await page.waitForSelector(".project");
   console.log(
-    "Speech event simulation passed with 7 real videos, both timing orders, transcripts, motion preferences, failures and navigation.",
+    "Speech event simulation passed with 7 real videos, both timing orders, transcripts, motion preferences, failures, spoken tables, section skipping, voice speed, pause, resume and navigation.",
   );
 }

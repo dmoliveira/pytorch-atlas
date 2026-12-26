@@ -3,12 +3,12 @@ import {
   wireCheck,
   wireOutline,
   jumpToSection,
-  spokenPart,
+  listeningGuide,
 } from "./chapters.js";
 import { renderRepair, wireRepair } from "./repairs.js";
 import { normalize, lessonSearch } from "./search.js";
 import { renderFigure, setFrame } from "./figures.js";
-import { speak, stopSpeech, wireNarration } from "./narration.js";
+import { wireLessonVoice, stopSpeech, wireNarration } from "./narration.js";
 import { exerciseList, exercise } from "./coding.js";
 import { review, validReviews, queue } from "./review.js";
 import { live } from "./live.js";
@@ -459,28 +459,7 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
         }
       }),
   );
-  $(".reader .listen").onclick = (e) =>
-    speak(
-      e.currentTarget,
-      [
-        l.title,
-        l.lead,
-        l.detail,
-        ...spokenPart(l.chapter.idea),
-        ...spokenPart(l.chapter.worked),
-        ...(l.predict ? ["Before you run.", l.predict] : []),
-        ...spokenPart(l.chapter.walkthrough),
-        ...spokenPart(l.chapter.experiment),
-        "Debugging exercise.",
-        l.repair.title,
-        l.repair.prompt,
-        "Try it yourself.",
-        l.exercise,
-        ...spokenPart(l.chapter.challenge),
-        l.question,
-      ],
-      toast,
-    );
+  wireLessonVoice($(".reader .listen"), listeningGuide(l, order), toast);
   wireFilm(id);
 }
 function wireFilm(id) {
