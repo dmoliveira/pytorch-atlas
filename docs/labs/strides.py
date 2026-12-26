@@ -1,0 +1,24 @@
+"""Views, strides and memory
+
+A camera streams eight samples in a row. Reshape them into two channels of four samples. The underlying storage can stay flat. A stride tells PyTorch how many storage elements to skip when an index advances by one.
+
+Transposing swaps the indexing rules. A write through a shared view affects the source. A contiguous copy of this transpose rearranges the bytes. Calling contiguous on an already contiguous input may return that input, so use clone when independence is essential.
+
+Predict both stride pairs. Change y[1, 0] to 99 after creating z. Which earlier tensors change?
+
+x has strides (4, 1) and y has (1, 4). The write reaches x[0, 1]. The copy z keeps its old value.
+
+Which operation guarantees independent storage here?|clone()|transpose(0, 1)|view(-1) on x
+
+A clone allocates its own storage. Shape alone cannot tell you whether two tensors share memory.
+"""
+
+import torch
+
+x = torch.arange(8).reshape(2, 4)
+y = x.T
+z = y.contiguous()
+print(x.stride(), y.stride(), z.stride())
+y[1, 0] = 99
+print(x, z)
+assert x[0, 1] == 99 and z[1, 0] == 1

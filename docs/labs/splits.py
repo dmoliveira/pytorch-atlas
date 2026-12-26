@@ -1,0 +1,25 @@
+"""Prevent leakage
+
+A validation example should act like a future arrival. If its value influenced the imputation median or the scaling mean, the evaluation already contains information about that future. Assign rows to partitions before fitting transformations.
+
+A scikit-learn pipeline records training statistics during fit. Transform reuses them. This example sends an extreme reading through the fitted pipeline. A large standardized value is a useful warning that the new distribution differs.
+
+Replace 100 with 10000. Check the scaler mean before and after transform. Then deliberately fit on all rows and measure the change.
+
+Training values become 1, 2, 3 after median imputation and the mean stays 2. A combined fit shifts the median and drags the mean toward the outlier.
+
+Which rows may estimate the imputation median for a validation fold?|Its training rows|Its validation rows|All available rows
+
+Each fold must learn its own preprocessing inside the training boundary.
+"""
+
+import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler
+
+train = np.array([[1.0], [np.nan], [3.0]])
+pipe = make_pipeline(SimpleImputer(strategy="median"), StandardScaler())
+print(pipe.fit_transform(train))
+print(pipe.transform([[100.0]]))
+assert pipe[-1].mean_[0] == 2

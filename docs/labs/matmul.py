@@ -1,0 +1,24 @@
+"""Build a linear layer by hand
+
+Each row describes a device by two measurements. Compute a score by multiplying the measurements by learned coefficients and adding a bias. Stacking three coefficient vectors produces three scores per device.
+
+PyTorch stores Linear weights as outputs by inputs. Multiplying X by the transpose of W contracts the feature dimension. Each bias is reused across rows. With B examples, D inputs and K outputs the product takes roughly B × D × K multiply-adds.
+
+Append a fourth output with weights [1, -1] and bias 0. Predict its values before running.
+
+Concatenate a row to w and an element to b. The new column is [-1, -1] because both second measurements exceed the first by one.
+
+How many trainable scalars are in Linear(2, 3) with bias?|9|6|8
+
+Six weights plus one bias per output gives nine.
+"""
+
+import torch
+from torch.nn.functional import linear
+
+x = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
+w = torch.tensor([[1.0, 0.0], [0.0, 1.0], [2.0, -1.0]])
+b = torch.tensor([0.0, 0.0, 1.0])
+scores = x @ w.T + b
+print(scores)
+torch.testing.assert_close(scores, linear(x, w, b))
