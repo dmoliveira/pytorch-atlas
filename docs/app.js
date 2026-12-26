@@ -1,3 +1,4 @@
+import { live } from "./live.js";
 import { study, studyLinks, studyFrom, boostingCurve } from "./studies.js";
 import { challenges } from "./experiments.js";
 import { demos, mount } from "./playground.js";
@@ -491,6 +492,7 @@ function play(id) {
   const puzzle = challenges[id];
   main.innerHTML = `<div class="wrap laboratory">
    <div class="labTitle"><div><div class="kicker">Interactive experiments</div><h1>Playground</h1></div>
+   <div class="modelShortcuts"><a href="#live/digits">Draw a digit →</a><a href="#live/language">Try the GPT →</a></div>
    <label>Choose an experiment<select id="labJump">${groups.map(([title, ids]) => `<optgroup label="${title}">${ids.map((k) => `<option ${id === k ? "selected" : ""} value="${k}">${demos[k][0]}</option>`).join("")}</optgroup>`).join("")}</select></label></div>
    <div class="labLinks"><div class="studios" role="navigation" aria-label="Experiment groups">${groups.map(([title, ids], i) => `<a ${selected === i ? 'aria-current="page"' : ""} href="#play/${ids[0]}">${title} <small>${ids.length}</small></a>`).join("")}</div>
    <div class="pills">${groups[selected][1].map((k) => `<a href="#play/${k}" ${id === k ? 'aria-current="page"' : ""}>${demos[k][0]}</a>`).join("")}</div></div>
@@ -686,13 +688,41 @@ function search() {
       .filter((row) => row.score >= 0)
       .sort((a, b) => b.score - a.score)
       .map((row) => row.lesson);
+    const modelLinks = [
+      [
+        "digits",
+        "Draw a digit",
+        "live model sketch drawing handwriting CNN LeNet classifier",
+      ],
+      [
+        "language",
+        "Inside a small GPT",
+        "live model try the GPT generation transformer inspect attention sampling",
+      ],
+    ]
+      .filter(
+        ([, name, termsForModel]) =>
+          terms.length &&
+          terms.every((q) =>
+            normalize(name + " " + termsForModel).includes(q),
+          ) &&
+          /live|draw|sketch|handwriting|inside|sampling|try the gpt/.test(
+            terms.join(" "),
+          ),
+      )
+      .map(
+        ([id, name]) =>
+          `<a href="#live/${id}"><small>Live model</small>${name}</a>`,
+      )
+      .join("");
     $("#hits").innerHTML =
-      hit
-        .map(
-          (l) =>
-            `<a href="#lesson/${l.id}"><small>${num(l.i)} / ${modules[l.i].title}</small>${esc(l.title)}${l.credit && terms.length ? `<span class="byline">${esc(l.credit)}</span>` : ""}</a>`,
-        )
-        .join("") || "<p>No lessons found. Try “vision” or “GPU”.</p>";
+      modelLinks +
+        hit
+          .map(
+            (l) =>
+              `<a href="#lesson/${l.id}"><small>${num(l.i)} / ${modules[l.i].title}</small>${esc(l.title)}${l.credit && terms.length ? `<span class="byline">${esc(l.credit)}</span>` : ""}</a>`,
+          )
+          .join("") || "<p>No lessons found. Try “vision” or “GPU”.</p>";
   };
   update();
   dialog.showModal();
@@ -700,12 +730,17 @@ function search() {
   input.oninput = update;
   input.onkeydown = (e) => {
     if (e.key === "Enter") $("#hits a")?.click();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      dialog.close();
+    }
   };
   dialog.onclick = (e) => {
     if (e.target === dialog || e.target.closest("a,button")) dialog.close();
   };
 }
 function render() {
+  if (dialog.open) dialog.close();
   const [page = "home", id] = location.hash.slice(1).split("/");
   stopSpeech();
   const valid = page === "lesson" && findLesson(id);
@@ -714,14 +749,17 @@ function render() {
       ? modules[valid.i].guide
         ? "classics"
         : "home"
-      : page === "study"
-        ? "projects"
-        : page || "home",
+      : page === "live"
+        ? "play"
+        : page === "study"
+          ? "projects"
+          : page || "home",
   );
   const routes = {
     home,
     classics,
     study: (id) => study(main, id, esc, repo),
+    live: (id) => live(main, id, esc, repo),
     play,
     progress,
     saved,

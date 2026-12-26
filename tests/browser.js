@@ -338,6 +338,104 @@ try {
   assert.equal(await page.locator("#pixelgrid rect").count(), 64);
   await snaps("study");
   await audit();
+  await page.click('a[href="#live/digits"]');
+  await page.waitForSelector(".predictions b");
+  const digits = () => page.locator(".predictions b").allTextContents();
+  assert.deepEqual(await digits(), ["7", "7"]);
+  await page.locator("#moveX").press("ArrowRight");
+  assert.deepEqual(await digits(), ["1", "7"]);
+  await page.click(".classification .scoreTable summary");
+  await page.waitForSelector("#digitScores td");
+  assert.match(await page.innerText("#digitScores"), /42.798/);
+  await page.click(".classification .scoreTable summary");
+  assert.equal(await page.locator("#featureMap i").count(), 64);
+  await page.selectOption("#whichLayer", "2");
+  await page.selectOption("#whichNet", "1");
+  assert.equal(await page.locator("#featureMap i").count(), 16);
+  await page.locator("#channel").press("End");
+  assert.match(await page.innerText("#channelValue"), /16 of 16/);
+  await page.locator("#angle").press("End");
+  assert.equal(await page.innerText("#angleValue"), "52°");
+  await page.click("#centerInk");
+  await page.click("#clearDrawing");
+  await page.focus("[data-pixel='0']");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  const ink = (i) => page.getAttribute(`[data-pixel="${i}"]`, "aria-label");
+  assert.match(await ink(1), /ink 100%/);
+  await page.click("#undoDrawing");
+  assert.match(await ink(1), /ink 0%/);
+  const cell = await page.locator('[data-pixel="0"]').boundingBox();
+  const lastCell = await page.locator('[data-pixel="63"]').boundingBox();
+  await page.mouse.move(cell.x + 8, cell.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(lastCell.x + 8, lastCell.y + 8);
+  await page.mouse.up();
+  assert.match(await ink(27), /ink 100%/);
+  await page.click("#erase");
+  await page.click('[data-pixel="27"]');
+  assert.match(await ink(27), /ink 0%/);
+  await page.selectOption("#sourceDigit", "1");
+  await page.selectOption("#modelSeed", "17");
+  await audit();
+  await snaps("live-digits");
+  await page.click('a[href="#live/language"]');
+  await page.waitForSelector("#scores button");
+  await audit();
+  await snaps("live-gpt");
+  await page.click("#tokenTable summary");
+  assert.equal(await page.locator("#tokenScores tr").count(), 28);
+  assert.match(await page.innerText("#tokenScores"), /99.8198/);
+  await page.click("#tokenTable summary");
+  const matrix = await page.locator("#matrix").boundingBox();
+  assert.equal(matrix.width, matrix.height);
+  await page.selectOption("#blockId", { label: "2" });
+  await page.selectOption("#headId", { label: "2" });
+  assert.match(await page.innerText("#strongest"), /82\.[78]%/);
+  assert.equal(await page.locator("#keys span").nth(23).textContent(), "w");
+  await page.locator(".attBench").scrollIntoViewIfNeeded();
+  await snaps("gpt-attention");
+  await page.click("#nextToken");
+  assert.equal(await page.textContent("#continuation"), "h");
+  await page.click("#finishLine");
+  assert.equal(await page.textContent("#continuation"), "hoot hoot.↵");
+  await page.click("#undoToken");
+  assert.equal(await page.textContent("#continuation"), "hoot hoot.");
+  await page.selectOption("#examplePrefix", "1");
+  await page.click("#finishLine");
+  assert.equal(await page.textContent("#continuation"), "meow meow.↵");
+  await page.selectOption("#blockId", { label: "2" });
+  await page.selectOption("#headId", { label: "4" });
+  await page.locator("#queryPos").press("Home");
+  assert.match(await page.innerText("#strongest"), /100.0%/);
+  assert((await page.locator("#keys .masked").count()) > 25);
+  await page.fill("#prefix", "by the ");
+  await page.locator("#temperature").press("End");
+  await page.selectOption("#strategy", "sample");
+  await page.click("#finishLine");
+  const sample = await page.textContent("#continuation");
+  await page.click("#restart");
+  await page.click("#finishLine");
+  assert.equal(await page.textContent("#continuation"), sample);
+  await page.fill("#prefix", "<b>invalid</b>");
+  assert(await page.isDisabled("#nextToken"));
+  assert.equal(await page.textContent("#sourceText"), "");
+  await page.fill("#prefix", "");
+  assert.equal(await page.locator("#keys span").count(), 1);
+  const forced = await page.innerText("#scores button:nth-child(2) b");
+  await page.click("#scores button:nth-child(2)");
+  assert.equal(
+    (await page.textContent("#continuation")).replace(" ", "␣"),
+    forced,
+  );
+  await page.fill("#prefix", "a".repeat(62));
+  await page.click("#finishLine");
+  assert(await page.isDisabled("#nextToken"));
+  await page.press("body", "/");
+  await page.fill("dialog input", "live model");
+  assert.equal(await page.locator('#hits [href^="#live/"]').count(), 2);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("dialog").isVisible(), false);
   await go("lesson/boosting", '[data-mark="boosting"]');
   await page.click("#example summary");
   await page.waitForSelector("#example .curve");
@@ -364,6 +462,13 @@ try {
         await page.locator(".studyFrame").last().scrollIntoViewIfNeeded();
         await snaps("mobile-" + id);
       }
+    }
+    for (const [id, target] of [
+      ["language", "#scores button"],
+      ["digits", ".predictions b"],
+    ]) {
+      await go("live/" + id, target);
+      await fits();
     }
     await go("classics/vision", ".guide-head");
     await fits();
@@ -394,7 +499,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    `${lessons.length} lessons, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, study paths, quizzes, backups, 5 widths and axe checks passed`,
+    `${lessons.length} lessons, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, quizzes, backups, 5 widths and axe checks passed`,
   );
 } finally {
   await browser.close();

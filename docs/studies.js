@@ -29,7 +29,7 @@ export const studyLinks = Object.entries(labs)
 export function studyFrom(id) {
   const entry = Object.entries(labs).find(([, m]) => m.back === id);
   return entry
-    ? `<a class="experiment studyLink" href="#study/${entry[0]}">Full experiment · ${entry[1].name} →</a>`
+    ? `<a class="experiment studyLink" href="#live/${entry[0]}">Live model · ${entry[0] === "digits" ? "Draw a digit" : "Try your own prompt"} →</a><a class="experiment studyLink" href="#study/${entry[0]}">Full experiment · ${entry[1].name} →</a>`
     : "";
 }
 const pct = (p) => (100 * p).toFixed(1) + "%";
@@ -189,7 +189,7 @@ export async function study(root, id, esc, repo) {
   root.innerHTML = `<div class="wrap narrow study">
  <a class="back" href="#projects">← Projects</a>
  <div class="kicker">Recorded experiment</div><h1>${item.name}</h1><p class="lead">${item.intro}</p>
- <div id="replay">Loading results…</div><h2>Reproduce the study</h2>
+ <a class="experiment" href="#live/${id}">Try the trained model · ${id === "digits" ? "Draw your own digit" : "Write your own prompt"} →</a><div id="replay">Loading results…</div><h2>Reproduce the study</h2>
  <p>Use the <a href="${repo}#readme">course environment</a> and run the command from the repository root. The JSON option creates a new report. Use a fresh filename for each run.</p>
  <pre tabindex="0">python examples/${item.script}.py --report runs/${item.file}.json</pre>
  <div class="row"><a class="primary" href="${repo}/blob/main/examples/${item.script}.py">Python source ↗</a><a class="outline" href="${item.file}.json" download>Download results</a><a href="#lesson/${item.back}">Companion lesson →</a></div>
