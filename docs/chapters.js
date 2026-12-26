@@ -2,7 +2,8 @@
 // Escape all prose and table cells before inserting the inline code spans.
 const sections = {
   idea: "Concept",
-  worked: "Worked example",
+  worked: "Example",
+  figure: "Figure",
   lab: "Python lab",
   walkthrough: "Code tour",
   experiment: "Experiment",
@@ -10,12 +11,54 @@ const sections = {
 };
 
 export function jumpToSection(part) {
-  if (!Object.hasOwn(sections, part) && part !== "figure") return false;
+  if (!Object.hasOwn(sections, part)) return false;
   const target = document.getElementById("chapter-" + part);
   if (!target) return false;
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: "start" });
+  markSection();
   return true;
+}
+
+// Track progress through the article without writing a history entry on scroll.
+// Read the heading positions after layout so open hints and films count too.
+function markSection() {
+  const outline = document.querySelector(".lessonMap");
+  if (!outline) return;
+  const picker = outline.querySelector("select");
+  const links = outline.querySelectorAll("[data-section]");
+  let current = null;
+  for (const link of links) {
+    const target = document.getElementById("chapter-" + link.dataset.section);
+    if (!target || target.getBoundingClientRect().top > 148) break;
+    current = link;
+  }
+  const previous = outline.querySelector("[aria-current]");
+  if (previous === current) return;
+  previous?.removeAttribute("aria-current");
+  current?.setAttribute("aria-current", "location");
+  picker.value = current?.dataset.section ?? "";
+}
+
+export function wireOutline(id) {
+  const picker = document.querySelector(".sectionPicker select");
+  picker.onchange = () => {
+    const path = `#lesson/${id}/${picker.value}`;
+    if (location.hash === path) jumpToSection(picker.value);
+    else location.hash = path;
+  };
+  document.querySelector(".sectionPicker button").onclick = () => {
+    const heading = document.querySelector(".reader h1");
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    if (location.hash !== `#lesson/${id}`)
+      history.pushState(null, "", `#lesson/${id}`);
+    window.scrollTo(0, 0);
+    markSection();
+  };
+  window.addEventListener("scroll", markSection, { passive: true });
+  window.addEventListener("resize", markSection);
+  markSection();
 }
 
 function markup(text, esc) {
@@ -76,12 +119,22 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
     <details id="experimentOutput"><summary>Compare with the experiment output</summary>
     <p>Recorded on CPU with Python 3.12.16 on Apple silicon. Library versions and numerical precision can affect the last digits.</p>
     <pre tabindex="0">Loading example…</pre></details>`;
+  const picker = Object.entries(sections).map(
+    ([part, label], index) =>
+      `<option value="${part}">0${index + 1} · ${label}</option>`,
+  );
   const steps = Object.entries(sections).map(
     ([part, label], index) =>
-      `<a href="${link(part)}"><span>0${index + 1}</span>${label}</a>`,
+      `<a data-section="${part}" href="${link(part)}"><span>0${index + 1}</span>${label}</a>`,
   );
   return {
-    map: `<div role="navigation" aria-label="In this lesson" class="lessonMap">${steps.join("")}</div>`,
+    map: `<div role="navigation" aria-label="In this lesson" class="lessonMap">
+      <div class="sectionLinks">${steps.join("")}</div>
+      <div class="sectionPicker">
+        <select aria-label="Jump to lesson section"><option value="" disabled>In this lesson</option>${picker.join("")}</select>
+        <button type="button" aria-label="Top of lesson"><span aria-hidden="true">↑</span> Top</button>
+      </div>
+    </div>`,
     start: section("idea") + section("worked", quick),
     lab: title("lab", "Python lab"),
     tour: section("walkthrough"),

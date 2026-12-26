@@ -168,7 +168,12 @@ try {
   await page.click('.lessonMap a[href$="/challenge"]');
   await page.reload();
   await page.waitForSelector("#chapter-challenge:focus");
-  assert((await page.locator("#chapter-challenge").boundingBox()).y < 60);
+  const position = await page.locator("#chapter-challenge").boundingBox();
+  const outline = await page.locator(".lessonMap").boundingBox();
+  assert(position.y >= outline.y + outline.height && position.y < 100);
+  await page.waitForSelector(
+    '.lessonMap [aria-current][data-section="challenge"]',
+  );
   assert.equal(await page.locator(".part-challenge details[open]").count(), 0);
   await page.click(".part-challenge details:last-child summary");
   assert.match(await page.innerText(".part-challenge"), /21\.6/);
@@ -830,6 +835,23 @@ try {
     await fits();
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await go("lesson/shapes", "#chapter-idea");
+  const sectionPicker = page.getByLabel("Jump to lesson section");
+  await sectionPicker.selectOption("figure");
+  await page.waitForSelector("#chapter-figure:focus");
+  await page.press("#figureInput", "End");
+  await sectionPicker.selectOption("challenge");
+  await page.waitForSelector("#chapter-challenge:focus");
+  await sectionPicker.selectOption("figure");
+  await page.waitForSelector("#chapter-figure:focus");
+  assert.equal(await page.innerText("#setting"), "34");
+  await page.click(".sectionPicker button");
+  await page.waitForSelector(".reader h1:focus");
+  await page.waitForFunction(() => scrollY === 0);
+  assert.equal(await sectionPicker.inputValue(), "");
+  await sectionPicker.selectOption("idea");
+  await page.waitForSelector("#chapter-idea:focus");
+  await audit();
   for (const [i, m] of catalog.entries()) {
     const id = String(i + 1).padStart(2, "0");
     await go(
@@ -850,7 +872,7 @@ try {
   for (const l of lessons) {
     await go("lesson/" + l.id, '[data-mark="' + l.id + '"]');
     assert.equal(await page.innerText("h1"), l.title);
-    assert.equal(await page.locator(".lessonMap a").count(), 6);
+    assert.equal(await page.locator(".lessonMap a").count(), 7);
     assert.equal(await page.locator(".part-worked table").count(), 1);
     {
       const { frames, start, inputs } = l.figure;

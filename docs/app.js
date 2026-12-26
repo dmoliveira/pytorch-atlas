@@ -1,6 +1,7 @@
 import {
   renderChapter,
   wireCheck,
+  wireOutline,
   jumpToSection,
   spokenPart,
   searchableText,
@@ -338,7 +339,7 @@ function lesson(l) {
  <div class="row runlinks">${isMac ? "" : external("https://colab.research.google.com/github/dmoliveira/pytorch-atlas/blob/main/docs/notebooks/" + num(i) + ".ipynb", "Open module in Colab")}<a href="notebooks/${num(i)}.ipynb" download>${icon("download", 16)} Notebook</a></div><details ${n === 0 || l.req ? "open" : ""}><summary>Setup & running instructions</summary>
  <p>${isMac ? "Only the conversion program requires an Apple silicon Mac. You can run the second experiment on any supported CPU without coremltools. " : ""}Use Python 3.11–3.13. From a local checkout, create a virtual environment, activate it and install the dependencies once. Alternatively, use the module notebook. This website displays Python and runs the visual experiments in JavaScript.</p>
  <p>Run the original program first. Each assertion tests a specific prediction. If your experiment changes the assumptions, write down which checks should fail and replace those predictions with new ones.</p>
- <pre>git clone ${repo}.git
+ <pre tabindex="0" aria-label="Setup commands">git clone ${repo}.git
 cd pytorch-atlas
 python3 -m venv .venv
 source .venv/bin/activate
@@ -362,6 +363,7 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
  <div class="reading">${external(l.ref, l.credit ? "Read the original" : "Further reading")} <a class="reviewLink" href="#practice/${num(i)}">Review this module →</a> ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
  <div class="row finish">${prev ? `<a href="#lesson/${prev}">${icon("arrow-left")} Previous</a>` : ""}<button class="outline" id="done">${icon("check")} ${done(id) ? "Completed" : "Mark complete"}</button><a class="primary" href="${next ? "#lesson/" + next : "#projects"}">${next ? "Next lesson" : "Projects"} ${icon("arrow-right")}</a></div></article></div>`;
   renderFigure($("#lessonFigure"), l, { esc, icon, repo, toast });
+  wireOutline(id);
   if (direct) mount(m.demo, $(".inline-demo"), null, true);
   const loadResult =
     (path, baseline = false) =>
@@ -796,7 +798,7 @@ function render() {
   const [page = "home", id, part, frame] = location.hash.slice(1).split("/");
   const valid = page === "lesson" && findLesson(id);
   if (valid && $(".reader")?.dataset.lesson === id && jumpToSection(part)) {
-    if (part === "figure") setFrame(frame);
+    if (part === "figure" && frame !== undefined) setFrame(frame);
     return;
   }
   stopSpeech();
@@ -850,7 +852,7 @@ function render() {
         ($("main h1")?.textContent || "Course") +
         " · PyTorch Atlas";
   if (valid && jumpToSection(part)) {
-    if (part === "figure") setFrame(frame);
+    if (part === "figure" && frame !== undefined) setFrame(frame);
     return;
   }
   main.focus({ preventScroll: true });
@@ -892,7 +894,7 @@ document.addEventListener("click", (e) => {
   ) {
     const [, , part, frame] = location.hash.split("/");
     if (!jumpToSection(part)) window.scrollTo(0, 0);
-    else if (part === "figure") setFrame(frame);
+    else if (part === "figure" && frame !== undefined) setFrame(frame);
   }
   if (el.getAttribute("href") === "#home") {
     filter = "All modules";

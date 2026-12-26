@@ -1,25 +1,72 @@
 .lessonMap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 18px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  container-type: inline-size;
   margin: 22px 0 25px;
+  background: var(--paper);
   border-block: 1px solid var(--line);
-  padding: 8px 0;
+}
+.sectionPicker {
+  display: none;
+}
+.sectionLinks {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
 }
 .lessonMap a {
-  display: flex;
   align-items: baseline;
-  padding-block: 6px;
+  padding: 13px 0 11px;
+  gap: 5px;
   font-size: 14px;
   font-weight: 620;
+  border-bottom: 2px solid transparent;
+  transition: none;
 }
 .lessonMap span {
   font: 12px var(--mono);
   color: var(--link);
-  margin-right: 6px;
+}
+.lessonMap [aria-current] {
+  color: var(--link);
+  border-color: var(--accent);
+}
+@container (max-width: 43rem) {
+  .sectionLinks {
+    display: none;
+  }
+  .sectionPicker {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1em;
+    padding-block: 6px;
+  }
+  .sectionPicker select {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 0 8px;
+    color: var(--dark);
+    background: white;
+    border: 1px solid #bdbdb4;
+    border-radius: 7px;
+    font-size: 16px;
+  }
+  .sectionPicker button {
+    min-height: 40px;
+    padding-inline: 6px;
+    color: var(--link);
+    white-space: nowrap;
+  }
+}
+/* Leave room for the pinned outline when following a link or using Tab. */
+.reader :is(a, button, input, summary, select, textarea, [tabindex]) {
+  scroll-margin-top: 70px;
 }
 .reader h2[id] {
-  scroll-margin-top: 22px;
+  scroll-margin-top: 74px;
   line-height: 1.22;
   text-wrap: pretty;
 }
@@ -155,11 +202,6 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {
-  .lessonMap {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0 8px;
-  }
   .reader .lessonPart.part-challenge,
   .reader .quickCheck {
     padding: 16px 16px 4px;
