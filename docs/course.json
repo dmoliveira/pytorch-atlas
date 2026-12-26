@@ -2730,11 +2730,41 @@
         "why": "The derivative of a reused input is a sum. The two product edges contribute x each and the direct addition contributes one.",
         "code": "class Scalar:\n    def __init__(self, value, edges=()):\n        self.value, self.edges, self.grad = value, edges, 0.0\n\n    def __add__(self, other):\n        return Scalar(self.value + other.value, [(self, 1), (other, 1)])\n\n    def __mul__(self, other):\n        return Scalar(\n            self.value * other.value, [(self, other.value), (other, self.value)]\n        )\n\n    def relu(self):\n        return Scalar(max(0, self.value), [(self, float(self.value > 0))])\n\n    def backward(self):\n        order, seen = [], set()\n\n        def visit(node):\n            if node in seen:\n                return\n            seen.add(node)\n            for parent, _ in node.edges:\n                visit(parent)\n            order.append(node)\n            node.grad = 0.0\n\n        visit(self)\n        self.grad = 1.0\n        for node in reversed(order):\n            for parent, slope in node.edges:\n                parent.grad += slope * node.grad\n\n\nx = Scalar(3.0)\ny = x * x + x\ny.backward()\nprint(\"output\", y.value, \"input derivative\", x.grad)\nassert x.grad == 2 * x.value + 1",
         "ref": "https://github.com/karpathy/micrograd",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Andrej Karpathy · micrograd",
         "predict": "At x = 3, write the three contributions to the input gradient before running the program.",
-        "resolution": "Both incoming product edges contribute 3 and the direct addition contributes 1. The sum is 7. As a check, the slope of x² + x is 2x + 1."
+        "resolution": "Both incoming product edges contribute 3 and the direct addition contributes 1. The sum is 7. As a check, the slope of x² + x is 2x + 1.",
+        "chapter": {
+          "idea": {
+            "title": "Why must a backward engine wait for every consumer?",
+            "text": "Consider a small expression in which one intermediate result is used three times. During the forward calculation we would like to compute that intermediate once and reuse its value. During the backward calculation we need the effects of all three uses. Confusing “one stored value” with “one contribution” is a common way to get a plausible derivative that is wrong.\n\nThe central idea behind a scalar engine such as Andrej Karpathy’s micrograd is to represent arithmetic as a directed acyclic graph. Each operation creates a node holding a value. Its incoming dependencies record which values it used and how its output changes locally with each input. The engine can then differentiate any expression built from operations whose local rules it knows.\n\nFor a final scalar `L`, the number stored as the gradient of node `a` means `∂L/∂a`. If `b` depends on `a`, one contribution is `(∂L/∂b)(∂b/∂a)`. Add this term for every use of `a`. Reverse topological order ensures the accumulated derivative of a node is complete before it is propagated to earlier inputs."
+          },
+          "worked": {
+            "title": "Draw a shared intermediate three times, store it once",
+            "text": "Use `a = x²`, `b = a + 1`, `c = a × b` and `L = c + a`. At `x = 2` the forward values and completed reverse derivatives fit into a small trace.\n\n| Node | Forward value | Incoming derivative contributions | Total |\n| --- | --- | --- | --- |\n| L | 24 | Seed | 1 |\n| c | 20 | 1 | 1 |\n| b | 5 | 1 × 4 | 4 |\n| a | 4 | 1 + 5 + 4 | 10 |\n| x | 2 | 10 × 2 + 10 × 2 | 40 |\n\nThe direct addition into `L` contributes one to `a`. The multiplication contributes `b = 5`. The path through `b` contributes four. If you immediately visited `x` after processing the direct addition, you would propagate only the first unit of influence. Waiting for all consumers gives ten. Multiplying `x` by itself uses the same node in two argument positions, each contributing twenty.",
+            "question": "Keep the same graph and set `x = −2`. What is the signed derivative of the final result with respect to x?",
+            "hint": "The square leaves a, b and c unchanged. Revisit the two local slopes in the multiplication that produces a.",
+            "answer": "-40",
+            "reason": ". The accumulated derivative at a remains ten. Both multiplication edges now have local slope −2, giving −20 each."
+          },
+          "walkthrough": {
+            "title": "Distinguish visited nodes from repeated edges",
+            "text": "The lab’s `Scalar` records a list of pairs for each result. Addition records a local slope of one for both operands. Multiplication records the opposite operand’s forward value. ReLU records one for a positive input and zero otherwise, choosing zero at its corner.\n\n`visit` recursively processes dependencies before appending the current node. The set `seen` ensures a shared node appears in the schedule once. The list of edges still contains both appearances in `x * x`. Reversing the schedule processes the output first. Its gradient starts at one because the output changes one-for-one with itself.\n\nAt `x = 3`, the direct path in `x * x + x` contributes one and the two multiplication paths contribute three each. Replacing `+=` by assignment would discard earlier paths. Replacing the edge list by a set of identical parent-slope pairs would lose one multiplication edge. These are different implementation errors with different symptoms."
+          },
+          "experiment": {
+            "title": "Inspect the same graph inside PyTorch",
+            "text": "Rebuild the four-node trace, retain the intermediate gradients you want to inspect, and compare the result against a separately expanded polynomial. Predict which intermediate has the largest derivative before the input itself.",
+            "after": "Expanding the expression gives `L = x⁴ + 2x²`, with derivative `4x³ + 4x`. Agreement at the input confirms the total. Agreement at each intermediate localizes failures. Retaining every activation on a large network costs memory, so start with a few nodes near a suspected branch.",
+            "code": "import torch\n\nx = torch.tensor(2., requires_grad=True)\na = x * x\nb = a + 1\nc = a * b\nfor node in (a, b, c):\n    node.retain_grad()\nloss = c + a\nloss.backward()\ntrace = [node.grad.item() for node in (c, b, a, x)]\nprint(loss.item(), trace)\nassert trace == [1., 4., 10., 40.]\nassert x.grad == 4 * x.detach() ** 3 + 4 * x.detach()"
+          },
+          "challenge": {
+            "title": "Fix a backward pass that doubles on the second call",
+            "text": "A student reuses the same scalar graph for a second backward pass. The engine resets only the output gradient to one. Intermediate nodes retain contributions from the first call. Explain why this can corrupt even a leaf gradient that was manually cleared, and design a test.",
+            "hint": "Start with the two-operation chain `a = x × x` and `L = a + a`. Trace the stored derivative at a on both calls.",
+            "solution": "At `x = 2` the first call gives `∂L/∂a = 2` and leaf gradient 8. If a still holds two, the second call adds two more and propagates four through the square. Even with a fresh leaf buffer the result becomes 16. Clear all reachable temporary derivatives before seeding a new pass. If accumulating across batches is desired, maintain that sum separately. Test repeated calls on both a chain and a graph with shared branches."
+          }
+        }
       },
       {
         "id": "matrix_backward",
@@ -2753,11 +2783,41 @@
         "why": "The same bias vector is broadcast across rows. Every row adds to that vector's derivative.",
         "code": "import torch\n\ntorch.manual_seed(14)\nx = torch.randn(3, 4, requires_grad=True)\nw = torch.randn(4, 2, requires_grad=True)\nb = torch.randn(2, requires_grad=True)\ntarget = torch.randn(3, 2)\na = (x @ w + b).tanh()\nloss = (a - target).square().mean()\nwith torch.no_grad():\n    d = 2 * (a - target) / a.numel() * (1 - a.square())\n    manual = d @ w.T, x.T @ d, d.sum(0)\nfor label, expected, actual in zip(\n    (\"X\", \"W\", \"b\"), manual, torch.autograd.grad(loss, (x, w, b))\n):\n    print(\n        label, list(actual.shape), \"max error\", f\"{(expected - actual).abs().max():.2g}\"\n    )\n    torch.testing.assert_close(actual, expected)",
         "ref": "https://doi.org/10.1038/323533a0",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Rumelhart, Hinton & Williams · Learning representations by back-propagating errors (1986)",
         "predict": "Three rows each produce two outputs. Should the derivative of the mean squared error divide by three or six?",
-        "resolution": "Divide by six. The loss averages the squares of six scalar errors, even though there are only three input examples."
+        "resolution": "Divide by six. The loss averages the squares of six scalar errors, even though there are only three input examples.",
+        "chapter": {
+          "idea": {
+            "title": "Why do transposes appear in backpropagation?",
+            "text": "A scalar engine can differentiate a neural layer by visiting every multiply and add. A matrix implementation groups thousands of these small contributions into a handful of operations. Deriving the grouped expressions once helps you recognize when a transpose or a reduction is doing essential work.\n\nUse row-vector examples. Let `X` have shape `[B, I]`, weights `W` have shape `[I, O]` and bias `b` have shape `[O]`. The preactivation is `Z = XW + b`. Apply tanh element by element to get `A`. For a target `T` of the same shape, the mean squared error divides the sum of squared differences by `B × O`.\n\nCall the derivative with respect to `Z` the matrix `D`. The chain rule gives `D = 2(A − T) ⊙ (1 − A²) / (BO)`, where `⊙` means elementwise multiplication. Each row now carries the sensitivity of every output preactivation for one example. The remaining task is to route these sensitivities to the operands of the affine map."
+          },
+          "worked": {
+            "title": "Accumulate a weight gradient one row at a time",
+            "text": "Choose two input features, one output, weights `[1, −1]` as a column and zero bias. The examples are `[1, 1]` and `[2, 2]`. Each dot product is zero, so tanh outputs zero and has derivative one. Use targets 1 and −2.\n\n| Row | Input | Target | D | Contribution to weight gradient |\n| --- | --- | --- | --- | --- |\n| 0 | 1, 1 | 1 | −1 | −1, −1 |\n| 1 | 2, 2 | −2 | 2 | 4, 4 |\n\nThe factor two from the square cancels the two-element mean. Summing the last column gives weight derivatives `[3, 3]`. The shared bias receives `−1 + 2 = 1`. For the first input row, multiply its sensitivity −1 by the weight row `[1, −1]` to get `[−1, 1]`. These input derivatives stay separate because each example has its own input coordinates.",
+            "question": "Keep both inputs fixed and change the second target from −2 to −3. What is the new derivative with respect to the shared bias?",
+            "hint": "Both preactivations still equal zero. Sum the two new entries of D.",
+            "answer": "2",
+            "reason": ". The first entry remains −1. The second becomes 3, so increasing the bias locally increases the loss."
+          },
+          "walkthrough": {
+            "title": "Recover all three expressions in the lab",
+            "text": "For a particular weight `W[i, o]`, every example contributes `X[b, i] × D[b, o]`. Summing over the batch is the matrix multiplication `X.T @ D`. Its shape is `[I, O]`. For an input `X[b, i]`, sum contributions across outputs, giving `D @ W.T` with shape `[B, I]`. Bias broadcasting in the forward pass becomes `D.sum(0)` in reverse.\n\nThe program uses three examples and two outputs, so `a.numel()` is six. Its manual expressions run inside `no_grad()` to keep the verification calculation separate. `torch.autograd.grad` retrieves derivatives of the original loss for all three inputs. The recorded maximum absolute discrepancies are near the last few digits of float32 precision. A consistent factor of two would instead suggest a missing derivative or a denominator error."
+          },
+          "experiment": {
+            "title": "Isolate saturation before matrix multiplication",
+            "text": "Set two scalar preactivations to zero and four. Give the final activations identical upstream sensitivities. Predict the ratio of gradient magnitudes that reaches the preactivations.",
+            "after": "The second derivative component is about 0.00134. Equal signals arriving from the next layer turn into very different sensitivities because tanh is nearly flat at four. Across multiple layers these factors can repeatedly attenuate a signal. Inspect preactivation distributions as well as gradient norms when a network trains slowly.",
+            "code": "import torch\n\nz = torch.tensor([0., 4.], dtype=torch.float64, requires_grad=True)\na = z.tanh()\nupstream = torch.ones_like(a)\ngradient, = torch.autograd.grad(a, z, grad_outputs=upstream)\nmanual = 1 - a.detach().square()\nprint(a.tolist(), gradient.tolist())\ntorch.testing.assert_close(gradient, manual)\nassert gradient[0] == 1 and 0 < gradient[1] < .002"
+          },
+          "challenge": {
+            "title": "Change the reduction without changing the forward layer",
+            "text": "A collaborator computes the sum of squared errors within each example, then averages those sums across the batch. You averaged all entries. For three examples and four outputs, determine the factor relating all three derivative tensors. What happens if every example has a different number of valid output coordinates?",
+            "hint": "Compare the denominator multiplying the same total squared error. With missing outputs, decide whether examples or individual coordinates should carry equal weight.",
+            "solution": "The collaborator divides by three and your original calculation divides by twelve. Their objective and each derivative are four times yours. With masks, averaging all valid coordinates weights an example in proportion to its valid count. Averaging each row’s own valid mean and then averaging rows gives each nonempty example one vote. Write the desired objective explicitly, set invalid contributions in D to zero and use the corresponding row or global denominator before forming any matrix product."
+          }
+        }
       },
       {
         "id": "check_gradient",
@@ -2776,11 +2836,41 @@
         "why": "Each test observes one projection of the error. A small projection does not bound the entire vector.",
         "code": "import torch\n\nw = torch.tensor([0.2, -0.8, 1.4], dtype=torch.float64)\nu = torch.tensor([2, 1, -2], dtype=w.dtype)\nu = u / u.norm()\n\n\ndef loss(v):\n    return v.sin().square().mean()\n\n\ncandidate = w.sin() * w.cos() / len(w)\ncorrect = 2 * candidate\nfor h in (1e-1, 1e-4, 1e-7, 1e-13):\n    slope = (loss(w + h * u) - loss(w - h * u)) / (2 * h)\n    errors = [(slope - g @ u).abs().item() for g in (candidate, correct)]\n    print(f\"h={h:g}   candidate {errors[0]:.2e}   corrected {errors[1]:.2e}\")\n    if h == 1e-4:\n        assert errors[1] < 1e-7 < errors[0]",
         "ref": "https://cs231n.github.io/neural-networks-3/",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "credit": "Stanford CS231n · Gradient checks",
         "predict": "Which candidate should agree with the numerical slope at a step of 0.0001?",
-        "resolution": "The corrected expression includes the factor two from differentiating a square. At this step size it should agree to many decimal places. The faulty expression gives half the slope."
+        "resolution": "The corrected expression includes the factor two from differentiating a square. At this step size it should agree to many decimal places. The faulty expression gives half the slope.",
+        "chapter": {
+          "idea": {
+            "title": "How can two loss evaluations test a million derivatives?",
+            "text": "You write a custom differentiable operation. Its forward values look right and the backward pass returns the expected tensor shape. A missing constant factor would survive both tests. Numerical differentiation gives an independent check using only evaluations of the original function.\n\nFor a scalar loss `L(w)` and a direction `u`, define a one-variable function `g(t) = L(w + tu)`. The chain rule gives `g′(0) = ∇L(w) · u`. Approximate that slope with the centered difference `(L(w + hu) − L(w − hu)) / (2h)`. This reduces a check of a large gradient to a comparison of two scalars computed through different routes.\n\nThe two forward evaluations have a cost independent of how many coordinates you perturb together, apart from evaluating the model itself. A single projection cannot certify every component. Any error perpendicular to the chosen direction disappears in the dot product. Use several directions and check selected coordinate axes to locate a discrepancy."
+          },
+          "worked": {
+            "title": "Separate approximation error from a wrong derivative",
+            "text": "Take `L(w) = w³` at `w = 2`. The exact derivative is 12. Expanding the centered difference gives `((2 + h)³ − (2 − h)³) / (2h) = 12 + h²`. The linear terms survive, the even terms cancel and the cubic remainder creates a predictable error.\n\n| Step h | Centered slope | Error against 12 | Error against 11 |\n| --- | --- | --- | --- |\n| 0.1 | 12.01 | 0.01 | 1.01 |\n| 0.01 | 12.0001 | 0.0001 | 1.0001 |\n| 0.001 | 12.000001 | 0.000001 | 1.000001 |\n\nA tenfold decrease in step reduces the ideal approximation error by a factor of one hundred. The candidate 11 keeps a discrepancy near one. At very small steps floating-point rounding can dominate, because the two loss values become nearly equal. A sweep of step sizes shows the region where the check is informative.",
+            "question": "For this cubic, what absolute error would the centered difference have in exact arithmetic at step 0.02?",
+            "hint": "Use the exact remainder obtained from expanding the two cubes.",
+            "answer": "0.0004",
+            "reason": ". The remainder is the square of 0.02. Numerical rounding can add a further small discrepancy on a computer."
+          },
+          "walkthrough": {
+            "title": "Diagnose the missing factor in the program",
+            "text": "The loss is the mean of three squared sines. Differentiating `sin²(wᵢ)` gives `2 sin(wᵢ) cos(wᵢ)`. The first candidate includes the derivative of sine and the averaging denominator but lacks the two from squaring. The corrected version doubles the vector. Both are projected onto the same normalized direction.\n\nThe reported error for the corrected expression falls from roughly `4.6 × 10⁻⁵` at step 0.1 to about `4.6 × 10⁻¹¹` at step 0.0001. At step `10⁻¹³` the error rises again. Float64 postpones cancellation without eliminating it. The assertion uses a moderate step where the two candidates are clearly separated. For very small expected derivatives inspect absolute error as well as relative error."
+          },
+          "experiment": {
+            "title": "Construct a direction that hides a bug",
+            "text": "Use the loss `L(w) = sum(w²)` and add an incorrect vector to the true derivative. Design two unit directions, one blind to the error and another aligned with it.",
+            "after": "The first projection adds the two erroneous components and cancels them. The second subtracts them, exposing a discrepancy of √2. If the model has stochastic layers, first make the forward evaluations reproducible. Otherwise two different dropout masks can dominate the tiny perturbation you are measuring.",
+            "code": "import torch\n\nw = torch.tensor([1., 2.], dtype=torch.float64)\nwrong = 2 * w + torch.tensor([1., -1.])\ndirections = w.new_tensor([[1., 1.], [1., -1.]]) / 2**.5\nh = 1e-4\nplus = (w + h * directions).square().sum(1)\nminus = (w - h * directions).square().sum(1)\nerror = ((plus - minus) / (2 * h) - directions @ wrong).abs()\nprint(error.tolist())\ntorch.testing.assert_close(error, w.new_tensor([0., 2**.5]), atol=1e-9, rtol=0)"
+          },
+          "challenge": {
+            "title": "Explain a failed check at a ReLU corner",
+            "text": "A custom ReLU returns a derivative of zero at an exact input of zero. A centered difference at that input returns 0.5 for every positive step. Should you change the implementation to match the numerical check? Propose a diagnostic.",
+            "hint": "Evaluate both one-sided slopes at zero, then move the test point away from the corner.",
+            "solution": "The right derivative is one and the left derivative is zero. There is no unique ordinary derivative at the corner. A centered difference averages the two slopes while the implementation uses a chosen boundary convention. Verify the convention separately. Test the smooth regions with inputs far enough from zero that neither perturbation crosses the corner. For a larger network, log which ReLU units change sign across the perturbation and repeat the test with a smaller step or a different input."
+          }
+        }
       },
       {
         "id": "hand_mlp",
@@ -2799,11 +2889,41 @@
         "why": "For a row-vector forward product hV the reverse map multiplies the incoming gradient by Vᵀ.",
         "code": "import torch\nfrom torch.nn.functional import binary_cross_entropy_with_logits\n\ntorch.manual_seed(4)\nx = torch.tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])\ny = torch.tensor([[0.0], [1.0], [1.0], [0.0]])\nw, b = torch.randn(2, 6), torch.zeros(6)\nv, c = torch.randn(6, 1), torch.zeros(1)\nfor step in range(501):\n    h = (x @ w + b).tanh()\n    logits = h @ v + c\n    if step in (0, 50, 500):\n        print(\n            step, \"loss\", round(binary_cross_entropy_with_logits(logits, y).item(), 4)\n        )\n    if step == 500:\n        break\n    d = (logits.sigmoid() - y) / len(y)\n    hidden = (d @ v.T) * (1 - h.square())\n    grads = (x.T @ hidden, hidden.sum(0), h.T @ d, d.sum(0))\n    for parameter, gradient in zip((w, b, v, c), grads):\n        parameter -= 0.5 * gradient\n\nprint(\"lamp\", (logits > 0).int().flatten().tolist())\nassert torch.equal(logits > 0, y.bool())",
         "ref": "https://karpathy.ai/zero-to-hero.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Andrej Karpathy · Neural Networks Zero to Hero",
         "predict": "If tanh becomes the identity, can the two affine layers still represent XOR?",
-        "resolution": "No. Composing affine maps leaves a single affine map. A threshold on that score makes a line in the original plane, and no line separates the opposite corners."
+        "resolution": "No. Composing affine maps leaves a single affine map. A threshold on that score makes a line in the original plane, and no line separates the opposite corners.",
+        "chapter": {
+          "idea": {
+            "title": "Can we train a network by following the derivatives ourselves?",
+            "text": "The four XOR examples fit in memory at once. That makes them a useful test bench for a complete training loop built without automatic differentiation. Every parameter update can be traced to one of four rows. A loss that falls establishes that the model found a useful direction. A numerical check of each derivative gives stronger evidence that the implementation follows the intended objective.\n\nUse a hidden layer `H = tanh(XW + b)` followed by logits `Z = HV + c`. The sigmoid of a logit is the predicted probability of one. Binary cross-entropy for target `y` and probability `p` is `−y log(p) − (1 − y) log(1 − p)`. Differentiating through the sigmoid simplifies the derivative with respect to one logit to `p − y`. An average over examples adds a factor of one over batch size.\n\nThat simple residual drives both layers. The output weights see the hidden features that produced each logit. The hidden units receive the residual routed back through the output weights, then scaled by the slope of tanh at their own activations."
+          },
+          "worked": {
+            "title": "Work through the first update of a tiny head",
+            "text": "Freeze a one-coordinate hidden representation for four examples. Let the hidden features be `[−1, 1, 1, −1]` and the labels be `[0, 1, 1, 0]`. Start a scalar output weight and bias at zero. Every logit is zero and every probability is 0.5.\n\n| Row | Hidden value | Label | Mean-loss logit derivative | Weight contribution |\n| --- | --- | --- | --- | --- |\n| 0 | −1 | 0 | 0.125 | −0.125 |\n| 1 | 1 | 1 | −0.125 | −0.125 |\n| 2 | 1 | 1 | −0.125 | −0.125 |\n| 3 | −1 | 0 | 0.125 | −0.125 |\n\nThe bias gradient sums to zero because the labels balance. The weight gradient sums to −0.5 because hidden feature signs align with the labels. At a rate of 0.5 the new weight is 0.25. Its positive examples now get positive logits and both negative examples get negative logits. Accuracy reaches one on these rows, but confidence is still low.",
+            "question": "Repeat that first update from zero with a learning rate of 0.2. What is the new output weight?",
+            "hint": "Subtract the rate times the full weight derivative, after combining all four contributions.",
+            "answer": "0.1",
+            "reason": ". The derivative is −0.5, so the update raises the weight. The balanced bias remains zero."
+          },
+          "walkthrough": {
+            "title": "Translate the chain rule into four tensor updates",
+            "text": "The lab learns six hidden coordinates from the raw two-bit inputs. `d` has shape `[4, 1]` and already includes the mean reduction. Multiplying by `v.T` sends a separate sensitivity to each hidden unit. Multiplication by `1 − h²` accounts for the tanh derivative. Passing these sensitivities through `x.T` produces a two-by-six gradient for the first weight matrix.\n\nThe tuple `grads` is computed in full before the first parameter is modified. This detail keeps every derivative evaluated at one consistent forward pass. Updating the output weights before computing the hidden gradient would feed the new weights into an old calculation. The loop prints steps 0, 50 and 500 and exits before a 501st update. In the recorded run the loss falls from about 1.12 to 0.0085."
+          },
+          "experiment": {
+            "title": "Test why hidden weights can get a zero gradient",
+            "text": "Give two hidden activations different values but initialize every output weight to zero. Compare the derivative for the output layer with the one returned to the hidden coordinates on the first pass.",
+            "after": "The hidden derivative contains the old output weight, so it vanishes. The head still sees useful features and moves. On the next forward pass the output weight can transmit a signal back into the body. A zero gradient in one layer on the first step alone does not prove that training will remain stuck.",
+            "code": "import torch\n\nh = torch.tensor([[-.5], [.5]], requires_grad=True)\nv = torch.zeros(1, 1, requires_grad=True)\ny = torch.tensor([[0.], [1.]])\nlogits = h @ v\nloss = torch.nn.functional.binary_cross_entropy_with_logits(logits, y)\ndh, dv = torch.autograd.grad(loss, (h, v))\nprint(dh.tolist(), dv.item())\nassert dh.count_nonzero() == 0 and dv.item() == -.25\nv_new = v.detach() - .5 * dv\nassert v_new.item() == .125"
+          },
+          "challenge": {
+            "title": "Audit a learning curve that looks correct",
+            "text": "A student divides `d` by the batch size and accidentally divides all four final gradients by that size again. Training still reaches perfect XOR accuracy after enough updates. Explain the effective learning rate with four examples and design a comparison that catches the mistake immediately.",
+            "hint": "Compare one update at identical parameters and inputs. Keep the optimizer as plain gradient descent.",
+            "solution": "The extra division shrinks every gradient by four. A nominal rate of 0.5 acts like 0.125 under this fixed batch size. Final accuracy may conceal the difference. Build identical parameter copies, differentiate the same mean loss with autograd on one copy and compare all four tensors before either update. Repeat after doubling the batch by duplicating each example. Correct mean-loss parameter gradients stay unchanged, while the accidental extra division halves them again."
+          }
+        }
       }
     ],
     "demo": "graph",
@@ -2844,11 +2964,41 @@
         "why": "Every training name contributes exactly one transition from the start marker to its first letter.",
         "code": "import torch\n\nnames = \"mira miro mora nori nova niva\".split()\nalphabet = \".\" + \"\".join(sorted(set(\"\".join(names))))\ncounts = torch.zeros(len(alphabet), len(alphabet))\nfor name in names:\n    for a, b in zip(\".\" + name, name + \".\"):\n        counts[alphabet.index(a), alphabet.index(b)] += 1\np = counts / counts.sum(1, keepdim=True)\ntorch.testing.assert_close(p.sum(1), torch.ones(len(alphabet)))\nprint(\n    \"after r\",\n    {b: round(float(v), 3) for b, v in zip(alphabet, p[alphabet.index(\"r\")]) if v},\n)\nrng = torch.Generator().manual_seed(17)\nfor _ in range(6):\n    i, sample = 0, \"\"\n    for _ in range(20):\n        i = torch.multinomial(p[i], 1, generator=rng).item()\n        if i == 0:\n            break\n        sample += alphabet[i]\n    print(sample if i == 0 else sample + \"…\")",
         "ref": "https://github.com/karpathy/makemore",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Andrej Karpathy · makemore",
         "predict": "From the names below, list all the ways to leave the letter r and predict their probabilities.",
-        "resolution": "The outgoing letters are a in mira and mora, o in miro and i in nori. The probabilities for a, o and i are 1/2, 1/4 and 1/4."
+        "resolution": "The outgoing letters are a in mira and mora, o in miro and i in nori. The probabilities for a, o and i are 1/2, 1/4 and 1/4.",
+        "chapter": {
+          "idea": {
+            "title": "How can a model invent a name it has never seen?",
+            "text": "Suppose you know how often each letter follows every other letter in a small collection of names. You could start with a likely first letter, roll a weighted die to choose the next one and keep going until a stop symbol appears. Each local choice comes from the collection, yet the complete path can be new. This is the idea behind a character bigram generator.\n\nA bigram is an ordered pair of neighboring symbols. A first-order model assumes the next symbol depends on the current one. Earlier characters influence the path taken to reach the current state but no longer affect the next probability row. This assumption makes the whole model inspectable, including the places where it forgets useful information.\n\nFollowing the character-model approach illustrated in Karpathy’s makemore, reserve a dot for boundaries. Starting a name means entering the dot state. Sampling a dot after a character ends the name. For a string of length `L` the training sequence contributes `L + 1` transitions, including both boundary events. The stop rule is thus learned from counts along with the spelling patterns."
+          },
+          "worked": {
+            "title": "Reconstruct a generator from three names",
+            "text": "Train on `ana`, `an` and `na`. Write them as `.ana.`, `.an.` and `.na.`. Tally the transitions leaving each symbol. Each row must use its own total because characters can occur different numbers of times.\n\n| Current | Next dot | Next a | Next n | Total |\n| --- | --- | --- | --- | --- |\n| dot | 0 | 2 | 1 | 3 |\n| a | 2 | 0 | 2 | 4 |\n| n | 1 | 2 | 0 | 3 |\n\nThe probability of generating exactly `an` is the product of starting with a, following it with n and stopping there. That gives `(2/3) × (2/4) × (1/3) = 1/9`. Omitting the last factor would measure the chance of starting with `an`, including longer completions.\n\nA single letter `a` never appears as a complete training name. The model can still generate it with probability `(2/3) × (2/4) = 1/3`. The row for a has forgotten whether the current a came from the start or from n. It borrows an ending from the longer names.",
+            "question": "What is the probability of generating the exact one-letter string `n`? Give a decimal rounded to three places.",
+            "hint": "Combine the probability of leaving the dot for n with the probability of stopping immediately after n.",
+            "answer": "0.111",
+            "reason": ". One third of starts give n and one third of transitions from n end the name. Their product is one ninth."
+          },
+          "walkthrough": {
+            "title": "Locate the count model in the Python generator",
+            "text": "The lab makes a fixed symbol order by sorting the letters and placing the dot first. For each name, zipping the prefixed string with the suffixed string forms consecutive transitions. For `mira` these include dot to m, m to i, i to r, r to a and a to dot.\n\nInspect the row for r. It appears before a in `mira` and `mora`, before o in `miro` and before i in `nori`. This produces probabilities 0.5, 0.25 and 0.25. The row-sum check verifies normalization. The generator starts at index zero, draws one successor from the current row and updates its state. The twenty-step cap protects the display from long loops. An ellipsis indicates truncation."
+          },
+          "experiment": {
+            "title": "Erase the initial history and verify the consequence",
+            "text": "Construct the three-name model in plain Python. Score two unseen strings and compare their probabilities. Trace exactly where the stop factor enters each calculation.",
+            "after": "The shorter unseen string `a` receives more probability than the observed `an`. A locally consistent probability table can give a surprising global ranking. For long strings, adding log probabilities is numerically more practical than multiplying many small floating-point values.",
+            "code": "from collections import Counter\nfrom fractions import Fraction\nfrom math import prod\n\npairs = Counter((a, b) for w in [\"ana\", \"an\", \"na\"]\n                for a, b in zip(\".\" + w, w + \".\"))\ntotals = Counter()\nfor (a, b), count in pairs.items():\n    totals[a] += count\n\ndef probability(word):\n    return prod(Fraction(pairs[a, b], totals[a])\n                for a, b in zip(\".\" + word, word + \".\"))\n\nprint(probability(\"a\"), probability(\"n\"), probability(\"an\"))\nassert probability(\"a\") == Fraction(1, 3)\nassert probability(\"n\") == probability(\"an\") == Fraction(1, 9)"
+          },
+          "challenge": {
+            "title": "Prove a limit on memory",
+            "text": "Two training collections contain `ab, cb` and `aba, cba` respectively. Suppose both collections are combined and every string appears once. After reading `ab`, can the bigram model tell whether the next event is termination or another a? Would keeping two characters resolve this particular ambiguity?",
+            "hint": "Count continuations of the exact prefix `ab`. Compare them with continuations after `cb`.",
+            "solution": "The combined row for b contains two endings and two transitions to a. After `ab` the model gives each outcome probability one half. A two-character model also sees one ending and one a after the exact context `ab`. Longer history can resolve collisions between different prefixes. It cannot turn conflicting continuations of an identical prefix into a deterministic rule. A useful generator should preserve that uncertainty."
+          }
+        }
       },
       {
         "id": "smoothing",
@@ -2867,11 +3017,41 @@
         "why": "Every training name starts with m or n. Even if the remaining letters are familiar, a zero first factor forces the product to zero.",
         "code": "import torch\n\nvocab = \".aimnorv\"\n\n\ndef pairs(words):\n    return torch.tensor(\n        [\n            (vocab.index(a), vocab.index(b))\n            for w in words.split()\n            for a, b in zip(\".\" + w, w + \".\")\n        ]\n    ).T\n\n\nx, y = pairs(\"mira miro mora nori nova niva\")\na, b = pairs(\"riva nora\")\nk = len(vocab)\ncounts = torch.bincount(x * k + y, minlength=k * k).view(k, k)\nfor alpha in (0.0, 0.05, 0.5, 2.0, 100.0):\n    p = (counts + alpha) / (counts + alpha).sum(1, keepdim=True)\n    nll = -p[a, b].log().mean()\n    print(f\"alpha {alpha:6g}   nats {nll:.3f}   perplexity {nll.exp():.3f}\")\n    assert bool(torch.isfinite(nll)) == (alpha > 0)",
         "ref": "https://web.stanford.edu/~jurafsky/slp3/3.pdf",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Jurafsky & Martin · N-gram Language Models",
         "predict": "The sequence ro appears in training. Does that guarantee a finite score for the held-out name riva?",
-        "resolution": "No. The start-to-r transition has zero count. Multiplying by this zero makes the whole unsmoothed sequence impossible."
+        "resolution": "No. The start-to-r transition has zero count. Multiplying by this zero makes the whole unsmoothed sequence impossible.",
+        "chapter": {
+          "idea": {
+            "title": "Should one unfamiliar transition erase an entire sequence?",
+            "text": "A character model has seen hundreds of transitions. It predicts most of a held-out name well, yet assigns zero probability to one pair. Multiplying the transition probabilities makes the complete sequence probability zero. Its negative log likelihood becomes infinite. This behavior follows directly from trusting the empirical table to describe every possible future event.\n\nAdditive smoothing reserves some probability mass for unobserved successors. In a row with counts `cⱼ`, total `N` and `K` possible next symbols, assign `pⱼ = (cⱼ + α) / (N + Kα)`. The denominator changes along with the numerator. For positive `α` every symbol in the vocabulary has a positive probability. An entirely unobserved context receives a uniform row.\n\nThe smoothing strength determines how much evidence the data must provide to overwhelm a uniform starting point. A row with a thousand observations changes little when each entry gains half a count. A row with only one observation can change dramatically. Choose the strength on validation data that represents the types of novelty you expect to encounter."
+          },
+          "worked": {
+            "title": "Price a surprise in natural logarithms",
+            "text": "Assume one context has three possible successors with counts 3, 1 and 0. A validation set asks for the first successor once and the unseen third successor once. Compare the row under three strengths.\n\n| Added count | First probability | Second probability | Third probability |\n| --- | --- | --- | --- |\n| 0 | 3/4 | 1/4 | 0 |\n| 1 | 4/7 | 2/7 | 1/7 |\n| 4 | 7/16 | 5/16 | 4/16 |\n\nWith one added count, the two evaluated probabilities multiply to `4/49`. Average negative log likelihood is `−log(4/49) / 2`, about 1.253 nats per transition. Exponentiating that average gives perplexity 3.5. Perplexity can exceed the number of possible symbols when the model assigns unusually small probability to observed events.\n\nAs the added count grows without bound, the three probabilities approach one third. The uniform model has perplexity three on this vocabulary. It would outperform the poorly matched row on these two observations, while sacrificing useful information about its common successor.",
+            "question": "For the same counts, add two to every entry. What probability does the previously unseen third successor receive?",
+            "hint": "The original total is four. Include all three added counts in the new denominator.",
+            "answer": "0.2",
+            "reason": ". Its adjusted count is two and the row total is ten. Adding two only to the numerator would leave a row that fails to sum to one."
+          },
+          "walkthrough": {
+            "title": "Follow the unseen transition through the program",
+            "text": "The lab reserves eight possible symbols including the boundary marker. It turns a pair of integer IDs into one flat index using `x * k + y`. Counting those indices and reshaping creates a square matrix, with `minlength` preserving unobserved entries even at the end of the vocabulary.\n\nThe held-out name `riva` starts with dot followed by r. No training name starts there. The existence of transitions from r to other characters cannot help this first step. The unsmoothed table therefore produces an infinite negative log likelihood. At `α = 0.05` the recorded perplexity is around 2.95. At 100 it is close to eight. The code averages over transitions, giving longer names more weight than shorter ones."
+          },
+          "experiment": {
+            "title": "Compare two ways to reserve probability mass",
+            "text": "One engineer adds the same pseudo-count to two rows. A colleague mixes each empirical distribution with ten percent uniform probability. Predict which method will have a stronger effect on the rare context.",
+            "after": "Adding one gives the unseen successor a third of the rare row and under one percent of the frequent row. Fixed interpolation gives it five percent in both. The methods answer different questions about how confidence should grow with evidence. The empirical division in this interpolation example assumes both rows have observations. An empty row needs a separate fallback.",
+            "code": "import torch\n\ncounts = torch.tensor([[1., 0.], [100., 0.]])\nsmoothed = (counts + 1) / (counts + 1).sum(1, keepdim=True)\nempirical = counts / counts.sum(1, keepdim=True)\nmixed = .9 * empirical + .1 / counts.shape[1]\nprint(smoothed[:, 1].tolist(), mixed[:, 1].tolist())\ntorch.testing.assert_close(smoothed[:, 1], torch.tensor([1/3, 1/102]))\ntorch.testing.assert_close(mixed[:, 1], torch.tensor([.05, .05]))"
+          },
+          "challenge": {
+            "title": "Fix an evaluation involving new characters",
+            "text": "A training alphabet contains only letters a through z and the boundary symbol. Validation contains a character outside that set. A student raises alpha from 0.1 to 100, yet the tokenizer still fails. Explain why and propose two valid evaluation policies.",
+            "hint": "Determine whether the new symbol has a column in the matrix before applying the probability formula.",
+            "solution": "Smoothing changes probabilities for existing columns. The new character has no ID and cannot index the table. One option is to reserve an unknown symbol before fitting and map out-of-vocabulary characters to it consistently. Another is to define a byte vocabulary and retrain the model on bytes. Record how many unknowns appear and which units the score averages over. Character and byte perplexities cannot be compared directly without converting to a common evaluation unit."
+          }
+        }
       },
       {
         "id": "table_logits",
@@ -2890,11 +3070,41 @@
         "why": "At a perfect fit to the empirical distribution, the cross-entropy equals its entropy. Ambiguous transitions carry positive entropy.",
         "code": "import torch\nfrom torch.nn import functional as F\n\nraw = torch.tensor([[0.0, 2.0, 1.0], [2.0, 0.0, 2.0], [1.0, 2.0, 0.0]])\ncounts = raw + 0.5\nw = counts.log().requires_grad_()\nids = torch.arange(3)\nlogits = F.one_hot(ids, 3).float() @ w\ntorch.testing.assert_close(logits, w[ids])\np = logits.softmax(-1)\ntorch.testing.assert_close(p, counts / counts.sum(1, keepdim=True))\ntorch.testing.assert_close((logits + 30).softmax(-1), p)\nloss = -(counts * logits.log_softmax(-1)).sum() / counts.sum()\nloss.backward()\nprint(p.detach())\nprint(f\"loss {loss:.4f}   largest gradient {w.grad.abs().max():.2g}\")\nassert w.grad.abs().max() < 1e-6",
         "ref": "https://github.com/karpathy/makemore",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Andrej Karpathy · makemore, bigram models",
         "predict": "If every logit in one row increases by 30, which probabilities move?",
-        "resolution": "All probabilities stay fixed up to floating-point error. A shift multiplies each exponential and their sum by the same positive factor."
+        "resolution": "All probabilities stay fixed up to floating-point error. A shift multiplies each exponential and their sum by the same positive factor.",
+        "chapter": {
+          "idea": {
+            "title": "Can a neural layer reproduce a count table exactly?",
+            "text": "A bigram model stores one distribution for every preceding symbol. A neural model learns scores and applies softmax. On this small problem the two descriptions can represent the same probabilities, which gives us a rare chance to calculate an optimum before running an optimizer.\n\nLet the vocabulary contain `K` symbols and store a square matrix `W`. Represent context `i` by a one-hot vector, with a single one in position i and zeros elsewhere. Multiplying it by the matrix picks out row i. Indexing directly into `W` produces the same result without materializing a vector of zeros. The selected row contains logits for the next symbol.\n\nFor strictly positive counts, set each logit to the logarithm of its count. Exponentiation inside softmax recovers the counts. Division by the row sum recovers the empirical distribution. Adding any common constant to one row multiplies every unnormalized weight in that row by the same positive factor, which then cancels."
+          },
+          "worked": {
+            "title": "Locate a stationary point without training",
+            "text": "One context is followed by three possible symbols with effective counts 2, 3 and 5. For this row use the total negative log likelihood `L = −Σ cⱼ log pⱼ`. Differentiating through log-softmax gives `∂L/∂wⱼ = Npⱼ − cⱼ` where `N` is ten.\n\n| Successor | Count | Probability at log count | Gradient contribution |\n| --- | --- | --- | --- |\n| A | 2 | 0.2 | 10 × 0.2 − 2 = 0 |\n| B | 3 | 0.3 | 10 × 0.3 − 3 = 0 |\n| C | 5 | 0.5 | 10 × 0.5 − 5 = 0 |\n\nTo derive the gradient, expand the loss as `N log(Σ exp(wⱼ)) − Σ cⱼ wⱼ`. The derivative of the log-sum-exp term contributes the predicted count and the linear term subtracts the observed count. Matching the two makes every derivative zero. The optimum has a whole family of equivalent logits because of the common shift.",
+            "question": "Suppose the current probability of C is 0.4 while the effective count of C stays five out of ten. What is the derivative of the row’s total negative log likelihood with respect to its logit?",
+            "hint": "Subtract the observed count from the expected count under the current distribution.",
+            "answer": "-1",
+            "reason": ". The model expects four instances and the table contains five. Subtracting this negative derivative raises the C logit."
+          },
+          "walkthrough": {
+            "title": "Explain the tiny gradient in the lab",
+            "text": "Some raw counts are zero. Taking their logarithms would produce negative infinity, so the program adds a half count to every cell first. The first adjusted row is `[0.5, 2.5, 1.5]` with total 4.5. Softmax of its logarithms gives about `[0.111, 0.556, 0.333]`.\n\nThe code verifies one-hot multiplication against row lookup, normalized log counts against direct frequency estimates and a shifted softmax against the original. Then it weights log probabilities by the same adjusted counts used to initialize the logits. Dividing by the grand count scales every derivative equally. The largest recorded gradient is around `1.5 × 10⁻⁸`. This is consistent with a stationary point in float32 arithmetic."
+          },
+          "experiment": {
+            "title": "Shift only one row and watch the gradient",
+            "text": "Choose logits away from their optimum. Compare the total likelihood and gradient before and after a common shift. Then inspect the sum of the gradient coordinates.",
+            "after": "The loss and derivatives agree. Summing the derivatives gives `NΣpⱼ − Σcⱼ = 0`. A step that moves every logit equally has zero directional derivative. This property is a useful check on a hand-written softmax backward pass without knowing the correct value of every entry.",
+            "code": "import torch\n\ncounts = torch.tensor([2., 3., 5.], dtype=torch.float64)\nw = torch.tensor([.4, -.2, .1], dtype=counts.dtype, requires_grad=True)\n\ndef objective(z):\n    return -(counts * z.log_softmax(0)).sum()\n\nfirst = objective(w)\nshifted = objective(w + 20)\ng, = torch.autograd.grad(first, w)\ng_shifted, = torch.autograd.grad(shifted, w)\nprint(g.tolist(), g.sum().item())\ntorch.testing.assert_close(first, shifted)\ntorch.testing.assert_close(g, g_shifted)\nassert abs(g.sum().item()) < 1e-12"
+          },
+          "challenge": {
+            "title": "Distinguish smoothing from shrinking logits",
+            "text": "A colleague suggests adding a penalty proportional to the sum of squared logits instead of adding pseudo-counts. Would the common-shift invariance survive? Could two rows with identical predicted probabilities now have different objectives?",
+            "hint": "Compare the penalty for `[0, 0]` and `[5, 5]` while holding the data counts fixed.",
+            "solution": "Both rows produce a uniform distribution and identical likelihood. Their squared norms are zero and fifty. A positive penalty therefore favors the first representation. For any fixed probability row, subtracting its mean logit minimizes the squared norm among equivalent common shifts. Pseudo-counts change the target frequencies while preserving the shift invariance of the likelihood. A logit penalty changes the geometry of the optimization problem and cannot generally be substituted with the same numerical strength."
+          }
+        }
       },
       {
         "id": "context_mlp",
@@ -2913,11 +3123,41 @@
         "why": "A mean is invariant to order. Concatenating features keeps the two positions separate.",
         "code": "import torch\nfrom torch import nn\n\nvocab = \".aimnorv\"\n\n\ndef windows(names, size):\n    rows = []\n    for name in names.split():\n        ids = [0] * size + [vocab.index(c) for c in name + \".\"]\n        rows.extend(ids[i - size : i + 1] for i in range(size, len(ids)))\n    data = torch.tensor(rows)\n    return data[:, :-1], data[:, -1]\n\n\nfor size in (1, 2):\n    torch.manual_seed(2)\n    x, y = windows(\"mira miro niva nivo\", size)\n    test, labels = windows(\"miri nivi\", size)\n    model = nn.Sequential(\n        nn.Embedding(len(vocab), 4),\n        nn.Flatten(),\n        nn.Linear(4 * size, 16),\n        nn.Tanh(),\n        nn.Linear(16, len(vocab)),\n    )\n    opt = torch.optim.Adam(model.parameters(), lr=0.04)\n    for _ in range(120):\n        loss = nn.functional.cross_entropy(model(x), y)\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\n    with torch.no_grad():\n        after_prefix = model(test)[2::5]\n        hits = (after_prefix.argmax(1) == labels[2::5]).sum().item()\n        print(\"history\", size, \"correct third letters\", hits, \"/ 2\")\n        assert hits == size",
         "ref": "https://www.jmlr.org/papers/v3/bengio03a.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Bengio et al. · A Neural Probabilistic Language Model (2003)",
         "predict": "For training names mira, miro, niva and nivo, what is the best possible accuracy at that ambiguous step given only i?",
-        "resolution": "Half. The four names contain two examples of i followed by r and two followed by v. Any single deterministic guess can match at most two of them."
+        "resolution": "Half. The four names contain two examples of i followed by r and two followed by v. Any single deterministic guess can match at most two of them.",
+        "chapter": {
+          "idea": {
+            "title": "When is a wrong prediction unavoidable?",
+            "text": "Imagine seeing four examples that all end in the same letter but have two different next letters. A predictor that sees only the final letter receives identical inputs for all four examples. Even unlimited hidden width cannot let a deterministic function choose different outputs for identical inputs. The missing information must come from somewhere else.\n\nA fixed-context neural language model reads several preceding symbols. Each ID selects an embedding vector, and concatenating those vectors in order places each relative position in its own block of features. A nonlinear hidden layer can then learn interactions between symbols at different offsets. This follows the central idea of learning distributed representations and a next-symbol predictor together.\n\nIncreasing context changes both the available information and the number of possible histories. A vocabulary of size `V` has up to `Vᶜ` histories of length `c`. A direct table needs a distribution for every such history. An embedding network shares the same token rows and hidden transformation across many histories, which gives a route to generalization when the table is sparse."
+          },
+          "worked": {
+            "title": "Calculate an accuracy ceiling from collisions",
+            "text": "Suppose the training strings begin with the prefixes `car`, `cat`, `bar` and `bar`. The task is to predict just the third character. Count target frequencies after one-letter and two-letter histories.\n\n| Visible history | Next r | Next t | Best correct count |\n| --- | --- | --- | --- |\n| a | 3 | 1 | 3 out of 4 |\n| ca | 1 | 1 | 1 out of 2 |\n| ba | 2 | 0 | 2 out of 2 |\n\nThe one-letter model can choose r every time and reach 75 percent. The two-letter model distinguishes the prefixes but still reaches at most three correct. Its probability estimates can improve despite unchanged accuracy. After `ba` it can assign full mass to r in a count model. After `ca` it can split the probability equally.\n\nWith one-character history the best empirical mean log loss is about 0.562 nats. With two characters, only the two `ca` cases remain uncertain, so the average falls to `0.5 × log(2)`, about 0.347. Accuracy discards changes in confidence that preserve the most likely symbol.",
+            "question": "Change the two `ca` continuations to t and t. Keep the two `ba` continuations as r and r. What is the best one-letter accuracy, expressed as a decimal?",
+            "hint": "All four examples still have a as the last character of the visible prefix.",
+            "answer": "0.5",
+            "reason": ". Either constant choice gets two correct. A two-letter model can now separate the groups perfectly."
+          },
+          "walkthrough": {
+            "title": "Follow the windows through the network",
+            "text": "The lab prepends enough boundary IDs to fill each initial context and appends a final dot as a prediction target. Each four-letter name therefore generates five examples. The first target is the first letter. Row 2 within a name predicts its third letter. The slice `[2::5]` selects exactly those rows for these fixed-length names.\n\nThe training names split evenly between `mi` followed by r and `ni` followed by v. With only i visible the model must return the same logits for both. A two-character model can use m versus n. The embedding width is four, so flattening gives either four or eight input coordinates. The recorded evaluation improves from one to two correct third letters. It provides no measurement of how plausible the complete generated names are."
+          },
+          "experiment": {
+            "title": "Show how pooling can erase order again",
+            "text": "Even with two tokens available, averaging their embeddings removes order. Construct two reversed contexts and compare a pooled representation with an ordered concatenation. Design a linear score that reads the first position differently from the second.",
+            "after": "Both pooled rows are `[0.5, 0.5]`. The signed score changes because concatenation preserves the positions. Wider context helps only when the representation and prediction layers can exploit the distinctions it contains.",
+            "code": "import torch\n\nembedding = torch.eye(2)\nids = torch.tensor([[0, 1], [1, 0]])\ntokens = embedding[ids]\npooled = tokens.mean(1)\nordered = tokens.flatten(1)\nscore = ordered @ torch.tensor([1., 0., -1., 0.])\nprint(pooled.tolist(), score.tolist())\ntorch.testing.assert_close(pooled[0], pooled[1])\ntorch.testing.assert_close(score, torch.tensor([1., -1.]))"
+          },
+          "challenge": {
+            "title": "Replace the hard-coded evaluation stride",
+            "text": "A new dataset contains names of varying lengths. The existing `[2::5]` slice now mixes third letters with other positions. Describe an indexing scheme and an evaluation rule that preserve the intended question for names of length one, two, three or more.",
+            "hint": "Store the target offset and sequence identity when each training window is created. Decide whether an end marker counts as a letter.",
+            "solution": "Emit a record containing the name ID, target position, context IDs, target ID and an end-marker flag. Select offset two under zero-based indexing and require a real letter. Names shorter than three characters have no eligible target. Report how many names and windows were excluded. Split on complete names before generating contexts so overlapping windows from a single name stay together. Evaluate full-sequence loss separately if termination quality also matters."
+          }
+        }
       }
     ],
     "demo": "bigram",
