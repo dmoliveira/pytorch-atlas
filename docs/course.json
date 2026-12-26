@@ -4134,11 +4134,41 @@
         "why": "The split score is the expected impurity of the child reached by a randomly selected training sample.",
         "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeClassifier\n\nx = np.arange(1.0, 9.0)\ny = np.array([0, 0, 0, 1, 0, 1, 1, 1])\n\n\ndef gini(labels):\n    p = np.bincount(labels) / len(labels)\n    return 1 - p @ p\n\n\ngains = []\nfor i in range(1, len(y)):\n    children = (i * gini(y[:i]) + (len(y) - i) * gini(y[i:])) / len(y)\n    gains.append(gini(y) - children)\nthresholds = (x[1:] + x[:-1]) / 2\ntree = DecisionTreeClassifier(max_depth=1, random_state=4).fit(x[:, None], y)\nchosen = tree.tree_.threshold[0]\nprint(\"midpoints\", thresholds, \"gains\", np.round(gains, 3))\nprint(\"tree chose\", chosen)\nassert np.isclose(gains[list(thresholds).index(chosen)], max(gains))",
         "ref": "https://scikit-learn.org/stable/modules/tree.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "scikit-learn · Decision trees and CART",
         "predict": "For four packages of each class at the root, what is the initial impurity?",
-        "resolution": "Each class has probability one half. The impurity is 1 − (1/2)² − (1/2)² = 0.5."
+        "resolution": "Each class has probability one half. The impurity is 1 − (1/2)² − (1/2)² = 0.5.",
+        "chapter": {
+          "idea": {
+            "title": "Which question should a decision tree ask first?",
+            "text": "An inspection system receives one measured width for every package. Its first question can only compare that width with a threshold. Where should the threshold go? A good split creates child groups whose labels are easier to predict, while recognizing that a small pure group may leave a large confused group behind.\n\nCART classification trees often measure impurity using `G = 1 − Σpₖ²`. Imagine drawing two labels independently with replacement from the current node. They match with probability `Σpₖ²`. Gini impurity is the probability they differ. A pure node gives zero. A balanced binary node gives one half.\n\nThe gain from a candidate split equals parent impurity minus the weighted average of the two child impurities. Weight each child by its fraction of the parent samples. This estimates the expected remaining impurity for a randomly chosen training observation after the question has been answered. A greedy tree chooses the best available local improvement."
+          },
+          "worked": {
+            "title": "Compare three thresholds on the same six packages",
+            "text": "Sort widths as 1 through 6. The corresponding labels are `[0, 0, 1, 0, 1, 1]`. The parent has three of each class. Consider midpoint thresholds, sending observations less than or equal to the threshold left. Counts below are ordered as class zero, class one.\n\n| Threshold | Left counts | Right counts | Weighted impurity | Gain |\n| --- | --- | --- | --- | --- |\n| 1.5 | 1, 0 | 2, 3 | 0.400 | 0.100 |\n| 2.5 | 2, 0 | 1, 3 | 0.250 | 0.250 |\n| 3.5 | 2, 1 | 1, 2 | 0.444 | 0.056 |\n\nAt threshold 2.5 the left group is pure. The right group has proportions one quarter and three quarters. Its impurity is `1 − 1/16 − 9/16 = 0.375`. It accounts for four sixths of the observations, giving remaining impurity 0.25. Averaging the two children equally would underestimate the contribution of this larger group.",
+            "question": "At threshold 4.5 the left labels are `[0, 0, 1, 0]` and the right labels are both one. What is the gain?",
+            "hint": "Compare the group sizes and class proportions with the threshold at 2.5. Gini impurity is unchanged by swapping class names.",
+            "answer": "0.25",
+            "reason": ". The four-point child again contributes `4/6 × 0.375`. Both thresholds are optimal here."
+          },
+          "walkthrough": {
+            "title": "Explain why the assertion accepts more than one threshold",
+            "text": "The lab uses eight strictly increasing feature values. It visits every boundary between consecutive observations. Each slice of labels corresponds to one possible partition. `bincount` obtains the class frequencies, and the vector dot product squares and sums the proportions.\n\nThe largest gain is 0.3 at both 3.5 and 5.5. The recorded estimator chooses 3.5. Verifying that its gain is maximal tests the mathematical rule while allowing equivalent ties. A test that always expected 3.5 could reject another correct implementation. With repeated feature values, restrict the search to boundaries between distinct values so the chosen question can actually separate the proposed groups."
+          },
+          "experiment": {
+            "title": "Give an observation extra weight",
+            "text": "A rare package represents several identical shipments. Compare a weighted split with the result of literally duplicating its training row. Then compare with the ordinary unweighted fit.",
+            "after": "The last point now carries five eighths of the total weight. Isolating it leaves only three units in the mixed child. The two weighted representations agree for this unconstrained stump. A minimum leaf rule based on distinct sample counts can distinguish repeated rows from weights. Keep track of whether a constraint uses observations or mass.",
+            "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeClassifier\n\nx = np.arange(4)[:, None]\ny = np.array([0, 1, 0, 1])\nweight = np.array([1, 1, 1, 5])\ndef stump():\n    return DecisionTreeClassifier(max_depth=1, random_state=0)\n\nweighted = stump().fit(x, y, sample_weight=weight)\nrows = np.repeat(np.arange(4), weight)\nrepeated = stump().fit(x[rows], y[rows])\nplain = stump().fit(x, y)\nprint(plain.tree_.threshold[0], weighted.tree_.threshold[0])\nnp.testing.assert_allclose(weighted.predict_proba(x), repeated.predict_proba(x))\nassert weighted.tree_.threshold[0] == 2.5"
+          },
+          "challenge": {
+            "title": "Show why a greedy first step can miss a good tree",
+            "text": "Use all four equally likely XOR inputs. Compute the Gini gain from splitting on either single feature at the root. Explain how a tree of depth two can still classify every row and what a strict positive-gain stopping rule would do.",
+            "hint": "For each value of the first switch, count both labels. Then split each resulting group by the other switch.",
+            "solution": "Each feature creates two equally sized groups containing one positive and one negative. Their weighted impurity remains one half, so either root gain is zero. Within either child the remaining switch perfectly separates the two examples. A depth-two tree can therefore reach four pure leaves. A requirement of strictly positive immediate gain blocks the first step. Feature interactions can make local split quality a poor guide to the usefulness of subsequent questions."
+          }
+        }
       },
       {
         "id": "bagging",
@@ -4157,11 +4187,41 @@
         "why": "Inclusion in a training draw can make the prediction optimistic. An omitted flower receives a prediction from a tree fitted without its row.",
         "code": "import numpy as np\nfrom sklearn.datasets import load_iris\nfrom sklearn.tree import DecisionTreeClassifier\n\nx, y = load_iris(return_X_y=True)\nrng = np.random.default_rng(14)\nn = len(y)\nvotes = np.zeros((n, 3), dtype=int)\ntrees = 60\nfor t in range(trees):\n    draw = rng.integers(n, size=n)\n    missing = np.flatnonzero(np.bincount(draw, minlength=n) == 0)\n    tree = DecisionTreeClassifier(max_features=\"sqrt\", random_state=t)\n    tree.fit(x[draw], y[draw])\n    if len(missing):\n        votes[missing, tree.predict(x[missing])] += 1\neligible = votes.sum(1)\ncovered = eligible > 0\nprint(\n    \"expected votes\",\n    round(trees * (1 - 1 / n) ** n, 1),\n    \"observed\",\n    round(eligible.mean(), 1),\n)\nprint(\n    \"coverage\",\n    covered.mean(),\n    \"OOB accuracy\",\n    round((votes[covered].argmax(1) == y[covered]).mean(), 3),\n)\nassert np.all(eligible <= trees) and covered.any()",
         "ref": "https://veridicaldatasciencebook.stat.berkeley.edu/~breiman/randomforest2001.pdf",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Breiman · Random Forests (2001)",
         "predict": "With 60 trees on 150 rows, roughly how many eligible votes do you expect per row?",
-        "resolution": "About 22 votes. A row is absent from each bootstrap with probability (149/150)¹⁵⁰, which is close to 0.367. Multiply by 60."
+        "resolution": "About 22 votes. A row is absent from each bootstrap with probability (149/150)¹⁵⁰, which is close to 0.367. Multiply by 60.",
+        "chapter": {
+          "idea": {
+            "title": "Which trees can evaluate an example they never saw?",
+            "text": "Decision trees can change substantially when a few training rows change. Bagging trains many trees on bootstrap samples, then combines their predictions. Each bootstrap sample draws as many rows as the original dataset with replacement. Some rows appear several times while others are absent. Those absences provide a useful source of predictions for training-set observations.\n\nFor a particular observation, call a tree eligible if that observation did not occur anywhere in the tree’s training draw. The eligible trees form the observation’s out-of-bag ensemble. Different observations receive votes from different subsets of the forest. Reporting a single accuracy without the coverage or number of votes can hide how little evidence some rows received.\n\nAveraging works best when the members make different errors. Randomly sampling rows and considering subsets of features at splits can reduce similarity between trees. Duplicating the same fitted tree many times would preserve all its mistakes. The number of trees and the dependence between their predictions both matter."
+          },
+          "worked": {
+            "title": "Count eligible voters on a toy forest",
+            "text": "Four original observations have IDs 0 through 3. Each of four trees gets a four-row bootstrap draw. Mark every ID missing from each draw.\n\n| Tree | Drawn IDs | Eligible IDs |\n| --- | --- | --- |\n| A | 0, 0, 1, 3 | 2 |\n| B | 1, 1, 3, 3 | 0, 2 |\n| C | 2, 2, 2, 3 | 0, 1 |\n| D | 0, 1, 2, 3 | None |\n\nRow 0 gets two votes, row 1 gets one, row 2 gets two and row 3 gets none. Coverage is three quarters. The final tree is useful for future inputs but contributes nothing to this particular out-of-bag evaluation. Computing `argmax` on row 3’s all-zero vote vector would silently invent a vote for the first class.\n\nFor n observations, the probability of missing one specified row on a single draw is `1 − 1/n`. Missing it on all n independent draws has probability `(1 − 1/n)ⁿ`, which approaches roughly 0.368 for large n.",
+            "question": "For n equal to four, what is the probability that one particular row is absent from a four-draw bootstrap sample? Round to three decimal places.",
+            "hint": "Multiply the probability of missing it on each independent draw. A row can occur repeatedly.",
+            "answer": "0.316",
+            "reason": ". The exact probability is `(3/4)⁴ = 81/256`. At this small size the large-sample approximation is visibly different."
+          },
+          "walkthrough": {
+            "title": "Trace a vote from the draw to the accuracy",
+            "text": "The lab draws 150 indices for each of sixty trees. `bincount(draw, minlength=n)` keeps a count for every original row, including trailing IDs never drawn. The zero entries identify the out-of-bag rows. Fitting uses `x[draw]` and `y[draw]`, so repeated indices influence the fitted tree with their full multiplicity.\n\nEach eligible row contributes one vote at the column of its predicted class. The expected vote count is about 22. The recorded mean is 21.9 and every row receives at least one vote. The reported accuracy near 0.953 uses only covered rows. The code combines hard labels. A forest implementation that averages leaf class probabilities can return a different decision on a close vote."
+          },
+          "experiment": {
+            "title": "Estimate coverage before training any trees",
+            "text": "Simulate many forests by tracking only whether each ID occurred. Compare the empirical coverage against an exact calculation for a fixed number of independent trees.",
+            "after": "By symmetry it is enough to track row zero. For it to receive no eligible vote, every tree must include it. The complement gives coverage near 0.736. Adding trees makes uncovered observations rarer. The simulation uses independent draws across trees, an assumption to revisit when reusing bootstrap samples.",
+            "code": "import numpy as np\n\nrng = np.random.default_rng(6)\nn, trees = 20, 3\ndraws = rng.integers(n, size=(5000, trees, n))\neligible = (draws != 0).all(axis=2)\nobserved = eligible.any(axis=1).mean()\nmiss = (1 - 1/n)**n\nexpected = 1 - (1 - miss)**trees\nprint(round(observed, 3), round(expected, 3))\nassert abs(observed - expected) < .03"
+          },
+          "challenge": {
+            "title": "Audit a forest trained on repeated sensor readings",
+            "text": "A monitoring dataset contains ten readings from each physical device. A tree omits one row but uses nine other rows from the same device. The intended evaluation concerns newly installed devices. Explain why ordinary row-level out-of-bag accuracy may be optimistic and propose an alternative.",
+            "hint": "Identify the unit whose identity must remain unseen. Change the bootstrap draw and the eligibility test together.",
+            "solution": "The tree can recognize a device-specific baseline from its other readings. Omitting one row tests a new measurement on a familiar device. Draw complete device IDs with replacement and train on all rows belonging to the selected devices. A device is eligible only for trees that omitted the entire ID. Aggregate its predictions with a documented weighting rule and check device-level coverage. Reserve a separate collection of new devices if out-of-bag results have been used repeatedly to choose settings."
+          }
+        }
       },
       {
         "id": "adaboost",
@@ -4180,11 +4240,41 @@
         "why": "For a positive vote, multiplying by exp(vote) increases a mistake’s weight relative to a correct prediction.",
         "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeClassifier\n\nx = np.arange(8)[:, None]\ny = np.array([-1, -1, 1, 1, -1, -1, 1, 1])\nweights = np.ones(8) / 8\nscore = np.zeros(8)\nfor t in range(6):\n    stump = DecisionTreeClassifier(max_depth=1, random_state=t)\n    pred = stump.fit(x, y, sample_weight=weights).predict(x)\n    missed = pred != y\n    error = weights[missed].sum()\n    if not 0 < error < 0.5:\n        break\n    vote = 0.5 * np.log((1 - error) / error)\n    score += vote * pred\n    weights *= np.exp(-vote * y * pred)\n    weights /= weights.sum()\n    print(\n        t,\n        f\"error {error:.3f}   vote {vote:.3f}   old mistakes now {weights[missed].sum():.3f}\",\n    )\n    np.testing.assert_allclose(weights[missed].sum(), 0.5)\nprint(\"ensemble signs\", np.sign(score).astype(int))",
         "ref": "https://doi.org/10.1006/jcss.1997.1504",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Freund & Schapire · A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting (1997)",
         "predict": "A stump misses two of eight equally weighted labels. What is its vote, and what fraction of the next round’s weight will those two labels share?",
-        "resolution": "The error is 1/4, so the vote is log(3) / 2, about 0.5493. After reweighting, the two mistakes have half the total mass."
+        "resolution": "The error is 1/4, so the vote is log(3) / 2, about 0.5493. After reweighting, the two mistakes have half the total mass.",
+        "chapter": {
+          "idea": {
+            "title": "Why would a learner make its last mistakes worth half the next round?",
+            "text": "An inspector can ask only one threshold question at a time. No single question classifies every package correctly, but several questions might complement each other. AdaBoost builds a weighted vote sequentially. After each round it changes the importance of the training examples so the next classifier faces a different problem.\n\nUse labels and predictions in `{−1, +1}`. Their product is +1 on correct examples and −1 on mistakes. Let each example have a nonnegative weight and normalize all weights to sum to one. The weighted error `e` is the total weight of examples the current rule misses. It can differ from the raw fraction of mistakes after the first round.\n\nFor the binary exponential-loss version, a useful rule with `0 < e < 0.5` receives vote `α = 0.5 log((1 − e) / e)`. Multiply each sample weight by `exp(−α y h(x))` and renormalize. Correct examples receive a factor below one. Mistakes receive its reciprocal. The logarithm in the vote has a precise role in balancing the two groups."
+          },
+          "worked": {
+            "title": "Derive the vote from a one-dimensional objective",
+            "text": "Suppose a rule misses one fifth of the current weight. The total multiplier of the exponential loss for a proposed vote is `Z(α) = 0.8 exp(−α) + 0.2 exp(α)`. Differentiate and set the result to zero. This requires `0.8 exp(−α) = 0.2 exp(α)`, giving `exp(2α) = 4` and `α = log 2`.\n\n| Group | Old mass | Multiplier | Before normalization | New mass |\n| --- | --- | --- | --- | --- |\n| Correct | 0.8 | 0.5 | 0.4 | 0.5 |\n| Incorrect | 0.2 | 2 | 0.4 | 0.5 |\n\nThe normalization constant is 0.8. The exact minimizing vote equalizes the two unnormalized masses. Each previously missed example receives more weight, but the relative weights within the mistake group remain unchanged. Reusing the exact same classifier at this point would give it weighted error one half and no additional vote.",
+            "question": "One missed example had weight 0.04 before this update. What is its normalized weight afterward?",
+            "hint": "Multiply by two for a mistake and divide by the normalization constant 0.8.",
+            "answer": "0.1",
+            "reason": ". Its share of the missed group stays one fifth. The group’s total weight rises from 0.2 to 0.5."
+          },
+          "walkthrough": {
+            "title": "Separate votes from training weights in the code",
+            "text": "The lab initializes eight equal weights and a separate score vector of zeros. `sample_weight=weights` influences the stump selected by the tree algorithm. The Boolean array `missed` identifies errors, and summing their current weights gives the quantity used for the vote. Only the first iteration can safely assume that raw error frequency equals weighted error.\n\nThe score vector accumulates class predictions multiplied by their vote strengths. The sample weights are then adjusted for the next fit. In the first recorded round the error is 0.25, so the vote is about 0.549. The assertion checks that those mistakes now share half the mass. Later rounds can assign a large vote to a stump that fixes a small number of particularly influential mistakes."
+          },
+          "experiment": {
+            "title": "Weaken the vote deliberately",
+            "text": "Some boosting procedures scale each contribution by a learning rate. Use half the optimal vote on the same error of one fifth. Compute how much mass remains on the previous mistakes after normalization.",
+            "after": "The half vote raises the error group to one third. With no vote, the distribution stays unchanged. The equal-mass assertion belongs to the full binary update. Preserving it after introducing a shrinkage factor would incorrectly flag the intended behavior as a bug.",
+            "code": "import numpy as np\n\nerror = .2\nvote = .5 * np.log((1 - error) / error)\nnew_mass = []\nfor rate in (1., .5, 0.):\n    wrong = error * np.exp(rate * vote)\n    right = (1 - error) * np.exp(-rate * vote)\n    new_mass.append(wrong / (wrong + right))\nprint(new_mass)\nnp.testing.assert_allclose(new_mass, [.5, 1/3, .2])"
+          },
+          "challenge": {
+            "title": "Investigate an example that never gets fixed",
+            "text": "After several rounds, one mislabeled item holds a large share of the training weight. Explain how this could happen even when most training examples are easy. Propose an investigation and two possible responses that you would validate on held-out data.",
+            "hint": "Track ratios of sample weights across rounds. Compare a consistently missed item with one that is always correct.",
+            "solution": "For a positive vote α, the missed-to-correct weight ratio grows by `exp(2α)`. Repeating that pattern multiplies the effect across rounds. Inspect the highest-weight examples, original annotations and feature extraction for contradictions. Correct verified data errors under a documented policy. For legitimate difficult examples compare earlier stopping and smaller vote scales, measuring validation performance by subgroup. Removing every difficult point could erase the very cases the classifier needs to learn."
+          }
+        }
       },
       {
         "id": "boosting",
@@ -4203,11 +4293,41 @@
         "why": "The residual is the negative derivative of half squared error in prediction space. Other losses generally yield different fitting targets.",
         "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeRegressor\n\nrng = np.random.default_rng(10)\nx = rng.uniform(-3, 3, (200, 1))\ny = np.sin(x[:, 0]) + rng.normal(0, 0.18, len(x))\ncut = 140\npred = np.full_like(y, y[:cut].mean())\nold = np.inf\nfor step in range(81):\n    mse = (y - pred) ** 2\n    train, valid = mse[:cut].mean(), mse[cut:].mean()\n    if step in (0, 1, 5, 20, 80):\n        print(f\"{step:2d} trees   train {train:.4f}   validation {valid:.4f}\")\n    assert train <= old + 1e-10\n    if step == 80:\n        break\n    old = train\n    tree = DecisionTreeRegressor(max_depth=2, random_state=step)\n    tree.fit(x[:cut], y[:cut] - pred[:cut])\n    pred += 0.2 * tree.predict(x)",
         "ref": "https://boosting.org/papers/Fri99.pdf",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Friedman · Greedy Function Approximation, A Gradient Boosting Machine (2001)",
         "predict": "If the starting prediction is the training mean, what is the mean of the first residual vector?",
-        "resolution": "Zero up to rounding. Subtracting a sample mean from every observation centers the residuals. This does not mean every individual residual vanishes."
+        "resolution": "Zero up to rounding. Subtracting a sample mean from every observation centers the residuals. This does not mean every individual residual vanishes.",
+        "chapter": {
+          "idea": {
+            "title": "Why would the next tree learn an error instead of a label?",
+            "text": "A small regression tree captures the broad trend of a noisy signal. Its predictions still underestimate one region and overshoot another. Training another tree directly on the same targets could reproduce the same mistakes. Gradient boosting gives the next tree a new job. Estimate a correction to the current ensemble.\n\nFor one observation with prediction `F(x)` and target `y`, consider half the squared error. Its derivative with respect to the prediction is `F(x) − y`. The negative derivative is the residual `y − F(x)`. Fitting a tree to these residuals seeks a direction that reduces the current loss. The update is `F_new(x) = F(x) + ηh(x)`, with learning rate `η`.\n\nThe fitted tree only approximates the requested correction. Its leaves group observations and assign a common value to each group. For squared error, the best leaf value is the mean residual of the observations in that leaf. The ensemble becomes a sum of simple functions, each responding to what earlier functions left unresolved."
+          },
+          "worked": {
+            "title": "Calculate the first residual tree",
+            "text": "Take four ordered inputs with targets 1, 3, 7 and 9. Start with the training mean, five. A stump groups the first two and last two observations. The mean residual in each group is −3 and +3 respectively. Apply half the proposed correction.\n\n| Target | Initial score | Residual | Tree output | Updated score |\n| --- | --- | --- | --- | --- |\n| 1 | 5 | −4 | −3 | 3.5 |\n| 3 | 5 | −2 | −3 | 3.5 |\n| 7 | 5 | 2 | 3 | 6.5 |\n| 9 | 5 | 4 | 3 | 6.5 |\n\nBefore the update the squared errors sum to 40, for MSE 10. Afterward they are 6.25, 0.25, 0.25 and 6.25, giving MSE 3.25. With a full step the two predictions would be 2 and 8. The remaining within-leaf variation would still give MSE one. Additional splits can describe that finer structure.",
+            "question": "Use the original residual tree but reduce the learning rate to 0.2. What prediction does the last observation receive after one update?",
+            "hint": "Begin from the common score five. The right-hand leaf suggests adding three before shrinkage.",
+            "answer": "5.6",
+            "reason": ". Only one fifth of the proposed change is applied. Subsequent trees will fit a new residual vector."
+          },
+          "walkthrough": {
+            "title": "Read the training and validation paths separately",
+            "text": "The lab generates 200 noisy samples from a sine function. It reserves the final sixty for validation and initializes the entire prediction array from the first 140 targets. Updating predictions for every row is convenient. Only the fitting rows appear in `tree.fit`, so validation targets do not influence the learned residual values.\n\nAt each iteration the code records the error before adding another tree. Step zero therefore describes the constant model. The depth-two tree receives `y[:cut] − pred[:cut]`. Its output is multiplied by 0.2 and added to all predictions. The final break makes the last report correspond to eighty trees.\n\nTraining MSE drops throughout the recorded run. Validation MSE is around 0.031 after twenty trees and 0.038 after eighty. The extra training fit is real. Whether it improves future predictions is a separate empirical question. Choose the stopping point using validation and assess the selected procedure on unseen data."
+          },
+          "experiment": {
+            "title": "Prove when this correction lowers training loss",
+            "text": "For the fixed leaves above, compare several step sizes, including one that overshoots. Use the dot product between the residual and the fitted tree to explain the resulting curve.",
+            "after": "Because the tree predicts the residual mean in every leaf, `r · h = h · h`. Expanding the new squared norm gives `‖r‖² − η(2 − η)‖h‖²`. For nonzero h and rates strictly between zero and two this specific training error decreases. The same algebra need not hold on held-out observations or for arbitrary loss functions.",
+            "code": "import numpy as np\n\nr = np.array([-4., -2., 2., 4.])\nh = np.array([-3., -3., 3., 3.])\nrates = np.array([0., .5, 1., 2., 3.])\nmse = ((r[None, :] - rates[:, None] * h)**2).mean(1)\nprint(mse)\nassert r @ h == h @ h\nnp.testing.assert_allclose(mse, [10., 3.25, 1., 10., 37.])"
+          },
+          "challenge": {
+            "title": "Adapt the idea to binary outcomes",
+            "text": "A binary classifier predicts logits and uses logistic cross-entropy. Its derivative with respect to one logit is `p − y`, where p is the sigmoid probability. For labels `[1, 0, 1]` and current probabilities `[0.9, 0.8, 0.2]`, derive the next tree’s negative-gradient targets. Explain where to add its predictions.",
+            "hint": "Reverse the derivative sign and distinguish the real-valued score from the probability reported to a user.",
+            "solution": "The requested corrections are `[0.1, −0.8, 0.8]`. The model is already close on the first positive. The other two examples require larger moves in opposite directions. Fit the tree to these corrections in a first-order implementation, add its scaled output to the logits and then apply sigmoid again. Directly adding unrestricted real numbers to probabilities could leave the valid range. More elaborate implementations can also use curvature to choose leaf updates."
+          }
+        }
       }
     ],
     "demo": "tree",
@@ -4248,11 +4368,41 @@
         "why": "A forecaster can perform well by separating events from non-events. Check agreement between probabilities and observed frequencies separately.",
         "code": "import numpy as np\nfrom sklearn.metrics import log_loss\n\nweather = np.array([1, 1, 0, 1, 1, 0, 1, 0, 1, 1])\nrate = weather.mean()\nfor p in (0.51, 0.7, 0.9, 0.99):\n    prob = np.full(weather.shape, p)\n    score = ((prob - weather) ** 2).mean()\n    nll = log_loss(weather, prob)\n    accuracy = ((prob > 0.5) == weather).mean()\n    print(\n        f\"p={p:.2f}   accuracy={accuracy:.1f}   Brier={score:.3f}   log loss={nll:.3f}\"\n    )\n    np.testing.assert_allclose(score, rate * (1 - rate) + (p - rate) ** 2)",
         "ref": "https://scikit-learn.org/stable/modules/calibration.html",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "credit": "scikit-learn · Probability calibration",
         "predict": "Which constant probability minimizes the Brier score on these ten observations?",
-        "resolution": "Use 0.7. The mean outcome minimizes average squared error among constants. Here its Brier score is 0.7 × 0.3 = 0.21."
+        "resolution": "Use 0.7. The mean outcome minimizes average squared error among constants. Here its Brier score is 0.7 × 0.3 = 0.21.",
+        "chapter": {
+          "idea": {
+            "title": "How do you score two forecasts that made the same call?",
+            "text": "Two weather stations both predict rain tomorrow. One reports a 55 percent chance and the other 99 percent. A commuter deciding whether to carry a jacket might make the same choice from either message. A planner scheduling an outdoor event may care deeply about the difference. To evaluate the information in the probabilities, retain them all the way to the scoring function.\n\nFor a binary outcome `y` equal to zero or one and a forecast `p` for outcome one, the binary Brier score used here is the average of `(p − y)²`. Lower is better. A perfect forecast incurs zero. A confident prediction of the wrong outcome can cost nearly one. Some multiclass conventions sum over both binary class coordinates and give twice this value, so specify the definition when comparing reports.\n\nA scoring rule is strictly proper when a forecaster minimizes expected loss by reporting the actual event probability. This property gives a clear target even when outcomes are random. Predicting a certain outcome on every case can boost the appearance of confidence without improving the underlying information."
+          },
+          "worked": {
+            "title": "Separate unavoidable variation from forecasting error",
+            "text": "Suppose rain occurs with probability `q = 0.6`. The expected score for a constant forecast is `q(1 − p)² + (1 − q)p²`. Expand the square and complete it again around q. The result is `q(1 − q) + (p − q)²`. The first term is the uncertainty of the outcome. The second is the cost of departing from its probability.\n\n| Forecast p | Decision above 0.5 | Irreducible term | Extra error | Expected score |\n| --- | --- | --- | --- | --- |\n| 0.6 | Rain | 0.24 | 0 | 0.24 |\n| 0.7 | Rain | 0.24 | 0.01 | 0.25 |\n| 0.9 | Rain | 0.24 | 0.09 | 0.33 |\n\nAll three decisions agree. The expected accuracy in each case is 60 percent. The probability score rewards the first forecast because it represents the underlying frequency faithfully. A perfectly calibrated forecast need not achieve zero loss on an uncertain outcome.",
+            "question": "Under the same rain probability of 0.6, what is the expected Brier score of a forecast of 0.4?",
+            "hint": "The gap between the forecast and event probability is −0.2. Square the gap and add the uncertainty term.",
+            "answer": "0.28",
+            "reason": ". The extra cost is 0.04. A forecast of 0.8 would incur the same expected squared error even though the thresholded decisions differ."
+          },
+          "walkthrough": {
+            "title": "Explain the last two columns of the lab output",
+            "text": "The ten recorded outcomes contain seven rainy days. Every candidate probability exceeds one half, so the forecast is always rain and the accuracy remains 0.7. The identity in the assertion uses the empirical rate. For the constant 0.7 the squared gap vanishes and the Brier score is 0.21.\n\nLog loss uses the negative logarithm of the probability assigned to the realized outcome. At 0.99, each of the three dry days costs about `−log(0.01) = 4.605` nats. The mean log loss rises to about 1.389 while the Brier score stays below 0.3. The two scores respond differently to highly confident mistakes. Decide which behavior fits your application before inspecting the ranking."
+          },
+          "experiment": {
+            "title": "Compare two calibrated forecasts with different detail",
+            "text": "A forecaster can be calibrated on the whole sample yet miss useful differences between groups. Create two equally sized groups with observed event rates one quarter and three quarters. Compare a single global forecast with group-specific forecasts.",
+            "after": "Both forecast averages match the overall event rate. The second model separates higher-risk and lower-risk groups and reduces average squared error. Here the probabilities were chosen to explain this exact table. To claim predictive improvement, estimate group rates on earlier observations and score them on fresh ones.",
+            "code": "import numpy as np\n\ny = np.array([[0., 0., 0., 1.], [0., 1., 1., 1.]])\nglobal_p = np.full_like(y, .5)\ngroup_p = np.array([[.25], [.75]])\nfirst = np.mean((global_p - y)**2)\nsecond = np.mean((group_p - y)**2)\nprint(first, second)\nnp.testing.assert_allclose([first, second], [.25, .1875])\nassert global_p.mean() == group_p.mean() == y.mean()"
+          },
+          "challenge": {
+            "title": "Compute and interpret a skill score",
+            "text": "A reference forecast gets Brier score 0.20. A new forecast gets 0.16 on exactly the same held-out cases. Define skill as `1 − score_model / score_reference`. Calculate it and explain what happens if the reference score is zero.",
+            "hint": "Compare the reduction in loss with the original loss. Consider whether a perfect baseline leaves any room for relative improvement.",
+            "solution": "The reduction is 0.04, one fifth of the reference error. Skill is 0.20, or a 20 percent relative reduction in squared probability error. This is different from a twenty-point change in classification accuracy. With a zero reference score the ratio is undefined. Report absolute scores and the number of evaluated cases. Keep the reference forecast and data period fixed when comparing skill across models."
+          }
+        }
       },
       {
         "id": "calibration",
@@ -4271,11 +4421,41 @@
         "why": "Fitting the scale consumes label information. Keep an independent set for the final assessment.",
         "code": "import numpy as np\nfrom scipy.optimize import minimize_scalar\nfrom scipy.special import expit\n\nrng = np.random.default_rng(33)\ntrue = rng.normal(0, 1.8, 4000)\ny = rng.binomial(1, expit(true))\nraw = 3 * true\n\n\ndef nll(t, subset):\n    z = raw[subset] / t\n    return (np.logaddexp(0, z) - y[subset] * z).mean()\n\n\ncal, test = slice(0, 2000), slice(2000, None)\nfit = minimize_scalar(lambda t: nll(t, cal), bounds=(0.2, 10), method=\"bounded\")\nassert fit.success\nfor t in (1.0, fit.x):\n    p = expit(raw[test] / t)\n    print(\n        f\"T={t:.3f}   test loss={nll(t, test):.3f}   accuracy={((p > 0.5) == y[test]).mean():.3f}\"\n    )\n    np.testing.assert_array_equal(p > 0.5, raw[test] > 0)",
         "ref": "https://proceedings.mlr.press/v70/guo17a.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Guo et al. · On Calibration of Modern Neural Networks (2017)",
         "predict": "If the logits were multiplied by three, which temperature would restore the original probabilities in the population?",
-        "resolution": "A temperature of three undoes the multiplication. A finite sample may give a slightly different estimate because its labels are random."
+        "resolution": "A temperature of three undoes the multiplication. A finite sample may give a slightly different estimate because its labels are random.",
+        "chapter": {
+          "idea": {
+            "title": "Can a classifier be right just as often and become more trustworthy?",
+            "text": "A classifier marks a group of requests with probabilities near 0.9. Only seven in ten turn out positive. The model may rank the examples well yet overstate its confidence. Calibration asks whether events assigned a given probability occur at approximately that rate over comparable cases.\n\nFor binary classification a logit `z` corresponds to probability `1 / (1 + exp(−z))`. Temperature scaling replaces z by `z / T` with `T > 0`. A temperature greater than one pulls probabilities toward one half. A temperature below one pushes them toward the extremes. The ordering of logits and the side of zero on which each lies stay fixed.\n\nFit the temperature on held-out labeled examples after training the original model. Minimize a probability-sensitive objective such as negative log likelihood. Keep a final evaluation set separate. A one-parameter adjustment has limited flexibility. It can moderate a scale error while leaving more complex group-specific distortions unresolved."
+          },
+          "worked": {
+            "title": "Inspect a table of odds",
+            "text": "Use logits that are logarithms of simple odds. A score of `log(9)` gives odds of nine to one and probability 0.9. Dividing that logit by two takes the square root of the odds, producing three to one and probability 0.75.\n\n| Raw logit | Probability at T = 1 | Probability at T = 2 | Above 0.5 |\n| --- | --- | --- | --- |\n| −log 9 | 0.10 | 0.25 | No |\n| log 4 | 0.80 | 0.667 | Yes |\n| log 9 | 0.90 | 0.75 | Yes |\n| log 81 | 0.988 | 0.90 | Yes |\n\nA decision rule that sends only probabilities of at least 0.8 for review would accept three examples in the first probability column and one in the second. The ordinary 0.5 classifier remains unchanged. This distinction matters when the probability controls a cost-sensitive decision or a follow-up queue.",
+            "question": "A raw logit is `log(16)`. What probability results after scaling with temperature two?",
+            "hint": "The new odds are the square root of sixteen. Convert odds r to probability using r divided by one plus r.",
+            "answer": "0.8",
+            "reason": ". The new odds are four to one. This example lies exactly on a 0.8 threshold, so the equality convention matters."
+          },
+          "walkthrough": {
+            "title": "Recover the planted scale in the program",
+            "text": "The generator draws latent logits and then samples binary outcomes using the sigmoid of those logits. The reported raw scores are deliberately multiplied by three. In the population, dividing by three restores the probabilities that generated the labels. Finite calibration samples produce an estimate rather than an exact recovery.\n\nThe objective uses `logaddexp(0, z) − yz`. This is the binary negative log likelihood written in a form that avoids explicitly computing the logarithm of tiny probabilities. The bounded optimizer sees only the first 2,000 rows. The last 2,000 rows evaluate its result. The recorded fit is around 3.134, with test loss falling from 0.668 to 0.479 and accuracy remaining 0.771.\n\nThe equality assertion tests the 0.5 decisions against the original logit signs. It does not establish that every subgroup has become calibrated. Plot event frequency against mean predicted probability in groups with enough observations to interpret the result."
+          },
+          "experiment": {
+            "title": "Find a calibration error that temperature cannot fix",
+            "text": "Construct a model that gives every example logit zero while the observed positive rate is 0.8. Sweep several temperatures. Compare with adding an intercept chosen from the known odds for this toy example.",
+            "after": "Dividing zero by a positive number always returns zero. The intercept changes the base probability, which temperature alone cannot do. Neither transformation distinguishes individual examples in this constant-score dataset. Estimate an intercept on calibration data and test its value elsewhere before using it in a real service.",
+            "code": "import numpy as np\nfrom scipy.special import expit\n\ny = np.array([1., 1., 1., 1., 0.])\nz = np.zeros_like(y)\ntemps = np.array([.2, 1., 3., 10.])\nscaled = expit(z[None, :] / temps[:, None])\nshifted = expit(z + np.log(4))\nprint(scaled.mean(axis=1), shifted.mean())\nnp.testing.assert_allclose(scaled, .5)\nnp.testing.assert_allclose(shifted, .8)\nassert ((shifted - y)**2).mean() < ((scaled[0] - y)**2).mean()"
+          },
+          "challenge": {
+            "title": "Preserve a legacy operating point",
+            "text": "A reviewer wants to keep exactly the same selected examples after a fitted temperature of two. The old probability threshold was 0.9. Compute the corresponding new threshold. Explain when preserving the original set of decisions would defeat the purpose of calibration.",
+            "hint": "Convert the old threshold to log odds, divide by the temperature and convert back.",
+            "solution": "The old logit threshold was `log(9)`. Dividing it by two gives `log(3)`, so the equivalent probability threshold is 0.75. Matching the inequality and tie convention preserves the selected set. This can be useful for a queue with a fixed review budget. If the threshold encodes expected costs using genuine probabilities, preserving old errors may be undesirable. Re-evaluate the cost rule using the newly calibrated probabilities and a fresh sample."
+          }
+        }
       },
       {
         "id": "prevalence",
@@ -4294,11 +4474,41 @@
         "why": "Precision conditions on an alert. Recall conditions on a true fault. Exchanging the two questions changes the denominator.",
         "code": "import numpy as np\n\nn = 10000\ntpr, fpr = 0.9, 0.02\nfor fraction in (0.5, 0.1, 0.01, 0.001):\n    faults = n * fraction\n    tp, fp = tpr * faults, fpr * (n - faults)\n    precision = tp / (tp + fp)\n    recall = tp / faults\n    print(\n        f\"faults {fraction:6.1%}   TP {tp:4.0f}   FP {fp:6.1f}   precision {precision:.1%}   recall {recall:.1%}\"\n    )\n    np.testing.assert_allclose(\n        precision, tpr * fraction / (tpr * fraction + fpr * (1 - fraction))\n    )",
         "ref": "https://doi.org/10.1371/journal.pone.0118432",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "credit": "Saito & Rehmsmeier · Precision and recall for imbalanced datasets (2015)",
         "predict": "At a 1 percent fault rate in a batch of 10,000 parts, how many true and false alerts do you expect?",
-        "resolution": "There are 100 faulty and 9,900 good parts. Expect 90 true alerts and 198 false alerts, so 90 out of 288 alerts, or 31.25%, refer to real faults."
+        "resolution": "There are 100 faulty and 9,900 good parts. Expect 90 true alerts and 198 false alerts, so 90 out of 288 alerts, or 31.25%, refer to real faults.",
+        "chapter": {
+          "idea": {
+            "title": "Why did a useful alarm become a noisy queue?",
+            "text": "A factory tests a defect detector on a balanced collection of faulty and good components. The inspection team is pleased with the alerts. On the production line, defective items are rare and most alerts turn out to be false. The detector can behave exactly as it did during testing and still create this experience.\n\nStart with two conditional rates. Sensitivity, also called the true positive rate, measures the share of defective parts flagged. The false positive rate measures the share of good parts flagged. Precision reverses the conditioning. Among the flagged parts, what fraction are actually defective? To answer that question, you need the relative sizes of the two starting groups.\n\nLet `π` be the defect rate, `s` the sensitivity and `f` the false positive rate. In a population of size N, the expected number of true alerts is `Nπs`. The expected number of false alerts is `N(1 − π)f`. Dividing the first by their sum gives the population precision `πs / (πs + (1 − π)f)` whenever alerts have positive probability."
+          },
+          "worked": {
+            "title": "Account for every part on one shift",
+            "text": "A line processes 20,000 parts. Two percent are defective, the detector catches 95 percent of those and it flags one percent of the good parts. Work through the two populations separately.\n\n| True condition | Population | Alert | No alert |\n| --- | --- | --- | --- |\n| Defective | 400 | 380 | 20 |\n| Good | 19600 | 196 | 19404 |\n| Total | 20000 | 576 | 19424 |\n\nThe inspection team receives 576 alerts, of which 380 correspond to defects. Precision is about 66 percent. The false positive rate is one percent of the 19,600 good parts. The false share of the queue is about 34 percent of the 576 alerts. Confusing these denominators can lead to a serious underestimate of review workload.\n\nNow imagine halving the defect rate with improved manufacturing. The pool of defective parts shrinks while the pool of good parts grows slightly. At unchanged conditional rates, the model produces fewer true alerts with almost as many false ones. Precision declines even as the factory improves.",
+            "question": "At the new defect rate of one percent and the same 20,000 parts, how many true alerts are expected if sensitivity stays at 95 percent?",
+            "hint": "Find the new number of faulty parts, then apply the sensitivity only to those parts.",
+            "answer": "190",
+            "reason": " true alerts. There are 200 faults and ten expected misses. The good parts generate another 198 alerts under the same one-percent false positive rate."
+          },
+          "walkthrough": {
+            "title": "Check the constant-rate assumption in the lab",
+            "text": "The program fixes the true positive rate at 0.9 and the false positive rate at 0.02. It changes only the fraction of faulty parts. At a one-percent fault rate, 100 of 10,000 parts are faulty. The expected counts are 90 true alerts and 198 false alerts. The ratio is 0.3125, while recall remains 0.9.\n\nAt a fault rate of 0.1 percent the calculation gives 199.8 expected false alerts. Fractional values are meaningful expectations across repeated batches. One observed production shift must have integer counts. The assertion verifies the Bayes calculation under fixed conditional rates. If the new environment changes lighting, materials or defect types, estimate the rates again using labeled production data."
+          },
+          "experiment": {
+            "title": "Simulate the variability of small shifts",
+            "text": "Even stable probabilities can produce large swings in daily precision. Simulate many shifts with five truly faulty items and 495 good ones. Measure the distribution of the resulting precision and compare pooled counts with the population calculation.",
+            "after": "The pooled ratio settles near 0.3125. Individual days can differ considerably because both alert counts are random. Pooling gives more weight to days with larger queues. Record days with no alerts separately because their daily precision has no denominator.",
+            "code": "import numpy as np\n\nrng = np.random.default_rng(4)\ntp = rng.binomial(5, .9, 10000)\nfp = rng.binomial(495, .02, 10000)\ntotal = tp + fp\ndaily = tp[total > 0] / total[total > 0]\npooled = tp.sum() / total.sum()\nexpected = 4.5 / (4.5 + 9.9)\nprint(np.quantile(daily, [.1, .5, .9]), pooled)\nassert abs(pooled - expected) < .01\nassert np.quantile(daily, .1) < pooled < np.quantile(daily, .9)"
+          },
+          "challenge": {
+            "title": "Design for a limited review desk",
+            "text": "A factory processes 50,000 parts per day. The defect fraction is 0.004 and sensitivity is 0.9. The inspection desk can handle 300 alerts per day. Derive the largest false positive rate consistent with that capacity in expectation. Explain why a deployment may need additional headroom.",
+            "hint": "Reserve part of the queue for expected true alerts. Divide the remaining capacity by the number of good parts.",
+            "solution": "There are 200 faulty parts and 180 expected true alerts. At most 120 expected false alerts fit. Dividing by 49,800 good parts gives about 0.00241, or 0.241 percent. A policy operating exactly at that expected workload will exceed capacity on some shifts. Estimate queue-size percentiles, account for variable arrival times and check how threshold changes affect sensitivity. The two conditional rates usually move together when a threshold changes."
+          }
+        }
       },
       {
         "id": "conformal",
@@ -4317,11 +4527,41 @@
         "why": "Using in-sample errors can make the radius too small. The calibration points must be scored using the same fixed rule as future points.",
         "code": "import math\n\nimport numpy as np\nfrom sklearn.linear_model import LinearRegression\n\nrng = np.random.default_rng(37)\nx = rng.uniform(-1, 1, size=(2799, 1))\ny = 2 * x[:, 0] + rng.normal(size=len(x)) * np.where(x[:, 0] < 0, 0.2, 1.0)\nmodel = LinearRegression().fit(x[:600], y[:600])\nerrors = np.abs(y - model.predict(x))\nscores = errors[600:799]\nalpha = 0.1\nrank = math.ceil((len(scores) + 1) * (1 - alpha))\nq = np.sort(scores)[rank - 1] if rank <= len(scores) else np.inf\ncovered = errors[799:] <= q\nlow = x[799:, 0] < 0\nprint(f\"rank {rank}   radius {q:.3f}   overall {covered.mean():.3f}\")\nprint(f\"quiet {covered[low].mean():.3f}   noisy {covered[~low].mean():.3f}\")\nassert (scores <= q).sum() >= min(rank, len(scores))",
         "ref": "https://arxiv.org/abs/2107.07511",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Angelopoulos & Bates · A Gentle Introduction to Conformal Prediction (2021)",
         "predict": "With 199 calibration examples and 90 percent target coverage, which one-based rank should you use?",
-        "resolution": "Rank 180 because (199 + 1) × 0.9 is 180. In a zero-based sorted array use index 179."
+        "resolution": "Rank 180 because (199 + 1) × 0.9 is 180. In a zero-based sorted array use index 179.",
+        "chapter": {
+          "idea": {
+            "title": "How wide should a prediction interval be?",
+            "text": "A point forecast estimates when a build will finish. The scheduler also needs a range of plausible completion times. A model trained to minimize squared error gives a prediction but does not automatically tell you how large its future mistakes will be. Split conformal prediction uses an additional set of labeled cases to calibrate a range.\n\nFirst fit the predictor on a training set. Freeze its decisions before looking at the calibration labels. For each calibration case, record the absolute difference between the true outcome and its prediction. Large scores indicate poor agreement. Choose a high order statistic of these scores as a radius. Around a new prediction `ŷ`, return the interval `[ŷ − q, ŷ + q]`.\n\nThe key assumption is exchangeability of the calibration and new cases for the fixed scoring procedure. Intuitively, the new score should be able to occupy any rank among the calibration scores and itself. With distinct scores each rank is equally likely. Including ties conservatively can increase coverage. A change in workload, time trend or reused calibration labels can undermine that reasoning."
+          },
+          "worked": {
+            "title": "Choose the finite-sample rank by hand",
+            "text": "Suppose nine calibration errors in increasing order are `[1, 1.5, 2, 2.5, 3, 3.5, 4, 6, 9]` minutes. There will be ten possible positions for a new score among them. For target coverage `1 − α`, use one-based rank `ceil((n + 1)(1 − α))`.\n\n| Target | Rank calculation | Radius | Interval around 30 |\n| --- | --- | --- | --- |\n| 70% | ceil(10 × 0.70) = 7 | 4 | 26 to 34 |\n| 80% | ceil(10 × 0.80) = 8 | 6 | 24 to 36 |\n| 90% | ceil(10 × 0.90) = 9 | 9 | 21 to 39 |\n| 95% | ceil(10 × 0.95) = 10 | Infinite | All real values |\n\nThere is no tenth calibration error. Returning an unbounded interval is the conservative rule for this simple method when the requested rank exceeds the calibration count. Using the largest observed error instead would silently offer only the lower rank. More calibration observations allow finer coverage choices.",
+            "question": "With 39 calibration examples and a target coverage of 90 percent, which one-based rank should determine the radius?",
+            "hint": "Include the new case in the number of possible ranks. Multiply forty by the target fraction.",
+            "answer": "36",
+            "reason": ". In a sorted Python array this corresponds to index 35. The difference between mathematical ranks and zero-based indices matters near the upper tail."
+          },
+          "walkthrough": {
+            "title": "Separate the three datasets in the lab",
+            "text": "The first 600 points fit a linear model. The next 199 form the calibration group, and the remaining 2,000 evaluate coverage. The code computes residuals for convenience in one array but uses only the calibration slice to set the radius. The chosen rank is 180, corresponding to array position 179. The recorded radius is about 1.54.\n\nNegative inputs have a much smaller noise scale than positive ones. The overall test coverage near 0.933 accompanies nearly complete coverage in the quiet region and only about 0.872 in the noisy region. The usual guarantee is marginal over the calibration sample and the next observation. It does not require every subgroup or every realized test batch to reach the target."
+          },
+          "experiment": {
+            "title": "Enumerate the possible held-out ranks",
+            "text": "With ten distinct errors, take each one in turn as the unseen score and use the other nine for calibration. Compare the conservative rank for 90 percent coverage with an accidental one-rank reduction.",
+            "after": "At rank nine, only the largest held-out score exceeds its calibrated radius. Dropping one rank loses another case. Enumeration makes the exchangeable-rank argument visible without estimating a distribution from random simulation.",
+            "code": "import math\nimport numpy as np\n\nscores = np.arange(1., 11.)\nrank = math.ceil(len(scores) * .9)\ncoverage = []\nfor chosen in (rank, rank - 1):\n    hits = []\n    for i, value in enumerate(scores):\n        calibration = np.sort(np.delete(scores, i))\n        hits.append(value <= calibration[chosen - 1])\n    coverage.append(sum(hits))\nprint(coverage)\nassert coverage == [9, 8]"
+          },
+          "challenge": {
+            "title": "Improve local usefulness without reusing the test labels",
+            "text": "A team wants narrower intervals in the quiet region and wider ones in the noisy region. Propose a normalized score using a fitted positive scale function `s(x)`. Describe how to construct the interval and evaluate whether it helps.",
+            "hint": "Learn the scale using training data. Apply the exact same normalization to calibration errors and the unknown future error.",
+            "solution": "Fit the point and scale models without using calibration or test outcomes. Keep the predicted scale positive with a declared lower bound. Calibrate the scores `abs(y − ŷ) / s(x)` using the same finite-sample rank. For a new input return `ŷ ± q s(x)`. Report coverage and average interval width overall and by region on fresh observations. A good scale model can improve local efficiency while the basic guarantee remains marginal. If formal group-specific coverage is required, predefine groups and consider separate calibration with enough examples in each."
+          }
+        }
       }
     ],
     "demo": "calibrate",
