@@ -11679,6 +11679,132 @@
             "hint": "Choose the feature sets and model settings inside a training-only procedure. Preserve an untouched evaluation population.",
             "solution": "Reserve the final test split once. Within the remaining rows, use matched stratified folds to compare the two feature sets, fitting the scaler independently within each fold. Tune the neighbor count or regularization there. Specify an acceptable loss of accuracy and inspect which species absorb the errors. Refit the selected pipelines and compare their predictions on the same untouched test observations. Report the saved measurement cost alongside the uncertainty from the small test set."
           }
+        },
+        "figure": {
+          "title": "Change the nearest specimen",
+          "control": "Scale of feature two (cm)",
+          "inputs": [
+            0.1,
+            0.15,
+            0.2,
+            0.25,
+            0.4,
+            0.5,
+            0.6,
+            0.7,
+            0.8,
+            1,
+            1.5,
+            2
+          ],
+          "start": 2,
+          "measure": "Squared distance to [5, 2]",
+          "labels": [
+            "A · class 0",
+            "B · class 1",
+            "C · class 1"
+          ],
+          "prompt": "Keep the first scale at 2 cm and divide each difference in the second coordinate by the slider value. At what scale does the closest class change?",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0.09,
+                4.0,
+                4.25
+              ],
+              "A is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                1.777777778,
+                2.027777778
+              ],
+              "A is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                1.0,
+                1.25
+              ],
+              "A is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                0.64,
+                0.89
+              ],
+              "A is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                0.25,
+                0.5
+              ],
+              "A is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                0.16,
+                0.41
+              ],
+              "A is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                0.1111111111,
+                0.3611111111
+              ],
+              "A is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                0.08163265306,
+                0.3316326531
+              ],
+              "B is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                0.0625,
+                0.3125
+              ],
+              "B is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                0.04,
+                0.29
+              ],
+              "B is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                0.01777777778,
+                0.2677777778
+              ],
+              "B is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ],
+            [
+              [
+                0.09,
+                0.01,
+                0.26
+              ],
+              "B is closest. A and B would tie at a second-feature scale of two thirds of a centimeter."
+            ]
+          ],
+          "source": "classical.py#L8"
         }
       },
       {
@@ -11733,6 +11859,60 @@
             "hint": "Bound progress along u from below. Then expand the squared norm of the new weight and use the condition that triggered the update.",
             "solution": "Each update increases `u · w` by at least `γ`. After M updates the projection is at least `Mγ`. Expanding the norm gives `‖w + yx‖² = ‖w‖² + 2y(w · x) + ‖x‖²`. The middle term is nonpositive on an update, so the squared norm grows by at most `R²`. Thus `Mγ ≤ ‖w‖ ≤ R√M` by the unit-vector projection bound. Dividing and squaring yields the claim for positive M. XOR lacks the required positive margin."
           }
+        },
+        "figure": {
+          "title": "Replay each perceptron mistake",
+          "control": "Examples seen",
+          "inputs": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "start": 1,
+          "measure": "Signed score of each training example",
+          "labels": [
+            "−2, negative",
+            "1, negative",
+            "3, positive"
+          ],
+          "prompt": "Start from zero, including the intercept. Advance through the three examples. Which point becomes misclassified when the first update is made?",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0,
+                0
+              ],
+              "Weights are [0, 0]. Positive signed scores occur on 0 of three examples. A zero also triggers an update."
+            ],
+            [
+              [
+                5.0,
+                -1.0,
+                5.0
+              ],
+              "Weights are [2, -1]. Positive signed scores occur on 2 of three examples. A zero also triggers an update."
+            ],
+            [
+              [
+                4.0,
+                1.0,
+                1.0
+              ],
+              "Weights are [1, -2]. Positive signed scores occur on 3 of three examples. A zero also triggers an update."
+            ],
+            [
+              [
+                4.0,
+                1.0,
+                1.0
+              ],
+              "Weights are [1, -2]. Positive signed scores occur on 3 of three examples. A zero also triggers an update."
+            ]
+          ],
+          "source": "classical.py#L26"
         }
       },
       {
@@ -11787,6 +11967,191 @@
             "hint": "Write one affine expression in C for each candidate and find where the lines intersect.",
             "solution": "The objectives are `1 + 4C` and `5 + C`. Equality requires `3C = 4`, so the crossover is four thirds. At 0.5 the objectives are 3 and 5.5. At 3 they are 13 and 8. The first candidate is preferred at the lower cost and the second at the higher one. This comparison ranks only the two proposed functions. A fitted SVM searches a much larger family."
           }
+        },
+        "figure": {
+          "title": "Cross the boundary before clearing the margin",
+          "control": "First coordinate",
+          "inputs": [
+            -0.5,
+            -0.4,
+            -0.3,
+            -0.2,
+            -0.1,
+            0.0,
+            0.1,
+            0.2,
+            0.3,
+            0.4,
+            0.5,
+            0.6,
+            0.7,
+            0.8,
+            0.9,
+            1.0,
+            1.1,
+            1.2,
+            1.3,
+            1.4,
+            1.5
+          ],
+          "start": 13,
+          "measure": "Scores for a positive example",
+          "labels": [
+            "Signed score",
+            "Hinge loss"
+          ],
+          "prompt": "Move the example across the line at 0.5. Locate the region where it is correctly classified yet still contributes to hinge loss.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                -2.0,
+                3.0
+              ],
+              "Signed distance is -1.00. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                -1.8,
+                2.8
+              ],
+              "Signed distance is -0.90. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                -1.6,
+                2.6
+              ],
+              "Signed distance is -0.80. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                -1.4,
+                2.4
+              ],
+              "Signed distance is -0.70. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                -1.2,
+                2.2
+              ],
+              "Signed distance is -0.60. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                -1.0,
+                2.0
+              ],
+              "Signed distance is -0.50. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                -0.8,
+                1.8
+              ],
+              "Signed distance is -0.40. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                -0.6,
+                1.6
+              ],
+              "Signed distance is -0.30. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                -0.4,
+                1.4
+              ],
+              "Signed distance is -0.20. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                -0.2,
+                1.2
+              ],
+              "Signed distance is -0.10. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                0,
+                1.0
+              ],
+              "Signed distance is 0.00. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                0.2,
+                0.8
+              ],
+              "Signed distance is 0.10. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                0.4,
+                0.6
+              ],
+              "Signed distance is 0.20. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                0.6,
+                0.4
+              ],
+              "Signed distance is 0.30. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                0.8,
+                0.2
+              ],
+              "Signed distance is 0.40. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                1.0,
+                0
+              ],
+              "Signed distance is 0.50. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                1.2,
+                0
+              ],
+              "Signed distance is 0.60. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                1.4,
+                0
+              ],
+              "Signed distance is 0.70. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                1.6,
+                0
+              ],
+              "Signed distance is 0.80. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                1.8,
+                0
+              ],
+              "Signed distance is 0.90. The positive margin is satisfied at coordinates of one and above."
+            ],
+            [
+              [
+                2.0,
+                0
+              ],
+              "Signed distance is 1.00. The positive margin is satisfied at coordinates of one and above."
+            ]
+          ],
+          "source": "classical.py#L49"
         }
       },
       {
@@ -11841,6 +12206,155 @@
             "hint": "Expand `(a − 2)² + (b + 1)² − 9`. Identify the terms missing from the original map.",
             "solution": "The expression becomes `a² + b² − 4a + 2b − 4`. The original lift and an intercept can provide the squares and the constant. They lack the two linear terms. Subtract the known center before applying the lift, or append `a` and `b` as original features and learn the corresponding weights. A degree-two polynomial kernel with a positive offset also includes lower-order terms. If the center must be estimated, fit it using training data only."
           }
+        },
+        "figure": {
+          "title": "Cancel two lifted coordinates",
+          "control": "Second coordinate of z",
+          "inputs": [
+            -4.0,
+            -3.5,
+            -3.0,
+            -2.5,
+            -2.0,
+            -1.5,
+            -1.0,
+            -0.5,
+            0.0,
+            0.5,
+            1.0,
+            1.5,
+            2.0
+          ],
+          "start": 6,
+          "measure": "Contributions to the quadratic kernel",
+          "labels": [
+            "First square",
+            "Cross term",
+            "Second square",
+            "Kernel sum"
+          ],
+          "prompt": "Fix x = [1, 2] and start z at [3, −1]. The cross term can be negative. Can the sum be negative for this kernel?",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                9.0,
+                -48.0,
+                64.0,
+                25.0
+              ],
+              "The original dot product is -5. Its square is 25, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                -42.0,
+                49.0,
+                16.0
+              ],
+              "The original dot product is -4. Its square is 16, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                -36.0,
+                36.0,
+                9.0
+              ],
+              "The original dot product is -3. Its square is 9, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                -30.0,
+                25.0,
+                4.0
+              ],
+              "The original dot product is -2. Its square is 4, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                -24.0,
+                16.0,
+                1.0
+              ],
+              "The original dot product is -1. Its square is 1, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                -18.0,
+                9.0,
+                0
+              ],
+              "The original dot product is 0. Its square is 0, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                -12.0,
+                4.0,
+                1.0
+              ],
+              "The original dot product is 1. Its square is 1, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                -6.0,
+                1.0,
+                4.0
+              ],
+              "The original dot product is 2. Its square is 4, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                0,
+                0,
+                9.0
+              ],
+              "The original dot product is 3. Its square is 9, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                6.0,
+                1.0,
+                16.0
+              ],
+              "The original dot product is 4. Its square is 16, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                12.0,
+                4.0,
+                25.0
+              ],
+              "The original dot product is 5. Its square is 25, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                18.0,
+                9.0,
+                36.0
+              ],
+              "The original dot product is 6. Its square is 36, even when the mixed term is negative."
+            ],
+            [
+              [
+                9.0,
+                24.0,
+                16.0,
+                49.0
+              ],
+              "The original dot product is 7. Its square is 49, even when the mixed term is negative."
+            ]
+          ],
+          "source": "classical.py#L67"
         }
       }
     ],
@@ -11917,6 +12431,175 @@
             "hint": "Include the shared mean and basis once, then compare the two totals as functions of the number of images.",
             "solution": "The original cost is `64N` values. The compressed representation uses `8N + 64 + 512 = 8N + 576`. A saving requires `56N > 576`, or more than 10.285 images. Eleven images are the first profitable integer count under these assumptions. Real files also carry metadata and may store the original pixels in fewer than four bytes. Compare actual formats before claiming an eightfold storage saving."
           }
+        },
+        "figure": {
+          "title": "Rotate a one-dimensional reconstruction",
+          "control": "Axis angle (degrees)",
+          "inputs": [
+            0,
+            10,
+            20,
+            30,
+            40,
+            50,
+            60,
+            70,
+            80,
+            90,
+            100,
+            110,
+            120,
+            130,
+            140,
+            150,
+            160,
+            170,
+            180
+          ],
+          "start": 0,
+          "measure": "Total squared length",
+          "labels": [
+            "Retained",
+            "Discarded"
+          ],
+          "prompt": "Project the four centered observations onto a line through the origin. Compare a horizontal line, a vertical line and a horizontal line with its sign reversed.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                18.0,
+                2.0
+              ],
+              "The projection preserves 90.0% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                17.51754097,
+                2.482459034
+              ],
+              "The projection preserves 87.6% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                16.12835554,
+                3.871644455
+              ],
+              "The projection preserves 80.6% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                14.0,
+                6.0
+              ],
+              "The projection preserves 70.0% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                11.38918542,
+                8.610814579
+              ],
+              "The projection preserves 56.9% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                8.610814579,
+                11.38918542
+              ],
+              "The projection preserves 43.1% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                6.0,
+                14.0
+              ],
+              "The projection preserves 30.0% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                3.871644455,
+                16.12835554
+              ],
+              "The projection preserves 19.4% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                2.482459034,
+                17.51754097
+              ],
+              "The projection preserves 12.4% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                2.0,
+                18.0
+              ],
+              "The projection preserves 10.0% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                2.482459034,
+                17.51754097
+              ],
+              "The projection preserves 12.4% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                3.871644455,
+                16.12835554
+              ],
+              "The projection preserves 19.4% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                6.0,
+                14.0
+              ],
+              "The projection preserves 30.0% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                8.610814579,
+                11.38918542
+              ],
+              "The projection preserves 43.1% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                11.38918542,
+                8.610814579
+              ],
+              "The projection preserves 56.9% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                14.0,
+                6.0
+              ],
+              "The projection preserves 70.0% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                16.12835554,
+                3.871644455
+              ],
+              "The projection preserves 80.6% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                17.51754097,
+                2.482459034
+              ],
+              "The projection preserves 87.6% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ],
+            [
+              [
+                18.0,
+                2.0
+              ],
+              "The projection preserves 90.0% of the original squared length. Reversing a direction changes coordinates but preserves the reconstructed points."
+            ]
+          ],
+          "source": "classical.py#L84"
         }
       },
       {
@@ -11971,6 +12654,70 @@
             "hint": "Differentiate `1 × c² + 9 × (10 − c)²`. For assignment, compare both costs after multiplying by the same positive weight.",
             "solution": "The derivative is `2c + 18(c − 10)`. Setting it to zero gives `20c = 180`, so the depot belongs at 9. For multiple centers an address’s positive weight multiplies every candidate distance by the same factor. Its nearest fixed depot remains unchanged. Replace the mean update with a weighted mean and evaluate the weighted objective at both half-steps. Capacity constraints would couple assignments and require a different optimization step."
           }
+        },
+        "figure": {
+          "title": "Alternate assignment and movement",
+          "control": "Half-step",
+          "inputs": [
+            "Assign once",
+            "Move once",
+            "Reassign",
+            "Move again"
+          ],
+          "start": 0,
+          "measure": "Squared distance paid by each address",
+          "labels": [
+            "0",
+            "2",
+            "3",
+            "9",
+            "11"
+          ],
+          "prompt": "Start depots at 0 and 3. When the depots move, hold assignments fixed until the next assignment step. Watch the costs of addresses 2 and 3.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                1.0,
+                0,
+                36.0,
+                64.0
+              ],
+              "Depots at 0 and 3. The first serves 1 of five addresses. Total cost is 101."
+            ],
+            [
+              [
+                0,
+                18.0625,
+                10.5625,
+                7.5625,
+                22.5625
+              ],
+              "Depots at 0 and 6.25. The first serves 1 of five addresses. Total cost is 58.75."
+            ],
+            [
+              [
+                0,
+                4.0,
+                9.0,
+                7.5625,
+                22.5625
+              ],
+              "Depots at 0 and 6.25. The first serves 3 of five addresses. Total cost is 43.125."
+            ],
+            [
+              [
+                2.777777778,
+                0.1111111111,
+                1.777777778,
+                1.0,
+                1.0
+              ],
+              "Depots at 1.667 and 10. The first serves 3 of five addresses. Total cost is 6.6667."
+            ]
+          ],
+          "source": "classical.py#L103"
         }
       },
       {
@@ -12025,6 +12772,183 @@
             "hint": "Write the mixture density as a sum. Consider what changes if every component parameter and its associated responsibility column move together.",
             "solution": "Permuting the component labels leaves the mixture sum unchanged. Align one-dimensional components by mean or match their parameter sets before comparing responsibilities. Compare predicted densities on a common grid and held-out log likelihood as additional checks. EM can settle at distinct local solutions under different initializations. A fit with materially different densities or component scales after alignment deserves inspection even when the final training likelihoods are similar."
           }
+        },
+        "figure": {
+          "title": "Balance prior mass and local evidence",
+          "control": "Density under B",
+          "inputs": [
+            0.05,
+            0.1,
+            0.15,
+            0.2,
+            0.25,
+            0.3,
+            0.35,
+            0.4,
+            0.45,
+            0.5,
+            0.55,
+            0.6,
+            0.65,
+            0.7,
+            0.75,
+            0.8,
+            0.85,
+            0.9,
+            0.95,
+            1.0
+          ],
+          "start": 11,
+          "measure": "Posterior membership probability",
+          "labels": [
+            "Component A",
+            "Component B"
+          ],
+          "prompt": "Fix the mixture weights at 0.75 and 0.25 and A’s density at 0.1. How much larger must B’s density be to compensate for its smaller prior?",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.8571428571,
+                0.1428571429
+              ],
+              "Unnormalized weights are 0.075 and 0.0125. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.75,
+                0.25
+              ],
+              "Unnormalized weights are 0.075 and 0.025. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.6666666667,
+                0.3333333333
+              ],
+              "Unnormalized weights are 0.075 and 0.0375. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.6,
+                0.4
+              ],
+              "Unnormalized weights are 0.075 and 0.05. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.5454545455,
+                0.4545454545
+              ],
+              "Unnormalized weights are 0.075 and 0.0625. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.5,
+                0.5
+              ],
+              "Unnormalized weights are 0.075 and 0.075. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.4615384615,
+                0.5384615385
+              ],
+              "Unnormalized weights are 0.075 and 0.0875. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.4285714286,
+                0.5714285714
+              ],
+              "Unnormalized weights are 0.075 and 0.1. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.4,
+                0.6
+              ],
+              "Unnormalized weights are 0.075 and 0.1125. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.375,
+                0.625
+              ],
+              "Unnormalized weights are 0.075 and 0.125. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.3529411765,
+                0.6470588235
+              ],
+              "Unnormalized weights are 0.075 and 0.1375. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.3333333333,
+                0.6666666667
+              ],
+              "Unnormalized weights are 0.075 and 0.15. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.3157894737,
+                0.6842105263
+              ],
+              "Unnormalized weights are 0.075 and 0.1625. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.3,
+                0.7
+              ],
+              "Unnormalized weights are 0.075 and 0.175. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.2857142857,
+                0.7142857143
+              ],
+              "Unnormalized weights are 0.075 and 0.1875. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.2727272727,
+                0.7272727273
+              ],
+              "Unnormalized weights are 0.075 and 0.2. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.2608695652,
+                0.7391304348
+              ],
+              "Unnormalized weights are 0.075 and 0.2125. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.25,
+                0.75
+              ],
+              "Unnormalized weights are 0.075 and 0.225. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.24,
+                0.76
+              ],
+              "Unnormalized weights are 0.075 and 0.2375. At density 0.3 for B, both components share responsibility equally."
+            ],
+            [
+              [
+                0.2307692308,
+                0.7692307692
+              ],
+              "Unnormalized weights are 0.075 and 0.25. At density 0.3 for B, both components share responsibility equally."
+            ]
+          ],
+          "source": "classical.py#L128"
         }
       },
       {
@@ -12079,6 +13003,213 @@
             "hint": "A dense matrix has one entry for every ordered pair. You need only a few eigenvectors near the bottom of the spectrum.",
             "solution": "The matrix contains ten billion entries at eight bytes each, giving 80 GB before eigenvectors and solver workspace. Keep the adjacency and Laplacian sparse and use an iterative symmetric eigensolver for the needed small eigenpairs. Check residual norms and account for the constant eigenvector. Examine connected-component counts and the distribution of neighbor distances across several neighborhood sizes. Isolated fragments and long cross-cluster edges can dominate the smallest eigenvectors."
           }
+        },
+        "figure": {
+          "title": "Price a cut through a bridge",
+          "control": "Bridge weight",
+          "inputs": [
+            0.0,
+            0.1,
+            0.2,
+            0.3,
+            0.4,
+            0.5,
+            0.6,
+            0.7,
+            0.8,
+            0.9,
+            1.0,
+            1.1,
+            1.2,
+            1.3,
+            1.4,
+            1.5,
+            1.6,
+            1.7,
+            1.8,
+            1.9,
+            2.0
+          ],
+          "start": 5,
+          "measure": "Graph signal energy",
+          "labels": [
+            "Constant",
+            "Two groups",
+            "Alternating"
+          ],
+          "prompt": "Give the two internal edges weight one and add a bridge from node 1 to node 2. Compare [1, 1, −1, −1] with a sign change at every edge.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0,
+                0,
+                8.0
+              ],
+              "The bridge adds 0 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                0.4,
+                8.4
+              ],
+              "The bridge adds 0.4 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                0.8,
+                8.8
+              ],
+              "The bridge adds 0.8 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                1.2,
+                9.2
+              ],
+              "The bridge adds 1.2 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                1.6,
+                9.6
+              ],
+              "The bridge adds 1.6 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                2.0,
+                10.0
+              ],
+              "The bridge adds 2 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                2.4,
+                10.4
+              ],
+              "The bridge adds 2.4 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                2.8,
+                10.8
+              ],
+              "The bridge adds 2.8 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                3.2,
+                11.2
+              ],
+              "The bridge adds 3.2 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                3.6,
+                11.6
+              ],
+              "The bridge adds 3.6 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                4.0,
+                12.0
+              ],
+              "The bridge adds 4 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                4.4,
+                12.4
+              ],
+              "The bridge adds 4.4 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                4.8,
+                12.8
+              ],
+              "The bridge adds 4.8 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                5.2,
+                13.2
+              ],
+              "The bridge adds 5.2 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                5.6,
+                13.6
+              ],
+              "The bridge adds 5.6 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                6.0,
+                14.0
+              ],
+              "The bridge adds 6 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                6.4,
+                14.4
+              ],
+              "The bridge adds 6.4 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                6.8,
+                14.8
+              ],
+              "The bridge adds 6.8 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                7.2,
+                15.2
+              ],
+              "The bridge adds 7.2 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                7.6,
+                15.6
+              ],
+              "The bridge adds 7.6 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ],
+            [
+              [
+                0,
+                8.0,
+                16.0
+              ],
+              "The bridge adds 8 units to either nonconstant signal. The alternating signal also pays four on each internal edge."
+            ]
+          ],
+          "source": "classical.py#L147"
         }
       }
     ],
@@ -12155,6 +13286,69 @@
             "hint": "For each value of the first switch, count both labels. Then split each resulting group by the other switch.",
             "solution": "Each feature creates two equally sized groups containing one positive and one negative. Their weighted impurity remains one half, so either root gain is zero. Within either child the remaining switch perfectly separates the two examples. A depth-two tree can therefore reach four pure leaves. A requirement of strictly positive immediate gain blocks the first step. Feature interactions can make local split quality a poor guide to the usefulness of subsequent questions."
           }
+        },
+        "figure": {
+          "title": "Move the first split",
+          "control": "Width threshold",
+          "inputs": [
+            1.5,
+            2.5,
+            3.5,
+            4.5,
+            5.5
+          ],
+          "start": 1,
+          "measure": "Gini impurity and gain",
+          "labels": [
+            "Left weighted",
+            "Right weighted",
+            "Gain"
+          ],
+          "prompt": "Slide the cut through labels 0, 0, 1, 0, 1, 1. Each child pays its fraction of the data times its impurity. Find the two equally good cuts.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0.4,
+                0.1
+              ],
+              "Child sizes are 1 and 5. The three bars sum to the parent impurity 0.5. This split removes 20.0% of that impurity."
+            ],
+            [
+              [
+                0,
+                0.25,
+                0.25
+              ],
+              "Child sizes are 2 and 4. The three bars sum to the parent impurity 0.5. This split removes 50.0% of that impurity."
+            ],
+            [
+              [
+                0.2222222222,
+                0.2222222222,
+                0.05555555556
+              ],
+              "Child sizes are 3 and 3. The three bars sum to the parent impurity 0.5. This split removes 11.1% of that impurity."
+            ],
+            [
+              [
+                0.25,
+                0,
+                0.25
+              ],
+              "Child sizes are 4 and 2. The three bars sum to the parent impurity 0.5. This split removes 50.0% of that impurity."
+            ],
+            [
+              [
+                0.4,
+                0,
+                0.1
+              ],
+              "Child sizes are 5 and 1. The three bars sum to the parent impurity 0.5. This split removes 20.0% of that impurity."
+            ]
+          ],
+          "source": "classical.py#L164"
         }
       },
       {
@@ -12209,6 +13403,65 @@
             "hint": "Identify the unit whose identity must remain unseen. Change the bootstrap draw and the eligibility test together.",
             "solution": "The tree can recognize a device-specific baseline from its other readings. Omitting one row tests a new measurement on a familiar device. Draw complete device IDs with replacement and train on all rows belonging to the selected devices. A device is eligible only for trees that omitted the entire ID. Aggregate its predictions with a documented weighting rule and check device-level coverage. Reserve a separate collection of new devices if out-of-bag results have been used repeatedly to choose settings."
           }
+        },
+        "figure": {
+          "title": "Count out-of-bag votes",
+          "control": "Trees included",
+          "inputs": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "start": 0,
+          "measure": "Eligible tree count by original row",
+          "labels": [
+            "Row 0",
+            "Row 1",
+            "Row 2",
+            "Row 3"
+          ],
+          "prompt": "Add the trees in table order. A tree may vote for a row only when its bootstrap sample left that row out. Does every new tree increase coverage?",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0,
+                1.0,
+                0
+              ],
+              "With 1 trees there are 1 eligible votes covering 1 of four rows. An empty vote count means no prediction."
+            ],
+            [
+              [
+                1.0,
+                0,
+                2.0,
+                0
+              ],
+              "With 2 trees there are 3 eligible votes covering 2 of four rows. An empty vote count means no prediction."
+            ],
+            [
+              [
+                2.0,
+                1.0,
+                2.0,
+                0
+              ],
+              "With 3 trees there are 5 eligible votes covering 3 of four rows. An empty vote count means no prediction."
+            ],
+            [
+              [
+                2.0,
+                1.0,
+                2.0,
+                0
+              ],
+              "With 4 trees there are 5 eligible votes covering 3 of four rows. An empty vote count means no prediction."
+            ]
+          ],
+          "source": "classical.py#L188"
         }
       },
       {
@@ -12263,6 +13516,114 @@
             "hint": "Track ratios of sample weights across rounds. Compare a consistently missed item with one that is always correct.",
             "solution": "For a positive vote α, the missed-to-correct weight ratio grows by `exp(2α)`. Repeating that pattern multiplies the effect across rounds. Inspect the highest-weight examples, original annotations and feature extraction for contradictions. Correct verified data errors under a documented policy. For legitimate difficult examples compare earlier stopping and smaller vote scales, measuring validation performance by subgroup. Removing every difficult point could erase the very cases the classifier needs to learn."
           }
+        },
+        "figure": {
+          "title": "Choose a vote for the weak learner",
+          "control": "Multiplier for errors",
+          "inputs": [
+            1,
+            1.25,
+            1.5,
+            1.75,
+            2,
+            2.25,
+            2.5,
+            3,
+            3.5,
+            4
+          ],
+          "start": 4,
+          "measure": "Exponential weight mass",
+          "labels": [
+            "Correct",
+            "Incorrect",
+            "Normalizer"
+          ],
+          "prompt": "The learner misses 20 percent of the original mass. Multiply mistakes by the selected factor and divide the correct group by it. Find the minimum normalizer.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.8,
+                0.2,
+                1.0
+              ],
+              "Vote α = log(1) = 0.0000. After normalization, mistakes hold 20.0% of the mass."
+            ],
+            [
+              [
+                0.64,
+                0.25,
+                0.89
+              ],
+              "Vote α = log(1.25) = 0.2231. After normalization, mistakes hold 28.1% of the mass."
+            ],
+            [
+              [
+                0.5333333333,
+                0.3,
+                0.8333333333
+              ],
+              "Vote α = log(1.5) = 0.4055. After normalization, mistakes hold 36.0% of the mass."
+            ],
+            [
+              [
+                0.4571428571,
+                0.35,
+                0.8071428571
+              ],
+              "Vote α = log(1.75) = 0.5596. After normalization, mistakes hold 43.4% of the mass."
+            ],
+            [
+              [
+                0.4,
+                0.4,
+                0.8
+              ],
+              "Vote α = log(2) = 0.6931. After normalization, mistakes hold 50.0% of the mass."
+            ],
+            [
+              [
+                0.3555555556,
+                0.45,
+                0.8055555556
+              ],
+              "Vote α = log(2.25) = 0.8109. After normalization, mistakes hold 55.9% of the mass."
+            ],
+            [
+              [
+                0.32,
+                0.5,
+                0.82
+              ],
+              "Vote α = log(2.5) = 0.9163. After normalization, mistakes hold 61.0% of the mass."
+            ],
+            [
+              [
+                0.2666666667,
+                0.6,
+                0.8666666667
+              ],
+              "Vote α = log(3) = 1.0986. After normalization, mistakes hold 69.2% of the mass."
+            ],
+            [
+              [
+                0.2285714286,
+                0.7,
+                0.9285714286
+              ],
+              "Vote α = log(3.5) = 1.2528. After normalization, mistakes hold 75.4% of the mass."
+            ],
+            [
+              [
+                0.2,
+                0.8,
+                1.0
+              ],
+              "Vote α = log(4) = 1.3863. After normalization, mistakes hold 80.0% of the mass."
+            ]
+          ],
+          "source": "classical.py#L206"
         }
       },
       {
@@ -12317,6 +13678,191 @@
             "hint": "Reverse the derivative sign and distinguish the real-valued score from the probability reported to a user.",
             "solution": "The requested corrections are `[0.1, −0.8, 0.8]`. The model is already close on the first positive. The other two examples require larger moves in opposite directions. Fit the tree to these corrections in a first-order implementation, add its scaled output to the logits and then apply sigmoid again. Directly adding unrestricted real numbers to probabilities could leave the valid range. More elaborate implementations can also use curvature to choose leaf updates."
           }
+        },
+        "figure": {
+          "title": "Overshoot the residual target",
+          "control": "Step multiplier",
+          "inputs": [
+            0.0,
+            0.1,
+            0.2,
+            0.3,
+            0.4,
+            0.5,
+            0.6,
+            0.7,
+            0.8,
+            0.9,
+            1.0,
+            1.1,
+            1.2,
+            1.3,
+            1.4,
+            1.5,
+            1.6,
+            1.7,
+            1.8,
+            1.9,
+            2.0
+          ],
+          "start": 5,
+          "measure": "Squared error averaged over four observations",
+          "labels": [
+            "After one tree",
+            "Starting error"
+          ],
+          "prompt": "Fit the fixed correction [−3, −3, 3, 3] to targets [1, 3, 7, 9] from a prediction of five. Explore multipliers beyond one.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                10.0,
+                10.0
+              ],
+              "The left leaf predicts 5, the right 5. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                8.29,
+                10.0
+              ],
+              "The left leaf predicts 4.7, the right 5.3. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                6.76,
+                10.0
+              ],
+              "The left leaf predicts 4.4, the right 5.6. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                5.41,
+                10.0
+              ],
+              "The left leaf predicts 4.1, the right 5.9. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                4.24,
+                10.0
+              ],
+              "The left leaf predicts 3.8, the right 6.2. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                3.25,
+                10.0
+              ],
+              "The left leaf predicts 3.5, the right 6.5. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                2.44,
+                10.0
+              ],
+              "The left leaf predicts 3.2, the right 6.8. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                1.81,
+                10.0
+              ],
+              "The left leaf predicts 2.9, the right 7.1. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                1.36,
+                10.0
+              ],
+              "The left leaf predicts 2.6, the right 7.4. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                1.09,
+                10.0
+              ],
+              "The left leaf predicts 2.3, the right 7.7. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                1.0,
+                10.0
+              ],
+              "The left leaf predicts 2, the right 8. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                1.09,
+                10.0
+              ],
+              "The left leaf predicts 1.7, the right 8.3. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                1.36,
+                10.0
+              ],
+              "The left leaf predicts 1.4, the right 8.6. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                1.81,
+                10.0
+              ],
+              "The left leaf predicts 1.1, the right 8.9. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                2.44,
+                10.0
+              ],
+              "The left leaf predicts 0.8, the right 9.2. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                3.25,
+                10.0
+              ],
+              "The left leaf predicts 0.5, the right 9.5. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                4.24,
+                10.0
+              ],
+              "The left leaf predicts 0.2, the right 9.8. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                5.41,
+                10.0
+              ],
+              "The left leaf predicts -0.1, the right 10.1. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                6.76,
+                10.0
+              ],
+              "The left leaf predicts -0.4, the right 10.4. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                8.29,
+                10.0
+              ],
+              "The left leaf predicts -0.7, the right 10.7. Even the best multiplier here leaves variation within each leaf."
+            ],
+            [
+              [
+                10.0,
+                10.0
+              ],
+              "The left leaf predicts -1, the right 11. Even the best multiplier here leaves variation within each leaf."
+            ]
+          ],
+          "source": "classical.py#L225"
         }
       }
     ],
@@ -12393,6 +13939,213 @@
             "hint": "Compare the reduction in loss with the original loss. Consider whether a perfect baseline leaves any room for relative improvement.",
             "solution": "The reduction is 0.04, one fifth of the reference error. Skill is 0.20, or a 20 percent relative reduction in squared probability error. This is different from a twenty-point change in classification accuracy. With a zero reference score the ratio is undefined. Report absolute scores and the number of evaluated cases. Keep the reference forecast and data period fixed when comparing skill across models."
           }
+        },
+        "figure": {
+          "title": "Price an overconfident forecast",
+          "control": "Reported rain probability",
+          "inputs": [
+            0.0,
+            0.05,
+            0.1,
+            0.15,
+            0.2,
+            0.25,
+            0.3,
+            0.35,
+            0.4,
+            0.45,
+            0.5,
+            0.55,
+            0.6,
+            0.65,
+            0.7,
+            0.75,
+            0.8,
+            0.85,
+            0.9,
+            0.95,
+            1.0
+          ],
+          "start": 12,
+          "measure": "Expected squared error",
+          "labels": [
+            "Rain term",
+            "Dry term",
+            "Brier score"
+          ],
+          "prompt": "Rain occurs 60 percent of the time. Increasing the forecast helps on rainy days and hurts on dry ones. Find the probability that minimizes the total.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.6,
+                0,
+                0.6
+              ],
+              "The avoidable loss is (0 − 0.6)² = 0.3600. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.5415,
+                0.001,
+                0.5425
+              ],
+              "The avoidable loss is (0.05 − 0.6)² = 0.3025. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.486,
+                0.004,
+                0.49
+              ],
+              "The avoidable loss is (0.1 − 0.6)² = 0.2500. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.4335,
+                0.009,
+                0.4425
+              ],
+              "The avoidable loss is (0.15 − 0.6)² = 0.2025. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.384,
+                0.016,
+                0.4
+              ],
+              "The avoidable loss is (0.2 − 0.6)² = 0.1600. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.3375,
+                0.025,
+                0.3625
+              ],
+              "The avoidable loss is (0.25 − 0.6)² = 0.1225. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.294,
+                0.036,
+                0.33
+              ],
+              "The avoidable loss is (0.3 − 0.6)² = 0.0900. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.2535,
+                0.049,
+                0.3025
+              ],
+              "The avoidable loss is (0.35 − 0.6)² = 0.0625. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.216,
+                0.064,
+                0.28
+              ],
+              "The avoidable loss is (0.4 − 0.6)² = 0.0400. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.1815,
+                0.081,
+                0.2625
+              ],
+              "The avoidable loss is (0.45 − 0.6)² = 0.0225. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.15,
+                0.1,
+                0.25
+              ],
+              "The avoidable loss is (0.5 − 0.6)² = 0.0100. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.1215,
+                0.121,
+                0.2425
+              ],
+              "The avoidable loss is (0.55 − 0.6)² = 0.0025. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.096,
+                0.144,
+                0.24
+              ],
+              "The avoidable loss is (0.6 − 0.6)² = 0.0000. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.0735,
+                0.169,
+                0.2425
+              ],
+              "The avoidable loss is (0.65 − 0.6)² = 0.0025. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.054,
+                0.196,
+                0.25
+              ],
+              "The avoidable loss is (0.7 − 0.6)² = 0.0100. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.0375,
+                0.225,
+                0.2625
+              ],
+              "The avoidable loss is (0.75 − 0.6)² = 0.0225. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.024,
+                0.256,
+                0.28
+              ],
+              "The avoidable loss is (0.8 − 0.6)² = 0.0400. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.0135,
+                0.289,
+                0.3025
+              ],
+              "The avoidable loss is (0.85 − 0.6)² = 0.0625. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.006,
+                0.324,
+                0.33
+              ],
+              "The avoidable loss is (0.9 − 0.6)² = 0.0900. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0.0015,
+                0.361,
+                0.3625
+              ],
+              "The avoidable loss is (0.95 − 0.6)² = 0.1225. The remaining 0.24 is present even with the correct probability."
+            ],
+            [
+              [
+                0,
+                0.4,
+                0.4
+              ],
+              "The avoidable loss is (1 − 0.6)² = 0.1600. The remaining 0.24 is present even with the correct probability."
+            ]
+          ],
+          "source": "classical.py#L244"
         }
       },
       {
@@ -12447,6 +14200,159 @@
             "hint": "Convert the old threshold to log odds, divide by the temperature and convert back.",
             "solution": "The old logit threshold was `log(9)`. Dividing it by two gives `log(3)`, so the equivalent probability threshold is 0.75. Matching the inequality and tie convention preserves the selected set. This can be useful for a queue with a fixed review budget. If the threshold encodes expected costs using genuine probabilities, preserving old errors may be undesirable. Re-evaluate the cost rule using the newly calibrated probabilities and a fresh sample."
           }
+        },
+        "figure": {
+          "title": "Soften reliable and unreliable scores alike",
+          "control": "Temperature",
+          "inputs": [
+            0.5,
+            0.75,
+            1.0,
+            1.25,
+            1.5,
+            1.75,
+            2.0,
+            2.25,
+            2.5,
+            2.75,
+            3.0,
+            3.25,
+            3.5,
+            3.75,
+            4.0
+          ],
+          "start": 2,
+          "measure": "Predicted probability",
+          "labels": [
+            "Odds 1 to 9",
+            "Odds 4 to 1",
+            "Odds 9 to 1"
+          ],
+          "prompt": "Keep three logits fixed and apply the same temperature to all. Watch the ranking and the distance of each probability from one half.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.01219512195,
+                0.9411764706,
+                0.987804878
+              ],
+              "The largest probability is 0.988. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.05070799927,
+                0.8639382514,
+                0.9492920007
+              ],
+              "The largest probability is 0.949. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.1,
+                0.8,
+                0.9
+              ],
+              "The largest probability is 0.900. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.1470686396,
+                0.751949253,
+                0.8529313604
+              ],
+              "The largest probability is 0.853. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.1877317768,
+                0.7158963466,
+                0.8122682232
+              ],
+              "The largest probability is 0.812. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.221739695,
+                0.6882966968,
+                0.778260305
+              ],
+              "The largest probability is 0.778. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.25,
+                0.6666666667,
+                0.75
+              ],
+              "The largest probability is 0.750. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.2735780166,
+                0.649338055,
+                0.7264219834
+              ],
+              "The largest probability is 0.726. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.293407886,
+                0.6351831057,
+                0.706592114
+              ],
+              "The largest probability is 0.707. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.3102414475,
+                0.6234240144,
+                0.6897585525
+              ],
+              "The largest probability is 0.690. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.3246664888,
+                0.6135117904,
+                0.6753335112
+              ],
+              "The largest probability is 0.675. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.3371392025,
+                0.6050500446,
+                0.6628607975
+              ],
+              "The largest probability is 0.663. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.3480144379,
+                0.5977464613,
+                0.6519855621
+              ],
+              "The largest probability is 0.652. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.3575700368,
+                0.5913812895,
+                0.6424299632
+              ],
+              "The largest probability is 0.642. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ],
+            [
+              [
+                0.3660254038,
+                0.5857864376,
+                0.6339745962
+              ],
+              "The largest probability is 0.634. Two examples are still above 0.5. Choosing the temperature requires separate labeled calibration data."
+            ]
+          ],
+          "source": "classical.py#L263"
         }
       },
       {
@@ -12501,6 +14407,103 @@
             "hint": "Reserve part of the queue for expected true alerts. Divide the remaining capacity by the number of good parts.",
             "solution": "There are 200 faulty parts and 180 expected true alerts. At most 120 expected false alerts fit. Dividing by 49,800 good parts gives about 0.00241, or 0.241 percent. A policy operating exactly at that expected workload will exceed capacity on some shifts. Estimate queue-size percentiles, account for variable arrival times and check how threshold changes affect sensitivity. The two conditional rates usually move together when a threshold changes."
           }
+        },
+        "figure": {
+          "title": "Change the base rate of defects",
+          "control": "Defective parts (%)",
+          "inputs": [
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2,
+            3,
+            4,
+            5,
+            7.5,
+            10
+          ],
+          "start": 4,
+          "measure": "Expected alerts out of 20,000 parts",
+          "labels": [
+            "True alerts",
+            "False alerts"
+          ],
+          "prompt": "Keep sensitivity at 95 percent and the false positive rate at one percent. Reduce prevalence until false alarms are the majority.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                19.0,
+                199.8
+              ],
+              "Expected precision is 8.68%. The detector settings stay fixed while the mix of incoming cases changes."
+            ],
+            [
+              [
+                47.5,
+                199.5
+              ],
+              "Expected precision is 19.23%. The detector settings stay fixed while the mix of incoming cases changes."
+            ],
+            [
+              [
+                95.0,
+                199.0
+              ],
+              "Expected precision is 32.31%. The detector settings stay fixed while the mix of incoming cases changes."
+            ],
+            [
+              [
+                190.0,
+                198.0
+              ],
+              "Expected precision is 48.97%. The detector settings stay fixed while the mix of incoming cases changes."
+            ],
+            [
+              [
+                380.0,
+                196.0
+              ],
+              "Expected precision is 65.97%. The detector settings stay fixed while the mix of incoming cases changes."
+            ],
+            [
+              [
+                570.0,
+                194.0
+              ],
+              "Expected precision is 74.61%. The detector settings stay fixed while the mix of incoming cases changes."
+            ],
+            [
+              [
+                760.0,
+                192.0
+              ],
+              "Expected precision is 79.83%. The detector settings stay fixed while the mix of incoming cases changes."
+            ],
+            [
+              [
+                950.0,
+                190.0
+              ],
+              "Expected precision is 83.33%. The detector settings stay fixed while the mix of incoming cases changes."
+            ],
+            [
+              [
+                1425.0,
+                185.0
+              ],
+              "Expected precision is 88.51%. The detector settings stay fixed while the mix of incoming cases changes."
+            ],
+            [
+              [
+                1900.0,
+                180.0
+              ],
+              "Expected precision is 91.35%. The detector settings stay fixed while the mix of incoming cases changes."
+            ]
+          ],
+          "source": "classical.py#L281"
         }
       },
       {
@@ -12555,6 +14558,103 @@
             "hint": "Learn the scale using training data. Apply the exact same normalization to calibration errors and the unknown future error.",
             "solution": "Fit the point and scale models without using calibration or test outcomes. Keep the predicted scale positive with a declared lower bound. Calibrate the scores `abs(y − ŷ) / s(x)` using the same finite-sample rank. For a new input return `ŷ ± q s(x)`. Report coverage and average interval width overall and by region on fresh observations. A good scale model can improve local efficiency while the basic guarantee remains marginal. If formal group-specific coverage is required, predefine groups and consider separate calibration with enough examples in each."
           }
+        },
+        "figure": {
+          "title": "Run out of calibration ranks",
+          "control": "Target coverage (%)",
+          "inputs": [
+            50,
+            55,
+            60,
+            65,
+            70,
+            75,
+            80,
+            85,
+            90,
+            95
+          ],
+          "start": 6,
+          "measure": "Required rank versus available calibration errors",
+          "labels": [
+            "Required rank",
+            "Available errors"
+          ],
+          "prompt": "Start from nine ordered errors. Move the target above 90 percent and inspect the interval for a prediction of 30 minutes.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                5.0,
+                9.0
+              ],
+              "Error at rank 5 is 3. The interval runs from 27 to 33 minutes."
+            ],
+            [
+              [
+                6.0,
+                9.0
+              ],
+              "Error at rank 6 is 3.5. The interval runs from 26.5 to 33.5 minutes."
+            ],
+            [
+              [
+                6.0,
+                9.0
+              ],
+              "Error at rank 6 is 3.5. The interval runs from 26.5 to 33.5 minutes."
+            ],
+            [
+              [
+                7.0,
+                9.0
+              ],
+              "Error at rank 7 is 4. The interval runs from 26 to 34 minutes."
+            ],
+            [
+              [
+                7.0,
+                9.0
+              ],
+              "Error at rank 7 is 4. The interval runs from 26 to 34 minutes."
+            ],
+            [
+              [
+                8.0,
+                9.0
+              ],
+              "Error at rank 8 is 6. The interval runs from 24 to 36 minutes."
+            ],
+            [
+              [
+                8.0,
+                9.0
+              ],
+              "Error at rank 8 is 6. The interval runs from 24 to 36 minutes."
+            ],
+            [
+              [
+                9.0,
+                9.0
+              ],
+              "Error at rank 9 is 9. The interval runs from 21 to 39 minutes."
+            ],
+            [
+              [
+                9.0,
+                9.0
+              ],
+              "Error at rank 9 is 9. The interval runs from 21 to 39 minutes."
+            ],
+            [
+              [
+                10.0,
+                9.0
+              ],
+              "Rank ten has no observed error. This finite-sample rule uses an unbounded interval here."
+            ]
+          ],
+          "source": "classical.py#L300"
         }
       }
     ],
