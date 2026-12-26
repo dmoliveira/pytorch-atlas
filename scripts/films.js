@@ -84,6 +84,34 @@ try {
     }
     ff.stdin.end();
     if ((await end)[0] !== 0) throw Error("Encoding failed");
+    const webm = spawn(
+      "ffmpeg",
+      [
+        "-v",
+        "error",
+        "-y",
+        "-i",
+        base + ".mp4",
+        "-c:v",
+        "libvpx-vp9",
+        "-pix_fmt",
+        "yuv420p",
+        "-threads",
+        "3",
+        "-row-mt",
+        "1",
+        "-speed",
+        "4",
+        "-b:v",
+        "0",
+        "-crf",
+        "25",
+        base + ".webm",
+      ],
+      { stdio: "inherit" },
+    );
+    if ((await once(webm, "close"))[0] !== 0)
+      throw Error("VP9 encoding failed");
     const time = (i) => "00:00:" + String(i * 6).padStart(2, "0") + ".000";
     await writeFile(
       base + ".vtt",
