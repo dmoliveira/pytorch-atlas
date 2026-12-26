@@ -503,7 +503,7 @@ function play(id) {
    ${
      puzzle
        ? `<section class="quiz calc"><h2>Check your calculation ${state.solved.includes(id) ? icon("circle-check", 22) : ""}</h2><p>${puzzle[0]}</p>
-    <form class="row"><label>Answer<input type="text" inputmode="decimal" placeholder="Number" required autocomplete="off"></label><button class="primary">Check answer</button></form>
+    <form class="row"><label>Answer<input type="text" autocapitalize="off" placeholder="Number" required autocomplete="off"></label><button class="primary">Check answer</button></form>
     <div role="status" id="feedback"></div><details><summary>Worked solution</summary><p>${puzzle[2]}</p></details></section>`
        : ""
    }

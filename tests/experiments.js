@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { demos, draw } from "../docs/playground.js";
 import {
-  experiments,
   challenges,
   transition,
   tokenize,
@@ -22,7 +21,21 @@ for (const m of course) {
       m.title,
     );
 }
-assert.deepEqual(Object.keys(challenges), Object.keys(experiments));
+assert.deepEqual(Object.keys(challenges), Object.keys(demos));
+for (const [key, [question, answer, explanation]] of Object.entries(
+  challenges,
+)) {
+  assert(
+    question.length > 15 && explanation.length > 15 && Number.isFinite(answer),
+    key,
+  );
+}
+assert.deepEqual(
+  Object.values(challenges)
+    .slice(0, 10)
+    .map(([, a]) => a),
+  [-0.45, 192, 2.25, 12, 4, 10, 1.5, 10, 3, 1.2],
+);
 assert.deepEqual(transition(6, 0), [0, 0.5, 0.25, 0, 0, 0.25, 0, 0]);
 for (let row = 0; row < 8; row++)
   for (const count of [0, 0.5, 3])

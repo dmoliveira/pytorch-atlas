@@ -149,6 +149,56 @@ export const experiments = {
 // The output check asks for a value at a different setting from the default.
 // Last field is a derivation, also available without answering.
 export const challenges = {
+  descent: [
+    "Start at x = 2.25. For a learning rate of 0.6 and one update on this loss, what is the new x?",
+    -0.45,
+    "The x derivative is 2x. Subtracting 0.6 × 4.5 from 2.25 gives −0.45.",
+  ],
+  tensors: [
+    "A float32 tensor has 6 rows, 4 columns and depth 2. How many bytes do its elements occupy?",
+    192,
+    "6 × 4 × 2 = 48 elements. Four bytes per float32 element give 192 bytes, excluding metadata.",
+  ],
+  fit: [
+    "At x = 0 the observed y is 1. For slope 1.2 and intercept −0.5, what is this point’s squared residual before averaging?",
+    2.25,
+    "The line predicts −0.5. Squaring 1 − (−0.5) gives 2.25. This is one of the nine terms in the mean.",
+  ],
+  kernels: [
+    "Set the left column to 2 and the intensity to 4. What is the output of the edge filter?",
+    12,
+    "Each row under the filter reads [0, 0, 4]. The right minus left difference is 4 per row and there are three rows.",
+  ],
+  signals: [
+    "Sample an 11 Hz sinusoid at 15 samples per second. What frequency in Hz appears after folding?",
+    4,
+    "The nearest multiple of the sampling rate is 15. The folded magnitude is |11 − 15| = 4 Hz. The reconstructed sine also changes sign.",
+  ],
+  threshold: [
+    "Raise the threshold to 0.8. Under the displayed costs, what is the total cost?",
+    10,
+    "Only the 0.9 observation triggers an alert. The two misses at 0.31 and 0.7 each cost five. No false alarm occurs.",
+  ],
+  cosine: [
+    "The query has length 1. Set the other vector to length 3 at 60 degrees. What is the dot product?",
+    1.5,
+    "Multiply the lengths by cos(60°) = 0.5. The dot product is 1 × 3 × 0.5 = 1.5.",
+  ],
+  attention: [
+    "Enable the causal mask. How many entries across all five rows must be zero?",
+    10,
+    "The first row blocks four keys, then three, two, one and zero. The masked upper triangle has ten entries.",
+  ],
+  shards: [
+    "For 17 records, four ranks and no dropped tail, how many extra index slots are filled by repetition?",
+    3,
+    "Each rank receives five records. Twenty total slots minus seventeen unique records gives three repeats.",
+  ],
+  memory: [
+    "For 100 million parameters at two bytes each, how many decimal GB are needed for weights, matching gradients and two float32 moments?",
+    1.2,
+    "Weights and gradients each cost two bytes per parameter. The two moments need eight more. Multiplying twelve by 100 million gives 1.2 billion bytes.",
+  ],
   graph: [
     "At x = −2, what is dy/dx?",
     -3,

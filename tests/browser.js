@@ -100,11 +100,11 @@ try {
     document.querySelector("#example pre").textContent.includes("torch.Size"),
   );
   await page.click("#example summary");
-  await page.fill("#prediction","Three centered values")
-  await page.click(".resolve summary")
-  assert.match(await page.innerText(".resolve"),/−1, 0 and 1/)
-  await page.fill("#prediction","")
-  await page.click(".resolve summary")
+  await page.fill("#prediction", "Three centered values");
+  await page.click(".resolve summary");
+  assert.match(await page.innerText(".resolve"), /−1, 0 and 1/);
+  await page.fill("#prediction", "");
+  await page.click(".resolve summary");
   await snaps("reader");
   await audit();
   await page.click('[data-mark="shapes"]');
@@ -259,6 +259,7 @@ try {
       (t) => document.querySelector(".controls h3")?.textContent === t,
       name,
     );
+    assert.equal(await page.locator(".calc form").count(), 1);
     const start = await page.textContent("output");
     assert(!/NaN|undefined/.test(start));
     const range = page.locator('input[type="range"]').first();
@@ -282,6 +283,9 @@ try {
     }
     if (id === "descent") {
       await snaps("play");
+      await page.fill(".calc input", "−0,45");
+      await page.click(".calc button");
+      assert.match(await page.innerText("#feedback"), /Correct/);
       await audit();
       const canvas = await page.locator("canvas").boundingBox();
       await page.mouse.move(canvas.x + 100, canvas.y + 100);
