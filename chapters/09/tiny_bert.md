@@ -29,7 +29,7 @@ If the pooled vector grows to width 12 and you introduce three output classes, h
 
 The configuration uses a 24-entry vocabulary and one encoder layer with hidden width 16. Its two heads each work with eight coordinates. The intermediate projection expands to 32. Constructing `BertForSequenceClassification(cfg)` initializes these layers locally. `model.bert.requires_grad_(False).eval()` freezes the encoder and disables its training-mode behavior. The outer classifier’s dropout can remain active during fitting.
 
-The two rows contain three and four nonpadding IDs. `ids.ne(0).long()` produces a keep mask with one for those real entries. The class labels are a length-two integer vector, one per sequence. The output logits have shape `[2, 2]`. Four AdamW updates change the classifier, whose sixteen inputs and two biases per pair of outputs give `16 × 2 + 2 = 34` trainable scalars.
+The two rows contain three and four nonpadding IDs. `ids.ne(0).long()` produces a keep mask with one for those real entries. The class labels are a length-two integer vector, one per sequence. The output logits have shape `[2, 2]`. Four AdamW updates change the classifier, whose two rows of sixteen weights plus one bias per row give `16 × 2 + 2 = 34` trainable scalars.
 
 The recorded logits are near zero. The finite-value check verifies that the synthetic path runs. Two examples and four iterations cannot establish generalization. For evaluation call `model.eval()` on the complete model to disable dropout in the head as well.
 

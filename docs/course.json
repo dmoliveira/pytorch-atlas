@@ -2005,7 +2005,7 @@
           },
           "walkthrough": {
             "title": "Locate the trainable part of the tiny model",
-            "text": "The configuration uses a 24-entry vocabulary and one encoder layer with hidden width 16. Its two heads each work with eight coordinates. The intermediate projection expands to 32. Constructing `BertForSequenceClassification(cfg)` initializes these layers locally. `model.bert.requires_grad_(False).eval()` freezes the encoder and disables its training-mode behavior. The outer classifier’s dropout can remain active during fitting.\n\nThe two rows contain three and four nonpadding IDs. `ids.ne(0).long()` produces a keep mask with one for those real entries. The class labels are a length-two integer vector, one per sequence. The output logits have shape `[2, 2]`. Four AdamW updates change the classifier, whose sixteen inputs and two biases per pair of outputs give `16 × 2 + 2 = 34` trainable scalars.\n\nThe recorded logits are near zero. The finite-value check verifies that the synthetic path runs. Two examples and four iterations cannot establish generalization. For evaluation call `model.eval()` on the complete model to disable dropout in the head as well."
+            "text": "The configuration uses a 24-entry vocabulary and one encoder layer with hidden width 16. Its two heads each work with eight coordinates. The intermediate projection expands to 32. Constructing `BertForSequenceClassification(cfg)` initializes these layers locally. `model.bert.requires_grad_(False).eval()` freezes the encoder and disables its training-mode behavior. The outer classifier’s dropout can remain active during fitting.\n\nThe two rows contain three and four nonpadding IDs. `ids.ne(0).long()` produces a keep mask with one for those real entries. The class labels are a length-two integer vector, one per sequence. The output logits have shape `[2, 2]`. Four AdamW updates change the classifier, whose two rows of sixteen weights plus one bias per row give `16 × 2 + 2 = 34` trainable scalars.\n\nThe recorded logits are near zero. The finite-value check verifies that the synthetic path runs. Two examples and four iterations cannot establish generalization. For evaluation call `model.eval()` on the complete model to disable dropout in the head as well."
           },
           "experiment": {
             "title": "Construct two reports that a head cannot separate",
@@ -2280,10 +2280,40 @@
         "why": "Different ranks take different slices of a common order.",
         "code": "from torch.utils.data import DistributedSampler\n\ndata = list(range(10))\nfor epoch in (0, 1):\n    shards = []\n    for rank in range(3):\n        sampler = DistributedSampler(data, num_replicas=3, rank=rank, seed=5)\n        sampler.set_epoch(epoch)\n        shards.append(list(sampler))\n    print(shards)\n    assert len(set().union(*shards)) == 10",
         "ref": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "predict": "With ten records and three ranks, how many index slots will the default sampler allocate? How many are repeats?",
-        "resolution": "Each rank receives the ceiling of 10 / 3, which is four. Twelve slots cover ten records, so two slots repeat earlier indices. Changing the epoch changes the seeded order and can change which indices repeat."
+        "resolution": "Each rank receives the ceiling of 10 / 3, which is four. Twelve slots cover ten records, so two slots repeat earlier indices. Changing the epoch changes the seeded order and can change which indices repeat.",
+        "chapter": {
+          "idea": {
+            "title": "Can every worker take the same number of steps without seeing the same data?",
+            "text": "Four training processes need different examples from one dataset. If every process independently shuffles the full table and then takes its own first quarter, some records will appear several times and others will disappear. The processes need a shared notion of order and a rule for dividing it.\n\nIn distributed training a rank is one process’s identifier inside a group. World size is the number of participating processes. A distributed sampler can create the same shuffled list of indices on every rank, then take a different strided slice for each rank. This needs a consistent dataset size and index ordering across processes. Equal random seeds cannot repair different file manifests.\n\nSynchronous training also needs compatible numbers of collective operations. A final shard with one fewer example may produce one fewer batch. The sampler therefore offers a choice between extending the list with repeated indices and trimming off a tail so each rank receives the same length. Both policies affect which examples contribute to an epoch."
+          },
+          "worked": {
+            "title": "Partition one published permutation",
+            "text": "Seven records have been shuffled into the order `[5, 1, 6, 0, 3, 2, 4]`. Three ranks need equal sample counts. Rounding seven up to the nearest multiple of three gives nine positions. Reuse the first two indices to fill the gap, then take every third entry.\n\n| Rank | Positions in padded order | Assigned IDs | IDs if tail dropped |\n| --- | --- | --- | --- |\n| 0 | 0, 3, 6 | 5, 0, 4 | 5, 0 |\n| 1 | 1, 4, 7 | 1, 3, 5 | 1, 3 |\n| 2 | 2, 5, 8 | 6, 2, 1 | 6, 2 |\n\nPadding exposes every record and repeats 5 and 1. Dropping exposes six records and leaves out 4 this epoch. If each sample contributes the same weight to the loss, the repeated records receive twice the influence. Shuffling again for the next epoch changes which positions are repeated or dropped. For evaluation, use a coverage policy that can count each real observation once.",
+            "question": "With 23 records and four ranks, how many extra index positions are needed under the padding policy?",
+            "hint": "Find the smallest multiple of four that covers 23.",
+            "answer": "1",
+            "reason": ". Twenty-four positions yield six samples on each rank. One of the original records occupies a second slot."
+          },
+          "walkthrough": {
+            "title": "Reconstruct the first recorded epoch",
+            "text": "The lab constructs one `DistributedSampler` per simulated rank with the same seed. Calling `set_epoch(epoch)` before consuming the sampler changes the common shuffle across epochs. Rank varies across the inner loop. Each rank receives four indices, giving twelve slots for ten original records.\n\nInterleave the first entries from the three printed lists to recover the start of the shared order, `[1, 4, 9]`. The last two entries of the reconstructed list repeat 1 and 4. The assertion checks that the union contains ten distinct IDs. For a stricter test, also inspect the number of visits per ID and the length assigned to every rank."
+          },
+          "experiment": {
+            "title": "Separate sampler trimming from batch trimming",
+            "text": "PyTorch exposes a second `drop_last` option on the data loader. Observe what happens when each rank has three assigned examples and its local batch size is two. Use sequential ordering to make every missing ID visible.",
+            "after": "The sampler gives rank zero `[0, 3, 6]`, rank one `[1, 4, 0]` and rank two `[2, 5, 1]`. The data loader independently removes each final one-item batch. The two replicas disappear, and so does the original ID 6. A sampler reporting full coverage does not guarantee that the training loop processes every sample.",
+            "code": "from torch.utils.data import DataLoader, DistributedSampler\n\ndata = list(range(7))\nseen = []\nfor rank in range(3):\n    sampler = DistributedSampler(data, 3, rank, shuffle=False, drop_last=False)\n    loader = DataLoader(data, sampler=sampler, batch_size=2, drop_last=True)\n    batches = [batch.tolist() for batch in loader]\n    print(rank, list(sampler), batches)\n    seen.extend(batches[0])\nassert sorted(seen) == list(range(6))"
+          },
+          "challenge": {
+            "title": "Preserve an unbiased evaluation count",
+            "text": "A validation set has ten unique images. The three-rank sampler extends it to twelve slots by repeating two images. The model correctly classifies eight unique images, including both repeated ones. Calculate accuracy with and without deduplication. Propose a way to obtain the unique-image result while preserving equal forward counts.",
+            "hint": "Separate the need to execute a padded batch from the decision to count each slot in the metric.",
+            "solution": "Counting every slot yields `10 / 12`, about 83.3 percent. Counting each image once gives `8 / 10`, or 80 percent. Carry a validity flag for original versus padded positions in the common order. Run the same number of forward passes on every rank, then sum correct and total counts using only valid positions. If stable IDs and predictions are available, gather and deduplicate by ID as a small-scale reference check."
+          }
+        }
       },
       {
         "id": "shards",
@@ -2302,10 +2332,40 @@
         "why": "Partitioning at the file boundary saves network and decoding work.",
         "code": "from itertools import chain\n\nfiles = [f\"part-{n:02}.parquet\" for n in range(19)]\nranks, workers = 3, 2\nparts = []\nfor r in range(ranks):\n    for w in range(workers):\n        reader = r * workers + w\n        part = files[reader :: ranks * workers]\n        parts.append(part)\n        print(reader, part)\nassert sorted(chain.from_iterable(parts)) == sorted(files)",
         "ref": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "predict": "Nineteen files are split across three ranks and two workers per rank. What files go to rank 1, worker 0?",
-        "resolution": "Its flat reader ID is 1 × 2 + 0 = 2. The stride is six, giving file numbers 2, 8 and 14. Only reader zero gets a fourth file, number 18. Equal file counts would still leave row counts uncertain."
+        "resolution": "Its flat reader ID is 1 × 2 + 0 = 2. The stride is six, giving file numbers 2, 8 and 14. Only reader zero gets a fourth file, number 18. Equal file counts would still leave row counts uncertain.",
+        "chapter": {
+          "idea": {
+            "title": "Which reader owns each file?",
+            "text": "A training job uses several processes, each with multiple data-loader workers. A local worker ID starts at zero inside each process. If a worker uses only that number to select files, every process may read the same subset. A rank alone has the opposite problem, leaving workers within a rank competing for identical records.\n\nStart with a common manifest of stable file names. Let `R` be the number of ranks and `W` the number of workers in each rank. Identify a reader by the flattened number `rank × W + worker`. These numbers cover zero through `R × W − 1` exactly once. Assign manifest position `i` to the reader given by its remainder modulo the total number of readers.\n\nThis construction assumes equal worker counts and a consistent manifest ordering. If machine configurations differ, assign each rank a starting offset equal to the sum of all previous worker counts. If no loader subprocesses are used, the main process still acts as one reader. Document those conventions before running on a larger cluster."
+          },
+          "worked": {
+            "title": "Find the bottleneck behind equal file counts",
+            "text": "Take two ranks with two workers each. Eight files require an estimated `[12, 2, 2, 2, 10, 2, 2, 2]` seconds to decode. Distribute them by strided manifest position.\n\n| Rank | Worker | Reader | Positions | Decode seconds |\n| --- | --- | --- | --- | --- |\n| 0 | 0 | 0 | 0, 4 | 22 |\n| 0 | 1 | 1 | 1, 5 | 4 |\n| 1 | 0 | 2 | 2, 6 | 4 |\n| 1 | 1 | 3 | 3, 7 | 4 |\n\nEach reader receives two files. The slowest finishes in 22 seconds assuming each reads serially and readers run concurrently without contention. The total work is 34 seconds, so ideal perfect divisibility would suggest 8.5 seconds per reader. The longest indivisible file already needs twelve seconds. That gives a tighter lower bound. Splitting large files into independently readable row groups can help when indivisibility is the main obstacle.",
+            "question": "Keep the same file assignments. A dedicated cache reduces file 0 from 12 seconds to 5. What is the new slowest reader time in seconds?",
+            "hint": "Only reader zero owns file 0. Its other file still takes ten seconds.",
+            "answer": "15",
+            "reason": " seconds. The remaining readers still finish after four. The slowest reader continues to set the end of this simplified workload."
+          },
+          "walkthrough": {
+            "title": "Interpret the two nested loops in the lab",
+            "text": "The program creates nineteen file names with zero-padded numbers. Rank 1 and worker 0 map to reader `1 × 2 + 0 = 2`. The step is `3 × 2 = 6`. Its assigned positions are therefore 2, 8 and 14. Reader zero gets the extra file at position 18.\n\nThe expression `files[reader :: ranks * workers]` divides before reading, which avoids every reader scanning the payload of every file. The final comparison flattens the partitions and sorts the result. Sorting keeps repeated entries visible. A set comparison could miss duplicated reads if every expected file also appeared. For production manifests, validate stable IDs separately if different file names can refer to the same data."
+          },
+          "experiment": {
+            "title": "Schedule large files first",
+            "text": "Build a deterministic plan that assigns the next largest file to the reader with the smallest accumulated cost. Predict how far this simple heuristic gets from the twelve-second lower bound.",
+            "after": "The loads become 12, 10, 6 and 6 seconds. This schedule meets the lower bound for the example. Greedy assignment does not always find the optimum. Real timings can also change with network contention, decompression ratios and cached pages. Keep a deterministic tie-breaking rule so every rank constructs an identical plan.",
+            "code": "costs = [12, 2, 2, 2, 10, 2, 2, 2]\nplan = [[] for _ in range(4)]\nload = [0] * len(plan)\nfor index in sorted(range(len(costs)), key=costs.__getitem__, reverse=True):\n    reader = min(range(len(plan)), key=load.__getitem__)\n    plan[reader].append(index)\n    load[reader] += costs[index]\nprint(plan, load)\nassert sorted(i for group in plan for i in group) == list(range(8))\nassert max(load) == 12 and sum(load) == 34"
+          },
+          "challenge": {
+            "title": "Handle an uneven number of training batches",
+            "text": "After balancing decode time, rank zero still yields 101 complete training batches while rank one yields 99. The model uses ordinary synchronized gradient reductions. Why can a fast reader still hang the job? Propose a plan that makes the update counts compatible and reports its cost.",
+            "hint": "List which processes would enter the hundredth backward pass. File ownership and optimizer-step scheduling are different problems.",
+            "solution": "Rank zero can reach a collective in step 100 after rank one has finished and stopped participating. The missing peer can cause a stall or an error. Build a shared step plan from row counts and redistribute records to give each rank 100 complete batches if feasible. Alternatively, stop both at 99 and record the two omitted batches, rotating omissions across epochs. When padding, mark synthetic repeats and handle gradient weighting explicitly. Verify per-rank step counts alongside coverage and load estimates."
+          }
+        }
       },
       {
         "id": "parallel",
@@ -2324,10 +2384,40 @@
         "why": "Each replica evaluates its own input and participates in matching gradient reductions.",
         "code": "from pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nimport torch\nimport torch.distributed as dist\nfrom torch.nn.parallel import DistributedDataParallel\n\n\ndef train(rank, uri):\n    dist.init_process_group(\"gloo\", init_method=uri, rank=rank, world_size=2)\n    try:\n        net = torch.nn.Linear(1, 1, bias=False)\n        torch.nn.init.zeros_(net.weight)\n        ddp = DistributedDataParallel(net)\n        x = torch.arange(1.0, 5.0).view(-1, 1).chunk(2)[rank]\n        opt = torch.optim.SGD(ddp.parameters(), lr=0.01)\n        (ddp(x) - 2 * x).square().mean().backward()\n        opt.step()\n        print(rank, net.weight.item())\n        torch.testing.assert_close(net.weight, torch.tensor([[0.3]]))\n    finally:\n        dist.destroy_process_group()\n\n\nif __name__ == \"__main__\":\n    with TemporaryDirectory() as tmp:\n        uri = (Path(tmp) / \"init\").as_uri()\n        torch.multiprocessing.spawn(train, args=(uri,), nprocs=2)",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html",
-        "minutes": 40,
+        "minutes": 55,
         "req": null,
         "predict": "For w = 0 and target 2x, compute the local mean gradient on each rank. What is the first synchronized weight?",
-        "resolution": "Each row contributes −4x² before averaging. The pairs [1, 2] and [3, 4] give local means −10 and −50. DDP averages them to −30. Subtracting 0.01 × (−30) moves both copies of w to 0.3."
+        "resolution": "Each row contributes −4x² before averaging. The pairs [1, 2] and [3, 4] give local means −10 and −50. DDP averages them to −30. Subtracting 0.01 × (−30) moves both copies of w to 0.3.",
+        "chapter": {
+          "idea": {
+            "title": "How do two replicas take the same step?",
+            "text": "Imagine two processes holding copies of a linear model. Each sees a different half of the data. If they independently update their weights, they generally end up with two different models. DistributedDataParallel, DDP, keeps the replicas aligned by coordinating gradients during backward computation. The optimizer on each rank can then apply the same update locally.\n\nA process group identifies the ranks that participate in communication. An all-reduce combines local tensors with an operation such as summation and returns the same combined result to every participant. Under its ordinary configuration, DDP effectively averages parameter gradients across the group. The local loss reduction determines what that average means.\n\nThree assumptions make a single-process comparison straightforward. Start from the same parameters, evaluate equal-sized local batches with a mean loss and use identical optimizer settings and state. If a layer depends on other examples in its local batch, also check whether its computation agrees with a single global forward pass."
+          },
+          "worked": {
+            "title": "Derive a synchronized update from individual slopes",
+            "text": "Consider `prediction = wx` with target `y = x`, zero initial weight and squared loss. The derivative for one example is `2(wx − y)x`. At zero this becomes `−2x²`. Give each process two inputs and compute the mean derivative locally.\n\n| Rank | Inputs | Per-example derivatives | Local mean |\n| --- | --- | --- | --- |\n| 0 | 1, 2 | −2, −8 | −5 |\n| 1 | 3, 4 | −18, −32 | −25 |\n\nAveraging the two means gives −15. The four derivatives sum to −60, so their full-batch average agrees. With learning rate 0.02 each rank subtracts `0.02 × (−15)` from zero, reaching 0.3. Without synchronization, the two weights would have reached 0.1 and 0.5. Their average happens to equal 0.3 for this plain SGD step. Averaging independent parameter updates after many local steps is a different algorithm.",
+            "question": "Keep the same local mean derivatives and initial weight. What new weight results from the synchronized step at learning rate 0.04?",
+            "hint": "Compute the average derivative first. The optimizer subtracts the rate times that signed value.",
+            "answer": "0.6",
+            "reason": ". Both ranks receive the same −15 and apply the same update. Doubling the learning rate doubles this first step."
+          },
+          "walkthrough": {
+            "title": "Map the arithmetic onto the two real processes",
+            "text": "The baseline uses Gloo and a temporary file rendezvous to let two local processes find each other. Each process builds the same bias-free layer, zeros its weight and wraps it in DDP. The explicit call to `chunk(2)[rank]` assigns inputs. Wrapping a model does not divide a dataset automatically.\n\nIn this program the target is `2x`, giving derivatives `−4x²` at zero. The local means are −10 and −50. During backward the replicas obtain an average of −30. The smaller rate of 0.01 therefore yields the same final weight 0.3 as in our earlier example. The assertion runs on both ranks. The `finally` block tears down the process group on exit.\n\nAll ranks must reach compatible collectives in compatible order. A print guarded by rank zero is harmless. A backward pass guarded by rank zero would leave its peer outside the expected gradient synchronization."
+          },
+          "experiment": {
+            "title": "Simulate unequal gradient contributions",
+            "text": "Change the partition to one example on the first rank and three on the second. Compare a plain rank average with the actual full-batch derivative. Then scale the local means to compensate for the final division by world size.",
+            "after": "The ordinary rank mean is about −10.67. The first rank’s single example receives half the total influence. Scaling each local mean by `world_size × local_count / global_count` restores the sample mean of −15. A real implementation must agree on the global count before the backward pass, especially when the valid tokens vary by rank.",
+            "code": "import torch\n\nx = torch.arange(1., 5.)\nparts = x.split([1, 3])\nper_rank = torch.stack([(-2 * chunk.square()).mean() for chunk in parts])\ncounts = torch.tensor([len(chunk) for chunk in parts])\nplain = per_rank.mean()\nscaled = (per_rank * len(parts) * counts / counts.sum()).mean()\nreference = (-2 * x.square()).mean()\nprint(plain.item(), scaled.item(), reference.item())\ntorch.testing.assert_close(scaled, reference)\nassert not torch.isclose(plain, reference)"
+          },
+          "challenge": {
+            "title": "Diagnose a factor-of-two mismatch",
+            "text": "Two ranks each process four examples. A reference process uses the mean squared loss over all eight. Each distributed rank mistakenly uses the sum of its own four losses. Assuming identical per-example computations and ordinary DDP averaging, by what factor does the synchronized derivative differ from the reference? Give a direct repair.",
+            "hint": "Write the sum of all eight gradients as a single variable. Identify the denominator in each computation.",
+            "solution": "Let the full sum be `G`. The reference uses `G / 8`. DDP averages the two local sums, yielding `G / 2`, which is four times as large. Use a local mean over each group of four or divide each sum by four before backward. The factor depends on the local count. Verify by comparing parameter gradients before either optimizer steps. An optimizer with adaptive scaling can make a loss-normalization mistake hard to spot in the resulting weights alone."
+          }
+        }
       },
       {
         "id": "metrics",
@@ -2346,10 +2436,40 @@
         "why": "Sum absolute residuals and divide by the number of evaluated observations.",
         "code": "import torch\nimport torch.distributed as dist\n\n\ndef aggregate(counts):\n    total = counts.clone()\n    if dist.is_initialized():\n        dist.all_reduce(total, op=dist.ReduceOp.SUM)\n    return total[0] / total[1]\n\n\nparts = torch.tensor([[2, 2], [40, 100]])\nprint(\"Unweighted\", (parts[:, 0] / parts[:, 1]).mean())\nprint(\"Global\", aggregate(parts.sum(0)))",
         "ref": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "predict": "One worker is correct on 2 of 2 examples and another on 40 of 100. Should global accuracy be closer to 40% or 100%?",
-        "resolution": "Sum the numerators and denominators to get 42 / 102, about 41.18%. Averaging the two percentages gives 70% because it assigns the two-row worker the same weight as the hundred-row worker."
+        "resolution": "Sum the numerators and denominators to get 42 / 102, about 41.18%. Averaging the two percentages gives 70% because it assigns the two-row worker the same weight as the hundred-row worker.",
+        "chapter": {
+          "idea": {
+            "title": "What does a global score count?",
+            "text": "A model is evaluated on two data shards. The first machine processes a handful of clean examples. The second handles most of the real traffic. Both return a percentage. Averaging the percentages gives the machines equal influence. That may describe the average site, but a customer chosen uniformly from all requests has a very different chance of landing on each site.\n\nBefore communicating a metric, identify its numerator and denominator. Accuracy is correct decisions divided by valid examples. Mean absolute error is total absolute error divided by valid observations. For a mean token loss the denominator might be the number of unmasked targets. Summing the necessary counts first preserves the correct weighting across arbitrary partitions.\n\nSome metrics require more information. A confusion matrix can be added entry by entry before deriving precision, recall and F1. A ranking statistic that compares scores across examples can need cross-shard ordering information. A compact local summary is useful only if it retains enough information for the global calculation."
+          },
+          "worked": {
+            "title": "Reconstruct a classification report",
+            "text": "Two sites report defect detections. Use `precision = TP / (TP + FP)`, `recall = TP / (TP + FN)` and `F1 = 2TP / (2TP + FP + FN)`. Keep the integer counts until the end.\n\n| Site | True positives | False positives | Misses | Local F1 |\n| --- | --- | --- | --- | --- |\n| A | 2 | 0 | 0 | 1.000 |\n| B | 8 | 8 | 4 | 0.571 |\n| Combined | 10 | 8 | 4 | 0.625 |\n\nThe average of the two local F1 values is about 0.786. For the combined population, precision is `10 / 18` and recall is `10 / 14`. The pooled F1 is `20 / 32 = 0.625`. Averaging local F1 by the number of examples is also generally insufficient because each local denominator depends on the pattern of errors.",
+            "question": "Suppose site B corrects four false alarms without changing the number of hits or misses. What is the new combined F1, rounded to three decimal places?",
+            "hint": "Reduce the combined false positive count to four and recompute the fraction from the counts.",
+            "answer": "0.714",
+            "reason": ". The new fraction is `20 / (20 + 4 + 4) = 20 / 28`. Rounding the final score preserves the full accuracy of the intermediate counts."
+          },
+          "walkthrough": {
+            "title": "Inspect the lab’s reduction boundary",
+            "text": "The local simulation starts with two rows, `[2, 2]` and `[40, 100]`. Each row stores correct and total counts. The two local accuracies are 1 and 0.4. Their arithmetic average is 0.7. Summing the rows gives 42 correct among 102 observations, about 0.4118.\n\n`aggregate` clones its input before an optional in-place `all_reduce`. With no active process group the program passes the pre-summed count pair. In a distributed evaluation, each rank should pass its own local pair to the collective. If every rank passes an already global pair, the ratio might still look right while both counts are multiplied by world size. Check the total against the dataset manifest."
+          },
+          "experiment": {
+            "title": "Give a rank no positive examples",
+            "text": "Construct a partition on which local recall would divide by zero. Compare the correct global calculation with one that silently replaces an undefined local recall by zero before averaging.",
+            "after": "The empty-positive shard contributes zero to both pooled counts. The combined recall is four sixths. Zero-filling and averaging gives about 0.417. For a global dataset containing no positive examples, recall remains undefined. Publish the convention and the supporting counts instead of relying on a hidden denominator adjustment.",
+            "code": "import torch\n\n# Columns hold true positives and false negatives.\ncounts = torch.tensor([[0, 0], [3, 1], [1, 1]])\npositives = counts.sum(1)\nlocal_zero_fill = counts[:, 0] / positives.clamp_min(1)\nglobal_recall = counts[:, 0].sum() / positives.sum()\nprint(local_zero_fill.tolist(), global_recall.item())\ntorch.testing.assert_close(global_recall, torch.tensor(4 / 6))\nassert not torch.isclose(local_zero_fill.mean(), global_recall)"
+          },
+          "challenge": {
+            "title": "Determine whether local AUCs are enough",
+            "text": "One worker has a positive scored 0.9 and a negative scored 0.8. Another has a positive scored 0.2 and a negative scored 0.1. Each local area under the ROC curve is one. Compute the global AUC by counting how often a positive outranks a negative. Explain the information lost by returning only two local AUCs.",
+            "hint": "Form all four positive-negative comparisons, including pairs from different workers.",
+            "solution": "The 0.9 positive beats both negatives. The 0.2 positive beats only the 0.1 negative. Three of four comparisons succeed, so global AUC is 0.75. Local reports omit the cross-worker comparison in which 0.2 loses to 0.8. For a small evaluation gather valid scores and labels, deduplicate any sampler padding and compute a global reference. For larger workloads, a shared histogram can approximate the ordering if its binning error is also evaluated."
+          }
+        }
       }
     ],
     "demo": "shards"
@@ -2385,10 +2505,40 @@
         "why": "A paired design reduces variation due to different starting parameters.",
         "code": "import json\nfrom pathlib import Path\n\nimport torch\n\nout = Path(\"runs\")\nout.mkdir(exist_ok=True)\nx = torch.linspace(-1, 1, 100)[:, None]\ntrain = torch.arange(100) % 5 != 0\ny = 2 * x + 1\nrows = []\nfor seed in range(5):\n    for lr in (0.01, 0.1):\n        torch.manual_seed(seed)\n        m = torch.nn.Linear(1, 1)\n        opt = torch.optim.SGD(m.parameters(), lr=lr)\n        for step in range(30):\n            opt.zero_grad()\n            (m(x[train]) - y[train]).square().mean().backward()\n            opt.step()\n        mse = (m(x[~train]) - y[~train]).square().mean().item()\n        rows.append(dict(seed=seed, lr=lr, mse=mse, torch=torch.__version__))\n(out / \"sweep.json\").write_text(json.dumps(rows, indent=2))\nprint(rows)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/randomness.html",
-        "minutes": 40,
+        "minutes": 55,
         "req": null,
         "predict": "How many fitted models and optimizer updates are needed for the whole sweep? What is shared within a seed pair?",
-        "resolution": "Five seeds times two learning rates gives ten fits. Thirty updates per fit gives 300 updates. Resetting the seed before building each model matches its initial parameters within a pair. All fits share the fixed 80-row training and 20-row validation split."
+        "resolution": "Five seeds times two learning rates gives ten fits. Thirty updates per fit gives 300 updates. Resetting the seed before building each model matches its initial parameters within a pair. All fits share the fixed 80-row training and 20-row validation split.",
+        "chapter": {
+          "idea": {
+            "title": "Did the learning rate help, or did the run start in a better place?",
+            "text": "Two training runs finish with validation errors of 0.08 and 0.12. The first used a higher learning rate, a different initialization and a new data order. Any of those differences could explain the result. An experiment becomes informative when you know exactly what changed between the runs you intend to compare.\n\nA hyperparameter sweep trains several configurations under a planned protocol. Decide the metric, training budget, validation split and candidate values before inspecting the winners. A seed controls pseudorandom choices within a particular implementation. Repeating a seed under two rates can give you a matched pair of initial conditions. Repeating several such pairs shows how the comparison varies across starts.\n\nThe question also depends on what you hold fixed. Comparing after 30 updates tests progress within that budget. Comparing the best reachable performance after long training asks something else. A faster initial descent might plateau higher, and one configuration may take more time per update. Record both quality and the resource constraint relevant to the use case."
+          },
+          "worked": {
+            "title": "Read the sweep as paired differences",
+            "text": "Imagine measuring validation MSE for two rates using the same initial weights for each seed. Define the difference as fast-rate error minus slow-rate error. Negative values favor the faster rate.\n\n| Seed | Slow rate | Fast rate | Difference |\n| --- | --- | --- | --- |\n| 0 | 0.30 | 0.20 | −0.10 |\n| 1 | 0.12 | 0.15 | 0.03 |\n| 2 | 0.48 | 0.31 | −0.17 |\n\nThe means are 0.30 and 0.22. The paired differences average −0.08. Looking only at the winning mean would hide the regression for seed 1. Looking only at each method’s single best run would favor the slower rate because 0.12 is the smallest number in the table. Selecting a lucky seed answers a poor question if deployment starts from a fresh random initialization.",
+            "question": "A fourth pair has slow-rate error 0.25 and fast-rate error 0.29. What is the updated mean difference, using fast minus slow?",
+            "hint": "The first three differences sum to −0.24. Include the new positive difference before dividing.",
+            "answer": "-0.05",
+            "reason": ". The sum is now −0.20 across four pairs. The two rates each win twice, yet the average difference still favors the faster one."
+          },
+          "walkthrough": {
+            "title": "Follow the seed through the lab",
+            "text": "One hundred feature values are generated on a grid. The split holds out every fifth row, leaving 80 for fitting and 20 for validation. Within the nested loops `torch.manual_seed(seed)` runs immediately before model creation for each rate. The pair therefore starts with the same randomly initialized line. A fresh optimizer also prevents state from leaking between configurations.\n\nFive seeds and two rates produce ten fitted models and 300 full-batch updates. The program writes results to `runs/sweep.json` with the seed, rate, validation MSE and PyTorch version. The recorded first pair has errors near 0.938 and 0.020. Inspect the other pairs before choosing a rate. This fixed grid tests interpolation for a noiseless linear relation, so it says little about robustness to new measurement distributions."
+          },
+          "experiment": {
+            "title": "Catch a broken pairing in a results file",
+            "text": "A worker returns its measurements in a different order. Combine them using seed IDs, then see how pairing by row position would change the apparent win count. Use deliberately simple data to isolate this bookkeeping issue.",
+            "after": "The mean difference remains unchanged because subtraction is linear and all observations are present. The individual comparisons change, which can corrupt win counts, error bars and any investigation of a difficult seed. Use explicit run identifiers and reject duplicate or missing pairs before summarizing.",
+            "code": "import numpy as np\n\nslow = {0: .30, 1: .12, 2: .48}\nfast = {2: .31, 0: .20, 1: .15}\nassert slow.keys() == fast.keys()\npaired = np.array([fast[k] - slow[k] for k in sorted(slow)])\nby_row = np.array(list(fast.values())) - np.array(list(slow.values()))\nprint(paired, by_row)\nnp.testing.assert_allclose(paired.mean(), by_row.mean())\nassert (paired < 0).sum() == 2 and (by_row < 0).sum() == 1"
+          },
+          "challenge": {
+            "title": "Budget a confirmatory experiment",
+            "text": "You have enough compute for 24 complete training runs. Four candidate rates and a separate test set are available. Design a protocol that uses multiple seeds for selection, leaves room to estimate variability for the chosen configuration and avoids choosing on test performance.",
+            "hint": "Decide beforehand how many runs belong to selection and how many belong to the final report.",
+            "solution": "One plan uses four shared seeds across four rates for 16 validation runs. Select the rate by a predeclared mean validation metric with a deterministic tie rule. Lock the pipeline and run eight new seeds at that rate for the final report. Evaluate the fixed set of eight models once on the test set and report the distribution across seeds. This measures initialization variability conditional on the dataset split. Assessing sampling variation across populations would require additional data or an appropriate resampling design."
+          }
+        }
       },
       {
         "id": "plots",
@@ -2407,10 +2557,40 @@
         "why": "A Python float is sufficient for plotting and carries no backward graph.",
         "code": "from pathlib import Path\n\nimport matplotlib\n\nmatplotlib.use(\"Agg\")\nimport matplotlib.pyplot as plt\nimport torch\nfrom torch import nn\n\ntorch.manual_seed(5)\nx = torch.linspace(-1, 1, 12)[:, None]\ny = (4 * x).sin() + 0.3 * torch.randn_like(x)\nv = torch.linspace(-1, 1, 101)[:, None]\nnet = nn.Sequential(nn.Linear(1, 32), nn.Tanh(), nn.Linear(32, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.03)\ntraining, valid = [], []\nfor _ in range(300):\n    opt.zero_grad()\n    (net(x) - y).square().mean().backward()\n    opt.step()\n    with torch.no_grad():\n        training.append((net(x) - y).square().mean().item())\n        valid.append((net(v) - (4 * v).sin()).square().mean().item())\nplt.plot(range(1, 301), training, label=\"Noisy training\")\nplt.plot(range(1, 301), valid, label=\"Clean validation\")\nplt.xlabel(\"Update\")\nplt.ylabel(\"MSE\")\nplt.legend()\nPath(\"runs\").mkdir(exist_ok=True)\nplt.savefig(\"runs/curves.png\")\nprint(\"Best validation update\", 1 + valid.index(min(valid)))",
         "ref": "https://matplotlib.org/stable/users/explain/quick_start.html",
-        "minutes": 40,
+        "minutes": 55,
         "req": null,
         "predict": "What are the smallest and largest possible update numbers printed by the script? Why might the best one be earlier than the final update?",
-        "resolution": "Loss is recorded after each of 300 updates. The list uses indices 0 through 299, so adding one yields update numbers 1 through 300. A network can start fitting fluctuations in the twelve noisy training points after it has captured most of the underlying curve."
+        "resolution": "Loss is recorded after each of 300 updates. The list uses indices 0 through 299, so adding one yields update numbers 1 through 300. A network can start fitting fluctuations in the twelve noisy training points after it has captured most of the underlying curve.",
+        "chapter": {
+          "idea": {
+            "title": "Why might the best model appear halfway through training?",
+            "text": "A network fits a handful of noisy measurements from a smooth process. The training curve keeps falling. On a separate reference grid the error first falls and then rises. A model with enough flexibility can begin by learning a broad shape and later follow quirks in individual measurements. A learning curve lets you inspect that change over time.\n\nFirst check that the curves are comparable. Which examples produced each point? Is the quantity a sum or a mean? Are dropout and data augmentation active? Are the two losses measured before or after the same optimizer update? A discrepancy in any of these choices can look like a generalization gap.\n\nA validation curve can guide checkpoint selection. Using it repeatedly makes the chosen checkpoint dependent on those validation observations. Reserve a separate test set for a final assessment. The uncertainty in judging a model trained on twelve noisy points may be much larger than the difference between two nearby checkpoints."
+          },
+          "worked": {
+            "title": "Simulate an early stopping decision",
+            "text": "Suppose you evaluate every ten updates. Save a checkpoint whenever validation MSE falls strictly below the best previous value. Stop after two consecutive checks without improvement. The patience is counted in evaluation events.\n\n| Update | Training MSE | Validation MSE | Checks since best |\n| --- | --- | --- | --- |\n| 10 | 0.35 | 0.30 | 0 |\n| 20 | 0.20 | 0.15 | 0 |\n| 30 | 0.11 | 0.12 | 0 |\n| 40 | 0.07 | 0.14 | 1 |\n| 50 | 0.04 | 0.13 | 2 |\n\nUpdate 50 improves on update 40 while remaining worse than the best at update 30. The rule stops at 50 and restores 30. It does not promise that further training could never improve again. Patience controls a tradeoff between compute and the chance of stopping during a temporary fluctuation.",
+            "question": "If validation is measured every five updates and patience is three checks, how many additional updates follow the last improvement before stopping, assuming there are no more improvements?",
+            "hint": "Count complete intervals between measurement events.",
+            "answer": "15",
+            "reason": " updates. Recording twice as frequently changes the amount of training represented by the same patience setting."
+          },
+          "walkthrough": {
+            "title": "Explain why validation can fall below training",
+            "text": "The lab draws twelve observations from a sine function and adds noise to their targets. Its 101 validation inputs use the exact sine function without noise. A predictor that recovers the clean function perfectly would still disagree with its noisy training labels. Lower validation MSE is therefore entirely plausible. This artificial setup lets you see the underlying function in a way real experiments rarely permit.\n\nBoth curves are measured inside `no_grad()` after `opt.step()`. The first stored point corresponds to update 1. Python list indices start at zero, so the printed update adds one to the index of the minimum. The recorded best is 68. The script writes an image but keeps the model at its final parameters. Retaining the best state requires a separate copy or checkpoint file when the metric improves."
+          },
+          "experiment": {
+            "title": "Compare patience with a minimum improvement",
+            "text": "An experiment shows tiny changes comparable to measurement noise. Introduce a rule that saves a checkpoint only when the decrease exceeds a specified margin. Follow the rule with two margin choices.",
+            "after": "With no margin the small improvements keep training alive through check five. With a margin of 0.01 the procedure stops at check four and misses the later decrease. This counterexample explains why the stopping rule itself is a hyperparameter. Choose its scale in the units of the monitored metric.",
+            "code": "curve = [.30, .20, .198, .197, .16, .17, .18]\n\ndef select(values, margin):\n    best, at, misses = float(\"inf\"), 0, 0\n    for step, value in enumerate(values, 1):\n        if value < best - margin:\n            best, at, misses = value, step, 0\n        else:\n            misses += 1\n            if misses == 2:\n                return at, step\n    return at, len(values)\n\nprint(select(curve, 0), select(curve, .01))\nassert select(curve, 0) == (5, 7)\nassert select(curve, .01) == (2, 4)"
+          },
+          "challenge": {
+            "title": "Investigate a misleading plot",
+            "text": "A colleague records the training loss on the last mini-batch of each epoch with dropout enabled. The validation curve averages every held-out example with dropout disabled. Training loss is noisy and usually higher. Design a diagnostic plot that would make a generalization comparison easier to interpret.",
+            "hint": "Hold both the model state and evaluation procedure fixed. Identify the samples behind each point.",
+            "solution": "At each chosen update, switch to evaluation mode and compute the same metric on a fixed representative training subset and on the validation set. Use the same preprocessing without random augmentation, sum per-example losses and divide by the actual counts. Restore training mode afterward. Plot these two curves against the same update axis and show the optimization loss separately. With repeated seeds, display variation across runs and mark the selection rule. A persistent gap is easier to interpret after removing differences in mode and sample selection."
+          }
+        }
       },
       {
         "id": "uncertainty",
@@ -2429,10 +2609,40 @@
         "why": "Each resampled case contributes both models’ errors on exactly the same target.",
         "code": "import numpy as np\nfrom scipy.stats import bootstrap\n\na = np.array([2.0, 3, 2, 4, 2, 7, 1, 4, 2, 3])\nb = np.array([1.0, 2, 2, 3, 1, 5, 2, 3, 1, 2])\ndelta = b - a\nresult = bootstrap(\n    (delta,), np.mean, method=\"percentile\", n_resamples=5000, random_state=3\n)\nprint(\"B minus A\", delta.mean(), result.confidence_interval)",
         "ref": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "predict": "What is the mean of the ten paired differences B minus A? If the numbers are errors, which method looks better on this sample?",
-        "resolution": "The ten A values sum to 30 and the B values sum to 22. The paired mean difference is (22 − 30) / 10 = −0.8. Lower is better for an error, so B has the smaller sample mean. Resampling differences keeps the pairs intact."
+        "resolution": "The ten A values sum to 30 and the B values sum to 22. The paired mean difference is (22 − 30) / 10 = −0.8. Lower is better for an error, so B has the smaller sample mean. Resampling differences keeps the pairs intact.",
+        "chapter": {
+          "idea": {
+            "title": "Is the apparent improvement tied to a few examples?",
+            "text": "Two models predict delivery delays for the same orders. Order 17 was unusually difficult for both. If you compare their two error lists independently, that shared difficulty becomes a source of noise. If you compare the two errors on each order first, much of the common difficulty cancels.\n\nDefine `dᵢ = error_Bᵢ − error_Aᵢ`. A negative mean difference favors B when lower error is better. The average of these paired differences equals the difference of the two means when they cover the same rows. The pairing matters for uncertainty because the errors for one order can move together. A difficult order should enter or leave a resample for both models at once.\n\nThe nonparametric bootstrap treats the observed sample as an empirical population. Draw the same number of observations with replacement, compute the statistic again and repeat. The distribution of the resulting estimates reveals sensitivity to which observations appear. Its usefulness depends on whether the resampled units reasonably represent the independent sampling process you want to study."
+          },
+          "worked": {
+            "title": "Construct one bootstrap sample",
+            "text": "Three orders produce the following absolute errors in minutes. Record the difference before doing any resampling.\n\n| Order | A | B | B minus A |\n| --- | --- | --- | --- |\n| 0 | 5 | 3 | −2 |\n| 1 | 2 | 3 | 1 |\n| 2 | 8 | 6 | −2 |\n\nThe original mean difference is −1 minute. A bootstrap draw of order indices `[0, 0, 2]` gives three differences of −2 and a mean of −2. Another draw `[1, 1, 0]` gives a mean of zero. Repetition is essential. A shuffle without replacement would always include the same three values and return exactly the original mean.\n\nA percentile interval uses quantiles of the bootstrap estimates. For a nominal 95 percent interval, the usual endpoints are the 2.5th and 97.5th percentiles. With three data points, the distribution is coarse and any numerical interval deserves considerable caution. Thousands of resamples cannot create new independent orders.",
+            "question": "For the same table, a draw produces indices 1, 2 and 1. What is its mean difference in minutes?",
+            "hint": "Retrieve the signed difference for each occurrence, including both copies of order 1.",
+            "answer": "0",
+            "reason": ". The differences are 1, −2 and 1. Their sum and mean are both zero even though B wins on two of the three distinct original orders."
+          },
+          "walkthrough": {
+            "title": "Interpret the sign and range printed by SciPy",
+            "text": "The baseline arrays contain ten paired errors. Subtraction produces seven differences of −1, one −2, one zero and one +1. Their total is −8, giving a mean change of −0.8. The program bootstraps the single array `delta`. Each entry already contains both models’ contributions for its order.\n\nThe recorded percentile interval from 5,000 draws is roughly −1.2 to −0.3. Its endpoints lie below zero in this sample. That is evidence of an improvement under the sampling assumptions. It does not establish performance in a new city or after retraining with different random seeds. Inspect individual regressions too. The seventh observation has higher error under B."
+          },
+          "experiment": {
+            "title": "Enumerate every draw for a tiny dataset",
+            "text": "With three observations and three ordered choices made with replacement, only 27 ordered draws exist. Enumerate them exactly and count how often the resampled mean is positive. This removes the randomness of a finite simulation.",
+            "after": "The four possible means are −2, −1, 0 and 1 with counts 8, 12, 6 and 1. A positive average requires selecting the only unfavorable order three times. These counts describe resampling from this empirical distribution. They are not a posterior probability that one model is better.",
+            "code": "from itertools import product\nimport numpy as np\n\ndifferences = np.array([-2., 1., -2.])\nindices = np.array(list(product(range(3), repeat=3)))\nmeans = differences[indices].mean(axis=1)\nprint(np.unique(means, return_counts=True))\nassert len(means) == 27 and (means > 0).sum() == 1\nassert (means == 0).sum() == 6\nnp.testing.assert_allclose(means.mean(), differences.mean())"
+          },
+          "challenge": {
+            "title": "Identify the independent unit",
+            "text": "Your evaluation table contains 3,000 frames from just ten video clips. Consecutive frames are highly similar. The target is average performance for a new clip, with each clip equally important. Explain how to adapt the paired bootstrap and what uncertainty remains.",
+            "hint": "Give each clip one paired statistic before drawing replacements. Decide whether a longer clip should contribute extra weight.",
+            "solution": "Compute the mean B-minus-A frame error within each clip. Draw ten clip IDs with replacement and average the ten corresponding clip means. Repeat to form a distribution over equal-weight clip performance. If multiple clips come from one shared recording or subject, an even larger grouping might be needed. With only ten independent clips, interval endpoints can be sensitive to individual clips. Collect more independent clips and show the per-clip differences along with the interval."
+          }
+        }
       },
       {
         "id": "serving",
@@ -2451,10 +2661,40 @@
         "why": "A reference case with distinct feature values and weights tests the whole preprocessing path.",
         "code": "import torch\n\nschema = (\"distance_km\", \"stops\")\n\n\n@torch.inference_mode()\ndef predict(row):\n    if set(row) != set(schema):\n        raise ValueError(\"Wrong features\")\n    x = torch.tensor([row[k] for k in schema], dtype=torch.float32)\n    if x.shape != (2,) or not torch.isfinite(x).all():\n        raise ValueError(\"Expected two finite scalars\")\n    return (x @ torch.tensor([2.0, 3.0]) + 1).item()\n\n\nprint(predict({\"stops\": 1, \"distance_km\": 5}))\nassert predict({\"stops\": 1, \"distance_km\": 5}) == 14\nfor bad in ({\"stops\": 1}, {\"stops\": 1, \"distance_km\": float(\"nan\")}):\n    try:\n        predict(bad)\n    except ValueError:\n        continue\n    raise AssertionError(\"Bad input accepted\")",
         "ref": "https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html",
-        "minutes": 40,
+        "minutes": 55,
         "req": null,
         "predict": "The input dictionary lists stops first. What value should the service return for one stop and five kilometers?",
-        "resolution": "The schema orders distance before stops, producing [5, 1] regardless of insertion order. The result is 2 × 5 + 3 × 1 + 1 = 14. Accidentally using dictionary iteration order would give 18."
+        "resolution": "The schema orders distance before stops, producing [5, 1] regardless of insertion order. The result is 2 × 5 + 3 × 1 + 1 = 14. Accidentally using dictionary iteration order would give 18.",
+        "chapter": {
+          "idea": {
+            "title": "How can a valid tensor describe the wrong trip?",
+            "text": "A prediction service accepts two fields, trip length and number of stops. A mobile client constructs its request in a different order from a desktop client. Both send valid numbers. If the service converts the dictionary values directly into a list, the model can receive a distance in its stops position with no shape error or exception.\n\nAn inference contract describes the meaning and representation of the input, the allowed values, the preprocessing procedure and the meaning of the output. It connects a trained model to the program calling it. A weight file alone cannot tell a caller whether distance was measured in meters or kilometers, whether a count can be fractional or which label corresponds to output index zero.\n\nPlace checks at the boundary where the request still has meaningful field names. After validation, build tensors in the declared training order. Keep a small collection of raw requests and expected outputs that travel with the model version. These reference cases catch mistakes that a tensor shape test cannot see."
+          },
+          "worked": {
+            "title": "Price the cost of a swapped feature",
+            "text": "A teaching model predicts travel minutes as `3 × distance_km + 2 × stops + 4`. The validated record says eight kilometers and one stop. Compare three encodings that would all fit a two-feature layer.\n\n| Encoding | First feature | Second feature | Prediction |\n| --- | --- | --- | --- |\n| Training convention | 8 | 1 | 30 |\n| Fields reversed | 1 | 8 | 23 |\n| Meters supplied as km | 8000 | 1 | 24006 |\n\nThe first and second outputs both look plausible, making the swap hard to catch by monitoring only an average. The third is extreme, but a scale check is no substitute for documenting a unit conversion. Use test cases where the two feature values differ and where each field changes independently. Equal inputs such as `[2, 2]` would conceal an ordering bug.",
+            "question": "With the teaching model, keep the number of stops fixed and increase the distance by two kilometers. By how many minutes should the prediction increase?",
+            "hint": "A difference between two predictions cancels the intercept and every unchanged feature.",
+            "answer": "6",
+            "reason": " minutes. The distance coefficient is three minutes per kilometer. A two-minute-per-kilometer response would suggest that the input reached the wrong coefficient."
+          },
+          "walkthrough": {
+            "title": "Follow the baseline from names to a scalar",
+            "text": "The baseline changes the coefficients to `[2, 3]` and the bias to one. The key-set comparison rejects an unknown or absent feature. Looking up each field in `schema` order places distance first even though the example dictionary lists stops first. For five kilometers and one stop the returned value is `2 × 5 + 3 × 1 + 1 = 14`.\n\nThe explicit shape check rejects accidental extra dimensions and `isfinite` catches NaN and infinity. Those checks still admit negative distance and fractional stops. The invalid examples at the end are negative tests. They succeed when the function rejects an invalid request and raise an assertion if the bad record slips through. An inference decorator avoids building a gradient path around this calculation."
+          },
+          "experiment": {
+            "title": "Enforce units and a count type before conversion",
+            "text": "Adapt a client that always supplies distance in meters. Use an explicit field name for the unit. Decide how the adapter should treat a Boolean stop count, which Python otherwise accepts as a kind of integer.",
+            "after": "The adapter returns `[3.5, 2]`. The upper limits define an illustrative service region and should come from a real product specification. Rejecting unsupported requests is often easier to diagnose than silently clipping them into plausible-looking predictions. Record validation failures by reason and examine changes after client releases.",
+            "code": "import math\n\ndef encode(row):\n    if set(row) != {\"distance_m\", \"stops\"}:\n        raise ValueError(\"Unexpected fields\")\n    d, n = row[\"distance_m\"], row[\"stops\"]\n    if type(d) not in (int, float) or not (0 <= d <= 1_000_000) or not math.isfinite(d):\n        raise ValueError(\"Distance outside service range\")\n    if type(n) is not int or not 0 <= n <= 500:\n        raise ValueError(\"Invalid stop count\")\n    return [d / 1000, n]\n\nfeatures = encode({\"stops\": 2, \"distance_m\": 3500})\nprint(features)\nassert features == [3.5, 2]\nfor bad in [True, -1, 1.5]:\n    try:\n        encode({\"distance_m\": 3500, \"stops\": bad})\n    except ValueError:\n        continue\n    raise AssertionError(\"Accepted invalid stop count\")"
+          },
+          "challenge": {
+            "title": "Recover from a preprocessing change",
+            "text": "Version two standardizes distance before applying its learned weights. During a rollout some servers use version-one preprocessing with version-two weights. Shape and finiteness checks all pass. Propose a packaging and validation strategy that detects this mismatch before ordinary traffic reaches the server.",
+            "hint": "Include a raw request near the mean distance and another far from it. Track the versions of both transformation state and weights.",
+            "solution": "Package the schema, ordered features, fitted mean and scale, weights and output units under a single versioned manifest. Load them as one release. At startup, run raw reference records through the real request adapter and compare both prepared tensors and predictions with saved expectations. Reject a release with incompatible component versions or failed reference outputs. Compare a small set of mirrored requests against the previous version during rollout. Keep the complete previous bundle available for rollback."
+          }
+        }
       }
     ],
     "demo": "fit"
