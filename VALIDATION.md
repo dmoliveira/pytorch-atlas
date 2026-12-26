@@ -33,6 +33,10 @@ Run on an Apple silicon Mac with Python 3.13.14, PyTorch 2.16.0, NumPy 2.5.5, pa
 
 Each entry averages accuracy over the three seeds. These rows use 450 images repeatedly. They do not constitute 1,350 distinct examples.
 
+## Browser inference
+
+Retraining through `python examples/export_models.py runs/browser` reproduced both published reports on this Mac. The [inference tests](tests/models.js) compare the JavaScript implementation with saved PyTorch values. All 216 digit predictions (12 images, three shifts, three seeds, two methods) and 36 greedy completions matched, including both wrong completions. The largest absolute difference across 3,917 checks was about 0.00000378. The checks cover class and character logits, a feature map from each convolutional network, the last attention row for each head in the first prompt, and numerical helpers. These checks establish agreement for the tested inputs. They do not measure generalization to new drawings or free-form text.
+
 ## Reader and media
 
 `npm test` runs Chromium through Playwright. It opens every lesson, exercises 26 experiments, verifies WAV playback and seven video caption tracks, tests search by algorithm and author, exercises the two recorded studies, saves predictions and notes, verifies experiment links, restores a 48-lesson backup and rejects invalid input. It checks for page overflow at 320, 390, 768, 1024 and 1280 pixels, plus selected axe rules on representative routes. Desktop and phone screenshots were also reviewed. These checks supplement manual accessibility testing.

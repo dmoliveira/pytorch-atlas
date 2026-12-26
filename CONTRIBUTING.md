@@ -37,6 +37,18 @@ Keep the mathematical calculation separate from the artwork. The named experimen
 
 The two study scripts accept a new JSON path with `--report`. Use a fresh file in `runs/`, inspect every field and compare the paired settings. Include failed predictions and check data redistribution rights. Update the teaching text, attribution, reference report and its regression checks together.
 
+### Maintain the browser models
+
+The [worked examples](LIVE.md) explain the two numerical forward passes. Train the reference models and compare the same checkpoint on both runtimes. The following commands require a new output directory.
+
+```bash
+python examples/export_models.py runs/candidate
+node tests/models.js runs/candidate
+node tests/models.js
+```
+
+The first Node run compares JavaScript against the newly trained models. The second checks the published versions. To refresh the public set after review, keep the two reports, the four files under `models/` and `model-reference.json` together. Publish the reports under `docs/`, tensors and layouts under `docs/models/` and the numerical references under `tests/`. Check the example scores, prompts, predictions, explanations and tests against the new evidence. Preserve the source and dataset credits. Keep the exported tensors free of executable code, training paths and private inputs.
+
 ## Check the reader
 
 The published site is the static `docs/` tree. The site needs HTTP for modules, data and media. With Node 24 or newer and Python 3 installed, run the following commands.
