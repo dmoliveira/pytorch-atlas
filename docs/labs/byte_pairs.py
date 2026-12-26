@@ -1,0 +1,53 @@
+"""Build a reversible byte-pair tokenizer
+
+A tokenizer needs a way to represent a word it has never seen. Start with all 256 byte values. Repeatedly replace the most frequent adjacent pair in a training stream with a new symbol. Its byte spelling is the concatenation of the two original spellings.
+
+At inference, replay the learned rules in their original order. Never count new pairs on the test string. This compact variant treats spaces like any other byte and has no special tokens or language-specific splitting. A token can end inside a multibyte character. Join all the bytes before decoding as UTF-8.
+
+Can this vocabulary round-trip an unseen orange emoji without learning a special token for it?
+
+Train on aaaa for a single merge. Compare the number of overlapping pair occurrences with the number of replacements.
+
+The adjacent pair aa occurs at offsets zero, one and two. The left-to-right pass consumes non-overlapping pairs, so it performs two replacements. The stream shrinks to two symbols.
+
+What is needed to tokenize a new message consistently?|The same ordered merge rules|Fresh pair counts from the message|A list of every possible word
+
+The rules determine which spans are combined first and fix their integer IDs. The original bytes cover any remaining text.
+
+Andrej Karpathy · minbpe|https://github.com/karpathy/minbpe
+"""
+
+from collections import Counter
+
+
+def merge(ids, pair, token):
+    out, i = [], 0
+    while i < len(ids):
+        if tuple(ids[i : i + 2]) == pair:
+            out.append(token)
+            i += 2
+        else:
+            out.append(ids[i])
+            i += 1
+    return out
+
+
+spell = {i: bytes([i]) for i in range(256)}
+ids = list("orbit orbits orbiting coral orbits".encode())
+rules = []
+for token in range(256, 263):
+    pair, count = Counter(zip(ids, ids[1:])).most_common(1)[0]
+    if count < 2:
+        break
+    spell[token] = spell[pair[0]] + spell[pair[1]]
+    rules.append((pair, token))
+    ids = merge(ids, pair, token)
+    print(token, spell[token])
+
+message = "orbit 🍊"
+encoded = list(message.encode())
+for pair, token in rules:
+    encoded = merge(encoded, pair, token)
+decoded = b"".join(spell[i] for i in encoded).decode()
+print(encoded, decoded)
+assert message == decoded and len(encoded) < len(message.encode())

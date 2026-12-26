@@ -46,5 +46,21 @@
   "sweep": "[{'seed': 0, 'lr': 0.01, 'mse': 0.9378255009651184, 'torch': '2.16.0'}, {'seed': 0, 'lr': 0.1, 'mse': 0.02008037641644478, 'torch': '2.16.0'}, {'seed': 1, 'lr': 0.01, 'mse': 1.0269320011138916, 'torch': '2.16.0'}, {'seed': 1, 'lr': 0.1, 'mse': 0.01071469858288765, 'torch': '2.16.0'}, {'seed': 2, 'lr': 0.01, 'mse': 1.0734108686447144, 'torch': '2.16.0'}, {'seed': 2, 'lr': 0.1, 'mse': 0.015377434901893139, 'torch': '2.16.0'}, {'seed': 3, 'lr': 0.01, 'mse': 2.752932071685791, 'torch': '2.16.0'}, {'seed': 3, 'lr': 0.1, 'mse': 0.044043682515621185, 'torch': '2.16.0'}, {'seed': 4, 'lr': 0.01, 'mse': 0.9625478982925415, 'torch': '2.16.0'}, {'seed': 4, 'lr': 0.1, 'mse': 0.017484189942479134, 'torch': '2.16.0'}]",
   "plots": "Best validation update 68",
   "uncertainty": "B minus A -0.8 ConfidenceInterval(low=np.float64(-1.2), high=np.float64(-0.3))",
-  "serving": "14.0"
+  "serving": "14.0",
+  "scalar_graph": "output 12.0 input derivative 7.0",
+  "matrix_backward": "X [3, 4] max error 1.5e-08\nW [4, 2] max error 6e-08\nb [2] max error 3e-08",
+  "check_gradient": "h=0.1   candidate 4.94e-02   corrected 4.64e-05\nh=0.0001   candidate 4.95e-02   corrected 4.65e-11\nh=1e-07   candidate 4.95e-02   corrected 6.15e-11\nh=1e-13   candidate 4.93e-02   corrected 1.58e-04",
+  "hand_mlp": "0 loss 1.1166\n50 loss 0.4721\n500 loss 0.0085\nlamp [0, 1, 1, 0]",
+  "bigrams": "after r {'a': 0.5, 'i': 0.25, 'o': 0.25}\nmirira\nmova\nnora\nnira\nniva\nmirira",
+  "smoothing": "alpha      0   nats inf   perplexity inf\nalpha   0.05   nats 1.082   perplexity 2.949\nalpha    0.5   nats 1.278   perplexity 3.588\nalpha      2   nats 1.636   perplexity 5.136\nalpha    100   nats 2.064   perplexity 7.876",
+  "table_logits": "tensor([[0.1111, 0.5556, 0.3333],\n        [0.4545, 0.0909, 0.4545],\n        [0.3333, 0.5556, 0.1111]])\nloss 0.9361   largest gradient 1.5e-08",
+  "context_mlp": "history 1 correct third letters 1 / 2\nhistory 2 correct third letters 2 / 2",
+  "byte_pairs": "256 b'or'\n257 b'orb'\n258 b'orbi'\n259 b'orbit'\n260 b' orbit'\n261 b' orbits'\n[259, 32, 240, 159, 141, 138] orbit 🍊",
+  "split_heads": "per-token changes tensor([0.0000, 0.0000, 0.0000, 0.0000, 3.6828])",
+  "tiny_gpt": "0 nats per position [0.897, 0.828, 0.717, 0.71]\n50 nats per position [0.693, 0.693, 0.695, 0.004]\n200 nats per position [0.693, 0.693, 0.693, 0.0]\ncopied 16 / 16",
+  "decode": "k 1  T 1.0  -0.00 bits  abdabdabdabdabdabdabdabda\nk 4  T 0.3  0.23 bits  abdabdabdabdabdabdabdabda\nk 4  T 2.0  1.80 bits  addadabdabcacadabcdcabadc\nk 2  T 2.0  0.96 bits  acdacdabdacdabdacdacacdbd",
+  "one_batch": "conflict False hits 8 loss 0.0\nconflict True hits 7 loss 0.1733",
+  "init_depth": "gain 1.00   depth  1   moment 0.503\ngain 1.00   depth  5   moment 0.0236\ngain 1.00   depth 10   moment 0.0012\ngain 1.00   depth 20   moment 1.83e-06\ngain 1.41   depth  1   moment 1.01\ngain 1.41   depth  5   moment 0.754\ngain 1.41   depth 10   moment 1.23\ngain 1.41   depth 20   moment 1.92",
+  "norm_axes": "BatchNorm1d first-row shift 1.889\nLayerNorm first-row shift 0.0\nfrozen statistics pass",
+  "adam_decay": "Adam absolute tensor([0.1000, 0.1000]) relative tensor([0.1000, 0.0100])\nAdamW absolute tensor([0.0200, 0.2000]) relative tensor([0.0200, 0.0200])"
 }

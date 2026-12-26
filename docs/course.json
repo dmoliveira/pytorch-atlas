@@ -1006,5 +1006,393 @@
       }
     ],
     "demo": "fit"
+  },
+  {
+    "title": "Backprop by hand",
+    "intro": "Trace a scalar graph, check matrix derivatives and teach a network XOR.",
+    "level": "From scratch",
+    "lessons": [
+      {
+        "id": "scalar_graph",
+        "title": "A backward engine in plain Python",
+        "lead": "One sensor reading enters a circuit three times. Its output is x² + x. If x moves by a tiny amount, how much will the output move? Give each operation a list of incoming edges. Store the local derivative on each edge as you build the circuit.",
+        "detail": "Walk from the output to its parents to find all the nodes, then reverse their finishing order. Each node has received all downstream contributions by the time it passes them on. The graph visits x once but the product has two distinct edges to x. This small reverse-mode engine uses neither a tensor library nor symbolic algebra.",
+        "exercise": "Replace the final expression with y = (x * x + x).relu() and try x = −0.5. What happens to all three paths?",
+        "answer": "The preactivation is −0.25. ReLU transmits zero through its incoming edge, so each earlier contribution is zero. At exactly zero our chosen subgradient is also zero.",
+        "question": "What goes wrong if each parent gradient is assigned instead of incremented?",
+        "choices": [
+          "The last incoming edge overwrites the other paths",
+          "The forward value becomes negative",
+          "The traversal visits infinitely many nodes"
+        ],
+        "why": "The derivative of a reused input is a sum. The two product edges contribute x each and the direct addition contributes one.",
+        "code": "class Scalar:\n    def __init__(self, value, edges=()):\n        self.value, self.edges, self.grad = value, edges, 0.0\n\n    def __add__(self, other):\n        return Scalar(self.value + other.value, [(self, 1), (other, 1)])\n\n    def __mul__(self, other):\n        return Scalar(\n            self.value * other.value, [(self, other.value), (other, self.value)]\n        )\n\n    def relu(self):\n        return Scalar(max(0, self.value), [(self, float(self.value > 0))])\n\n    def backward(self):\n        order, seen = [], set()\n\n        def visit(node):\n            if node in seen:\n                return\n            seen.add(node)\n            for parent, _ in node.edges:\n                visit(parent)\n            order.append(node)\n            node.grad = 0.0\n\n        visit(self)\n        self.grad = 1.0\n        for node in reversed(order):\n            for parent, slope in node.edges:\n                parent.grad += slope * node.grad\n\n\nx = Scalar(3.0)\ny = x * x + x\ny.backward()\nprint(\"output\", y.value, \"input derivative\", x.grad)\nassert x.grad == 2 * x.value + 1",
+        "ref": "https://github.com/karpathy/micrograd",
+        "minutes": 35,
+        "req": null,
+        "predict": "At x = 3, write the three contributions to the input gradient before running the program.",
+        "credit": "Andrej Karpathy · micrograd"
+      },
+      {
+        "id": "matrix_backward",
+        "title": "Derive a minibatch backward pass",
+        "lead": "Replace the scalar edges with blocks of derivatives. A batch of row vectors X goes through tanh(XW + b). For squared error, every output pushes back a residual scaled by two divided by the number of output elements. The tanh derivative can be recovered from its output a as 1 − a².",
+        "detail": "Write the preactivation gradient as a matrix D with the same shape as the predictions. The weight gradient XᵀD contracts the sample axis. A shared bias appears in every row, so its backward operation sums the rows of D. Check all three gradients against a separate PyTorch computation.",
+        "exercise": "Repeat each input and target twice along the batch axis. Compare the weight gradient and the first input gradient to their original values.",
+        "answer": "The mean denominator doubles. Each input copy receives half the original row gradient. Each training example also contributes twice to the weight gradient, leaving that sum unchanged.",
+        "question": "Which axis disappears when differentiating the shared bias?",
+        "choices": [
+          "Batch",
+          "Output features",
+          "Input features only"
+        ],
+        "why": "The same bias vector is broadcast across rows. Every row adds to that vector's derivative.",
+        "code": "import torch\n\ntorch.manual_seed(14)\nx = torch.randn(3, 4, requires_grad=True)\nw = torch.randn(4, 2, requires_grad=True)\nb = torch.randn(2, requires_grad=True)\ntarget = torch.randn(3, 2)\na = (x @ w + b).tanh()\nloss = (a - target).square().mean()\nwith torch.no_grad():\n    d = 2 * (a - target) / a.numel() * (1 - a.square())\n    manual = d @ w.T, x.T @ d, d.sum(0)\nfor label, expected, actual in zip(\n    (\"X\", \"W\", \"b\"), manual, torch.autograd.grad(loss, (x, w, b))\n):\n    print(\n        label, list(actual.shape), \"max error\", f\"{(expected - actual).abs().max():.2g}\"\n    )\n    torch.testing.assert_close(actual, expected)",
+        "ref": "https://doi.org/10.1038/323533a0",
+        "minutes": 35,
+        "req": null,
+        "predict": "Three rows each produce two outputs. Should the derivative of the mean squared error divide by three or six?",
+        "credit": "Rumelhart, Hinton & Williams · Learning representations by back-propagating errors (1986)"
+      },
+      {
+        "id": "check_gradient",
+        "title": "Catch a missing factor with a gradient check",
+        "lead": "A fast backward kernel gives the right shape and trains without crashing. How do you know its scale is right? Compare a directional derivative with the change in loss after nudging all weights along a fixed unit vector. Two forward evaluations test many coordinates at once.",
+        "detail": "There is a planted mistake in the candidate derivative. Use double precision, centered differences and a smooth loss. A large step approximates the slope of a chord. A very small step subtracts nearly equal floating-point numbers. Sweep the step size and look for agreement between these extremes. Repeat with independent directions before trusting a real kernel.",
+        "exercise": "Replace mean by sum in the loss. Adapt the correct derivative and check it in three random directions.",
+        "answer": "Remove division by the vector length in the derivative. With a sum, each term has unit weight. Directions orthogonal to the error can hide a bug, so repeat the probe.",
+        "question": "Why might an incorrect gradient pass one directional test?",
+        "choices": [
+          "Its error is orthogonal to the probe",
+          "A unit direction eliminates every scaling error",
+          "Double precision disables differentiation"
+        ],
+        "why": "Each test observes one projection of the error. A small projection does not bound the entire vector.",
+        "code": "import torch\n\nw = torch.tensor([0.2, -0.8, 1.4], dtype=torch.float64)\nu = torch.tensor([2, 1, -2], dtype=w.dtype)\nu = u / u.norm()\n\n\ndef loss(v):\n    return v.sin().square().mean()\n\n\ncandidate = w.sin() * w.cos() / len(w)\ncorrect = 2 * candidate\nfor h in (1e-1, 1e-4, 1e-7, 1e-13):\n    slope = (loss(w + h * u) - loss(w - h * u)) / (2 * h)\n    errors = [(slope - g @ u).abs().item() for g in (candidate, correct)]\n    print(f\"h={h:g}   candidate {errors[0]:.2e}   corrected {errors[1]:.2e}\")\n    if h == 1e-4:\n        assert errors[1] < 1e-7 < errors[0]",
+        "ref": "https://cs231n.github.io/neural-networks-3/",
+        "minutes": 30,
+        "req": null,
+        "predict": "Which candidate should agree with the numerical slope at a step of 0.0001?",
+        "credit": "Stanford CS231n · Gradient checks"
+      },
+      {
+        "id": "hand_mlp",
+        "title": "Train XOR without autograd",
+        "lead": "Two switches control a lamp that lights only when they disagree. No straight line separates the four corners by label. Give the model a hidden layer that bends its representation, then use the chain rule from the previous labs to train every parameter by hand.",
+        "detail": "For binary cross-entropy with logits, the derivative with respect to each logit is the predicted probability minus the label, divided here by four. Compute all gradients before writing any parameter. Using the new output weights to differentiate an old hidden activation silently mixes two models in one update.",
+        "exercise": "Make all hidden columns identical at initialization and give them identical output weights. Compare hidden activations after training.",
+        "answer": "Identical units receive identical gradients and remain interchangeable. The network effectively has one scalar tanh feature, which can only yield a linear decision boundary here. Independent initialization breaks this symmetry.",
+        "question": "Which quantity is propagated back to the hidden outputs?",
+        "choices": [
+          "The logit derivative times the transpose of the output weights",
+          "The raw labels",
+          "The updated input weights"
+        ],
+        "why": "For a row-vector forward product hV the reverse map multiplies the incoming gradient by Vᵀ.",
+        "code": "import torch\nfrom torch.nn.functional import binary_cross_entropy_with_logits\n\ntorch.manual_seed(4)\nx = torch.tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])\ny = torch.tensor([[0.0], [1.0], [1.0], [0.0]])\nw, b = torch.randn(2, 6), torch.zeros(6)\nv, c = torch.randn(6, 1), torch.zeros(1)\nfor step in range(501):\n    h = (x @ w + b).tanh()\n    logits = h @ v + c\n    if step in (0, 50, 500):\n        print(\n            step, \"loss\", round(binary_cross_entropy_with_logits(logits, y).item(), 4)\n        )\n    if step == 500:\n        break\n    d = (logits.sigmoid() - y) / len(y)\n    hidden = (d @ v.T) * (1 - h.square())\n    grads = (x.T @ hidden, hidden.sum(0), h.T @ d, d.sum(0))\n    for parameter, gradient in zip((w, b, v, c), grads):\n        parameter -= 0.5 * gradient\n\nprint(\"lamp\", (logits > 0).int().flatten().tolist())\nassert torch.equal(logits > 0, y.bool())",
+        "ref": "https://karpathy.ai/zero-to-hero.html",
+        "minutes": 35,
+        "req": null,
+        "predict": "If tanh becomes the identity, can the two affine layers still represent XOR?",
+        "credit": "Andrej Karpathy · Neural Networks Zero to Hero"
+      }
+    ],
+    "demo": "graph",
+    "guide": {
+      "summary": "Follow Andrej Karpathy’s teaching path from a single derivative to a language model. Build the machinery, test a claim and deliberately break a training run.",
+      "art": "language",
+      "prerequisite": "autograd"
+    }
+  },
+  {
+    "title": "Character models",
+    "intro": "Count transitions and give a robot name generator a longer memory.",
+    "level": "From scratch",
+    "lessons": [
+      {
+        "id": "bigrams",
+        "title": "A name generator you can audit",
+        "lead": "A catalog of tiny robots needs names. Count which character follows each character in six invented names. A single dot marks both the beginning and end of a name. The dot row learns initial letters and a transition back to the dot ends a sample.",
+        "detail": "A row of counts becomes a categorical distribution after division by its own sum. Sampling from one row at a time discards everything except the current letter. This Markov assumption is why the model can splice together familiar pieces in combinations it has never observed. Keep a generation limit in case a path cycles.",
+        "exercise": "Append the name roro once. Recompute the probability of o after r. How many transitions did the new name add in total?",
+        "answer": "Initially r leads to a twice, i once and o once. The new name adds two r to o transitions, so o gets three out of six. A four-letter name with boundaries adds five transitions.",
+        "question": "What does the dot row estimate?",
+        "choices": [
+          "The distribution of first characters",
+          "The number of distinct names",
+          "The probability of each full name"
+        ],
+        "why": "Every training name contributes exactly one transition from the start marker to its first letter.",
+        "code": "import torch\n\nnames = \"mira miro mora nori nova niva\".split()\nalphabet = \".\" + \"\".join(sorted(set(\"\".join(names))))\ncounts = torch.zeros(len(alphabet), len(alphabet))\nfor name in names:\n    for a, b in zip(\".\" + name, name + \".\"):\n        counts[alphabet.index(a), alphabet.index(b)] += 1\np = counts / counts.sum(1, keepdim=True)\ntorch.testing.assert_close(p.sum(1), torch.ones(len(alphabet)))\nprint(\n    \"after r\",\n    {b: round(float(v), 3) for b, v in zip(alphabet, p[alphabet.index(\"r\")]) if v},\n)\nrng = torch.Generator().manual_seed(17)\nfor _ in range(6):\n    i, sample = 0, \"\"\n    for _ in range(20):\n        i = torch.multinomial(p[i], 1, generator=rng).item()\n        if i == 0:\n            break\n        sample += alphabet[i]\n    print(sample if i == 0 else sample + \"…\")",
+        "ref": "https://github.com/karpathy/makemore",
+        "minutes": 35,
+        "req": null,
+        "predict": "From the names below, list all the ways to leave the letter r and predict their probabilities.",
+        "credit": "Andrej Karpathy · makemore"
+      },
+      {
+        "id": "smoothing",
+        "title": "What does an unseen pair cost?",
+        "lead": "A name that contains a single unseen transition receives zero probability under raw counts. The negative log of zero is infinite. Add a small pseudo-count to every possible transition before normalizing. This assigns probability to surprises at the expense of familiar pairs.",
+        "detail": "Fix the vocabulary in advance. Compare models on the same held-out names by summing log probabilities including the ending marker, then dividing by the total number of transitions. Exponentiating the mean negative log likelihood gives perplexity. Choose smoothing on this validation set and reserve fresh names for final testing.",
+        "exercise": "Increase alpha to one million. Compare perplexity with the number of possible next characters, including the dot.",
+        "answer": "All rows approach the uniform distribution over eight symbols. The average negative log probability approaches log(8) and perplexity approaches eight. Excessive smoothing erases the information in the counts.",
+        "question": "Which transition alone makes riva impossible without smoothing?",
+        "choices": [
+          "The start marker to r",
+          "i to v",
+          "v to a"
+        ],
+        "why": "Every training name starts with m or n. Even if the remaining letters are familiar, a zero first factor forces the product to zero.",
+        "code": "import torch\n\nvocab = \".aimnorv\"\n\n\ndef pairs(words):\n    return torch.tensor(\n        [\n            (vocab.index(a), vocab.index(b))\n            for w in words.split()\n            for a, b in zip(\".\" + w, w + \".\")\n        ]\n    ).T\n\n\nx, y = pairs(\"mira miro mora nori nova niva\")\na, b = pairs(\"riva nora\")\nk = len(vocab)\ncounts = torch.bincount(x * k + y, minlength=k * k).view(k, k)\nfor alpha in (0.0, 0.05, 0.5, 2.0, 100.0):\n    p = (counts + alpha) / (counts + alpha).sum(1, keepdim=True)\n    nll = -p[a, b].log().mean()\n    print(f\"alpha {alpha:6g}   nats {nll:.3f}   perplexity {nll.exp():.3f}\")\n    assert bool(torch.isfinite(nll)) == (alpha > 0)",
+        "ref": "https://web.stanford.edu/~jurafsky/slp3/3.pdf",
+        "minutes": 35,
+        "req": null,
+        "predict": "The sequence ro appears in training. Does that guarantee a finite score for the held-out name riva?",
+        "credit": "Jurafsky & Martin · N-gram Language Models"
+      },
+      {
+        "id": "table_logits",
+        "title": "Turn a count table into a neural layer",
+        "lead": "A bigram model is a linear classifier in disguise. Encode the previous letter as a one-hot vector. Multiplying by a square weight matrix selects one row, exactly as an embedding lookup would. Softmax converts that row of logits into a distribution.",
+        "detail": "Initialize the weights to the logarithms of positive, smoothed counts. Row normalization emerges from softmax automatically. Fit to the same smoothed target by weighting each log probability by its count. At this initialization the gradient vanishes even though the loss stays positive. Randomness in the data cannot be eliminated by a better optimizer.",
+        "exercise": "Remove the pseudo-counts only from the loss weights. Which direction will gradient descent push the zero-count entries?",
+        "answer": "With unsmoothed targets, those entries should have probability zero. Their gradient is the row frequency times a positive predicted probability, divided by total frequency. A descent step lowers their logits.",
+        "question": "Why is the optimal cross-entropy positive here?",
+        "choices": [
+          "A context can have multiple successors",
+          "Softmax probabilities sum to zero",
+          "One-hot vectors are too short"
+        ],
+        "why": "At a perfect fit to the empirical distribution, the cross-entropy equals its entropy. Ambiguous transitions carry positive entropy.",
+        "code": "import torch\nfrom torch.nn import functional as F\n\nraw = torch.tensor([[0.0, 2.0, 1.0], [2.0, 0.0, 2.0], [1.0, 2.0, 0.0]])\ncounts = raw + 0.5\nw = counts.log().requires_grad_()\nids = torch.arange(3)\nlogits = F.one_hot(ids, 3).float() @ w\ntorch.testing.assert_close(logits, w[ids])\np = logits.softmax(-1)\ntorch.testing.assert_close(p, counts / counts.sum(1, keepdim=True))\ntorch.testing.assert_close((logits + 30).softmax(-1), p)\nloss = -(counts * logits.log_softmax(-1)).sum() / counts.sum()\nloss.backward()\nprint(p.detach())\nprint(f\"loss {loss:.4f}   largest gradient {w.grad.abs().max():.2g}\")\nassert w.grad.abs().max() < 1e-6",
+        "ref": "https://github.com/karpathy/makemore",
+        "minutes": 35,
+        "req": null,
+        "predict": "If every logit in one row increases by 30, which probabilities move?",
+        "credit": "Andrej Karpathy · makemore, bigram models"
+      },
+      {
+        "id": "context_mlp",
+        "title": "Make a neural language model remember",
+        "lead": "Does memory help when the final letter is ambiguous? Build names with a hidden rule. After mi the next letter is r. After ni it is v. Both prefixes end in i. A one-letter model must split its probability, while a two-letter context can distinguish the prefixes.",
+        "detail": "Look up a short embedding for each context character. Flatten in chronological order, transform with a hidden layer and predict the next character. Hold out complete names before extracting training windows. We measure the specific ambiguous step separately because other positions in the held-out names include genuinely unfamiliar combinations.",
+        "exercise": "Swap the two characters in each test context without retraining. Explain any failure of the longer model.",
+        "answer": "The two positions occupy different columns after flattening. Reversing the context changes its meaning and creates prefixes missing from training. Position-aware features need consistent ordering at inference.",
+        "question": "What would averaging the two embeddings lose?",
+        "choices": [
+          "The distinction between mi and im",
+          "The embedding width",
+          "The vocabulary size"
+        ],
+        "why": "A mean is invariant to order. Concatenating features keeps the two positions separate.",
+        "code": "import torch\nfrom torch import nn\n\nvocab = \".aimnorv\"\n\n\ndef windows(names, size):\n    rows = []\n    for name in names.split():\n        ids = [0] * size + [vocab.index(c) for c in name + \".\"]\n        rows.extend(ids[i - size : i + 1] for i in range(size, len(ids)))\n    data = torch.tensor(rows)\n    return data[:, :-1], data[:, -1]\n\n\nfor size in (1, 2):\n    torch.manual_seed(2)\n    x, y = windows(\"mira miro niva nivo\", size)\n    test, labels = windows(\"miri nivi\", size)\n    model = nn.Sequential(\n        nn.Embedding(len(vocab), 4),\n        nn.Flatten(),\n        nn.Linear(4 * size, 16),\n        nn.Tanh(),\n        nn.Linear(16, len(vocab)),\n    )\n    opt = torch.optim.Adam(model.parameters(), lr=0.04)\n    for _ in range(120):\n        loss = nn.functional.cross_entropy(model(x), y)\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\n    with torch.no_grad():\n        after_prefix = model(test)[2::5]\n        hits = (after_prefix.argmax(1) == labels[2::5]).sum().item()\n        print(\"history\", size, \"correct third letters\", hits, \"/ 2\")\n        assert hits == size",
+        "ref": "https://www.jmlr.org/papers/v3/bengio03a.html",
+        "minutes": 35,
+        "req": null,
+        "predict": "For training names mira, miro, niva and nivo, what is the best possible accuracy at that ambiguous step given only i?",
+        "credit": "Bengio et al. · A Neural Probabilistic Language Model (2003)"
+      }
+    ],
+    "demo": "bigram",
+    "guide": {
+      "summary": "Follow Andrej Karpathy’s teaching path from a single derivative to a language model. Build the machinery, test a claim and deliberately break a training run.",
+      "art": "language",
+      "prerequisite": "autograd"
+    }
+  },
+  {
+    "title": "A pocket GPT",
+    "intro": "Merge bytes, split attention heads and learn to recall a distant bit.",
+    "level": "From scratch",
+    "lessons": [
+      {
+        "id": "byte_pairs",
+        "title": "Build a reversible byte-pair tokenizer",
+        "lead": "A tokenizer needs a way to represent a word it has never seen. Start with all 256 byte values. Repeatedly replace the most frequent adjacent pair in a training stream with a new symbol. Its byte spelling is the concatenation of the two original spellings.",
+        "detail": "At inference, replay the learned rules in their original order. Never count new pairs on the test string. This compact variant treats spaces like any other byte and has no special tokens or language-specific splitting. A token can end inside a multibyte character. Join all the bytes before decoding as UTF-8.",
+        "exercise": "Train on aaaa for a single merge. Compare the number of overlapping pair occurrences with the number of replacements.",
+        "answer": "The adjacent pair aa occurs at offsets zero, one and two. The left-to-right pass consumes non-overlapping pairs, so it performs two replacements. The stream shrinks to two symbols.",
+        "question": "What is needed to tokenize a new message consistently?",
+        "choices": [
+          "The same ordered merge rules",
+          "Fresh pair counts from the message",
+          "A list of every possible word"
+        ],
+        "why": "The rules determine which spans are combined first and fix their integer IDs. The original bytes cover any remaining text.",
+        "code": "from collections import Counter\n\n\ndef merge(ids, pair, token):\n    out, i = [], 0\n    while i < len(ids):\n        if tuple(ids[i : i + 2]) == pair:\n            out.append(token)\n            i += 2\n        else:\n            out.append(ids[i])\n            i += 1\n    return out\n\n\nspell = {i: bytes([i]) for i in range(256)}\nids = list(\"orbit orbits orbiting coral orbits\".encode())\nrules = []\nfor token in range(256, 263):\n    pair, count = Counter(zip(ids, ids[1:])).most_common(1)[0]\n    if count < 2:\n        break\n    spell[token] = spell[pair[0]] + spell[pair[1]]\n    rules.append((pair, token))\n    ids = merge(ids, pair, token)\n    print(token, spell[token])\n\nmessage = \"orbit 🍊\"\nencoded = list(message.encode())\nfor pair, token in rules:\n    encoded = merge(encoded, pair, token)\ndecoded = b\"\".join(spell[i] for i in encoded).decode()\nprint(encoded, decoded)\nassert message == decoded and len(encoded) < len(message.encode())",
+        "ref": "https://github.com/karpathy/minbpe",
+        "minutes": 35,
+        "req": null,
+        "predict": "Can this vocabulary round-trip an unseen orange emoji without learning a special token for it?",
+        "credit": "Andrej Karpathy · minbpe"
+      },
+      {
+        "id": "split_heads",
+        "title": "Split, mask and reunite attention heads",
+        "lead": "A single matrix multiplication can produce query, key and value features for all heads at once. Split its last dimension into three blocks, then reshape each block into heads. Move the head axis ahead of time so that a batched product compares tokens within one head at a time.",
+        "detail": "A triangular mask prevents the first position from borrowing information from later tokens. Test this by perturbing the final token and observing the prefix. Then compare a hand-written implementation with PyTorch scaled dot-product attention. Transpose back before concatenating heads or the batch will silently scramble token positions.",
+        "exercise": "Try four heads at width 12. Predict the new query shape and change in attention scaling.",
+        "answer": "The query shape becomes [2, 4, 5, 3]. Divide by the square root of three instead of two. Output width stays 12. Keeping the projection fixed changes how its features are grouped.",
+        "question": "After splitting, what are the final two axes of the score tensor?",
+        "choices": [
+          "Query time and key time",
+          "Head count and channel width",
+          "Vocabulary and batch"
+        ],
+        "why": "Every query token compares its feature vector with every key vector. The dot product contracts the per-head feature dimension.",
+        "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(11)\nbatch, time, width, heads = 2, 5, 12, 3\ndepth = width // heads\nproject = nn.Linear(width, 3 * width, bias=False)\nmix = nn.Linear(width, width, bias=False)\n\n\ndef attend(x):\n    blocks = project(x).chunk(3, dim=-1)\n    q, k, v = [t.reshape(batch, time, heads, depth).transpose(1, 2) for t in blocks]\n    scores = q @ k.transpose(-1, -2) / depth**0.5\n    mask = torch.ones(time, time, dtype=torch.bool).tril()\n    p = scores.masked_fill(~mask, -torch.inf).softmax(-1)\n    z = p @ v\n    torch.testing.assert_close(\n        z, F.scaled_dot_product_attention(q, k, v, is_causal=True)\n    )\n    return mix(z.transpose(1, 2).reshape(batch, time, width))\n\n\nx = torch.randn(batch, time, width)\ny = attend(x)\nx[:, -1] += 10\ndelta = (attend(x) - y).abs()\nprint(\"per-token changes\", delta.detach().amax(dim=(0, 2)))\nassert delta[:, :-1].max() < 1e-5 and delta[:, -1].max() > 0.01",
+        "ref": "https://arxiv.org/abs/1706.03762",
+        "minutes": 35,
+        "req": null,
+        "predict": "With embedding width 12 and three heads, what number divides each head's raw scores?",
+        "credit": "Vaswani et al. · Attention Is All You Need (2017)"
+      },
+      {
+        "id": "tiny_gpt",
+        "title": "Train a pocket GPT to copy a bit",
+        "lead": "A message begins with a random bit, continues with three unrelated bits, then repeats the first bit. A model reading only the immediately preceding bit cannot reliably predict the last one. Train a decoder with token and position embeddings, masked attention, two residual paths and a vocabulary head.",
+        "detail": "Train on all sixteen possible prefixes. Targets are shifted one step left relative to the inputs. The three distractors are unpredictable on this balanced table, so even a perfect copier pays for three uncertain predictions. The final score tests a learned rule on the enumerated inputs. It says nothing about longer sequences or natural-language fluency.",
+        "exercise": "Replace the last label with the most recent bit. Which model could now solve that step without attention? Compare final-position accuracy and per-position losses.",
+        "answer": "A two-row transition table can copy the immediate predecessor at that position. A separate position indicator lets it predict uniform probabilities at earlier positions. Inspect each position because the aggregate minimum remains three quarters of log(2) nats.",
+        "question": "Why is a mean loss close to 0.52 compatible with perfect last-bit accuracy?",
+        "choices": [
+          "Three of the four targets remain random",
+          "Every label is shifted incorrectly",
+          "The vocabulary has 52 tokens"
+        ],
+        "why": "Three fair bits cost 3 log(2) nats. Spread across four predictions this contributes about 0.5199 even with no final error.",
+        "code": "import itertools\n\nimport torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\n\nclass Decoder(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.token = nn.Embedding(2, 16)\n        self.position = nn.Embedding(4, 16)\n        self.norm1, self.norm2 = nn.LayerNorm(16), nn.LayerNorm(16)\n        self.attn = nn.MultiheadAttention(16, 2, batch_first=True)\n        self.ff = nn.Sequential(nn.Linear(16, 32), nn.GELU(), nn.Linear(32, 16))\n        self.out = nn.Sequential(nn.LayerNorm(16), nn.Linear(16, 2))\n\n    def forward(self, ids):\n        t = ids.shape[1]\n        x = self.token(ids) + self.position(torch.arange(t, device=ids.device))\n        h = self.norm1(x)\n        forbidden = torch.ones(t, t, dtype=torch.bool, device=x.device).triu(1)\n        x = x + self.attn(h, h, h, attn_mask=forbidden, need_weights=False)[0]\n        return self.out(x + self.ff(self.norm2(x)))\n\n\ntorch.manual_seed(12)\ntorch.set_num_threads(1)\nx = torch.tensor(list(itertools.product(range(2), repeat=4)))\ntarget = torch.cat([x[:, 1:], x[:, :1]], dim=1)\nmodel = Decoder()\nopt = torch.optim.AdamW(model.parameters(), lr=0.008)\nfor step in range(201):\n    logits = model(x)\n    loss = F.cross_entropy(logits.transpose(1, 2), target, reduction=\"none\")\n    if step in (0, 50, 200):\n        print(step, \"nats per position\", [round(v, 3) for v in loss.mean(0).tolist()])\n    if step == 200:\n        break\n    opt.zero_grad()\n    loss.mean().backward()\n    opt.step()\ncorrect = (logits[:, -1].argmax(-1) == x[:, 0]).sum().item()\nprint(\"copied\", correct, \"/ 16\")\nassert correct == 16 and 0.51 < loss.mean().item() < 0.54",
+        "ref": "https://github.com/karpathy/nanoGPT",
+        "minutes": 45,
+        "req": null,
+        "predict": "Predict the best possible mean loss over four positions if the last prediction is perfect and the first three remain fair coins.",
+        "credit": "Andrej Karpathy · nanoGPT"
+      },
+      {
+        "id": "decode",
+        "title": "Sample with temperature and top-k",
+        "lead": "A trained model returns logits, yet a story needs a single next symbol. Divide the logits by a positive temperature, keep the k highest and sample from their normalized probabilities. This procedure works for recurrent and transformer decoders alike. Here a frozen four-symbol transition table makes every decision inspectable.",
+        "detail": "Lower temperatures sharpen the odds and higher temperatures flatten them. Truncation removes all mass outside the candidates. Compare the entropy of the first decision with actual generated strings. A fixed random seed helps compare runs, though one sample cannot describe the whole distribution.",
+        "exercise": "Remove truncation and make the temperature 1000. What value does first-step entropy approach in bits?",
+        "answer": "With four allowed symbols, near-equal scaled logits make probabilities approach one quarter each. The entropy approaches two bits. Keep only two candidates and the ceiling falls to one bit.",
+        "question": "Why can a high-temperature sample still omit most of the vocabulary?",
+        "choices": [
+          "Top-k has already excluded the other tokens",
+          "Temperature makes every token equally likely at any value",
+          "The random seed changes the vocabulary"
+        ],
+        "why": "Positive scaling preserves logit order. No excluded symbol is available to the sampler.",
+        "code": "import torch\n\nalphabet = \"abcd\"\ntable = torch.tensor(\n    [\n        [0.0, 3.0, 2.0, 1.0],\n        [1.0, 0.0, 2.0, 4.0],\n        [2.0, 1.0, 0.0, 3.0],\n        [4.0, 2.0, 1.0, 0.0],\n    ]\n)\n\n\ndef generate(temp, k):\n    scores, ids = (table / temp).topk(k, dim=1)\n    probs = scores.softmax(1)\n    entropy = -(probs[0] * probs[0].log2()).sum()\n    rng = torch.Generator().manual_seed(8)\n    token, text = 0, \"a\"\n    for _ in range(24):\n        j = torch.multinomial(probs[token], 1, generator=rng).item()\n        token = ids[token, j].item()\n        text += alphabet[token]\n    return entropy.item(), text\n\n\nfor k, temperature in [(1, 1.0), (4, 0.3), (4, 2.0), (2, 2.0)]:\n    bits, text = generate(temperature, k)\n    print(f\"k {k}  T {temperature}  {bits:.2f} bits  {text}\")\nassert generate(0.5, 1) == generate(3, 1)",
+        "ref": "https://karpathy.github.io/2015/05/21/rnn-effectiveness/",
+        "minutes": 35,
+        "req": null,
+        "predict": "If k is one and every row has a unique maximum, can raising the temperature introduce a different character?",
+        "credit": "Andrej Karpathy · The Unreasonable Effectiveness of Recurrent Neural Networks (2015)"
+      }
+    ],
+    "demo": "merges",
+    "guide": {
+      "summary": "Follow Andrej Karpathy’s teaching path from a single derivative to a language model. Build the machinery, test a claim and deliberately break a training run.",
+      "art": "language",
+      "prerequisite": "autograd"
+    }
+  },
+  {
+    "title": "Training diagnostics",
+    "intro": "Find impossible batches, fading signals and subtle optimizer differences.",
+    "level": "From scratch",
+    "lessons": [
+      {
+        "id": "one_batch",
+        "title": "Overfit eight examples on purpose",
+        "lead": "Before launching a long run, freeze a handful of labeled examples. Turn off augmentation, dropout and weight decay. Can an overparameterized network memorize them? This inexpensive test exercises your data path, optimizer, loss and gradients with a known success condition.",
+        "detail": "Introduce one contradiction by giving the last example the same features as the first and the opposite label. A deterministic model must return the same logits for both. Perfect training accuracy is now mathematically impossible. Inspect inputs alongside labels before blaming the optimizer. Memorization alone cannot test whether the labels mean what you intended.",
+        "exercise": "Compute the smallest achievable mean cross-entropy when only the duplicated input is ambiguous. Compare it with the final loss.",
+        "answer": "The best prediction for that pair is an even split. Both examples cost log(2), so even if the six others cost zero, the mean is 2 log(2) divided by 8, about 0.1733.",
+        "question": "If the clean batch reaches zero mistakes, what has the test established?",
+        "choices": [
+          "The implementation can fit these examples",
+          "Accuracy on unseen data will be high",
+          "Every label is correct"
+        ],
+        "why": "The check can expose broken optimization. It also happily memorizes a consistent but mislabeled batch.",
+        "code": "import torch\nfrom torch import nn\n\ntorch.set_num_threads(1)\nfor conflict in (False, True):\n    torch.manual_seed(8)\n    x = torch.eye(8)\n    y = torch.arange(8) % 2\n    if conflict:\n        x[-1] = x[0]\n    model = nn.Sequential(nn.Linear(8, 16), nn.Tanh(), nn.Linear(16, 2))\n    opt = torch.optim.Adam(model.parameters(), lr=0.03)\n    for _ in range(160):\n        loss = nn.functional.cross_entropy(model(x), y)\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\n    with torch.no_grad():\n        hits = (model(x).argmax(1) == y).sum().item()\n        print(\"conflict\", conflict, \"hits\", hits, \"loss\", round(loss.item(), 4))\n        assert hits == (7 if conflict else 8)",
+        "ref": "https://karpathy.github.io/2019/04/25/recipe/",
+        "minutes": 35,
+        "req": null,
+        "predict": "In the contradictory batch, how many of the eight labels can a deterministic model get right at most?",
+        "credit": "Andrej Karpathy · A Recipe for Training Neural Networks (2019)"
+      },
+      {
+        "id": "init_depth",
+        "title": "Watch a signal cross twenty layers",
+        "lead": "A deep network can destroy information before training starts. For independent zero-mean weights, each preactivation adds fan-in contributions. Symmetric preactivations passed through ReLU lose about half their second moment. Set weight variance to two divided by fan-in to compensate in expectation.",
+        "detail": "Reuse exactly the same random matrices at different scales. Measure mean squared activation after each layer. ReLU outputs have positive mean, so their second moment differs from their variance. This simplified experiment ignores biases, normalization, residual paths and the correlations introduced by learning. Even a well-scaled finite network will fluctuate.",
+        "exercise": "Replace ReLU with the identity. Which of the two initialization scales now keeps the expected second moment roughly constant?",
+        "answer": "Without the rectifier, the factor of one half disappears. Variance 1/fan-in is the neutral choice for these square linear layers. The larger variance then doubles the second moment in expectation.",
+        "question": "Why reuse the same matrices in both trials?",
+        "choices": [
+          "To isolate the effect of scaling",
+          "To eliminate finite-width variation entirely",
+          "To train the second model from the first"
+        ],
+        "why": "Matched random draws let us compare scales on the same directions. Try several seeds to study variability across directions.",
+        "code": "import torch\n\ntorch.manual_seed(18)\ntorch.set_num_threads(1)\nwidth = 128\ninputs = torch.randn(256, width)\nweights = torch.randn(20, width, width) / width**0.5\nfinal = []\nfor gain in (1.0, 2**0.5):\n    x = inputs\n    for depth, w in enumerate(weights, 1):\n        x = (x @ (gain * w)).relu()\n        if depth in (1, 5, 10, 20):\n            print(\n                f\"gain {gain:.2f}   depth {depth:2d}   moment {x.square().mean():.3g}\"\n            )\n    final.append(x.square().mean())\ntorch.testing.assert_close(final[1] / final[0], torch.tensor(2.0**20))",
+        "ref": "https://arxiv.org/abs/1502.01852",
+        "minutes": 30,
+        "req": null,
+        "predict": "If the second moment halves at every layer, what fraction remains after twenty layers?",
+        "credit": "He et al. · Delving Deep into Rectifiers (2015)"
+      },
+      {
+        "id": "norm_axes",
+        "title": "Identify who shares a normalization statistic",
+        "lead": "A prediction changes when another example joins the batch. Is this a bug? For a two-dimensional feature matrix, training-mode BatchNorm estimates one mean and variance per column. LayerNorm over the feature width computes a separate pair for each row. They couple different examples and features.",
+        "detail": "Turn off affine parameters and implement both operations with elementary reductions. PyTorch uses the biased variance for training normalization. BatchNorm also updates running statistics by default. Switch to evaluation mode to freeze them and repeat the perturbation test. A model can still depend on earlier training batches through these stored statistics.",
+        "exercise": "Add ten to every feature of just the first row. Which transformation cancels this offset in that row?",
+        "answer": "LayerNorm subtracts the row mean, which also rises by ten. Its centered row and variance are unchanged. Column means in BatchNorm absorb only a fraction of the shift.",
+        "question": "Which axes does LayerNorm(3) reduce for a tensor of shape [5, 3]?",
+        "choices": [
+          "The last axis within each row",
+          "All five samples per column",
+          "Both axes together"
+        ],
+        "why": "The normalized shape specifies the trailing dimensions of each independent normalization group.",
+        "code": "import torch\nfrom torch import nn\n\nx = torch.tensor([[1.0, 2.0, 5.0], [4.0, 2.0, 1.0], [3.0, 7.0, 3.0]])\naltered = x.clone()\naltered[-1] += 100\nbn = nn.BatchNorm1d(3, affine=False)\nln = nn.LayerNorm(3, elementwise_affine=False)\nfor axis, layer in [(0, bn), (1, ln)]:\n    centered = x - x.mean(axis, keepdim=True)\n    manual = centered / (x.var(axis, correction=0, keepdim=True) + layer.eps).sqrt()\n    torch.testing.assert_close(layer(x), manual)\n    change = (layer(altered)[0] - layer(x)[0]).abs().max().item()\n    print(type(layer).__name__, \"first-row shift\", round(change, 4))\n    assert (change > 0.01) == (axis == 0)\nbn.eval()\ntorch.testing.assert_close(bn(altered)[0], bn(x)[0])\nprint(\"frozen statistics pass\")",
+        "ref": "https://arxiv.org/abs/1502.03167",
+        "minutes": 35,
+        "req": null,
+        "predict": "Change only the last row by a large amount. Which normalization can alter the first row in training mode?",
+        "credit": "Ioffe & Szegedy · Batch Normalization (2015)"
+      },
+      {
+        "id": "adam_decay",
+        "title": "Separate weight decay from the gradient",
+        "lead": "Two parameters start at one and ten. Give both an explicit zero data gradient. With coupled L2 regularization, Adam sees the penalty inside its adaptive moments. On the first step, ignoring epsilon, normalization almost cancels the size of each positive penalty gradient.",
+        "detail": "AdamW applies multiplicative shrinkage separately from the loss update. With learning rate 0.1 and decay 0.2, each coordinate retains 98 percent of its value on this step. A missing gradient is a different condition. PyTorch optimizers usually skip parameters whose grad is None, so assign an actual zero tensor in this experiment.",
+        "exercise": "Replace the explicit zero tensor with None and run a fresh optimizer. Compare its state and parameters.",
+        "answer": "Both optimizers skip the parameter in this test. It stays at [1, 10] and no per-parameter moment buffers are initialized. Disable the final numeric assertions when testing this change.",
+        "question": "In the AdamW example, how much does the parameter starting at ten shrink?",
+        "choices": [
+          "0.2",
+          "0.02",
+          "2"
+        ],
+        "why": "The decoupled update subtracts learning rate times decay times the current value, which is 0.1 × 0.2 × 10.",
+        "code": "import torch\n\nfor optimizer in (torch.optim.Adam, torch.optim.AdamW):\n    p = torch.nn.Parameter(torch.tensor([1.0, 10.0]))\n    before = p.detach().clone()\n    opt = optimizer([p], lr=0.1, weight_decay=0.2)\n    p.grad = torch.zeros_like(p)\n    opt.step()\n    drop = before - p.detach()\n    print(optimizer.__name__, \"absolute\", drop, \"relative\", drop / before)\n    expected = (\n        before * 0.02 if optimizer is torch.optim.AdamW else torch.full_like(p, 0.1)\n    )\n    torch.testing.assert_close(drop, expected)",
+        "ref": "https://arxiv.org/abs/1711.05101",
+        "minutes": 30,
+        "req": null,
+        "predict": "Which optimizer will subtract nearly the same absolute amount from both starting values?",
+        "credit": "Loshchilov & Hutter · Decoupled Weight Decay Regularization (2017)"
+      }
+    ],
+    "demo": "activation",
+    "guide": {
+      "summary": "Follow Andrej Karpathy’s teaching path from a single derivative to a language model. Build the machinery, test a claim and deliberately break a training run.",
+      "art": "language",
+      "prerequisite": "autograd"
+    }
   }
 ]

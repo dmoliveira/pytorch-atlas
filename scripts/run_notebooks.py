@@ -5,6 +5,7 @@ The optional Core ML cells run only with --mac on supported hardware.
 """
 
 import argparse
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -16,23 +17,24 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
+    count = len(json.loads((ROOT / "docs/course.json").read_text()))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--mac", action="store_true", help="Execute optional Apple silicon cells"
     )
     parser.add_argument(
-        "numbers", nargs="*", type=int, help="Module numbers from 1 to 12"
+        "numbers", nargs="*", type=int, help=f"Module numbers from 1 to {count}"
     )
     args = parser.parse_args()
-    if any(n not in range(1, 13) for n in args.numbers):
-        parser.error("Module numbers must be between 1 and 12")
+    if any(n not in range(1, count + 1) for n in args.numbers):
+        parser.error(f"Module numbers must be between 1 and {count}")
     os.environ.update(
         HF_HUB_OFFLINE="1",
         OMP_NUM_THREADS="1",
         OPENBLAS_NUM_THREADS="1",
         MPLBACKEND="Agg",
     )
-    for n in args.numbers or range(1, 13):
+    for n in args.numbers or range(1, count + 1):
         path = ROOT / "docs/notebooks" / f"{n:02}.ipynb"
         with tempfile.TemporaryDirectory() as tmp:
             notebook = nbformat.read(path, as_version=4)

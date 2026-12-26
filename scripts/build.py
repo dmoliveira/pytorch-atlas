@@ -5,6 +5,8 @@ import json
 import sys
 from pathlib import Path
 
+from classics import TRACKS
+
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 MODULES = [
@@ -131,11 +133,20 @@ def cell(kind, text):
     )
 
 
+def catalog():
+    for i, (title, intro, ids, demo, url) in enumerate(MODULES):
+        level = ["Foundations", "Applied", "Advanced"][i // 4]
+        yield title, intro, ids, demo, url, level, {}
+    for name, summary, art, prerequisite, modules in TRACKS:
+        for title, intro, ids, demo in modules:
+            guide = dict(summary=summary, art=art, prerequisite=prerequisite)
+            yield title, intro, ids, demo, None, name, {"guide": guide}
+
+
 def build():
     course = []
     used = set()
-    for i, (title, intro, ids, demo, url) in enumerate(MODULES):
-        level = ["Foundations", "Applied", "Advanced"][i // 4]
+    for i, (title, intro, ids, demo, url, level, extra) in enumerate(catalog()):
         lessons = []
         cells = [
             cell(
@@ -148,15 +159,26 @@ def build():
             used.add(slug)
             source = (DOCS / "labs" / (slug + ".py")).read_text()
             module = ast.parse(source)
-            heading, lead, detail, exercise, answer, check, why = ast.get_docstring(
-                module
-            ).split("\n\n")
+            parts = ast.get_docstring(module).split("\n\n")
+            ref = SOURCES.get(slug, url)
+            context = {}
+            reading = "Further reading"
+            anticipate = ""
+            if extra:
+                reading, ref = parts.pop().split("|")
+                prediction = parts.pop(3)
+                context = dict(predict=prediction, credit=reading)
+                anticipate = f"\n\n**Before you run** — {prediction}"
+            heading, lead, detail, exercise, answer, check, why = parts
             question, correct, other, last = check.split("|")
             code = "\n".join(source.splitlines()[module.body[0].end_lineno :]).strip()
             compile(code, slug, "exec")
-            ref = SOURCES.get(slug, url)
             req = "coremltools==9.0" if slug == "coreml" else EXTENDED.get(slug)
-            minutes = (15, 25, 35)[i // 4] + (5 if len(code) > 600 else 0)
+            minutes = (
+                (30 if extra else (15, 25, 35)[i // 4])
+                + (5 if len(code) > 600 else 0)
+                + (10 if extra and len(code) > 1400 else 0)
+            )
             lessons.append(
                 dict(
                     id=slug,
@@ -172,12 +194,13 @@ def build():
                     ref=ref,
                     minutes=minutes,
                     req=req,
+                    **context,
                 )
             )
             cells.append(
                 cell(
                     "markdown",
-                    f"## {heading}\n\n{lead}\n\n{detail}\n\n[Further reading]({ref})",
+                    f"## {heading}\n\n{lead}\n\n{detail}\n\n[{reading}]({ref}){anticipate}",
                 )
             )
             if req:
@@ -222,7 +245,14 @@ def build():
                 ]
             )
         course.append(
-            dict(title=title, intro=intro, level=level, lessons=lessons, demo=demo)
+            dict(
+                title=title,
+                intro=intro,
+                level=level,
+                lessons=lessons,
+                demo=demo,
+                **extra,
+            )
         )
         nb = dict(
             nbformat=4,
