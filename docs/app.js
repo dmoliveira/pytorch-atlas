@@ -475,7 +475,7 @@ const filmMap = {
 const groups = [
   [
     "Core course",
-    Object.keys(demos).filter((k) => !Object.hasOwn(challenges, k)),
+    Object.keys(demos).filter((k) => !classicModules.some((m) => m.demo === k)),
   ],
   ...studios.map((s) => [
     s.title,

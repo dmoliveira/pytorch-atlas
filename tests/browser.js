@@ -251,6 +251,10 @@ try {
   );
   await audit();
   await snaps("projection");
+  const mapped = await page
+    .locator("#labJump option")
+    .evaluateAll((options) => options.map((o) => o.value));
+  assert.deepEqual(mapped.sort(), Object.keys(demos).sort());
 
   for (const [id, [name]] of Object.entries(demos)) {
     console.log("Checking", id);
