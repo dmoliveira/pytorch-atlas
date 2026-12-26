@@ -1,0 +1,8 @@
+.venv/
+.work/
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+runs/
+.ruff_cache/
