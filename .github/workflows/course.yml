@@ -45,6 +45,10 @@ jobs:
       - if: matrix.suite == 'labs'
         run: torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py
       - if: matrix.suite == 'labs'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - if: matrix.suite == 'labs'
         run: |
-          python examples/character_gpt.py --steps 40 --report runs/sample.json
-          python examples/digit_robustness.py --report runs/digits.json
+          python examples/export_models.py runs/verify
+          node tests/models.js runs/verify
