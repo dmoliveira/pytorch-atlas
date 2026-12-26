@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000 line:80%
+A pulse starts at the first sensor. The other three have no signal.
+
+00:00:06.000 --> 00:00:12.000 line:80%
+Each sensor mixes its own value with the messages arriving from its neighbors.
+
+00:00:12.000 --> 00:00:18.000 line:80%
+After two rounds only the first three sensors can have a positive value.
+
+00:00:18.000 --> 00:00:24.000 line:80%
+In the third round the pulse reaches the fourth sensor. Notice how small that first arrival is.

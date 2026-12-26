@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000 line:80%
+The two curves show the possible observations for two different clean signals.
+
+00:00:06.000 --> 00:00:12.000 line:80%
+At zero both origins are equally likely. Their average lies between the clean values.
+
+00:00:12.000 --> 00:00:18.000 line:80%
+Move the measurement right. The positive signal becomes the more likely source.
+
+00:00:18.000 --> 00:00:24.000 line:80%
+Lower the signal strength. The curves overlap and the estimated value drifts back toward zero.

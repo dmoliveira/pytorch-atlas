@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000 line:80%
+Start with one token per byte. The symbol between the words stands for a space.
+
+00:00:06.000 --> 00:00:12.000 line:80%
+The first rule merges o and r. It applies twice in this example.
+
+00:00:12.000 --> 00:00:18.000 line:80%
+Two more rules extend both copies to four letters. Count the boxes on the newest row.
+
+00:00:18.000 --> 00:00:24.000 line:80%
+After four rules each orbit is one token. A fifth rule absorbs the space.

@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000 line:80%
+In the flat view a straight line cannot separate the inner and outer rings.
+
+00:00:06.000 --> 00:00:12.000 line:80%
+Give each point a height proportional to its squared distance from the center.
+
+00:00:12.000 --> 00:00:18.000 line:80%
+Now a horizontal plane separates the blue points below it from the orange points above.
+
+00:00:18.000 --> 00:00:24.000 line:80%
+Move the plane too high and some outer points cross to the wrong side. Look for black rims.
