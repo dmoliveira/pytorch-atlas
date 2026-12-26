@@ -2,7 +2,7 @@ name: Course checks
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'chapters/**', 'examples/**', 'solutions/**', 'scripts/**', 'tests/**', '*.txt', '*.md', 'package*.json', '.github/workflows/course.yml']
+    paths: ['docs/**', 'chapters/**', 'repairs/**', 'examples/**', 'solutions/**', 'scripts/**', 'tests/**', '*.txt', '*.md', 'package*.json', '.github/workflows/course.yml']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -47,6 +47,7 @@ jobs:
         run: |
           python tests/exercises.py
           python scripts/run_experiments.py
+          python scripts/check_repairs.py
       - run: python scripts/run_${{ matrix.suite }}.py
       - if: matrix.suite == 'labs'
         run: python examples/next_symbol.py && python examples/distributed_fit.py

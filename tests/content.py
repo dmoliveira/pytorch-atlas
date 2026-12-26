@@ -32,6 +32,7 @@ assert len({m["challenge"]["name"] for m in course}) == len(course)
 programs = set()
 cases = set()
 questions = set()
+repairs = set()
 for i, m in enumerate(course, 1):
     notebook = json.loads((docs / "notebooks" / f"{i:02}.ipynb").read_text())
     assert notebook["nbformat"] == 4 and len(m["lessons"]) == 4
@@ -68,6 +69,13 @@ for i, m in enumerate(course, 1):
         question = chapter["worked"]["question"]
         assert question not in questions, slug
         questions.add(question)
+        repair = lab["repair"]
+        assert repair["title"] not in repairs and repair["title"] in workbook, slug
+        repairs.add(repair["title"])
+        assert repair["code"] in source and repair["prompt"] in workbook, slug
+        assert repair["code"].splitlines()[repair["line"]].endswith("  # edit")
+        for option in repair["options"]:
+            assert option["line"] in workbook and option["reason"] in workbook, slug
         figure = lab["figure"]
         assert f"#lesson/{slug}/figure)" in workbook, slug
         assert figure["prompt"] in workbook and figure["title"] in workbook
@@ -96,6 +104,7 @@ for i, m in enumerate(course, 1):
             r"/Users/|Traceback|FAILED|/home/|[A-Za-z]:\\\\", outputs[slug]
         ), slug
 assert len(programs) == len(cases) == len(questions) == len(ids)
+print(f"{len(repairs)} debugging starters and their proposed repairs checked")
 print(f"{len(cases)} chapter and notebook pairs with distinct experiments checked")
 films = (
     "descent",
@@ -173,6 +182,7 @@ routes = {
             "walkthrough",
             "experiment",
             "challenge",
+            "debug",
         )
     ),
     *(f"play/{m['demo']}" for m in course),

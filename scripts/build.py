@@ -9,6 +9,7 @@ from classics import TRACKS
 from exercises import challenge, exercise_index
 from figures import build_figures
 from lesson_text import after_lab, before_lab, practice, read_chapter
+from repair_cases import read_repairs, repair_cells
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -179,6 +180,8 @@ def build():
     chapters = set()
     figures = build_figures()
     for i, (title, intro, ids, demo, level, extra) in enumerate(catalog()):
+        repairs = read_repairs(i + 1)
+        assert list(repairs) == ids.split()
         lessons = []
         cells = [
             cell(
@@ -206,7 +209,7 @@ def build():
             req = "coremltools==9.0" if slug == "coreml" else EXTENDED.get(slug)
             minutes = (
                 (30 if extra else (15, 25, 35)[i // 4])
-                + 15  # Worked calculation, second program and case study
+                + 20  # Worked calculation, second program, debugging and case study
                 + (5 if len(code) > 600 else 0)
                 + (10 if extra and len(code) > 1400 else 0)
             )
@@ -214,6 +217,7 @@ def build():
             chapters.add(ROOT / "chapters" / f"{i + 1:02}" / f"{slug}.md")
             context["chapter"] = chapter
             context["figure"] = figures[slug]
+            context["repair"] = repairs[slug]
             lessons.append(
                 dict(
                     id=slug,
@@ -285,6 +289,7 @@ def build():
                 )
             )
             cells.extend(after_lab(chapter, cell))
+            cells.extend(repair_cells(repairs[slug], cell))
             cells.extend(
                 [
                     cell(
@@ -332,6 +337,9 @@ def build():
     files = {lab["file"] for m in course for lab in m["lessons"]}
     assert len(files) == len(used) and files == {
         p.name for p in (DOCS / "labs").glob("*.py")
+    }
+    assert {p.stem for p in (ROOT / "repairs").glob("*.md")} == {
+        f"{i + 1:02}" for i in range(len(course))
     }
     assert figures.keys() == used, figures.keys() ^ used
     stray = set((ROOT / "chapters").glob("*/*.md")) - chapters
