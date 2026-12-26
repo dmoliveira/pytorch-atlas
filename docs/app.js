@@ -1,3 +1,4 @@
+import { exerciseList, exercise } from "./coding.js";
 import { review, validReviews, queue } from "./review.js";
 import { live } from "./live.js";
 import { study, studyLinks, studyFrom, boostingCurve } from "./studies.js";
@@ -43,6 +44,7 @@ const defaults = () => ({
   notes: {},
   predictions: {},
   reviews: {},
+  coded: [],
   solved: [],
   last: "",
 });
@@ -56,6 +58,9 @@ function validate(s) {
   if (
     s?.version !== 1 ||
     !validReviews(s.reviews, keys) ||
+    (s.coded !== undefined &&
+      (!Array.isArray(s.coded) ||
+        !s.coded.every((k) => moduleKeys.includes(k)))) ||
     !s.notes ||
     typeof s.notes !== "object" ||
     Array.isArray(s.notes) ||
@@ -92,6 +97,7 @@ function validate(s) {
     notes: s.notes,
     predictions: s.predictions || {},
     reviews: s.reviews || {},
+    coded: [...new Set(s.coded || [])],
     solved: [...new Set(s.solved || [])],
     last: s.last,
   };
@@ -148,7 +154,7 @@ function header(page) {
   const link = (id, title) =>
     `<a href="#${id}" ${page === id ? 'aria-current="page"' : ""}>${title}</a>`;
   $("header").innerHTML =
-    `<div class="wrap top">${brand}<nav aria-label="Primary">${link("home", "Curriculum")}${link("classics", "Classics")}${link("play", "Playground")}${link("projects", "Projects")}${external(forum, "Community")}</nav>
+    `<div class="wrap top">${brand}<nav aria-label="Primary">${link("home", "Curriculum")}${link("classics", "Classics")}${link("play", "Playground")}${link("exercises", "Exercises")}${link("projects", "Projects")}${external(forum, "Community")}</nav>
  <div class="tools"><button id="search" class="square" aria-label="Search lessons" title="Search (/)">${icon("search", 20)}</button>
  <a class="square" aria-label="Bookmarks" title="Bookmarks" href="#saved">${icon("bookmark", 20)}</a>
  <a href="#progress" class="progress" aria-label="My progress, ${pct()}%"><i style="--p:${pct()}%"></i><span>My progress</span></a>
@@ -267,7 +273,7 @@ function outline(i) {
   return `<aside><a href="${modules[i].guide ? "#classics/" + modules[i].guide.art : "#home"}" class="back">${icon("arrow-left", 16)} ${modules[i].guide ? modules[i].level : "Curriculum"}</a>
  <small>MODULE ${num(i)} / ${modules.length}</small><h3>${modules[i].title}</h3><progress aria-label="Module progress" value="${count(i)}" max="4"></progress>
  ${modules[i].lessons.map((l) => lessonRow(l.id)).join("")}<div class="other"><label>Jump to module<select id="jump">${modules.map((m, n) => `<option value="${nextIn(n).id}" ${n === i ? "selected" : ""}>${num(n)} · ${m.title}</option>`).join("")}</select></label>
- <a href="#practice/${num(i)}">${icon("circle-check")} Review this module</a><a href="notebooks/${num(i)}.ipynb" download>${icon("download")} Module notebook</a>${external(forum + "/categories/q-a", "Get help")}</div></aside>`;
+ <a href="#exercise/${num(i)}">${icon("flask-conical")} Coding exercise</a><a href="#practice/${num(i)}">${icon("circle-check")} Review this module</a><a href="notebooks/${num(i)}.ipynb" download>${icon("download")} Module notebook</a>${external(forum + "/categories/q-a", "Get help")}</div></aside>`;
 }
 function syntax(src) {
   const re =
@@ -333,6 +339,7 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
  ${order.map((k, j) => `<button data-answer="${k}"><small>${"ABC"[j]}</small>${esc(l.choices[k])}</button>`).join("")}<div role="status" id="feedback"></div></section>
  <label class="notes">My notes<textarea placeholder="What did you predict? What changed?" rows="4"></textarea></label>
  <small>Saved in this browser · <a href="#progress">Export progress</a></small>
+ ${l.j === 3 ? `<a class="experiment" href="#exercise/${num(i)}">${icon("flask-conical", 18)} Coding exercise · ${esc(m.challenge.title)} ${icon("arrow-right", 18)}</a>` : ""}
  <div class="reading">${external(l.ref, l.credit ? "Read the original" : "Further reading")} <a class="reviewLink" href="#practice/${num(i)}">Review this module →</a> ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
  <div class="row finish">${prev ? `<a href="#lesson/${prev}">${icon("arrow-left")} Previous</a>` : ""}<button class="outline" id="done">${icon("check")} ${done(id) ? "Completed" : "Mark complete"}</button><a class="primary" href="${next ? "#lesson/" + next : "#projects"}">${next ? "Next lesson" : "Projects"} ${icon("arrow-right")}</a></div></article></div>`;
   if (direct) mount(m.demo, $(".inline-demo"), null, true);
@@ -566,6 +573,7 @@ function play(id) {
 }
 function projectPage() {
   main.innerHTML = `<div class="wrap narrow">${head("Eight semester projects", "Projects", "A suggested four-year path. Each semester, extend a lab into an independent investigation and ask a classmate to reproduce it.")}
+ <a class="codingEntry" href="#exercises">Try a shorter coding exercise ${icon("arrow-right", 17)}</a>
  <h2>Replay a study</h2><p>Try the controls, inspect the measured results and reproduce the experiment in Python.</p>
  <div class="studyLinks">${studyLinks}</div><h2>Choose a semester</h2>
  ${projects
@@ -598,6 +606,7 @@ function progress() {
   main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, review dates, bookmarks, predictions and notes are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
  <div class="summary"><h2>${pct()}% complete</h2><progress aria-label="Course progress" value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of ${keys.length} lessons · ${state.passed.length} checks passed · ${state.solved.length} / ${Object.keys(challenges).length} calculations · ${state.saved.length} bookmarks</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">Continue ${icon("arrow-right")}</a><a class="outline" href="#practice">Quick review${ready ? " · " + ready + " ready" : ""}</a><button class="outline" id="export">${icon("download")} Export</button><button class="outline" id="import">${icon("upload")} Import</button><input type="file" accept=".json" hidden></div></div>
+ <div class="row progressExercises"><a href="#exercises">${icon("flask-conical", 18)} Coding exercises ${icon("arrow-right", 15)}</a><span>${state.coded.length} / ${modules.length} marked complete</span></div>
  <div class="path-progress">${[["Core curriculum", core, "#home"], ...studios.map((s) => [s.title, classicModules.filter((m) => m.level === s.title), "#classics/" + s.art])].map(([title, group, url]) => `<a href="${url}"><span>${title}</span><b>${completedIn(group)} / ${lessonsOf(group).length}</b><progress aria-label="${title}" value="${completedIn(group)}" max="${lessonsOf(group).length}"></progress></a>`).join("")}</div>
  <details class="progress-questions"><summary>Playground calculations <small>${state.solved.length}/${Object.keys(challenges).length}</small></summary><div class="pills">${Object.keys(
    challenges,
@@ -727,14 +736,40 @@ function search() {
           `<a href="#live/${id}"><small>Live model</small>${name}</a>`,
       )
       .join("");
+    const codingLinks = terms.length
+      ? modules
+          .map((m, i) => {
+            const task = m.challenge;
+            if (
+              !terms.every((q) =>
+                normalize(
+                  [
+                    "coding exercise",
+                    task.name,
+                    task.title,
+                    m.title,
+                    num(i),
+                  ].join(" "),
+                ).includes(q),
+              )
+            )
+              return "";
+            return `<a href="#exercise/${num(i)}"><small>Coding exercise ${num(i)}</small>${esc(task.title)}</a>`;
+          })
+          .join("")
+      : "";
+    const preferCoding = terms.some((q) => ["exercise", "coding"].includes(q));
     $("#hits").innerHTML =
       modelLinks +
+        (preferCoding ? codingLinks : "") +
         hit
           .map(
             (l) =>
               `<a href="#lesson/${l.id}"><small>${num(l.i)} / ${modules[l.i].title}</small>${esc(l.title)}${l.credit && terms.length ? `<span class="byline">${esc(l.credit)}</span>` : ""}</a>`,
           )
-          .join("") || "<p>No lessons found. Try “vision” or “GPU”.</p>";
+          .join("") +
+        (preferCoding ? "" : codingLinks) ||
+      "<p>No lessons found. Try “vision” or “GPU”.</p>";
   };
   update();
   dialog.showModal();
@@ -752,6 +787,8 @@ function search() {
   };
 }
 function render() {
+  clearTimeout(timeout);
+  $("#toast").textContent = "";
   if (dialog.open) dialog.close();
   const [page = "home", id] = location.hash.slice(1).split("/");
   stopSpeech();
@@ -761,12 +798,25 @@ function render() {
       ? modules[valid.i].guide
         ? "classics"
         : "home"
-      : page === "live"
-        ? "play"
-        : page === "study"
-          ? "projects"
-          : page || "home",
+      : page === "exercise"
+        ? "exercises"
+        : page === "live"
+          ? "play"
+          : page === "study"
+            ? "projects"
+            : page || "home",
   );
+  const coding = {
+    modules,
+    state,
+    esc,
+    icon,
+    syntax,
+    repo,
+    external,
+    toggle,
+    toast,
+  };
   const routes = {
     home,
     classics,
@@ -778,6 +828,8 @@ function render() {
       review(main, id, { state, modules, lessons, esc, syntax, save }),
     saved,
     projects: projectPage,
+    exercises: () => exerciseList(main, coding),
+    exercise: (id) => exercise(main, id, coding),
   };
   if (valid) lesson(valid);
   else if (Object.hasOwn(routes, page)) routes[page](id);
@@ -835,7 +887,12 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("textarea,input,select")) return;
+  if (
+    e.target.matches(
+      'textarea,input:not([type="checkbox"]):not([type="range"]),select',
+    )
+  )
+    return;
   if (e.key === "/" || ((e.metaKey || e.ctrlKey) && e.key === "k")) {
     e.preventDefault();
     if (!dialog.open) search();

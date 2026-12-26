@@ -145,6 +145,7 @@ try {
   await page.click('a[href="#practice"]');
   await page.waitForSelector("#deck");
   assert.equal(await page.inputValue("#deck"), "due");
+  assert.equal(await page.textContent("#toast"), "");
   await snaps("review");
   await audit();
   await page.click("#startReview");
@@ -182,11 +183,57 @@ try {
     await page.click("#nextReview");
   }
   assert.match(await page.innerText("#reviewTitle"), /4 of 4 correct/);
+  await page.click('nav a[href="#exercises"]');
+  await page.waitForSelector(".exerciseRow");
+  await page.locator(".coding .guide-art img").evaluate((el) => el.decode());
+  assert.equal(await page.locator(".exerciseRow").count(), catalog.length);
+  await snaps("exercises");
+  await audit();
+  await page.selectOption("#codingLevel", { label: "From scratch" });
+  assert.equal(await page.locator(".exerciseRow").count(), 4);
+  await page.click('.exerciseRow[href="#exercise/13"]');
+  await page.waitForSelector("#recordExercise");
+  assert.match(await page.innerText("h1"), /Send gradients/);
+  const source = await readFile("docs/exercises/13.py", "utf8");
+  const fetchFile = page.waitForEvent("download");
+  await page.click(".codingActions a[download]");
+  const starter = await fetchFile;
+  assert.equal(starter.suggestedFilename(), "13.py");
+  assert.equal(await readFile(await starter.path(), "utf8"), source);
+  await snaps("exercise13");
+  await page.click(".inspectChecks summary");
+  await page.waitForSelector(".inspectSource code");
+  assert.equal(await page.textContent(".inspectSource code"), source);
+  await page.click(".inspectChecks summary");
+  await page.click(".codingHint summary");
+  await page.click(".referenceSolution summary");
+  assert.match(
+    await page.textContent(".referenceSolution code"),
+    /grad\[parent\] \+=/,
+  );
+  await audit();
+  await page.click("#recordExercise");
+  assert.equal(
+    await page.getAttribute("#recordExercise", "aria-pressed"),
+    "true",
+  );
+  await page.reload();
+  await page.waitForSelector('#recordExercise[aria-pressed="true"]');
+  await page.selectOption("#jumpProblem", "#exercise/14");
+  await page.waitForSelector('.codingActions a[href="exercises/14.py"]');
+  await page.click(".codingNav a");
+  await page.check("#remaining");
+  assert.equal(await page.locator(".exerciseRow").count(), catalog.length - 1);
+  await page.click("#search");
+  await page.fill("dialog input", "exercise reverse");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('.codingActions a[href="exercises/13.py"]');
   await go("progress", "#export");
   const reviewFile = page.waitForEvent("download");
   await page.click("#export");
   const scheduledFile = await (await reviewFile).path();
   const restored = JSON.parse(await readFile(scheduledFile, "utf8"));
+  assert.deepEqual(restored.coded, ["module-12"]);
   assert.equal(restored.reviews.shapes.stage, 1);
   assert.equal(Object.keys(restored.reviews).length, 4);
   assert.deepEqual(restored.done, ["shapes"]);
@@ -196,6 +243,7 @@ try {
   page.once("dialog", (dlg) => dlg.accept());
   await page.setInputFiles("input[type=file]", scheduledFile);
   await page.waitForSelector(".note");
+  assert.match(await page.innerText(".progressExercises"), /1 \/ 28/);
   await page.click('a[href="#practice"]');
   await page.waitForSelector(".reviewSchedule");
   assert.match(
@@ -292,6 +340,7 @@ try {
   await page.waitForFunction(
     () => document.querySelector(".note")?.textContent === "old note",
   );
+  assert.match(await page.innerText(".progressExercises"), /0 \/ 28/);
   assert.match(await page.innerText(".path-progress"), /48 \/ 48/);
   assert.match(await page.innerText(".summary"), /2 bookmarks/);
   await page.click(".summary .primary");
@@ -634,6 +683,14 @@ try {
       }
       await fits();
     }
+    await go("exercises", "#codingLevel");
+    await fits();
+    if (width === 390) await snaps("coding-phone");
+    await go("exercise/28", 'a[href="exercises/28.py"]');
+    await fits();
+    if (width === 390) await snaps("task-phone");
+    await page.click(".referenceSolution summary");
+    await fits();
     await go("practice/13", "#deck");
     assert.equal(await page.inputValue("#deck"), "13");
     await fits();
@@ -667,6 +724,23 @@ try {
     await fits();
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  for (const [i, m] of catalog.entries()) {
+    const id = String(i + 1).padStart(2, "0");
+    await go(
+      "exercise/" + id,
+      '.codingActions a[href="exercises/' + id + '.py"]',
+    );
+    assert.equal(await page.innerText("h1"), m.challenge.title);
+    assert.equal(
+      await page.getAttribute(".problemRead a[download]", "href"),
+      "notebooks/" + id + ".ipynb",
+    );
+    assert.equal(
+      await page.textContent(".referenceSolution code"),
+      m.challenge.answer,
+    );
+    await fits();
+  }
   for (const l of lessons) {
     await go("lesson/" + l.id, '[data-mark="' + l.id + '"]');
     assert.equal(await page.innerText("h1"), l.title);
@@ -678,7 +752,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    `${lessons.length} lessons, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, quizzes, spaced review, backups, 5 widths and axe checks passed`,
+    `${lessons.length} lessons, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, 28 coding exercises, quizzes, spaced review, backups, 5 widths and axe checks passed`,
   );
 } finally {
   await browser.close();

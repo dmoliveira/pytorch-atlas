@@ -1,0 +1,293 @@
+/* The public exercise list and each module's independently runnable problem. */
+@media (min-width: 971px) and (max-width: 1330px) {
+  .top {
+    gap: clamp(16px, 2vw, 26px);
+  }
+  nav {
+    gap: clamp(14px, 1.7vw, 22px);
+  }
+}
+@media (min-width: 971px) and (max-width: 1150px) {
+  .tools .progress span {
+    display: none;
+  }
+  .tools .progress {
+    padding: 0 8px;
+  }
+}
+.coding .guide-head h1 {
+  font-size: clamp(43px, 5.1vw, 74px);
+}
+.coding .cover {
+  filter: brightness(1.16) contrast(1.07);
+}
+.exerciseFilters {
+  padding: 27px 0 19px;
+  border-top: 1px solid var(--line);
+  gap: 18px 30px;
+}
+.exerciseFilters h2 {
+  margin-right: auto;
+}
+.exerciseFilters label,
+.codingNav label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 580;
+}
+.exerciseFilters select,
+.codingNav select {
+  display: block;
+  max-width: 100%;
+  padding: 9px 11px;
+  font-size: 16px;
+  font-weight: 500;
+  border-radius: 8px;
+  border: 1px solid #babbb6;
+  background: #fffefa;
+}
+.exerciseFilters input {
+  width: 17px;
+  height: 17px;
+}
+#problems {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 6%;
+}
+#problems h3 {
+  margin: 20px 0 8px;
+}
+.exerciseRow {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) max-content;
+  justify-content: stretch;
+  width: 100%;
+  align-items: center;
+  min-height: 84px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+.exerciseRow small {
+  color: var(--link);
+  font-size: 13px;
+}
+.exerciseRow:hover {
+  background: #f4f3ef;
+}
+.exerciseModule {
+  display: block;
+  color: var(--muted);
+  font-weight: 470;
+  font-size: 14px;
+  margin-top: 5px;
+  letter-spacing: 0;
+}
+.exerciseDone {
+  font-size: 14px;
+  color: #1a654b;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.codingNav {
+  justify-content: space-between;
+  padding: 21px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.codingNav a,
+.problem .reader p a,
+.problem details a {
+  color: var(--link);
+}
+.codingNav label {
+  max-width: 100%;
+}
+.problemGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.25fr) minmax(265px, 1fr);
+  gap: 7%;
+  padding: 46px 0 12px;
+  align-items: start;
+}
+.problemGrid aside {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.problemRead {
+  padding: 24px 26px;
+}
+.problemRead h2 {
+  font-size: 24px;
+  margin: 6px 0 16px;
+}
+.problemRead a {
+  display: flex;
+  justify-content: flex-start;
+  padding: 8px 0;
+  font-size: 15px;
+}
+.problemRead > div {
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  color: var(--link);
+}
+.problemGrid .plate {
+  height: auto;
+  aspect-ratio: 2.15;
+}
+.problemGrid .plate svg {
+  max-height: 100%;
+  width: 100%;
+}
+.problem .reader .lead {
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+}
+.codingActions {
+  gap: 12px;
+  margin: 26px 0;
+}
+.problemCode pre {
+  margin: 13px 0 18px;
+}
+.problemCode pre code,
+.reviewContext code {
+  font: inherit;
+  letter-spacing: 0;
+}
+.problemCode .code pre {
+  margin: 0;
+}
+.problemCode p code {
+  font: 0.9em var(--mono);
+  background: #ebebe6;
+  padding: 2px 5px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+.problemCode .codingHint {
+  border-bottom: 1px solid var(--line);
+}
+.recordCode {
+  margin: 18px 0 12px;
+  justify-content: space-between;
+}
+.recordCode [aria-pressed="true"] {
+  color: #105337;
+  background: #e2f5e9;
+  border-color: #90b69d;
+}
+.problem .reader p.codingPrivacy {
+  font-size: 14px;
+  color: var(--muted);
+}
+.progressExercises {
+  margin: 22px 0 26px;
+}
+.progressExercises a,
+.codingEntry {
+  color: var(--link);
+}
+.progressExercises span {
+  color: var(--muted);
+  font-size: 15px;
+}
+@media (max-width: 900px) {
+  #problems {
+    column-gap: 4%;
+  }
+  .exerciseRow {
+    font-size: 16px;
+    grid-template-columns: 22px minmax(0, 1fr) max-content;
+  }
+  .problemGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+    padding-top: 30px;
+  }
+  .problemGrid aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .problemGrid .plate {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  .problemGrid .plate svg {
+    max-height: 205px;
+  }
+}
+@media (max-width: 760px) {
+  #problems {
+    display: block;
+  }
+  #problems h3 {
+    margin-top: 30px;
+  }
+  .exerciseFilters {
+    gap: 12px 20px;
+    padding: 22px 0 10px;
+  }
+  .exerciseFilters h2 {
+    width: 100%;
+  }
+  .exerciseFilters select {
+    padding: 8px 5px;
+  }
+  .exerciseFilters label {
+    font-size: 14px;
+  }
+  .codingNav {
+    padding: 17px 0;
+    gap: 13px;
+  }
+  .codingNav label {
+    width: 100%;
+  }
+  .codingNav select {
+    flex: 1 1 auto;
+  }
+  .coding .guide-head h1 {
+    font-size: clamp(34px, 10.5vw, 54px);
+  }
+  .problemGrid aside {
+    display: block;
+  }
+  .problemGrid .plate {
+    height: 150px;
+  }
+  .problemCode pre {
+    font-size: 13px;
+    padding: 15px;
+  }
+  .codingActions .primary,
+  .codingActions .outline,
+  .recordCode button {
+    padding: 0 13px;
+    font-size: 14px;
+  }
+  .codingActions {
+    gap: 9px;
+  }
+  .problemGrid .reader h1 {
+    font-size: clamp(32px, 7.5vw, 42px);
+  }
+  .problemGrid .reader .lead {
+    font-size: 18px;
+  }
+  .recordCode {
+    gap: 18px;
+  }
+  .recordCode a {
+    font-size: 15px;
+  }
+}
