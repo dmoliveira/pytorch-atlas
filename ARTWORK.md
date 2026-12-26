@@ -8,6 +8,8 @@ The machine in the masthead is a conceptual illustration. The numerical playgrou
 - [Short films](docs/media/) use the same calculations as the experiments. To regenerate them, install FFmpeg with libx264 and libvpx-vp9, run `npm ci` and `npx playwright install chromium`, then `node scripts/films.js`. The video tracks are silent. Captions and transcripts are included. The narrated replay pairs frames with speech from the browser's selected voice. The sampling lab generates a separate three-second PCM WAV directly from its sine-wave settings.
 - [Validation curves](docs/assets/curves.png) are the Matplotlib output of [the plotting lab](docs/labs/plots.py).
 
+The [spiral preview](artwork/spirals.png) is a screenshot of the [live run](https://dmoliveira.github.io/pytorch-atlas/#live/train/spirals,12,0.1,0.001,250,3d,-33,train) at a 1440-pixel viewport. To update it with the local data, run `node artwork/spirals.js`. The browser projects the probability of class 1 over a grid of input coordinates and draws measured losses from each optimization step.
+
 The [live inference displays](docs/live.js) draw the estimated class scores, projected convolutional channels and attention rows from each forward pass. Their visual data comes from the course’s own [PyTorch exports](examples/export_models.py). The drawing pad, matrix and channel views use the same values displayed in the accessible tables and text readouts.
 
 ## Illustration prompt

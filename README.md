@@ -27,13 +27,24 @@ That is how this course works. **Predict, experiment, explain, then change one t
 | One semester | Pick a [project brief](https://dmoliveira.github.io/pytorch-atlas/#projects), follow the [12-week schedule](PROJECTS.md) and ask a peer to reproduce a claim. |
 | Several years | Work through the eight suggested semesters. Keep your reports, unsuccessful runs and peer reviews as a portfolio. |
 
-## ✍️ Try a trained model in your browser
+## ✍️ Train and inspect models in your browser
+
+[**Train a network**](https://dmoliveira.github.io/pytorch-atlas/#live/train) · Fit moons, rings, noisy XOR or twin spirals. Compare a linear boundary with a tanh network on the same split. Step through an update, rotate the probability surface, download the run and reproduce it [in PyTorch](examples/decision_surface.py).
+
+<details>
+<summary>Preview a twin-spiral experiment</summary>
+
+[![Three-dimensional probability surface and training curves for two interlocking spirals at step 250](artwork/spirals.png)](https://dmoliveira.github.io/pytorch-atlas/#live/train/spirals,12,0.1,0.001,250,3d,-33,train)
+
+[Resume this run at step 250](https://dmoliveira.github.io/pytorch-atlas/#live/train/spirals,12,0.1,0.001,250,3d,-33,train)
+
+</details>
 
 [**Draw a digit**](https://dmoliveira.github.io/pytorch-atlas/#live/digits) · Start with sample 2 and seed 17. Shift the 7 one column to the right. A network that trained on centered data picks 1. Its companion, trained with translations, still picks 7. Draw your own counterexample, compare the class scores and rotate the stack of learned feature maps.
 
 [**Step through a character GPT**](https://dmoliveira.github.io/pytorch-atlas/#live/language) · Change “bridge” to “oak” and watch the owl start meowing. Inspect a causal attention matrix, switch heads, force the next character or sample at different temperatures. Try to explain the first error using the logits.
 
-The models train in PyTorch and run locally in JavaScript. Inputs stay in the browser. The [worked comparisons](LIVE.md) include the tensor shapes, scores, memory calculation and a way to reproduce the models from a fresh checkout.
+The first experiment trains locally in JavaScript. The other two load weights trained in PyTorch and run predictions on your device. Inputs stay in the browser. The [worked comparisons](LIVE.md) include the tensor shapes, scores, memory calculation and a way to reproduce the models from a fresh checkout.
 
 ## 🧠 Build the classics
 

@@ -37,6 +37,16 @@ Keep the mathematical calculation separate from the artwork. The named experimen
 
 The two study scripts accept a new JSON path with `--report`. Use a fresh file in `runs/`, inspect every field and compare the paired settings. Include failed predictions and check data redistribution rights. Update the teaching text, attribution, reference report and its regression checks together.
 
+### Rebuild the decision surfaces
+
+```bash
+python examples/decision_surface.py --reference runs/boundaries
+node tests/training.js runs/boundaries
+node tests/training.js
+```
+
+The first check uses the fresh reference. The second checks the published data. Keep the starting conditions under `docs/surfaces.json` paired with the reference trajectories under `tests/surface-reference.json`. The classroom controls read only the starting conditions. Use the same test split, loss and optimizer when comparing implementations.
+
 ### Maintain the browser models
 
 The [worked examples](LIVE.md) explain the two numerical forward passes. Train the reference models and compare the same checkpoint on both runtimes. The following commands require a new output directory.

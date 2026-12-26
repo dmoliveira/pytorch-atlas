@@ -105,6 +105,8 @@ routes = {
     "study/digits",
     "live/digits",
     "live/language",
+    "live/train",
+    "live/train/spirals,12,0.1,0.001,250,3d,-33,train",
     "study/language",
     *(f"lesson/{slug}" for slug in ids),
     *(f"play/{m['demo']}" for m in course),

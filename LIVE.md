@@ -1,8 +1,56 @@
-# From a PyTorch checkpoint to a browser
+# Three experiments in the browser
+
+Start by [training a classifier](https://dmoliveira.github.io/pytorch-atlas/#live/train). The browser computes every update from the training data. You can check its hand-written backward pass against PyTorch autograd.
+
+## Studio 1 · Watch a boundary form
+
+[![Trained spiral classifier, with a raised orange region for class 1, a blue valley for class 0 and separate learning curves](artwork/spirals.png)](https://dmoliveira.github.io/pytorch-atlas/#live/train/spirals,12,0.1,0.001,250,3d,-33,train)
+
+[Open this exact view at step 250](https://dmoliveira.github.io/pytorch-atlas/#live/train/spirals,12,0.1,0.001,250,3d,-33,train). Try a prediction first. If you double the number of steps, will you classify any more validation points correctly?
+
+1. Switch to 2D and choose Validation points. The solid contour is the 50% probability threshold. The dashed line shows a separate logistic regression fit on the same training examples. Change the point overlay without changing the fit.
+2. Press **To 500**. Compare the validation loss and the number of correct predictions. Inspect a point near the boundary, then lift the surface into 3D. What quantity is the height?
+3. Reset. Open **Inspect the next update**. Compute the next value of the first weight, then press **Single step**. Check your calculation.
+4. Select a different model width. Explain what the reset preserves and what changes. Download a run log, then share the link with a partner and compare results at the same step.
+
+<details>
+<summary>Worked comparison and reference results</summary>
+
+For the 12-unit spiral classifier, the validation loss decreases from 0.0654 to 0.0413 between steps 250 and 500. The number correct remains 127 of 128. The loss responds to the size of the scores even when the predicted class stays the same. The surface height is the predicted probability of class 1.
+
+At 500 full-batch steps, using learning rate 0.1, momentum 0.9 and weight decay 0.001, these were the recorded numbers correct on 128 validation examples per dataset.
+
+| Dataset | Linear | 4 hidden | 12 hidden | 32 hidden |
+| --- | ---: | ---: | ---: | ---: |
+| Two moons | 113 | 127 | 127 | 127 |
+| Nested rings | 65 | 122 | 127 | 127 |
+| Noisy XOR | 61 | 126 | 126 | 126 |
+| Twin spirals | 97 | 126 | 127 | 127 |
+
+All models for one dataset use identical training and validation rows. Each architecture starts from its own fixed weights. No trials across additional random seeds are implied. Keep an untouched test set for any final claim.
+
+</details>
+
+### Derive one gradient
+
+Let `h = tanh(Wx + b)` and `z = vᵀh + c`. For a batch of N rows, the contribution of a single row to the mean binary cross-entropy gradient with respect to z is `d = (sigmoid(z) − y) / N`. The output weight gradient contribution is `d h`. To pass through tanh, multiply `d v` elementwise by `1 − h²`, then form the outer product with x. Sum across rows. The [manual backward pass](docs/training.js) applies decay and momentum after this sum.
+
+```bash
+python examples/decision_surface.py --data spirals --width 12 --steps 250 --rate 0.1 --decay 0.001
+node tests/training.js
+
+# Regenerate four datasets and check sixteen fresh autograd runs
+python examples/decision_surface.py --reference runs/boundaries
+node tests/training.js runs/boundaries
+```
+
+The normal Python command uses the same [inputs, split and initial parameters](docs/surfaces.json) as the browser. The reference command regenerates them from fixed seeds. Use a new folder each time. Consult the [CS231n spiral case study](https://cs231n.github.io/neural-networks-case-study/), [TensorFlow Playground](https://playground.tensorflow.org/) and [PyTorch’s SGD update](https://docs.pytorch.org/docs/stable/generated/torch.optim.SGD.html).
+
+## Two trained models
 
 Try [a digit classifier](https://dmoliveira.github.io/pytorch-atlas/#live/digits) or [a character GPT](https://dmoliveira.github.io/pytorch-atlas/#live/language). Both run on the device reading this page. PyTorch trained the models. The browser evaluates their learned parameters using ordinary JavaScript. Inspect [the forward passes](docs/inference.js) beside the Python models as you go.
 
-## Studio 1 · Move a handwritten 7
+## Studio 2 · Move a handwritten 7
 
 **Question** — Can a single pixel of translation flip the prediction even when the digit is easy for you to read?
 
@@ -45,7 +93,7 @@ Each network has 3,350 parameters. Compare the channels within a network. Two tr
 
 **Extension** — Add a held-out set of hand-drawn samples with consent. Before collecting them, specify how many writers, what classes and how you will group the split by writer. Report how often the models disagree and how often either model is correct among those disagreements.
 
-## Studio 2 · A confident mistake
+## Studio 3 · A confident mistake
 
 **Question** — Will a change of location alter the call of the same red owl?
 

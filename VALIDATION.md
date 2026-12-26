@@ -33,6 +33,10 @@ Run on an Apple silicon Mac with Python 3.13.14, PyTorch 2.16.0, NumPy 2.5.5, pa
 
 Each entry averages accuracy over the three seeds. These rows use 450 images repeatedly. They do not constitute 1,350 distinct examples.
 
+## Live training
+
+The [decision-surface reference](examples/decision_surface.py) ran all 16 combinations of four datasets and four widths for 500 updates on CPU. JavaScript and PyTorch matched all training and validation hit counts at seven checkpoints each. The largest absolute difference across 5,768 parameter and loss comparisons was approximately 1.15 × 10⁻¹⁴. The [training test](tests/training.js) also checks all parameter gradients by central differences on noisy XOR, removes validation examples before an update and checks a grid of learning rates and decay values for finite results. See the [worked results](LIVE.md).
+
 ## Browser inference
 
 Retraining through `python examples/export_models.py runs/browser` reproduced both published reports on this Mac. The [inference tests](tests/models.js) compare the JavaScript implementation with saved PyTorch values. All 216 digit predictions (12 images, three shifts, three seeds, two methods) and 36 greedy completions matched, including both wrong completions. The largest absolute difference across 3,917 checks was about 0.00000378. The checks cover class and character logits, a feature map from each convolutional network, the last attention row for each head in the first prompt, and numerical helpers. These checks establish agreement for the tested inputs. They do not measure generalization to new drawings or free-form text.
