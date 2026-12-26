@@ -1,0 +1,56 @@
+"""Execute the course notebooks in independent Jupyter kernels and scratch folders.
+
+Install nbclient and ipykernel alongside the extended requirements.
+The optional Core ML cells run only with --mac on supported hardware.
+"""
+
+import argparse
+import os
+import tempfile
+from pathlib import Path
+
+import nbformat
+from nbclient import NotebookClient
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--mac", action="store_true", help="Execute optional Apple silicon cells"
+    )
+    parser.add_argument(
+        "numbers", nargs="*", type=int, help="Module numbers from 1 to 12"
+    )
+    args = parser.parse_args()
+    if any(n not in range(1, 13) for n in args.numbers):
+        parser.error("Module numbers must be between 1 and 12")
+    os.environ.update(
+        HF_HUB_OFFLINE="1",
+        OMP_NUM_THREADS="1",
+        OPENBLAS_NUM_THREADS="1",
+        MPLBACKEND="Agg",
+    )
+    for n in args.numbers or range(1, 13):
+        path = ROOT / "docs/notebooks" / f"{n:02}.ipynb"
+        with tempfile.TemporaryDirectory() as tmp:
+            notebook = nbformat.read(path, as_version=4)
+            nbformat.validate(notebook)
+            if not args.mac and n == 10:
+                for cell in notebook.cells:
+                    if cell.cell_type == "code" and "import coremltools" in cell.source:
+                        cell.metadata.tags = ["skip-execution"]
+                        print("Skipping optional Core ML cell", flush=True)
+            client = NotebookClient(
+                notebook,
+                timeout=180,
+                kernel_name="python3",
+                resources={"metadata": {"path": tmp}},
+            )
+            client.execute()
+            print(path.name, "OK", flush=True)
+
+
+if __name__ == "__main__":
+    main()

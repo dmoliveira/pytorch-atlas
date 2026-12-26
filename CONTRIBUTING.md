@@ -20,12 +20,14 @@ python tests/content.py
 python scripts/run_labs.py --core
 python -m pip install -r extended.txt
 python scripts/run_labs.py
+python -m pip install nbclient ipykernel
+python scripts/run_notebooks.py
 python examples/next_symbol.py
 python examples/distributed_fit.py
 torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py
 ```
 
-The runner starts each lab in its own interpreter and writes temporary artifacts outside the checkout. The portable run excludes Core ML. For all 48 labs on Apple silicon, install `coremltools==9.0` and run `python scripts/run_labs.py --mac`. A single lab can also be run directly, for example `python docs/labs/plots.py` creates `runs/curves.png`.
+The runner starts each lab in its own interpreter and writes temporary artifacts outside the checkout. The portable run excludes Core ML. For all 48 labs on Apple silicon, install `coremltools==9.0` and run `python scripts/run_labs.py --mac`. The notebook runner accepts the same Mac flag and optional module numbers. It launches a fresh Jupyter kernel and temporary directory per workbook. Modules 03, 08 and 11 use generated Python files for worker processes and native runtime isolation. A single lab can also be run directly, for example `python docs/labs/plots.py` creates `runs/curves.png`.
 
 ## Check the reader
 

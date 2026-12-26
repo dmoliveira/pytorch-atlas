@@ -26,6 +26,10 @@ jobs:
   python:
     runs-on: ubuntu-latest
     timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [labs, notebooks]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -33,6 +37,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install -r extended.txt
-      - run: python scripts/run_labs.py
-      - run: python examples/next_symbol.py && python examples/distributed_fit.py
-      - run: torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py
+      - if: matrix.suite == 'notebooks'
+        run: python -m pip install nbclient ipykernel
+      - run: python scripts/run_${{ matrix.suite }}.py
+      - if: matrix.suite == 'labs'
+        run: python examples/next_symbol.py && python examples/distributed_fit.py
+      - if: matrix.suite == 'labs'
+        run: torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py
