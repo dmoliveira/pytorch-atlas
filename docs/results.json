@@ -78,5 +78,21 @@
   "brier": "p=0.51   accuracy=0.7   Brier=0.246   log loss=0.685\np=0.70   accuracy=0.7   Brier=0.210   log loss=0.611\np=0.90   accuracy=0.7   Brier=0.250   log loss=0.765\np=0.99   accuracy=0.7   Brier=0.294   log loss=1.389",
   "calibration": "T=1.000   test loss=0.668   accuracy=0.771\nT=3.134   test loss=0.479   accuracy=0.771",
   "prevalence": "faults  50.0%   TP 4500   FP  100.0   precision 97.8%   recall 90.0%\nfaults  10.0%   TP  900   FP  180.0   precision 83.3%   recall 90.0%\nfaults   1.0%   TP   90   FP  198.0   precision 31.2%   recall 90.0%\nfaults   0.1%   TP    9   FP  199.8   precision 4.3%   recall 90.0%",
-  "conformal": "rank 180   radius 1.540   overall 0.933\nquiet 1.000   noisy 0.872"
+  "conformal": "rank 180   radius 1.540   overall 0.933\nquiet 1.000   noisy 0.872",
+  "lenet": "original 0.918\none right 0.411",
+  "residual": "skip False gradient per coordinate 1e-08\nskip True gradient per coordinate 0.43046721",
+  "gradcam": "training hits 12 / 12\nheat over columns [0, 0, 350, 47, 153, 0, 0, 0]",
+  "patches": "patches [2, 4, 48] sequence [2, 5, 12] class [2, 12]",
+  "through_time": "w=0.8   start=0.0   end=0   derivative=0.0012379\nw=1.2   start=0.0   end=0   derivative=237.38\nw=1.2   start=0.5   end=0.65857   derivative=2.2448e-05",
+  "lstm_cell": "mean forget gate 0.446\nconstant 0.5   retained after ten steps 0.0010\nconstant 0.9   retained after ten steps 0.3487\nconstant 0.99   retained after ten steps 0.9044",
+  "seq2seq": "exact 21 / 21 example [1, 1, 2] → [2, 1, 1]\ntoken hits, generated and teacher-forced 63 63\nexact 3 / 6 example [1, 1, 1] → [1, 1, 3]\ntoken hits, generated and teacher-forced 14 15",
+  "alignment": "short source tensor([[0.4729, 0.5271, 0.0000, 0.0000],\n        [0.4724, 0.5276, 0.0000, 0.0000],\n        [0.4823, 0.5177, 0.0000, 0.0000]])\ncontexts [2, 3, 5]",
+  "skipgram": "context columns ['beat', 'sound', 'orbit', 'sky']\ndrum [7.1, 7.7, -6.1, -7.0]\nbass [6.9, 4.5, -5.8, -6.9]\nmoon [-7.0, -8.0, 6.1, 6.9]\nstar [-6.8, -6.2, 2.3, 6.0]",
+  "towers": "wheel pedal → ride bicycle\norbit planet → watch moon\nbread dough → bake loaf\nlens light → focus camera",
+  "pairwise": "0 margins [-2.04, 1.23, 5.42, -2.8]\n20 margins [2.56, 4.03, 3.4, 4.55]\n100 margins [5.7, 6.22, 5.88, 6.19]",
+  "contrastive": "temperature 0.1 loss 0.0008\ntemperature 0.5 loss 0.6122\ntemperature 1.0 loss 1.1733\ncollapsed 1.9459",
+  "gcn": "0 [1.0, 0.0, 0.0, 0.0]\n1 [0.5, 0.4082, 0.0, 0.0]\n2 [0.4167, 0.3402, 0.1361, 0.0]\n3 [0.3472, 0.3289, 0.1588, 0.0556]\n4 [0.3079, 0.3043, 0.1852, 0.0926]",
+  "equivariance": "consistent error 0.0\nfeatures only 0.574",
+  "gat": "sender weights tensor([[0.5193, 0.4807, 0.0000, 0.0000],\n        [0.4419, 0.3005, 0.2576, 0.0000],\n        [0.0000, 0.2134, 0.1544, 0.6323],\n        [0.0000, 0.0000, 0.4300, 0.5700]])\nchange per receiver tensor([0.0000, 0.0000, 2.4007, 1.9143])",
+  "node_labels": "unlabeled predictions [0, 0, 0, 1, 1, 1] correct 6 / 6"
 }

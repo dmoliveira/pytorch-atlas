@@ -66,4 +66,36 @@ TRACKS = [
             ),
         ],
     ),
+    (
+        "Architectures",
+        "Revisit the ideas behind image recognition, sequence translation, recommendations and graph networks. Test what each architecture preserves or forgets.",
+        "vision",
+        "nonlinear",
+        [
+            (
+                "From LeNet to ViT",
+                "Classify digits, trace skip paths, localize evidence and tokenize images.",
+                "lenet residual gradcam patches",
+                "patches",
+            ),
+            (
+                "Memory & alignment",
+                "Follow recurrent gradients, open an LSTM cell and align two sequences.",
+                "through_time lstm_cell seq2seq alignment",
+                "memorygate",
+            ),
+            (
+                "Learning embeddings",
+                "Train with negative examples, pairwise ranks and contrastive views.",
+                "skipgram towers pairwise contrastive",
+                "contrast",
+            ),
+            (
+                "Graph networks",
+                "Mix neighboring features, permute labels and learn where to attend.",
+                "gcn equivariance gat node_labels",
+                "neighbors",
+            ),
+        ],
+    ),
 ]
