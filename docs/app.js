@@ -5,6 +5,7 @@ import {
   spokenPart,
   searchableText,
 } from "./chapters.js";
+import { renderFigure, setFrame } from "./figures.js";
 import { speak, stopSpeech, wireNarration } from "./narration.js";
 import { exerciseList, exercise } from "./coding.js";
 import { review, validReviews, queue } from "./review.js";
@@ -329,7 +330,7 @@ function lesson(l) {
  <div class="row"><small>${m.level} / Lesson ${num(l.j)} of 04 · ${l.minutes} min</small>${listen()}${mark(id, l.title)}</div>
  <h1>${l.title}</h1>
  ${l.credit ? `<div class="origin">${icon("book-open", 17)}${external(l.ref, esc(l.credit))}</div>` : ""}
- <p class="lead">${esc(l.lead)}</p>${page.map || ""}<p>${esc(l.detail)}</p>${page.start || ""}
+ <p class="lead">${esc(l.lead)}</p>${page.map || ""}<p>${esc(l.detail)}</p>${page.start || ""}${l.figure ? '<div id="lessonFigure"></div>' : ""}
  ${direct ? `<div class="inline-demo"></div>` : `<a class="experiment" href="#play/${m.demo}">${icon("box", 21)} Explore ${esc(demos[m.demo][0])} ${icon("arrow-right")}</a>`}
  ${films[id] ? film(id) : ""}
  ${l.predict ? `<section class="forecast"><h2>Before you run</h2><p>${esc(l.predict)}</p><label>My prediction<input id="prediction" autocomplete="off" placeholder="Write a prediction to compare later" maxlength="1000"></label></section>` : ""}
@@ -360,6 +361,7 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
  ${l.j === 3 ? `<a class="experiment" href="#exercise/${num(i)}">${icon("flask-conical", 18)} Coding exercise · ${esc(m.challenge.title)} ${icon("arrow-right", 18)}</a>` : ""}
  <div class="reading">${external(l.ref, l.credit ? "Read the original" : "Further reading")} <a class="reviewLink" href="#practice/${num(i)}">Review this module →</a> ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
  <div class="row finish">${prev ? `<a href="#lesson/${prev}">${icon("arrow-left")} Previous</a>` : ""}<button class="outline" id="done">${icon("check")} ${done(id) ? "Completed" : "Mark complete"}</button><a class="primary" href="${next ? "#lesson/" + next : "#projects"}">${next ? "Next lesson" : "Projects"} ${icon("arrow-right")}</a></div></article></div>`;
+  if (l.figure) renderFigure($("#lessonFigure"), l, { esc, icon, repo, toast });
   if (direct) mount(m.demo, $(".inline-demo"), null, true);
   const loadResult =
     (path, baseline = false) =>
@@ -791,10 +793,12 @@ function render() {
   clearTimeout(timeout);
   $("#toast").textContent = "";
   if (dialog.open) dialog.close();
-  const [page = "home", id, part] = location.hash.slice(1).split("/");
+  const [page = "home", id, part, frame] = location.hash.slice(1).split("/");
   const valid = page === "lesson" && findLesson(id);
-  if (valid && $(".reader")?.dataset.lesson === id && jumpToSection(part))
+  if (valid && $(".reader")?.dataset.lesson === id && jumpToSection(part)) {
+    if (part === "figure") setFrame(frame);
     return;
+  }
   stopSpeech();
   header(
     valid
@@ -845,7 +849,10 @@ function render() {
           : "") +
         ($("main h1")?.textContent || "Course") +
         " · PyTorch Atlas";
-  if (valid && jumpToSection(part)) return;
+  if (valid && jumpToSection(part)) {
+    if (part === "figure") setFrame(frame);
+    return;
+  }
   main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -883,7 +890,9 @@ document.addEventListener("click", (e) => {
     el.closest("a") &&
     !el.classList.contains("skip")
   ) {
-    if (!jumpToSection(location.hash.split("/")[2])) window.scrollTo(0, 0);
+    const [, , part, frame] = location.hash.split("/");
+    if (!jumpToSection(part)) window.scrollTo(0, 0);
+    else if (part === "figure") setFrame(frame);
   }
   if (el.getAttribute("href") === "#home") {
     filter = "All modules";

@@ -10,7 +10,7 @@ const sections = {
 };
 
 export function jumpToSection(part) {
-  if (!Object.hasOwn(sections, part)) return false;
+  if (!Object.hasOwn(sections, part) && part !== "figure") return false;
   const target = document.getElementById("chapter-" + part);
   if (!target) return false;
   target.focus({ preventScroll: true });

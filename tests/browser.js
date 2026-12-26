@@ -122,6 +122,22 @@ try {
       "The total increases",
     ),
   );
+  await page.click('.workedGraphic [data-step="1"]');
+  assert.equal(await page.innerText("#setting"), "23");
+  await page.locator("#figureInput").press("End");
+  assert.equal(await page.innerText("#setting"), "34");
+  assert.deepEqual(await page.locator(".valueRow b").allTextContents(), [
+    "-7",
+    "-4",
+    "11",
+  ]);
+  await page.click(".workedGraphic [data-reset]");
+  assert.equal(await page.innerText("#setting"), "22");
+  await page.locator("#figureInput").press("Home");
+  await page.click("#chapter-figure a");
+  await page.waitForSelector("#chapter-figure:focus");
+  assert.match(page.url(), /#lesson\/shapes\/figure\/0$/);
+  assert.equal(await page.innerText("#setting"), "10");
   await page.click('.lessonMap a[href$="/experiment"]');
   await page.waitForSelector("#chapter-experiment:focus");
   assert.equal(await numeric.inputValue(), shapeText.worked.answer);
@@ -831,6 +847,35 @@ try {
     assert.equal(await page.innerText("h1"), l.title);
     assert.equal(await page.locator(".lessonMap a").count(), 6);
     assert.equal(await page.locator(".part-worked table").count(), 1);
+    if (l.figure) {
+      const { frames, start, inputs } = l.figure;
+      assert.equal(await page.inputValue("#figureInput"), String(start), l.id);
+      const observed = await page.evaluate(() => {
+        const slider = document.getElementById("figureInput");
+        const root = document.querySelector(".workedGraphic");
+        const results = [];
+        for (let i = 0; i <= Number(slider.max); i++) {
+          slider.value = i;
+          slider.dispatchEvent(new Event("input"));
+          const text = root.querySelector(".figureData").textContent;
+          if (
+            root.scrollWidth > root.clientWidth + 1 ||
+            /NaN|Infinity|undefined/.test(text)
+          )
+            throw Error(location.hash + " bad frame " + i);
+          results.push([
+            slider.getAttribute("aria-valuetext"),
+            root.querySelector("figcaption").textContent,
+          ]);
+        }
+        return results;
+      });
+      assert.deepEqual(
+        observed,
+        frames.map(([, note], i) => [String(inputs[i]), note]),
+        l.id,
+      );
+    }
     assert.equal(
       await page.innerText("#chapter-walkthrough"),
       l.chapter.walkthrough.title,

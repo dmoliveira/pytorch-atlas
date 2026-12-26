@@ -7,6 +7,7 @@ from pathlib import Path
 
 from classics import TRACKS
 from exercises import challenge, exercise_index
+from figures import build_figures
 from lesson_text import after_lab, before_lab, practice, read_chapter
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -202,6 +203,7 @@ def build():
     course = []
     used = set()
     chapters = set()
+    figures = build_figures()
     for i, (title, intro, ids, demo, url, level, extra) in enumerate(catalog()):
         lessons = []
         cells = [
@@ -241,6 +243,8 @@ def build():
             chapter = read_chapter(i + 1, slug)
             chapters.add(ROOT / "chapters" / f"{i + 1:02}" / f"{slug}.md")
             context["chapter"] = chapter
+            if slug in figures:
+                context["figure"] = figures[slug]
             lessons.append(
                 dict(
                     id=slug,
@@ -267,6 +271,14 @@ def build():
                 )
             )
             cells.extend(before_lab(chapter, cell))
+            if slug in figures:
+                model = figures[slug]
+                cells.append(
+                    cell(
+                        "markdown",
+                        f"**[Interactive figure · {model['title']}](https://dmoliveira.github.io/pytorch-atlas/#lesson/{slug}/figure)**\n\n{model['prompt']}",
+                    )
+                )
             cells.append(cell("markdown", f"### Python lab{anticipate}"))
             if req:
                 info = (
@@ -353,6 +365,7 @@ def build():
     assert len(files) == len(used) and files == {
         p.name for p in (DOCS / "labs").glob("*.py")
     }
+    assert not figures.keys() - used, figures.keys() - used
     stray = set((ROOT / "chapters").glob("*/*.md")) - chapters
     assert not stray, f"Chapters outside the course: {sorted(stray)}"
     emit(DOCS / "course.json", json.dumps(course, ensure_ascii=False, indent=2) + "\n")
