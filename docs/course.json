@@ -3666,11 +3666,41 @@
         "why": "Multiplication by ten scales the column mean and standard deviation by ten too. Standardized differences stay the same.",
         "code": "from sklearn.datasets import load_iris\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import confusion_matrix\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\n\nflowers = load_iris()\ntrain, test, y, truth = train_test_split(\n    flowers.data,\n    flowers.target,\n    stratify=flowers.target,\n    test_size=0.3,\n    random_state=22,\n)\nprint(\"rows true, columns predicted\", flowers.target_names)\nfor model in (KNeighborsClassifier(n_neighbors=5), LogisticRegression(max_iter=500)):\n    pipe = make_pipeline(StandardScaler(), model).fit(train, y)\n    pred = pipe.predict(test)\n    table = confusion_matrix(truth, pred)\n    print(type(model).__name__, f\"{(truth == pred).mean():.3f}\")\n    print(table)\n    assert table.sum() == 45 and table.trace() == (truth == pred).sum()",
         "ref": "https://archive.ics.uci.edu/dataset/53/iris",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Fisher · Iris dataset (1936), UCI Machine Learning Repository",
         "predict": "Which species is likely to be easier to distinguish if its petals are much shorter than those of the other two?",
-        "resolution": "Setosa. The petal measurements put these flowers in a distinct region. Inspect the first row and column of the confusion matrix for errors."
+        "resolution": "Setosa. The petal measurements put these flowers in a distinct region. Inspect the first row and column of the confusion matrix for errors.",
+        "chapter": {
+          "idea": {
+            "title": "Can two classifiers agree on a score for different reasons?",
+            "text": "A botany student has measured sepals and petals on a flower. One approach looks for similar measured specimens and asks which species is common among them. Another fits one set of class scores across the whole training collection. Both can predict the same species on a clear case. Their decisions can diverge near the boundary between species.\n\nA k-nearest-neighbor classifier stores the reference measurements. For a query it finds the k closest training rows under a chosen distance and, in the uniform version here, chooses the most frequent class. Local density and the measurement units matter. Multiplying a feature by ten multiplies its squared contribution to Euclidean distance by one hundred.\n\nMulticlass logistic regression learns a linear score plus an intercept for each class. The difference between any two class scores is an affine function, so their pairwise boundaries are flat in the input feature space. Standardization changes the coordinates in which distances and regularization operate. Estimate the transformation from the training rows and reuse it for the query."
+          },
+          "worked": {
+            "title": "Change a neighbor by changing the units",
+            "text": "Consider an illustrative two-feature problem using lengths in centimeters. The query is `[5, 2]`. Three training examples have already been assigned classes. Compare the nearest reference using original units and using training scale factors of 2 cm for the first measurement and 0.2 cm for the second. A common centering shift cancels in every pairwise difference.\n\n| Specimen | Measurement | Class | Raw squared distance | Scaled squared distance |\n| --- | --- | --- | --- | --- |\n| A | 5.6, 2 | 0 | 0.36 | 0.09 |\n| B | 5, 2.2 | 1 | 0.04 | 1 |\n| C | 6, 2.2 | 1 | 1.04 | 1.25 |\n\nUnder raw distance, B is closest. In scaled coordinates, A differs by 0.3 scale units along the first axis, while B differs by an entire scale unit along the second. The nearest label changes from 1 to 0. Choosing a metric is part of specifying which physical differences should count as evidence.",
+            "question": "For a new specimen `[5.4, 2.1]`, what is its squared distance to the same query after scaling by 2 and 0.2?",
+            "hint": "Divide the two coordinate differences by their respective scales before squaring and adding.",
+            "answer": "0.29",
+            "reason": ". The normalized differences are 0.2 and 0.5. Their squares sum to 0.04 plus 0.25."
+          },
+          "walkthrough": {
+            "title": "Read all nine cells of the iris report",
+            "text": "The lab loads four measurements per flower. The stratified split places 45 of 150 examples in the test group, with fifteen per species. Each pipeline fits its scaler on the same 105 training rows. One classifier uses five neighbors and the other fits logistic regression. Keeping the split fixed makes their predictions comparable row by row.\n\nThe recorded matrices have diagonal counts 15, 14 and 13. Their sum gives 42 correct out of 45, about 93.3 percent. One versicolor is called virginica and two virginicas are called versicolor. All setosa examples are correctly assigned on this split. Even identical confusion matrices do not establish that the same individual flowers were missed. Keep the test IDs when comparing models."
+          },
+          "experiment": {
+            "title": "Build different error sets with identical reports",
+            "text": "Create two prediction arrays for six binary examples. Compute their confusion matrices and inspect the positions where they disagree. Could either matrix alone tell you whether the methods make complementary errors?",
+            "after": "Both methods have one false positive and one false negative. They disagree on four rows and never fail together. An observer who knows the answers could always select a correct prediction. A real ensemble would need an additional signal to decide which prediction to trust. A two-way vote ties on every disagreement.",
+            "code": "import numpy as np\nfrom sklearn.metrics import confusion_matrix\n\ntruth = np.array([0, 0, 0, 1, 1, 1])\na = np.array([1, 0, 0, 0, 1, 1])\nb = np.array([0, 1, 0, 1, 0, 1])\nfirst = confusion_matrix(truth, a)\nsecond = confusion_matrix(truth, b)\nprint(first, np.flatnonzero(a != b).tolist())\nnp.testing.assert_array_equal(first, second)\nassert (a != b).sum() == 4\nassert not np.any((a != truth) & (b != truth))"
+          },
+          "challenge": {
+            "title": "Evaluate a feature cost reduction",
+            "text": "Measuring two of the four features requires an extra instrument. Design a comparison that decides whether the two cheaper features are sufficient without repeatedly tuning on the test rows.",
+            "hint": "Choose the feature sets and model settings inside a training-only procedure. Preserve an untouched evaluation population.",
+            "solution": "Reserve the final test split once. Within the remaining rows, use matched stratified folds to compare the two feature sets, fitting the scaler independently within each fold. Tune the neighbor count or regularization there. Specify an acceptable loss of accuracy and inspect which species absorb the errors. Refit the selected pipelines and compare their predictions on the same untouched test observations. Report the saved measurement cost alongside the uncertainty from the small test set."
+          }
+        }
       },
       {
         "id": "perceptron",
@@ -3689,11 +3719,41 @@
         "why": "A pass without updates leaves the weights unchanged and tests every point against that same separator.",
         "code": "import numpy as np\n\nx = np.array([[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 1]])\nfor name, y in [(\"AND\", [-1, -1, -1, 1]), (\"XOR\", [-1, 1, 1, -1])]:\n    w = np.zeros(x.shape[1])\n    mistakes = []\n    for _ in range(20):\n        updates = 0\n        for row, label in zip(x, y):\n            if label * (row @ w) <= 0:\n                w += label * row\n                updates += 1\n        mistakes.append(updates)\n        if not updates:\n            break\n    print(name, \"updates\", mistakes)\n    print(\"signed margins\", (y * (x @ w)).tolist())\n    assert (mistakes[-1] == 0) == (name == \"AND\")",
         "ref": "https://web.stanford.edu/class/psych209a/ReadingsByDate/01_30/Rosenblatt58Perceptron.pdf",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "credit": "Rosenblatt · The Perceptron (1958)",
         "predict": "The weights start at zero. On the first negative example [0, 0, 1], what is the first update?",
-        "resolution": "Add the negative example multiplied by its label. The first update is [0, 0, −1], changing only the intercept."
+        "resolution": "Add the negative example multiplied by its label. The first update is [0, 0, −1], changing only the intercept.",
+        "chapter": {
+          "idea": {
+            "title": "How can a single mistake rotate a decision boundary?",
+            "text": "A perceptron predicts the sign of a weighted sum. Its learning rule is local enough to simulate with pencil and paper. Show it one labeled point. When the current score has the wrong sign or lands exactly on the boundary, move the weight vector in a direction that improves that example’s signed score.\n\nUse labels `y ∈ {−1, +1}` and append a constant one to each feature vector so the last coefficient acts as an intercept. The signed score is `m = y(w · x)`. Positive means the classifier is on the correct side. In this lesson a zero score also triggers an update, avoiding an arbitrary tie at initialization.\n\nFor an update `w_new = w + yx`, the same example’s signed score becomes `m + ‖x‖²` because the squared label is one. The update always helps that example. For a different point `z` with label `t`, its signed score changes by `ty(x · z)`. Depending on directions and labels, fixing one point can undo a previous success."
+          },
+          "worked": {
+            "title": "Follow one pass through a one-dimensional problem",
+            "text": "Use one measured coordinate plus the constant bias. Three examples have coordinates −2, 1 and 3 with labels −1, −1 and +1. Begin at `w = [0, 0]` and visit them in that order.\n\n| Coordinate | Label | Score before | Signed score | Weights after |\n| --- | --- | --- | --- | --- |\n| −2 | −1 | 0 | 0 | 2, −1 |\n| 1 | −1 | 1 | −1 | 1, −2 |\n| 3 | +1 | 1 | 1 | 1, −2 |\n\nThe first update adds `−1 × [−2, 1]`. At coordinate 1, the updated score is 1, wrong for label −1. Subtracting `[1, 1]` places the boundary at coordinate 2. A fresh pass finds all three signed scores positive. Many lines could separate these examples. The particular solution depends on presentation order and initialization.",
+            "question": "Using the final weights `[1, −2]`, what signed score does coordinate −2 receive with label −1?",
+            "hint": "Evaluate the raw affine score first. Multiply it by the negative label.",
+            "answer": "4",
+            "reason": ". The raw score is −4 and the negative label makes its signed score positive. The point lies on the correct side."
+          },
+          "walkthrough": {
+            "title": "Compare the AND and XOR traces",
+            "text": "The lab represents each pair of bits as a three-entry row with the constant last. The first negative example updates only the intercept. For AND the positive example at `[1, 1]` can be isolated by a line. The recorded run eventually finds an epoch with zero updates, and its final signed scores are all strictly positive.\n\nFor XOR, the two positive corners lie on opposite ends of one diagonal. The negative corners occupy the other diagonal. Both pairs have the same midpoint. An affine score at that midpoint would need to be both positive and negative if each pair were strictly separated. The contradiction rules out a perfect linear solution. The recorded return to all-zero weights each epoch is a consequence of this order and update rule. Other orders can produce other cycles."
+          },
+          "experiment": {
+            "title": "Build a separable problem that needs more than one pass",
+            "text": "Change only the order of the three one-dimensional examples above. Record the number of updates on each pass and the final parameters. Test separation directly on all original examples.",
+            "after": "The first order reaches `[1, −2]` after two updates. In the second order the initial positive example moves the intercept up. Subsequent corrections must reduce it enough to separate the middle point. Compare the update histories before attributing a longer run to an impossible task. A finite iteration limit alone cannot prove nonseparability.",
+            "code": "import numpy as np\n\nx = np.array([[-2, 1], [1, 1], [3, 1]])\ny = np.array([-1, -1, 1])\nfor order in ([0, 1, 2], [2, 1, 0]):\n    w = np.zeros(2, dtype=int)\n    history = []\n    for _ in range(30):\n        count = 0\n        for i in order:\n            if y[i] * (x[i] @ w) <= 0:\n                w += y[i] * x[i]\n                count += 1\n        history.append(count)\n        if count == 0:\n            break\n    print(history, w.tolist())\n    assert history[-1] == 0 and (y * (x @ w) > 0).all()"
+          },
+          "challenge": {
+            "title": "Derive a convergence bound",
+            "text": "Assume every augmented input has norm at most `R`. A unit vector `u` satisfies `y(u · x) ≥ γ > 0` on every example. Starting from zero, show why the number of perceptron updates cannot exceed `(R / γ)²`.",
+            "hint": "Bound progress along u from below. Then expand the squared norm of the new weight and use the condition that triggered the update.",
+            "solution": "Each update increases `u · w` by at least `γ`. After M updates the projection is at least `Mγ`. Expanding the norm gives `‖w + yx‖² = ‖w‖² + 2y(w · x) + ‖x‖²`. The middle term is nonpositive on an update, so the squared norm grows by at most `R²`. Thus `Mγ ≤ ‖w‖ ≤ R√M` by the unit-vector projection bound. Dividing and squaring yields the claim for positive M. XOR lacks the required positive margin."
+          }
+        }
       },
       {
         "id": "margins",
@@ -3712,11 +3772,41 @@
         "why": "The penalty is max(0, 1 − signed score). Misclassified points have signed score below zero and cost more than one.",
         "code": "import numpy as np\nfrom sklearn.svm import SVC\n\nx = np.array([[-3, 1], [-2, -1], [-2, 1], [2, -1], [2, 1], [3, 0], [-1.4, 0]])\ny = np.array([-1, -1, -1, 1, 1, 1, 1])\nlosses = []\nfor cost in (0.05, 20.0):\n    model = SVC(kernel=\"linear\", C=cost, tol=1e-8).fit(x, y)\n    w = model.coef_[0]\n    signed = y * model.decision_function(x)\n    loss = np.maximum(0, 1 - signed).sum()\n    losses.append(loss)\n    print(f\"C={cost:g}   width={2 / np.linalg.norm(w):.3f}   hinge={loss:.3f}\")\n    print(\"support rows\", sorted(model.support_.tolist()))\n    np.testing.assert_allclose(signed, y * (x @ w + model.intercept_[0]), atol=1e-7)\nassert losses[1] <= losses[0] + 1e-5",
         "ref": "https://homepages.math.uic.edu/~lreyzin/papers/cortes95.pdf",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Cortes & Vapnik · Support-Vector Networks (1995)",
         "predict": "If the signed score of a point is 0.4, is it classified correctly and how much hinge loss does it incur?",
-        "resolution": "The sign is correct because 0.4 is positive. The point is inside the unit margin, so hinge loss is 1 − 0.4 = 0.6."
+        "resolution": "The sign is correct because 0.4 is positive. The point is inside the unit margin, so hinge loss is 1 − 0.4 = 0.6.",
+        "chapter": {
+          "idea": {
+            "title": "How far is a correctly classified point from trouble?",
+            "text": "A classifier draws a straight line separating two types of parts. Several lines give perfect training accuracy. If a measurement moves slightly, one of those boundaries might change a prediction immediately while another leaves a wide buffer. A support vector machine makes that buffer part of the fitting objective.\n\nFor a score `f(x) = w · x + b` and label `y` equal to plus or minus one, the signed score is `y f(x)`. Its sign indicates whether the point is correctly classified. To obtain signed geometric distance from the decision boundary, divide by `‖w‖`. This corrects for the fact that scaling both weights and bias by the same positive constant changes scores without moving the boundary.\n\nThe usual soft-margin objective combines `0.5 ‖w‖²` with a cost coefficient `C` times the sum of hinge losses. A point’s hinge loss is `max(0, 1 − y f(x))`. It charges for points inside the unit-score margin, even when their class prediction is correct. The weight penalty favors a wider separation between the parallel score planes at −1 and +1."
+          },
+          "worked": {
+            "title": "Distinguish sign, hinge loss and distance",
+            "text": "Use the score `f(x) = 2x₁ − 1`. The decision boundary is at `x₁ = 0.5`. The weight norm is two, so a signed score of one corresponds to half a unit of geometric distance. Inspect four labeled observations.\n\n| First coordinate | Label | Signed score | Hinge loss | Signed distance |\n| --- | --- | --- | --- | --- |\n| −0.5 | −1 | 2 | 0 | 1 |\n| 0.25 | −1 | 0.5 | 0.5 | 0.25 |\n| 0.4 | +1 | −0.2 | 1.2 | −0.1 |\n| 1.0 | +1 | 1 | 0 | 0.5 |\n\nThe second row is correct but still incurs loss. The third row has the wrong sign and incurs more than one. The planes at scores −1 and +1 are one unit apart. This is a geometric width in the coordinates used for training. Rescaling a feature can change what a unit distance represents physically.",
+            "question": "For a positive point at `x₁ = 0.8`, what is the hinge loss under this same score?",
+            "hint": "Compute twice the coordinate minus one. Compare the signed score with the required margin of one.",
+            "answer": "0.4",
+            "reason": ". The score is 0.6 and the label is positive. The point is correctly classified and still short of the margin by 0.4."
+          },
+          "walkthrough": {
+            "title": "Read the two soft-margin fits",
+            "text": "The lab places most positive points to the right, with one positive point at `[−1.4, 0]` near the negative group. A low penalty for violations allows a broad margin and tolerates some hinge loss. With a larger penalty the fitted line moves to separate the exceptional point, shrinking the displayed margin width.\n\nThe reported small-C width is about 5.075 with total hinge loss near 2.204. At `C = 20` the width is about 0.6 and the observed hinge loss is nearly zero. `support_` returns the training row indices with active dual contributions. Points far outside the margin generally have no such contribution. The explicit dot-product check confirms the orientation of the learned decision scores.\n\nThe two solutions are trained under different objectives. Comparing just their penalized objective values would also change the multiplier attached to errors. Use held-out predictions under a common metric to choose C."
+          },
+          "experiment": {
+            "title": "Scale a separator after fitting",
+            "text": "Multiply a separator by four while leaving the data fixed. Predict whether the classifications, signed distances and hinge losses will agree. This tests why a large score alone is weak evidence of a large geometric margin.",
+            "after": "The mildly correct point’s loss falls from 0.5 to zero, while the misclassified point’s loss grows from about 1.2 to 1.8. The boundary stays put. The squared weight norm increases sixteenfold. Optimizing the norm and hinge loss jointly gives the otherwise arbitrary score scale a role in the model.",
+            "code": "import torch\n\nx = torch.tensor([.25, .4, 1.])\nlabel = torch.tensor([-1., 1., 1.])\nsigned = label * (2*x - 1)\nscaled = 4 * signed\nbefore = (1 - signed).relu()\nafter = (1 - scaled).relu()\nprint(before.tolist(), after.tolist())\nassert torch.equal(signed.sign(), scaled.sign())\ntorch.testing.assert_close(signed / 2, scaled / 8)\nassert not torch.allclose(before, after)"
+          },
+          "challenge": {
+            "title": "Select the better candidate at two costs",
+            "text": "Two candidate separating functions have pairs of values `(‖w‖², total hinge)` equal to `(2, 4)` and `(10, 1)`. Derive the value of C where their objectives match. Which candidate wins at C equal to 0.5 and at C equal to 3?",
+            "hint": "Write one affine expression in C for each candidate and find where the lines intersect.",
+            "solution": "The objectives are `1 + 4C` and `5 + C`. Equality requires `3C = 4`, so the crossover is four thirds. At 0.5 the objectives are 3 and 5.5. At 3 they are 13 and 8. The first candidate is preferred at the lower cost and the second at the higher one. This comparison ranks only the two proposed functions. A fitted SVM searches a much larger family."
+          }
+        }
       },
       {
         "id": "kernel_map",
@@ -3735,11 +3825,41 @@
         "why": "Expanding (x₁x₂ + y₁y₂)² yields the same three terms as the lifted inner product.",
         "code": "import numpy as np\nfrom sklearn.datasets import make_circles\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.svm import SVC\n\n\ndef lift(x):\n    a, b = x.T\n    return np.column_stack([a * a, np.sqrt(2) * a * b, b * b])\n\n\npoints, labels = make_circles(n_samples=200, factor=0.42, noise=0.05, random_state=9)\nx, test, y, truth = train_test_split(points, labels, random_state=1, stratify=labels)\nnp.testing.assert_allclose(lift(x) @ lift(test).T, (x @ test.T) ** 2, atol=1e-12)\nlinear = SVC(kernel=\"linear\").fit(x, y)\nexplicit = SVC(kernel=\"linear\", tol=1e-8).fit(lift(x), y)\nimplicit = SVC(kernel=\"poly\", degree=2, gamma=1, coef0=0, tol=1e-8).fit(x, y)\nprint(\n    \"linear\",\n    linear.score(test, truth),\n    \"lifted\",\n    explicit.score(lift(test), truth),\n    \"kernel\",\n    implicit.score(test, truth),\n)\nnp.testing.assert_allclose(\n    explicit.decision_function(lift(test)), implicit.decision_function(test), atol=1e-5\n)",
         "ref": "https://scikit-learn.org/stable/modules/svm.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "scikit-learn · Support vector machines and kernels",
         "predict": "Which vector in the three-dimensional feature space computes squared radius by a dot product?",
-        "resolution": "Weights [1, 0, 1] select x² + y². A threshold on this linear score produces a circular boundary in the original coordinates."
+        "resolution": "Weights [1, 0, 1] select x² + y². A threshold on this linear score produces a circular boundary in the original coordinates.",
+        "chapter": {
+          "idea": {
+            "title": "How can a straight separator wrap around a circle?",
+            "text": "A position sensor reports two coordinates. Observations near the center of a rotating platform belong to one class, and observations near its rim belong to another. Draw a line through the plane and try to put the entire inner ring on one side and the entire outer ring on the other. The geometry makes the failure clear.\n\nThe class boundary becomes simple when expressed in squared distance from the center. For a point `x = [a, b]`, radius squared is `a² + b²`. A threshold on this quantity describes a circle in the original plane and a linear rule on suitable transformed features. Feature design changes what a linear model can express.\n\nA polynomial kernel computes an inner product in a transformed space using the original coordinates. For the homogeneous quadratic kernel `K(x,z) = (x · z)²`, an explicit map is `φ(x) = [a², √2 ab, b²]`. The square root factor makes the cross term come out correctly when two transformed vectors meet."
+          },
+          "worked": {
+            "title": "Expand a kernel entry twice",
+            "text": "Take `x = [1, 2]` and `z = [3, −1]`. Their ordinary inner product is `3 − 2 = 1`. Squaring gives one. Now compute the same quantity in the three-coordinate representation.\n\n| Lifted coordinate | Value for x | Value for z | Product |\n| --- | --- | --- | --- |\n| First square | 1 | 9 | 9 |\n| Mixed term | 2√2 | −3√2 | −12 |\n| Second square | 4 | 1 | 4 |\n\nAdding the products gives `9 − 12 + 4 = 1`. In general the expansion reads `(ac + bd)² = a²c² + 2abcd + b²d²` when `z = [c, d]`. The mixed coordinate contributes that factor of two. To measure radius alone use weights `[1, 0, 1]`. The extra coordinate allows more general quadratic boundaries, including rotated ellipses.",
+            "question": "What is the kernel value for inputs `[2, 1]` and `[1, −2]` under this homogeneous quadratic kernel?",
+            "hint": "Compute the original dot product before squaring. These two inputs are perpendicular.",
+            "answer": "0",
+            "reason": ". The two products cancel. In lifted coordinates the dot product also vanishes because the mixed term cancels both square contributions."
+          },
+          "walkthrough": {
+            "title": "Explain why the two fitted scores should match",
+            "text": "The lab creates noisy concentric circles and a stratified split. Before training it checks all cross-products between lifted training rows and lifted test rows against the squared original dot products. This verifies the geometry independently of the optimizer.\n\nA linear SVM in the original plane has limited options. A linear SVM on `lift(x)` and a polynomial SVM configured with degree two, unit gamma and zero offset use the same inner products. The matched solver tolerance helps compare their decision functions rather than just labels. Both achieve perfect accuracy on this particular test split while the original linear model reaches one half.\n\nPerfect accuracy alone would be a weak equality test. Two different decision functions can happen to agree on the signs of fifty points. Comparing real-valued scores is a stronger check of the claimed kernel equivalence."
+          },
+          "experiment": {
+            "title": "Discover a distinction the map erases",
+            "text": "Try classifying a point and its exact negative into opposite categories. Check their transformed coordinates and compare their similarities to several reference points. Which information has disappeared?",
+            "after": "Every squared or paired product is unchanged by negating both coordinates. The two rows have identical representations. A classifier based only on these features cannot give them different labels. Adding the original linear coordinates would restore the lost sign information. More dimensions can still mean less information about a particular distinction.",
+            "code": "import numpy as np\n\nx = np.array([[2., -3.], [-2., 3.]])\na, b = x.T\nlifted = np.column_stack([a*a, np.sqrt(2)*a*b, b*b])\nrefs = np.array([[1., 0.], [2., 1.], [-4., 2.]])\nkernel = (x @ refs.T) ** 2\nprint(lifted, kernel)\nnp.testing.assert_allclose(lifted[0], lifted[1])\nnp.testing.assert_allclose(kernel[0], kernel[1])\nassert np.sign(x[0, 0]) != np.sign(x[1, 0])"
+          },
+          "challenge": {
+            "title": "Move the center of the target ring",
+            "text": "The platform is recalibrated. Its center moves from the origin to `[2, −1]` and the desired radius is 3. Expand the new boundary and decide whether the three original lifted coordinates plus a bias can represent it. Give two repairs.",
+            "hint": "Expand `(a − 2)² + (b + 1)² − 9`. Identify the terms missing from the original map.",
+            "solution": "The expression becomes `a² + b² − 4a + 2b − 4`. The original lift and an intercept can provide the squares and the constant. They lack the two linear terms. Subtract the known center before applying the lift, or append `a` and `b` as original features and learn the corresponding weights. A degree-two polynomial kernel with a positive offset also includes lower-order terms. If the center must be estimated, fit it using training data only."
+          }
+        }
       }
     ],
     "demo": "margin",
@@ -3780,11 +3900,41 @@
         "why": "The projected training column equals a unit left singular vector scaled by its singular value. Squaring and summing gives that value squared.",
         "code": "import numpy as np\nfrom sklearn.datasets import load_digits\nfrom sklearn.model_selection import train_test_split\n\nx, test = train_test_split(load_digits().data / 16, test_size=0.25, random_state=8)\nmu = x.mean(0)\n_, s, basis = np.linalg.svd(x - mu, full_matrices=False)\nprevious = np.inf\nfor k in (0, 2, 8, 24, 64):\n    code = (test - mu) @ basis[:k].T\n    decoded = mu + code @ basis[:k]\n    mse = np.mean((test - decoded) ** 2)\n    fraction = (s[:k] ** 2).sum() / (s**2).sum()\n    print(f\"k={k:2d}   variance={fraction:.3f}   held-out MSE={mse:.5f}\")\n    assert mse <= previous + 1e-12\n    previous = mse\nnp.testing.assert_allclose(decoded, test, atol=1e-12)",
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "scikit-learn · Principal component analysis",
         "predict": "What would a decoder with zero retained directions show for every image?",
-        "resolution": "The training mean image. The projection has no columns, so the projected-back contribution is zero and only the mean is added."
+        "resolution": "The training mean image. The projection has no columns, so the projected-back contribution is zero and only the mean is added.",
+        "chapter": {
+          "idea": {
+            "title": "What survives when a digit has only two coordinates?",
+            "text": "An eight-by-eight grayscale image occupies 64 numbers. A two-dimensional scatterplot of handwritten digits needs two coordinates per image. Principal component analysis, PCA, learns directions along which the centered training images vary most. The projection gives a compressed representation and a way to reconstruct an approximation in the original pixel space.\n\nBegin by subtracting the training mean image. Each remaining row describes a deviation from that average. A unit vector in feature space specifies a pattern of pixel changes. A dot product with that vector measures how strongly an image expresses the pattern. Keeping several mutually perpendicular directions avoids counting the same component twice.\n\nThe singular value decomposition of the centered data matrix is `X = UΣVᵀ`. The rows of `Vᵀ` form the principal directions in feature space. The squared singular values give the total squared projection onto each direction over the training rows. Taking the first k directions minimizes the summed squared reconstruction residual among k-dimensional linear subspaces of the centered training data."
+          },
+          "worked": {
+            "title": "Compress a two-sensor trace into one coordinate",
+            "text": "Four centered observations lie at `[−3, 0]`, `[3, 0]`, `[0, −1]` and `[0, 1]`. The axes are already principal directions because the cross-products sum to zero. Calculate how much variation each contributes.\n\n| Observation | Horizontal square | Vertical square | Reconstruction using horizontal |\n| --- | --- | --- | --- |\n| −3, 0 | 9 | 0 | −3, 0 |\n| 3, 0 | 9 | 0 | 3, 0 |\n| 0, −1 | 0 | 1 | 0, 0 |\n| 0, 1 | 0 | 1 | 0, 0 |\n\nKeeping the horizontal axis captures 18 of the 20 squared units of variation, or 90 percent. The total residual square is two. The mean over four observations and two coordinates is `2 / 8 = 0.25`. If the vertical sign were the feature needed to distinguish two important states, this high-variance projection would destroy precisely the information that matters.",
+            "question": "Project a new centered observation `[4, 3]` onto the horizontal direction. What is its total squared reconstruction error, before averaging over coordinates?",
+            "hint": "Reconstruct the observation with its second coordinate forced to zero. Square the residual length.",
+            "answer": "9",
+            "reason": ". The reconstruction is `[4, 0]`. The horizontal residual vanishes and the vertical residual is three."
+          },
+          "walkthrough": {
+            "title": "Match the two reported quantities in the program",
+            "text": "The digits are divided by sixteen to put pixel values on a common scale. The mean and singular directions are fitted on the training split. The code centers held-out images using the same mean. Multiplying by `basis[:k].T` gives k coordinates per image. Multiplying back and restoring the mean returns 64 coordinates.\n\nAt k equal to zero the matrix product reconstructs only the mean image. For eight components, the recorded training variance fraction is about 0.674 and the held-out pixel MSE is about 0.024. These two quantities use different datasets and different units. The training fraction cannot by itself predict the exact test error.\n\nAdding an orthogonal direction removes one additional squared residual component for each image. That explains the monotonic error check even on the held-out rows for these nested bases. At width 64 the complete orthonormal basis recovers the input up to numerical precision."
+          },
+          "experiment": {
+            "title": "Hide the label in the smallest component",
+            "text": "Generate centered two-coordinate samples with a high-variance nuisance variable and a tiny class indicator. Keep the first singular direction and compare how much the two classes separate in the compressed space.",
+            "after": "The largest direction captures more than 99.9 percent of the variance. Every retained code occurs with both labels. Perfect reconstruction of most variation and perfect class separation are different objectives. If the compressed representation feeds a classifier, evaluate its predictions alongside reconstruction error.",
+            "code": "import numpy as np\n\nx = np.array([[-10., -.1], [-10., .1], [10., -.1], [10., .1]])\nlabel = x[:, 1] > 0\n_, s, vt = np.linalg.svd(x, full_matrices=False)\ncode = x @ vt[:1].T\nfraction = s[0]**2 / (s**2).sum()\nprint(fraction, code.ravel())\nassert fraction > .999\nnp.testing.assert_allclose(code[label], code[~label], atol=1e-12)\nassert np.all(x[label, 1] > x[~label, 1])"
+          },
+          "challenge": {
+            "title": "Account for the decoder in a storage claim",
+            "text": "A team proposes storing 64-coordinate images as eight-coordinate codes. Each scalar uses four bytes. Everyone shares one mean of length 64 and an eight-by-64 basis. At what smallest number of images does this representation use fewer scalar values than storing every original image?",
+            "hint": "Include the shared mean and basis once, then compare the two totals as functions of the number of images.",
+            "solution": "The original cost is `64N` values. The compressed representation uses `8N + 64 + 512 = 8N + 576`. A saving requires `56N > 576`, or more than 10.285 images. Eleven images are the first profitable integer count under these assumptions. Real files also carry metadata and may store the original pixels in fewer than four bytes. Compare actual formats before claiming an eightfold storage saving."
+          }
+        }
       },
       {
         "id": "lloyd",
@@ -3803,11 +3953,41 @@
         "why": "Setting the derivative to zero makes the signed offsets sum to zero. Absolute distance uses a median instead.",
         "code": "import numpy as np\n\naddresses = np.array([0.0, 1.0, 2.0, 7.0, 8.0, 9.0, 15.0])\ncenters = np.array([0.0, 1.0])\nprevious = np.inf\nfor step in range(10):\n    distances = (addresses[:, None] - centers) ** 2\n    label = distances.argmin(1)\n    assigned = distances.min(1).sum()\n    new = np.array(\n        [\n            addresses[label == i].mean() if (label == i).any() else c\n            for i, c in enumerate(centers)\n        ]\n    )\n    moved = ((addresses - new[label]) ** 2).sum()\n    print(step, \"assign\", round(assigned, 2), \"move\", round(moved, 2), \"depots\", new)\n    assert moved <= assigned + 1e-9 and assigned <= previous + 1e-9\n    if np.allclose(new, centers):\n        break\n    previous, centers = moved, new",
         "ref": "https://evasion.inrialpes.fr/Membres/Franck.Hetroy/Teaching/ProjetsImage/2007/Bib/lloyd-1982.pdf",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Lloyd · Least Squares Quantization in PCM (1982)",
         "predict": "All addresses assigned to one depot lie at 0, 1 and 8. Which location minimizes squared distance? Would absolute distance give the same answer?",
-        "resolution": "Squared distance picks the mean, (0 + 1 + 8) / 3 = 3. Absolute distance picks the median, 1. The distant point pulls the mean farther right."
+        "resolution": "Squared distance picks the mean, (0 + 1 + 8) / 3 = 3. Absolute distance picks the median, 1. The distant point pulls the mean farther right.",
+        "chapter": {
+          "idea": {
+            "title": "Why do the depot locations keep moving?",
+            "text": "A delivery cooperative wants two depots along a road. Every address will use its closest depot. Once assignments are known, the cooperative can improve each depot location using the addresses it serves. Moving the depots can change those assignments. Lloyd’s algorithm alternates these two decisions until the configuration stabilizes.\n\nFor k-means, the objective is the sum of squared Euclidean distances between each observation and its assigned center. Holding centers fixed makes the assignment step independent for every point. Choosing the nearest center minimizes its contribution. Holding assignments fixed separates the problem by center. The arithmetic mean of each nonempty group minimizes that group’s sum of squares.\n\nEach half-step therefore leaves the objective unchanged or lowers it. A monotonic objective gives a useful implementation check. It does not guarantee the globally best grouping. Early choices determine which points become neighbors, and different starting centers can settle in different locally stable configurations."
+          },
+          "worked": {
+            "title": "Perform both halves of an iteration",
+            "text": "Five addresses sit at positions 0, 2, 3, 9 and 11. Start depots at 0 and 3. The nearest-depot boundary lies halfway between them at 1.5. Only address zero belongs to the first depot.\n\n| Phase | First depot group | Second depot group | Squared cost |\n| --- | --- | --- | --- |\n| Assign at 0 and 3 | 0 | 2, 3, 9, 11 | 101 |\n| Move to 0 and 6.25 | 0 | 2, 3, 9, 11 | 58.75 |\n| Reassign | 0, 2, 3 | 9, 11 | 43.125 |\n| Move to 5/3 and 10 | 0, 2, 3 | 9, 11 | 6.667 |\n\nFor the first move, average the second group to get `25 / 4 = 6.25`. Its new boundary with depot zero is 3.125, so both 2 and 3 switch groups. The final means are about 1.667 and 10. The new midpoint lies between 3 and 9, keeping the assignments unchanged. The last cost combines `14/3` from the first group with two from the second.",
+            "question": "A single depot serves addresses 2, 3 and 10 under squared distance. Where should it be placed?",
+            "hint": "Set the derivative of the sum of squared distances to zero, or average the assigned coordinates.",
+            "answer": "5",
+            "reason": ". The total distance objective matters. The median of three would instead minimize the sum of absolute distances for these addresses."
+          },
+          "walkthrough": {
+            "title": "Explain the two costs printed per step",
+            "text": "The example uses seven positions and starts the depots unusually close together. `addresses[:, None]` forms a column that broadcasts against the row of centers. Each row of `distances` now holds every candidate squared cost for one address. `argmin(1)` picks a center and `min(1).sum()` records the best cost at the current locations.\n\nThe new locations use means of the assigned points. If a center is empty, the code leaves it in place. The next cost uses `new[label]` with the old assignments, isolating the benefit of moving the centers. The recorded sequence begins with 346 dropping to 130, then 74 dropping to 40.75. The assertion checks both the reassignment and movement inequalities. Inspect them separately when debugging."
+          },
+          "experiment": {
+            "title": "Exhibit two stable answers for the same addresses",
+            "text": "Use three points with two candidate initializations. Run the same update rule until the centers stop moving. Verify the final assignments and compare total costs.",
+            "after": "The first run settles at 0 and 7, costing 18. The second settles at 2 and 10, costing eight. Neither assignment changes under another iteration. Several restarts can help discover a better solution. Report the initialization procedure and the distribution of achieved costs.",
+            "code": "import numpy as np\n\npoints = np.array([0., 4., 10.])\nfor start in ([0., 4.], [4., 10.]):\n    centers = np.array(start)\n    for _ in range(10):\n        labels = ((points[:, None] - centers)**2).argmin(1)\n        new = np.array([points[labels == i].mean() for i in range(2)])\n        if np.allclose(centers, new):\n            break\n        centers = new\n    cost = ((points - centers[labels])**2).sum()\n    print(centers, cost)\n    assert cost == (18 if start[0] == 0 else 8)"
+          },
+          "challenge": {
+            "title": "Adapt the method to weighted addresses",
+            "text": "Two addresses at 0 and 10 generate one and nine daily deliveries respectively. Derive the best single depot location for weighted squared distance. Would these delivery counts change which of two fixed depots is nearest for an individual address?",
+            "hint": "Differentiate `1 × c² + 9 × (10 − c)²`. For assignment, compare both costs after multiplying by the same positive weight.",
+            "solution": "The derivative is `2c + 18(c − 10)`. Setting it to zero gives `20c = 180`, so the depot belongs at 9. For multiple centers an address’s positive weight multiplies every candidate distance by the same factor. Its nearest fixed depot remains unchanged. Replace the mean update with a weighted mean and evaluate the weighted objective at both half-steps. Capacity constraints would couple assignments and require a different optimization step."
+          }
+        }
       },
       {
         "id": "gaussian_em",
@@ -3826,11 +4006,41 @@
         "why": "The expected complete-data objective includes each observation once per component with its posterior probability as a coefficient.",
         "code": "import numpy as np\nfrom scipy.special import logsumexp\nfrom scipy.stats import norm\n\nx = np.array([-2.2, -1.8, -1.2, -0.6, 0.0, 0.8, 1.1, 1.8, 2.4])[:, None]\nmu, variance, mass = np.array([-1.0, 1.0]), np.ones(2), np.array([0.5, 0.5])\nlast = -np.inf\nfor step in range(15):\n    joint = norm.logpdf(x, loc=mu, scale=variance**0.5) + np.log(mass)\n    logp = logsumexp(joint, axis=1, keepdims=True)\n    r = np.exp(joint - logp)\n    if step in (0, 1, 5, 14):\n        print(\n            step, \"log L\", round(logp.sum(), 4), \"zero responsibilities\", r[4].round(3)\n        )\n    assert logp.sum() >= last - 1e-8\n    np.testing.assert_allclose(r.sum(1), 1)\n    last = logp.sum()\n    n = r.sum(0)\n    mass = n / len(x)\n    mu = (r * x).sum(0) / n\n    variance = np.maximum((r * (x - mu) ** 2).sum(0) / n, 1e-6)",
         "ref": "https://scikit-learn.org/stable/modules/mixture.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "scikit-learn · Gaussian mixture models and EM",
         "predict": "If both Gaussians have equal variance and equal prior mass, how much responsibility does each take for a point exactly halfway between their means?",
-        "resolution": "Each receives one half. Equal distances, variances and prior masses produce identical unnormalized likelihoods."
+        "resolution": "Each receives one half. Equal distances, variances and prior masses produce identical unnormalized likelihoods.",
+        "chapter": {
+          "idea": {
+            "title": "How much should an ambiguous point move each cluster?",
+            "text": "A temperature trace comes from two operating modes. Some observations lie close to the center of one mode. Others fall between them. Assigning every point to exactly one mode can hide that ambiguity. A Gaussian mixture model represents the distribution as a weighted combination of several bell-shaped densities and lets each observation contribute fractionally to each component.\n\nComponent k has a mean, a variance and a mixing mass `πₖ`. The masses sum to one and express how common the components are before examining a particular value. For a measurement `x`, multiply each component’s density at x by its mass. Dividing each product by the sum of all products gives the conditional probability of membership under the fitted model, called the responsibility.\n\nExpectation maximization, EM, alternates two calculations. In the E-step estimate the responsibilities using the current parameters. In the M-step treat those fractions as weights and recompute component masses, means and variances. This gives a principled way to use uncertain assignments instead of forcing each point into one group immediately."
+          },
+          "worked": {
+            "title": "Normalize weighted densities by hand",
+            "text": "Take two components A and B with masses 0.75 and 0.25. At a particular observation, A has density 0.1 and B has density 0.6. These values are density heights, so their units depend on how the measurement is expressed. Only after normalization do we have membership probabilities.\n\n| Component | Mass | Density | Product | Responsibility |\n| --- | --- | --- | --- | --- |\n| A | 0.75 | 0.1 | 0.075 | 1/3 |\n| B | 0.25 | 0.6 | 0.150 | 2/3 |\n\nThe total mixture density at the observation is 0.225. Component B is less common in advance, yet its larger density gives it two thirds of this observation’s weight. To update B’s mean, add two thirds of the observed value to its weighted sum and two thirds to its effective count. Repeat for every point before dividing.",
+            "question": "Keep the masses at 0.75 and 0.25. If both components assign the same positive density to a different observation, what responsibility does A receive?",
+            "hint": "The common density appears in both weighted products and their sum.",
+            "answer": "0.75",
+            "reason": ". Equal likelihoods leave the prior mass ratio unchanged. A geometric midpoint implies equal densities only under additional assumptions such as equal variances."
+          },
+          "walkthrough": {
+            "title": "Follow the log-space calculation in the program",
+            "text": "The observations form a nine-by-one column and the two means form a length-two row. Broadcasting produces a nine-by-two table of log densities. The normal density function takes a standard deviation, so the program passes the square root of the stored variance. Adding log masses gives the log of each weighted density.\n\n`logsumexp` combines the components without first materializing extremely small densities. Subtracting that row normalizer and exponentiating gives responsibilities. The zero observation starts at equal responsibility because the initial masses and variances match and its distances to the means are equal. As the estimated parameters change, the recorded responsibility of the second component rises to about 0.577.\n\nThe variance update uses distances from the newly computed means. The small floor guards against a collapsing variance. Monitor the likelihood, effective counts and scales together. A high likelihood from one extremely narrow component on an isolated point can be a poor explanation of new data."
+          },
+          "experiment": {
+            "title": "Recover a mean from fractional counts",
+            "text": "Use three observations and a fixed responsibility table. Compute one mean update, then compare it with hard assignments obtained by taking the larger responsibility in each row.",
+            "after": "The first component receives a quarter of the value four and moves from zero to 0.8. The second receives the remaining three quarters and moves to about 7.43. The final assertion checks conservation of the weighted sum because each row distributes exactly one unit of responsibility.",
+            "code": "import numpy as np\n\nx = np.array([0., 4., 10.])\nr = np.array([[1., 0.], [.25, .75], [0., 1.]])\nmass = r.sum(0)\nsoft = (r.T @ x) / mass\nlabel = r.argmax(1)\nhard = np.array([x[label == k].mean() for k in range(2)])\nprint(mass, soft, hard)\nnp.testing.assert_allclose(soft, [.8, 52/7])\nnp.testing.assert_allclose(hard, [0., 7.])\nnp.testing.assert_allclose(mass @ soft, x.sum())"
+          },
+          "challenge": {
+            "title": "Explain a label swap across restarts",
+            "text": "Two runs return the same mixture likelihood and density curve. One assigns the left component ID zero and the other assigns it ID one. Is this evidence of a different clustering? Design a comparison and explain why a third run could still yield a genuinely different fit.",
+            "hint": "Write the mixture density as a sum. Consider what changes if every component parameter and its associated responsibility column move together.",
+            "solution": "Permuting the component labels leaves the mixture sum unchanged. Align one-dimensional components by mean or match their parameter sets before comparing responsibilities. Compare predicted densities on a common grid and held-out log likelihood as additional checks. EM can settle at distinct local solutions under different initializations. A fit with materially different densities or component scales after alignment deserves inspection even when the final training likelihoods are similar."
+          }
+        }
       },
       {
         "id": "spectral",
@@ -3849,11 +4059,41 @@
         "why": "Swapping cluster zero and one preserves every pairwise grouping. Adjusted Rand compares those groupings and corrects for chance.",
         "code": "import numpy as np\nfrom scipy.sparse.csgraph import connected_components, laplacian\nfrom sklearn.cluster import KMeans\nfrom sklearn.datasets import make_moons\nfrom sklearn.metrics import adjusted_rand_score\nfrom sklearn.neighbors import kneighbors_graph\n\nx, labels = make_moons(n_samples=240, noise=0.04, random_state=5)\nedges = kneighbors_graph(x, n_neighbors=8, include_self=False)\nedges = edges.maximum(edges.T)\nL = laplacian(edges).toarray()\nvalues, vectors = np.linalg.eigh(L)\nparts = connected_components(edges, directed=False, return_labels=False)\nprint(\"components\", parts, \"eigenvalues\", values[:4].round(5))\nassert (np.abs(values) < 1e-8).sum() == parts\nfor name, features in [(\"raw\", x), (\"spectral\", vectors[:, :2])]:\n    predicted = KMeans(2, n_init=10, random_state=3).fit_predict(features)\n    print(name, \"adjusted Rand\", round(adjusted_rand_score(labels, predicted), 3))",
         "ref": "https://arxiv.org/abs/0711.0189",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "von Luxburg · A Tutorial on Spectral Clustering (2007)",
         "predict": "What happens to a constant vector when multiplied by the Laplacian?",
-        "resolution": "The zero vector. The degree term at a node equals the sum of the matching row of the adjacency matrix, so their contributions cancel."
+        "resolution": "The zero vector. The degree term at a node equals the sum of the matching row of the adjacency matrix, so their contributions cancel.",
+        "chapter": {
+          "idea": {
+            "title": "Why would a graph separate two curved clouds?",
+            "text": "Two interlocking crescents form a familiar clustering problem. A straight boundary between two centroids cuts through the crescents. Yet walking a short distance from a point usually keeps you on the same curve. A neighborhood graph can preserve that local structure even when the shape of each group is difficult to capture with a center.\n\nConstruct one vertex per observation. Connect nearby observations and give each connection a nonnegative weight. For an undirected graph let `A` be its symmetric adjacency matrix and `D` the diagonal matrix of weighted degrees. The unnormalized graph Laplacian is `L = D − A`. Applying L to a vector of vertex values compares each value with its neighbors.\n\nA useful identity is `fᵀLf = Σ wᵢⱼ(fᵢ − fⱼ)²` when each undirected edge is counted once. A vector has low energy when strongly connected neighbors have similar values. The eigenvectors with the smallest eigenvalues provide coordinates that vary slowly along edges. Clustering these coordinates can follow a curved path through the original space."
+          },
+          "worked": {
+            "title": "Evaluate two candidate signals on four vertices",
+            "text": "Build an undirected graph with unit-weight edges between vertices 0 and 1 and between 2 and 3. For now there are no other edges. Compare signals that assign values to the four vertices.\n\n| Signal | Difference on edge 0–1 | Difference on edge 2–3 | Energy |\n| --- | --- | --- | --- |\n| 1, 1, 1, 1 | 0 | 0 | 0 |\n| 1, 1, −1, −1 | 0 | 0 | 0 |\n| 1, −1, 1, −1 | 2 | 2 | 8 |\n\nThe first two signals are independent and both have zero energy. Any signal constant within each connected component is annihilated by L. Conversely, a zero sum of nonnegative edge energies forces equal values across every positive edge. Following paths makes each component constant. The number of independent zero-eigenvalue directions therefore equals the number of components.",
+            "question": "Add one edge between vertices 1 and 2 with weight 0.25. What energy does the signal `[1, 1, −1, −1]` have now?",
+            "hint": "Only the new edge crosses different signal values. Square the difference before multiplying by its weight.",
+            "answer": "1",
+            "reason": ". The difference is two and the contribution is `0.25 × 4`. This signal no longer lies in the null space."
+          },
+          "walkthrough": {
+            "title": "Reconstruct the two-moons experiment",
+            "text": "The lab links each of 240 samples to eight nearby neighbors. A nearest-neighbor relation can be directional. Taking the elementwise maximum with its transpose adds the reverse edge whenever either endpoint selected the other. The resulting adjacency is symmetric, which lets the program use `eigh` on the Laplacian.\n\nAn independent connected-component count gives two on the recorded graph. The two smallest eigenvalues are numerically zero. A printed negative zero reflects floating-point rounding. The corresponding two eigenvectors need not equal the two component indicators individually. Any orthonormal basis spanning that subspace gives identical row coordinates within each connected component.\n\nThe program fits k-means to raw points and to the two spectral coordinates. It uses the synthetic labels only for evaluation through the adjusted Rand score, which tolerates swapping cluster names. The recorded scores are about 0.23 and 1.0. The perfect second score depends on how well this graph separated the two curves."
+          },
+          "experiment": {
+            "title": "Connect the components with one weak edge",
+            "text": "Increase the weight of the bridge in the four-vertex example and inspect the smallest eigenvalues. Predict how many zero eigenvalues remain after a positive bridge appears.",
+            "after": "One weak bridge makes the graph connected, so only the global constant remains at zero. The second eigenvalue stays small because a signal can nearly separate the two pairs while paying little energy. A stronger bridge raises that cost on this graph.",
+            "code": "import numpy as np\n\nsecond = []\nfor bridge in [0., .01, 1.]:\n    a = np.zeros((4, 4))\n    for i, j, w in [(0, 1, 1.), (2, 3, 1.), (1, 2, bridge)]:\n        a[i, j] = a[j, i] = w\n    lap = np.diag(a.sum(1)) - a\n    eig = np.linalg.eigvalsh(lap)\n    second.append(eig[1])\n    print(bridge, eig.round(5))\n    np.testing.assert_allclose(lap @ np.ones(4), 0, atol=1e-12)\nassert abs(second[0]) < 1e-10 and 0 < second[1] < second[2]"
+          },
+          "challenge": {
+            "title": "Scale the experiment to a large collection",
+            "text": "A student converts a 100,000-vertex sparse graph to a dense float64 matrix before computing all eigenvectors. Estimate the storage of the Laplacian alone in decimal gigabytes. Propose a way to compute a handful of spectral coordinates, and name one graph-quality diagnostic.",
+            "hint": "A dense matrix has one entry for every ordered pair. You need only a few eigenvectors near the bottom of the spectrum.",
+            "solution": "The matrix contains ten billion entries at eight bytes each, giving 80 GB before eigenvectors and solver workspace. Keep the adjacency and Laplacian sparse and use an iterative symmetric eigensolver for the needed small eigenpairs. Check residual norms and account for the constant eigenvector. Examine connected-component counts and the distribution of neighbor distances across several neighborhood sizes. Isolated fragments and long cross-cluster edges can dominate the smallest eigenvectors."
+          }
+        }
       }
     ],
     "demo": "cluster",
