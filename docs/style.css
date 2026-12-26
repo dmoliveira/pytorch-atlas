@@ -80,6 +80,11 @@ button {
     background 0.15s,
     border-color 0.15s;
 }
+/* Inverting text and fill through the same gray makes the label disappear. */
+button[aria-pressed],
+.pills a {
+  transition-property: border-color;
+}
 button {
   background: transparent;
   border: 0;

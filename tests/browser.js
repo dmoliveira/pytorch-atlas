@@ -499,6 +499,19 @@ try {
   await page.mouse.up();
   assert.match(await ink(27), /ink 100%/);
   await page.click("#erase");
+  assert.equal(
+    await page
+      .locator("#erase")
+      .evaluate((el) =>
+        el
+          .getAnimations()
+          .some((a) =>
+            ["background-color", "color"].includes(a.transitionProperty),
+          ),
+      ),
+    false,
+    "Pressed labels should never fade through the color of the fill.",
+  );
   await page.click('[data-pixel="27"]');
   assert.match(await ink(27), /ink 0%/);
   await page.selectOption("#sourceDigit", "1");
