@@ -60,6 +60,7 @@ def build_figures():
         architectures,  # noqa: F401
         classical,  # noqa: F401
         foundations,  # noqa: F401
+        frontier,  # noqa: F401
         language,  # noqa: F401
         systems,  # noqa: F401
     )

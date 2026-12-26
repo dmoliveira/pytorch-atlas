@@ -17287,6 +17287,213 @@
             "hint": "Multiply the horizon by the uniform mean gap and by the exploration probability.",
             "solution": "The expected cost is `10,000 × 0.15 × ε`, so `ε ≤ 0.02`. This bounds only the cost of uniform choices under the stated ranking. A wrong greedy estimate can incur additional regret for many rounds. A change in machine performance also invalidates the stationary gaps. Check several seeds, horizons and change points before committing to the schedule."
           }
+        },
+        "figure": {
+          "title": "Pay for exploration",
+          "control": "Random choice probability",
+          "inputs": [
+            0.0,
+            0.05,
+            0.1,
+            0.15,
+            0.2,
+            0.25,
+            0.3,
+            0.35,
+            0.4,
+            0.45,
+            0.5,
+            0.55,
+            0.6,
+            0.65,
+            0.7,
+            0.75,
+            0.8,
+            0.85,
+            0.9,
+            0.95,
+            1.0
+          ],
+          "start": 4,
+          "measure": "Expected pseudo-regret over 100 decisions",
+          "labels": [
+            "Greedy favors A",
+            "Greedy favors B",
+            "Greedy favors C"
+          ],
+          "prompt": "Freeze the ranking throughout the experiment. The best arm succeeds 70 percent of the time. Does increasing exploration always cost reward?",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                30.0,
+                15.0,
+                0
+              ],
+              "Uniform choices contribute 0.00 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                29.25,
+                15.0,
+                0.75
+              ],
+              "Uniform choices contribute 0.75 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                28.5,
+                15.0,
+                1.5
+              ],
+              "Uniform choices contribute 1.50 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                27.75,
+                15.0,
+                2.25
+              ],
+              "Uniform choices contribute 2.25 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                27.0,
+                15.0,
+                3.0
+              ],
+              "Uniform choices contribute 3.00 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                26.25,
+                15.0,
+                3.75
+              ],
+              "Uniform choices contribute 3.75 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                25.5,
+                15.0,
+                4.5
+              ],
+              "Uniform choices contribute 4.50 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                24.75,
+                15.0,
+                5.25
+              ],
+              "Uniform choices contribute 5.25 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                24.0,
+                15.0,
+                6.0
+              ],
+              "Uniform choices contribute 6.00 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                23.25,
+                15.0,
+                6.75
+              ],
+              "Uniform choices contribute 6.75 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                22.5,
+                15.0,
+                7.5
+              ],
+              "Uniform choices contribute 7.50 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                21.75,
+                15.0,
+                8.25
+              ],
+              "Uniform choices contribute 8.25 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                21.0,
+                15.0,
+                9.0
+              ],
+              "Uniform choices contribute 9.00 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                20.25,
+                15.0,
+                9.75
+              ],
+              "Uniform choices contribute 9.75 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                19.5,
+                15.0,
+                10.5
+              ],
+              "Uniform choices contribute 10.50 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                18.75,
+                15.0,
+                11.25
+              ],
+              "Uniform choices contribute 11.25 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                18.0,
+                15.0,
+                12.0
+              ],
+              "Uniform choices contribute 12.00 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                17.25,
+                15.0,
+                12.75
+              ],
+              "Uniform choices contribute 12.75 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                16.5,
+                15.0,
+                13.5
+              ],
+              "Uniform choices contribute 13.50 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                15.75,
+                15.0,
+                14.25
+              ],
+              "Uniform choices contribute 14.25 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ],
+            [
+              [
+                15.0,
+                15.0,
+                15.0
+              ],
+              "Uniform choices contribute 15.00 expected regret in every case. Randomizing helps a policy stuck on A but costs a policy already choosing C."
+            ]
+          ],
+          "source": "frontier.py#L8"
         }
       },
       {
@@ -17341,6 +17548,110 @@
             "hint": "For repeated attempts let `V` be the start value and write a one-step equation that includes the return after failure.",
             "solution": "Repeated attempts satisfy `V = 0.6 + 0.4 × 0.9 V`. Solving gives `V = 0.6 / 0.64 = 0.9375`, which exceeds the guaranteed route’s 0.9. The Bellman maximum therefore selects the shortcut here. With a hard limit on moves, the remaining time would need to enter the state because the value of another attempt depends on how many chances are left."
           }
+        },
+        "figure": {
+          "title": "Watch the exit inform the grid",
+          "control": "Synchronous sweeps",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "start": 2,
+          "measure": "Value at each grid location",
+          "labels": 3,
+          "prompt": "The center is a wall. The bottom right is the terminal exit. Both stay at zero. Apply one Bellman sweep at a time to the remaining seven cells.",
+          "kind": "grid",
+          "frames": [
+            [
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "0 of seven navigable nonterminal states have positive value. The top-left value is 0.000."
+            ],
+            [
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1.0,
+                0,
+                1.0,
+                0
+              ],
+              "2 of seven navigable nonterminal states have positive value. The top-left value is 0.000."
+            ],
+            [
+              [
+                0,
+                0,
+                0.9,
+                0,
+                0,
+                1.0,
+                0.9,
+                1.0,
+                0
+              ],
+              "4 of seven navigable nonterminal states have positive value. The top-left value is 0.000."
+            ],
+            [
+              [
+                0,
+                0.81,
+                0.9,
+                0.81,
+                0,
+                1.0,
+                0.9,
+                1.0,
+                0
+              ],
+              "6 of seven navigable nonterminal states have positive value. The top-left value is 0.000."
+            ],
+            [
+              [
+                0.729,
+                0.81,
+                0.9,
+                0.81,
+                0,
+                1.0,
+                0.9,
+                1.0,
+                0
+              ],
+              "7 of seven navigable nonterminal states have positive value. The top-left value is 0.729."
+            ],
+            [
+              [
+                0.729,
+                0.81,
+                0.9,
+                0.81,
+                0,
+                1.0,
+                0.9,
+                1.0,
+                0
+              ],
+              "7 of seven navigable nonterminal states have positive value. The top-left value is 0.729."
+            ]
+          ],
+          "source": "frontier.py#L27"
         }
       },
       {
@@ -17395,6 +17706,335 @@
             "hint": "Decide whether the task itself ends at forty moves or the collector simply stopped observing it.",
             "solution": "For the continuing corridor task the cutoff truncates observation. Bootstrap from the actual final observation to get `0.9 × 0.8 = 0.72` before resetting the simulator. For a task defined to end after exactly forty moves the remaining return is zero. In that case include remaining time in the state, since the value of a square can depend on the number of moves left."
           }
+        },
+        "figure": {
+          "title": "Walk right again",
+          "control": "Complete trips",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30
+          ],
+          "start": 2,
+          "measure": "Estimated value of moving right",
+          "labels": [
+            "Square 0",
+            "Square 1",
+            "Square 2",
+            "Square 3"
+          ],
+          "prompt": "Always traverse the corridor from zero to four. Each visit moves the estimate 30 percent toward its target. Track the first trip that changes square zero.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0,
+                0,
+                0
+              ],
+              "After 0 trips, the first estimate is 0.0000. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0,
+                0,
+                0,
+                0.3
+              ],
+              "After 1 trips, the first estimate is 0.0000. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0,
+                0,
+                0.081,
+                0.51
+              ],
+              "After 2 trips, the first estimate is 0.0000. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0,
+                0.02187,
+                0.1944,
+                0.657
+              ],
+              "After 3 trips, the first estimate is 0.0000. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.0059049,
+                0.067797,
+                0.31347,
+                0.7599
+              ],
+              "After 4 trips, the first estimate is 0.0059. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.02243862,
+                0.1320948,
+                0.424602,
+                0.83193
+              ],
+              "After 5 trips, the first estimate is 0.0224. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.05137263,
+                0.2071089,
+                0.5218425,
+                0.882351
+              ],
+              "After 6 trips, the first estimate is 0.0514. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.091880244,
+                0.285873705,
+                0.60352452,
+                0.9176457
+              ],
+              "After 7 trips, the first estimate is 0.0919. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.1415020712,
+                0.3630632139,
+                0.670231503,
+                0.94235199
+              ],
+              "After 8 trips, the first estimate is 0.1415. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.1970785176,
+                0.4351067555,
+                0.7235970894,
+                0.959646393
+              ],
+              "After 9 trips, the first estimate is 0.1971. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.2554337863,
+                0.499945943,
+                0.7656224887,
+                0.9717524751
+              ],
+              "After 10 trips, the first estimate is 0.2554. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.313789055,
+                0.5566802321,
+                0.7983089104,
+                0.9802267326
+              ],
+              "After 11 trips, the first estimate is 0.3138. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.3699560012,
+                0.6052195682,
+                0.823477455,
+                0.9861587128
+              ],
+              "After 12 trips, the first estimate is 0.3700. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.4223784842,
+                0.6459926106,
+                0.842697071,
+                0.990311099
+              ],
+              "After 13 trips, the first estimate is 0.4224. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.4700829438,
+                0.6797230366,
+                0.8572719464,
+                0.9932177693
+              ],
+              "After 14 trips, the first estimate is 0.4701. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.5125832806,
+                0.7072695512,
+                0.8682591602,
+                0.9952524385
+              ],
+              "After 15 trips, the first estimate is 0.5126. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.5497710752,
+                0.7295186591,
+                0.8764995705,
+                0.9966767069
+              ],
+              "After 16 trips, the first estimate is 0.5498. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.5818097906,
+                0.7473179454,
+                0.8826524102,
+                0.9976736949
+              ],
+              "After 17 trips, the first estimate is 0.5818. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.6090426987,
+                0.7614387125,
+                0.8872285848,
+                0.9983715864
+              ],
+              "After 18 trips, the first estimate is 0.6090. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.6319183415,
+                0.7725588167,
+                0.8906203377,
+                0.9988601105
+              ],
+              "After 19 trips, the first estimate is 0.6319. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.6509337195,
+                0.7812586628,
+                0.8931264662,
+                0.9992020773
+              ],
+              "After 20 trips, the first estimate is 0.6509. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.6665934426,
+                0.7880252099,
+                0.8949730872,
+                0.9994414541
+              ],
+              "After 21 trips, the first estimate is 0.6666. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.6793822165,
+                0.7932603805,
+                0.8963303537,
+                0.9996090179
+              ],
+              "After 22 trips, the first estimate is 0.6794. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.6897478543,
+                0.7972914618,
+                0.8973256824,
+                0.9997263125
+              ],
+              "After 23 trips, the first estimate is 0.6897. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.6980921927,
+                0.8003819575,
+                0.8980540821,
+                0.9998084188
+              ],
+              "After 24 trips, the first estimate is 0.6981. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.7047676634,
+                0.8027419724,
+                0.8985861305,
+                0.9998658931
+              ],
+              "After 25 trips, the first estimate is 0.7048. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.7100776969,
+                0.8045376359,
+                0.8989740825,
+                0.9999061252
+              ],
+              "After 26 trips, the first estimate is 0.7101. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.7142795496,
+                0.8058993474,
+                0.8992565116,
+                0.9999342876
+              ],
+              "After 27 trips, the first estimate is 0.7143. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.7175885085,
+                0.8069288013,
+                0.8994618158,
+                0.9999540013
+              ],
+              "After 28 trips, the first estimate is 0.7176. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.7201827323,
+                0.8077048512,
+                0.8996108514,
+                0.9999678009
+              ],
+              "After 29 trips, the first estimate is 0.7202. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ],
+            [
+              [
+                0.7222082224,
+                0.8082883257,
+                0.8997189022,
+                0.9999774607
+              ],
+              "After 30 trips, the first estimate is 0.7222. Its long-run target is 0.729. The walker visits early squares before seeing each new reward."
+            ]
+          ],
+          "source": "frontier.py#L58"
         }
       },
       {
@@ -17449,6 +18089,223 @@
             "hint": "Let the online network select one index and ask the frozen network for that column.",
             "solution": "The ordinary target is `0.9 × 0.8 = 0.72`. The online network prefers the second action, so the Double DQN target uses `0.9 × 0.7 = 0.63`. Taking the maximum of noisy estimates tends to favor positive errors. Separating selection from evaluation can reduce that effect. The two networks still share training history, so their errors can remain correlated."
           }
+        },
+        "figure": {
+          "title": "Compare the loss with its gradient",
+          "control": "Prediction minus target",
+          "inputs": [
+            -3.0,
+            -2.75,
+            -2.5,
+            -2.25,
+            -2.0,
+            -1.75,
+            -1.5,
+            -1.25,
+            -1.0,
+            -0.75,
+            -0.5,
+            -0.25,
+            0.0,
+            0.25,
+            0.5,
+            0.75,
+            1.0,
+            1.25,
+            1.5,
+            1.75,
+            2.0,
+            2.25,
+            2.5,
+            2.75,
+            3.0
+          ],
+          "start": 16,
+          "measure": "One transition before batch averaging",
+          "labels": [
+            "Smooth L1",
+            "Derivative"
+          ],
+          "prompt": "Push the prediction far from a frozen target. Locate the points where the loss changes from quadratic to linear and the gradient stops growing.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                2.5,
+                -1.0
+              ],
+              "With residual -3, the derivative is -1. For a mean over 24 replay samples this row would contribute -0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                2.25,
+                -1.0
+              ],
+              "With residual -2.75, the derivative is -1. For a mean over 24 replay samples this row would contribute -0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                2.0,
+                -1.0
+              ],
+              "With residual -2.5, the derivative is -1. For a mean over 24 replay samples this row would contribute -0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                1.75,
+                -1.0
+              ],
+              "With residual -2.25, the derivative is -1. For a mean over 24 replay samples this row would contribute -0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                1.5,
+                -1.0
+              ],
+              "With residual -2, the derivative is -1. For a mean over 24 replay samples this row would contribute -0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                1.25,
+                -1.0
+              ],
+              "With residual -1.75, the derivative is -1. For a mean over 24 replay samples this row would contribute -0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                1.0,
+                -1.0
+              ],
+              "With residual -1.5, the derivative is -1. For a mean over 24 replay samples this row would contribute -0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                0.75,
+                -1.0
+              ],
+              "With residual -1.25, the derivative is -1. For a mean over 24 replay samples this row would contribute -0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                0.5,
+                -1.0
+              ],
+              "With residual -1, the derivative is -1. For a mean over 24 replay samples this row would contribute -0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                0.28125,
+                -0.75
+              ],
+              "With residual -0.75, the derivative is -0.75. For a mean over 24 replay samples this row would contribute -0.0312 to its selected score gradient."
+            ],
+            [
+              [
+                0.125,
+                -0.5
+              ],
+              "With residual -0.5, the derivative is -0.5. For a mean over 24 replay samples this row would contribute -0.0208 to its selected score gradient."
+            ],
+            [
+              [
+                0.03125,
+                -0.25
+              ],
+              "With residual -0.25, the derivative is -0.25. For a mean over 24 replay samples this row would contribute -0.0104 to its selected score gradient."
+            ],
+            [
+              [
+                0,
+                0
+              ],
+              "With residual 0, the derivative is 0. For a mean over 24 replay samples this row would contribute 0.0000 to its selected score gradient."
+            ],
+            [
+              [
+                0.03125,
+                0.25
+              ],
+              "With residual 0.25, the derivative is 0.25. For a mean over 24 replay samples this row would contribute 0.0104 to its selected score gradient."
+            ],
+            [
+              [
+                0.125,
+                0.5
+              ],
+              "With residual 0.5, the derivative is 0.5. For a mean over 24 replay samples this row would contribute 0.0208 to its selected score gradient."
+            ],
+            [
+              [
+                0.28125,
+                0.75
+              ],
+              "With residual 0.75, the derivative is 0.75. For a mean over 24 replay samples this row would contribute 0.0312 to its selected score gradient."
+            ],
+            [
+              [
+                0.5,
+                1.0
+              ],
+              "With residual 1, the derivative is 1. For a mean over 24 replay samples this row would contribute 0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                0.75,
+                1.0
+              ],
+              "With residual 1.25, the derivative is 1. For a mean over 24 replay samples this row would contribute 0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                1.0,
+                1.0
+              ],
+              "With residual 1.5, the derivative is 1. For a mean over 24 replay samples this row would contribute 0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                1.25,
+                1.0
+              ],
+              "With residual 1.75, the derivative is 1. For a mean over 24 replay samples this row would contribute 0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                1.5,
+                1.0
+              ],
+              "With residual 2, the derivative is 1. For a mean over 24 replay samples this row would contribute 0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                1.75,
+                1.0
+              ],
+              "With residual 2.25, the derivative is 1. For a mean over 24 replay samples this row would contribute 0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                2.0,
+                1.0
+              ],
+              "With residual 2.5, the derivative is 1. For a mean over 24 replay samples this row would contribute 0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                2.25,
+                1.0
+              ],
+              "With residual 2.75, the derivative is 1. For a mean over 24 replay samples this row would contribute 0.0417 to its selected score gradient."
+            ],
+            [
+              [
+                2.5,
+                1.0
+              ],
+              "With residual 3, the derivative is 1. For a mean over 24 replay samples this row would contribute 0.0417 to its selected score gradient."
+            ]
+          ],
+          "source": "frontier.py#L79"
         }
       }
     ],
@@ -17525,6 +18382,191 @@
             "hint": "Keep the noise tensor fixed for all evaluations of one finite-difference check.",
             "solution": "Generate a batch of noise once and pass it to the positive perturbation, negative perturbation and differentiable computation. All three now refer to the same sample-average function. Independent sampling would leave random differences divided by a vanishing denominator. Use double precision, try several step sizes to detect rounding error, then repeat with new batches to study sampling variability separately."
           }
+        },
+        "figure": {
+          "title": "Pair every draw with its reflection",
+          "control": "Absolute noise magnitude",
+          "inputs": [
+            0.0,
+            0.1,
+            0.2,
+            0.3,
+            0.4,
+            0.5,
+            0.6,
+            0.7,
+            0.8,
+            0.9,
+            1.0,
+            1.1,
+            1.2,
+            1.3,
+            1.4,
+            1.5,
+            1.6,
+            1.7,
+            1.8,
+            1.9,
+            2.0
+          ],
+          "start": 10,
+          "measure": "Derivative of the paired squared cost",
+          "labels": [
+            "Mean parameter",
+            "Log variance"
+          ],
+          "prompt": "Set the mean to 0.7 and the standard deviation to one. Average the derivative for a noise value and its negative. Which estimate is exact for every magnitude?",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                1.4,
+                0
+              ],
+              "The draws give 0.70 and 0.70. Odd noise terms cancel. The even term is 0.000 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                0.01
+              ],
+              "The draws give 0.60 and 0.80. Odd noise terms cancel. The even term is 0.010 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                0.04
+              ],
+              "The draws give 0.50 and 0.90. Odd noise terms cancel. The even term is 0.040 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                0.09
+              ],
+              "The draws give 0.40 and 1.00. Odd noise terms cancel. The even term is 0.090 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                0.16
+              ],
+              "The draws give 0.30 and 1.10. Odd noise terms cancel. The even term is 0.160 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                0.25
+              ],
+              "The draws give 0.20 and 1.20. Odd noise terms cancel. The even term is 0.250 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                0.36
+              ],
+              "The draws give 0.10 and 1.30. Odd noise terms cancel. The even term is 0.360 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                0.49
+              ],
+              "The draws give 0.00 and 1.40. Odd noise terms cancel. The even term is 0.490 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                0.64
+              ],
+              "The draws give -0.10 and 1.50. Odd noise terms cancel. The even term is 0.640 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                0.81
+              ],
+              "The draws give -0.20 and 1.60. Odd noise terms cancel. The even term is 0.810 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                1.0
+              ],
+              "The draws give -0.30 and 1.70. Odd noise terms cancel. The even term is 1.000 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                1.21
+              ],
+              "The draws give -0.40 and 1.80. Odd noise terms cancel. The even term is 1.210 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                1.44
+              ],
+              "The draws give -0.50 and 1.90. Odd noise terms cancel. The even term is 1.440 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                1.69
+              ],
+              "The draws give -0.60 and 2.00. Odd noise terms cancel. The even term is 1.690 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                1.96
+              ],
+              "The draws give -0.70 and 2.10. Odd noise terms cancel. The even term is 1.960 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                2.25
+              ],
+              "The draws give -0.80 and 2.20. Odd noise terms cancel. The even term is 2.250 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                2.56
+              ],
+              "The draws give -0.90 and 2.30. Odd noise terms cancel. The even term is 2.560 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                2.89
+              ],
+              "The draws give -1.00 and 2.40. Odd noise terms cancel. The even term is 2.890 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                3.24
+              ],
+              "The draws give -1.10 and 2.50. Odd noise terms cancel. The even term is 3.240 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                3.61
+              ],
+              "The draws give -1.20 and 2.60. Odd noise terms cancel. The even term is 3.610 compared with its population value of one."
+            ],
+            [
+              [
+                1.4,
+                4.0
+              ],
+              "The draws give -1.30 and 2.70. Odd noise terms cancel. The even term is 4.000 compared with its population value of one."
+            ]
+          ],
+          "source": "frontier.py#L98"
         }
       },
       {
@@ -17579,6 +18621,191 @@
             "hint": "Total variation is half the sum of absolute differences between the two probability distributions. The target puts zero mass on every invalid string.",
             "solution": "A has perfect validity and distance `(0.5 + 0.5) / 2 = 0.5`. B has 92 percent validity and distance `(0.04 + 0.04 + 0.08) / 2 = 0.08`. B better represents the desired distribution. If valid strings are easy to recognize, rejecting its invalid outputs yields a balanced accepted sample in the reported counts. Record the rejection cost and check the balance on fresh draws."
           }
+        },
+        "figure": {
+          "title": "Corrupt a shared pattern",
+          "control": "Bit flip probability",
+          "inputs": [
+            0.0,
+            0.025,
+            0.05,
+            0.075,
+            0.1,
+            0.125,
+            0.15,
+            0.175,
+            0.2,
+            0.225,
+            0.25,
+            0.275,
+            0.3,
+            0.325,
+            0.35,
+            0.375,
+            0.4,
+            0.425,
+            0.45,
+            0.475,
+            0.5
+          ],
+          "start": 4,
+          "measure": "Mass across the 16 possible strings",
+          "labels": [
+            "Valid",
+            "Invalid"
+          ],
+          "prompt": "Choose one of the two valid modes uniformly. Each of the four bits then flips independently. Find the setting that loses every trace of dependence.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                1.0,
+                0
+              ],
+              "Exact copies contribute 100.00% and full inversions 0.00%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.9036882812,
+                0.09631171875
+              ],
+              "Exact copies contribute 90.37% and full inversions 0.00%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.8145125,
+                0.1854875
+              ],
+              "Exact copies contribute 81.45% and full inversions 0.00%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.7321257813,
+                0.2678742187
+              ],
+              "Exact copies contribute 73.21% and full inversions 0.00%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.6562,
+                0.3438
+              ],
+              "Exact copies contribute 65.61% and full inversions 0.01%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.5864257812,
+                0.4135742188
+              ],
+              "Exact copies contribute 58.62% and full inversions 0.02%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.5225125,
+                0.4774875
+              ],
+              "Exact copies contribute 52.20% and full inversions 0.05%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.4641882812,
+                0.5358117188
+              ],
+              "Exact copies contribute 46.33% and full inversions 0.09%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.4112,
+                0.5888
+              ],
+              "Exact copies contribute 40.96% and full inversions 0.16%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.3633132813,
+                0.6366867188
+              ],
+              "Exact copies contribute 36.08% and full inversions 0.26%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.3203125,
+                0.6796875
+              ],
+              "Exact copies contribute 31.64% and full inversions 0.39%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.2820007812,
+                0.7179992187
+              ],
+              "Exact copies contribute 27.63% and full inversions 0.57%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.2482,
+                0.7518
+              ],
+              "Exact copies contribute 24.01% and full inversions 0.81%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.2187507813,
+                0.7812492187
+              ],
+              "Exact copies contribute 20.76% and full inversions 1.12%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.1935125,
+                0.8064875
+              ],
+              "Exact copies contribute 17.85% and full inversions 1.50%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.1723632812,
+                0.8276367188
+              ],
+              "Exact copies contribute 15.26% and full inversions 1.98%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.1552,
+                0.8448
+              ],
+              "Exact copies contribute 12.96% and full inversions 2.56%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.1419382812,
+                0.8580617188
+              ],
+              "Exact copies contribute 10.93% and full inversions 3.26%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.1325125,
+                0.8674875
+              ],
+              "Exact copies contribute 9.15% and full inversions 4.10%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.1268757813,
+                0.8731242188
+              ],
+              "Exact copies contribute 7.60% and full inversions 5.09%. Each bit still has marginal probability one half."
+            ],
+            [
+              [
+                0.125,
+                0.875
+              ],
+              "Exact copies contribute 6.25% and full inversions 6.25%. Each bit still has marginal probability one half."
+            ]
+          ],
+          "source": "frontier.py#L118"
         }
       },
       {
@@ -17633,6 +18860,191 @@
             "hint": "Compute each logit derivative with respect to the shared parameter before averaging.",
             "solution": "Both logits equal −4, so both loss derivatives with respect to their logits are approximately −0.982. Multiplication by the logit slopes +1 and −1 gives opposite parameter gradients. Their mean is exactly zero. Increasing a finite learning rate still multiplies a zero gradient. Inspect per-sample gradients and whether the generator has enough independent parameters to move both scores in useful directions."
           }
+        },
+        "figure": {
+          "title": "Rescue a vanishing generator signal",
+          "control": "Discriminator logit",
+          "inputs": [
+            -10,
+            -9,
+            -8,
+            -7,
+            -6,
+            -5,
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "start": 7,
+          "measure": "Magnitude of the score derivative",
+          "labels": [
+            "Minimax",
+            "Non-saturating"
+          ],
+          "prompt": "A large negative logit means confident rejection. Compare the slopes there, at zero and after the discriminator starts accepting the sample.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                4.53978687e-05,
+                0.9999546021
+              ],
+              "The two signed derivatives are -0.00005 and -0.99995. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.000123394576,
+                0.9998766054
+              ],
+              "The two signed derivatives are -0.00012 and -0.99988. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.0003353501305,
+                0.9996646499
+              ],
+              "The two signed derivatives are -0.00034 and -0.99966. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.0009110511944,
+                0.9990889488
+              ],
+              "The two signed derivatives are -0.00091 and -0.99909. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.002472623157,
+                0.9975273768
+              ],
+              "The two signed derivatives are -0.00247 and -0.99753. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.006692850924,
+                0.9933071491
+              ],
+              "The two signed derivatives are -0.00669 and -0.99331. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.01798620996,
+                0.98201379
+              ],
+              "The two signed derivatives are -0.01799 and -0.98201. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.04742587318,
+                0.9525741268
+              ],
+              "The two signed derivatives are -0.04743 and -0.95257. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.119202922,
+                0.880797078
+              ],
+              "The two signed derivatives are -0.11920 and -0.88080. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.2689414214,
+                0.7310585786
+              ],
+              "The two signed derivatives are -0.26894 and -0.73106. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.5,
+                0.5
+              ],
+              "The two signed derivatives are -0.50000 and -0.50000. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.7310585786,
+                0.2689414214
+              ],
+              "The two signed derivatives are -0.73106 and -0.26894. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.880797078,
+                0.119202922
+              ],
+              "The two signed derivatives are -0.88080 and -0.11920. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.9525741268,
+                0.04742587318
+              ],
+              "The two signed derivatives are -0.95257 and -0.04743. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.98201379,
+                0.01798620996
+              ],
+              "The two signed derivatives are -0.98201 and -0.01799. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.9933071491,
+                0.006692850924
+              ],
+              "The two signed derivatives are -0.99331 and -0.00669. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.9975273768,
+                0.002472623157
+              ],
+              "The two signed derivatives are -0.99753 and -0.00247. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.9990889488,
+                0.0009110511944
+              ],
+              "The two signed derivatives are -0.99909 and -0.00091. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.9996646499,
+                0.0003353501305
+              ],
+              "The two signed derivatives are -0.99966 and -0.00034. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.9998766054,
+                0.000123394576
+              ],
+              "The two signed derivatives are -0.99988 and -0.00012. The discriminator’s own input gradient still multiplies either signal."
+            ],
+            [
+              [
+                0.9999546021,
+                4.53978687e-05
+              ],
+              "The two signed derivatives are -0.99995 and -0.00005. The discriminator’s own input gradient still multiplies either signal."
+            ]
+          ],
+          "source": "frontier.py#L138"
         }
       },
       {
@@ -17687,6 +19099,177 @@
             "hint": "Work out the two population moments. Reserve independent samples for evaluation.",
             "solution": "Set `m = 2` and `a = log 2`. Then the variance is `exp(2a) = 4`. Track the sample mean and standard deviation on fresh draws and compare the proportions outside a fixed interval around two. A discriminator using the squared deviation can detect variance differences the original judge misses. Repeat the comparison across seeds and report uncertainty, since exact equality of sample moments is unlikely even for a correct simulator."
           }
+        },
+        "figure": {
+          "title": "Move the generator past the data",
+          "control": "Generated mean",
+          "inputs": [
+            0.0,
+            0.25,
+            0.5,
+            0.75,
+            1.0,
+            1.25,
+            1.5,
+            1.75,
+            2.0,
+            2.25,
+            2.5,
+            2.75,
+            3.0,
+            3.25,
+            3.5,
+            3.75,
+            4.0
+          ],
+          "start": 0,
+          "measure": "Ideal real-data probability by observation",
+          "labels": [
+            "x = 0",
+            "x = 2",
+            "x = 4"
+          ],
+          "prompt": "Both populations have standard deviation one. Follow the equal-prior Gaussian classifier as the generator approaches the real mean of two and moves beyond it.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.119202922,
+                0.880797078,
+                0.9975273768
+              ],
+              "The populations are equally likely at x = 1. Values above that point favor real measurements."
+            ],
+            [
+              [
+                0.1225232125,
+                0.8221891305,
+                0.9935117304
+              ],
+              "The populations are equally likely at x = 1.125. Values above that point favor real measurements."
+            ],
+            [
+              [
+                0.1329642402,
+                0.7549149869,
+                0.9840936083
+              ],
+              "The populations are equally likely at x = 1.25. Values above that point favor real measurements."
+            ],
+            [
+              [
+                0.1520322416,
+                0.685949455,
+                0.9637799441
+              ],
+              "The populations are equally likely at x = 1.375. Values above that point favor real measurements."
+            ],
+            [
+              [
+                0.1824255238,
+                0.6224593312,
+                0.92414182
+              ],
+              "The populations are equally likely at x = 1.5. Values above that point favor real measurements."
+            ],
+            [
+              [
+                0.2281565022,
+                0.5698526514,
+                0.855851147
+              ],
+              "The populations are equally likely at x = 1.625. Values above that point favor real measurements."
+            ],
+            [
+              [
+                0.2942149722,
+                0.5312093734,
+                0.7549149869
+              ],
+              "The populations are equally likely at x = 1.75. Values above that point favor real measurements."
+            ],
+            [
+              [
+                0.3849121445,
+                0.5078118643,
+                0.6297746074
+              ],
+              "The populations are equally likely at x = 1.875. Values above that point favor real measurements."
+            ],
+            [
+              [
+                0.5,
+                0.5,
+                0.5
+              ],
+              "The two populations coincide. Every observation receives probability one half."
+            ],
+            [
+              [
+                0.6297746074,
+                0.5078118643,
+                0.3849121445
+              ],
+              "The populations are equally likely at x = 2.125. Values below that point favor real measurements."
+            ],
+            [
+              [
+                0.7549149869,
+                0.5312093734,
+                0.2942149722
+              ],
+              "The populations are equally likely at x = 2.25. Values below that point favor real measurements."
+            ],
+            [
+              [
+                0.855851147,
+                0.5698526514,
+                0.2281565022
+              ],
+              "The populations are equally likely at x = 2.375. Values below that point favor real measurements."
+            ],
+            [
+              [
+                0.92414182,
+                0.6224593312,
+                0.1824255238
+              ],
+              "The populations are equally likely at x = 2.5. Values below that point favor real measurements."
+            ],
+            [
+              [
+                0.9637799441,
+                0.685949455,
+                0.1520322416
+              ],
+              "The populations are equally likely at x = 2.625. Values below that point favor real measurements."
+            ],
+            [
+              [
+                0.9840936083,
+                0.7549149869,
+                0.1329642402
+              ],
+              "The populations are equally likely at x = 2.75. Values below that point favor real measurements."
+            ],
+            [
+              [
+                0.9935117304,
+                0.8221891305,
+                0.1225232125
+              ],
+              "The populations are equally likely at x = 2.875. Values below that point favor real measurements."
+            ],
+            [
+              [
+                0.9975273768,
+                0.880797078,
+                0.119202922
+              ],
+              "The populations are equally likely at x = 3. Values below that point favor real measurements."
+            ]
+          ],
+          "source": "frontier.py#L156"
         }
       }
     ],
@@ -17763,6 +19346,191 @@
             "hint": "Add the expected within-group variance to the variance of the two group means.",
             "solution": "Each group has conditional variance 0.75. The two conditional means are −1 and +1, giving between-group variance one. The total is 1.75 by the law of total variance. To check the corruption process alone, group observations by starting value or subtract the scaled clean signal before measuring residual variance."
           }
+        },
+        "figure": {
+          "title": "Trade retained signal for Gaussian noise",
+          "control": "Cumulative retention",
+          "inputs": [
+            0.0,
+            0.05,
+            0.1,
+            0.15,
+            0.2,
+            0.25,
+            0.3,
+            0.35,
+            0.4,
+            0.45,
+            0.5,
+            0.55,
+            0.6,
+            0.65,
+            0.7,
+            0.75,
+            0.8,
+            0.85,
+            0.9,
+            0.95,
+            1.0
+          ],
+          "start": 5,
+          "measure": "Conditional moments at a clean value of two",
+          "labels": [
+            "Mean",
+            "Variance"
+          ],
+          "prompt": "Start at the right with full signal and slide toward zero. Compare the square-root decay of the mean with the linear change in variance.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0,
+                1.0
+              ],
+              "The signal coefficient is 0.0000 and the noise standard deviation is 1.0000. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                0.4472135955,
+                0.95
+              ],
+              "The signal coefficient is 0.2236 and the noise standard deviation is 0.9747. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                0.632455532,
+                0.9
+              ],
+              "The signal coefficient is 0.3162 and the noise standard deviation is 0.9487. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                0.7745966692,
+                0.85
+              ],
+              "The signal coefficient is 0.3873 and the noise standard deviation is 0.9220. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                0.894427191,
+                0.8
+              ],
+              "The signal coefficient is 0.4472 and the noise standard deviation is 0.8944. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.0,
+                0.75
+              ],
+              "The signal coefficient is 0.5000 and the noise standard deviation is 0.8660. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.095445115,
+                0.7
+              ],
+              "The signal coefficient is 0.5477 and the noise standard deviation is 0.8367. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.183215957,
+                0.65
+              ],
+              "The signal coefficient is 0.5916 and the noise standard deviation is 0.8062. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.264911064,
+                0.6
+              ],
+              "The signal coefficient is 0.6325 and the noise standard deviation is 0.7746. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.341640786,
+                0.55
+              ],
+              "The signal coefficient is 0.6708 and the noise standard deviation is 0.7416. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.414213562,
+                0.5
+              ],
+              "The signal coefficient is 0.7071 and the noise standard deviation is 0.7071. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.483239697,
+                0.45
+              ],
+              "The signal coefficient is 0.7416 and the noise standard deviation is 0.6708. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.549193338,
+                0.4
+              ],
+              "The signal coefficient is 0.7746 and the noise standard deviation is 0.6325. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.61245155,
+                0.35
+              ],
+              "The signal coefficient is 0.8062 and the noise standard deviation is 0.5916. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.673320053,
+                0.3
+              ],
+              "The signal coefficient is 0.8367 and the noise standard deviation is 0.5477. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.732050808,
+                0.25
+              ],
+              "The signal coefficient is 0.8660 and the noise standard deviation is 0.5000. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.788854382,
+                0.2
+              ],
+              "The signal coefficient is 0.8944 and the noise standard deviation is 0.4472. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.843908891,
+                0.15
+              ],
+              "The signal coefficient is 0.9220 and the noise standard deviation is 0.3873. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.897366596,
+                0.1
+              ],
+              "The signal coefficient is 0.9487 and the noise standard deviation is 0.3162. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                1.949358869,
+                0.05
+              ],
+              "The signal coefficient is 0.9747 and the noise standard deviation is 0.2236. Their squared coefficients sum to one."
+            ],
+            [
+              [
+                2.0,
+                0
+              ],
+              "The signal coefficient is 1.0000 and the noise standard deviation is 0.0000. Their squared coefficients sum to one."
+            ]
+          ],
+          "source": "frontier.py#L178"
         }
       },
       {
@@ -17817,6 +19585,223 @@
             "hint": "The square of either sign is one. Use the second moment to compute the variance.",
             "solution": "The irreducible conditional error is the variance, `1 − 0.6² = 0.64`. The positive probability is 0.8. Predicting +1 therefore incurs `0.2 × 4 = 0.8`. The difference of 0.16 is the squared distance from +1 to the conditional mean. Supply both probabilities or posterior samples when later decisions depend on the alternatives. Returning a single mean alone hides the two possible clean outcomes."
           }
+        },
+        "figure": {
+          "title": "Ask the denoiser about an ambiguous reading",
+          "control": "Observed y",
+          "inputs": [
+            -1.5,
+            -1.375,
+            -1.25,
+            -1.125,
+            -1.0,
+            -0.875,
+            -0.75,
+            -0.625,
+            -0.5,
+            -0.375,
+            -0.25,
+            -0.125,
+            0.0,
+            0.125,
+            0.25,
+            0.375,
+            0.5,
+            0.625,
+            0.75,
+            0.875,
+            1.0,
+            1.125,
+            1.25,
+            1.375,
+            1.5
+          ],
+          "start": 14,
+          "measure": "Conditional estimates",
+          "labels": [
+            "Clean signal",
+            "Noise"
+          ],
+          "prompt": "Use the two equally likely clean signs with signal amplitude 0.8 and noise scale 0.6. Move the observation just above zero. Why is the inferred noise negative?",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                -0.9974579675,
+                -1.170056043
+              ],
+              "P(positive) is 0.001. The reconstruction 0.8 × -0.997 + 0.6 × -1.170 gives -1.5 before rounding."
+            ],
+            [
+              [
+                -0.9955736482,
+                -0.9642351357
+              ],
+              "P(positive) is 0.002. The reconstruction 0.8 × -0.996 + 0.6 × -0.964 gives -1.375 before rounding."
+            ],
+            [
+              [
+                -0.9922979353,
+                -0.7602694196
+              ],
+              "P(positive) is 0.004. The reconstruction 0.8 × -0.992 + 0.6 × -0.760 gives -1.25 before rounding."
+            ],
+            [
+              [
+                -0.9866142982,
+                -0.5595142691
+              ],
+              "P(positive) is 0.007. The reconstruction 0.8 × -0.987 + 0.6 × -0.560 gives -1.125 before rounding."
+            ],
+            [
+              [
+                -0.9767853671,
+                -0.3642861772
+              ],
+              "P(positive) is 0.012. The reconstruction 0.8 × -0.977 + 0.6 × -0.364 gives -1 before rounding."
+            ],
+            [
+              [
+                -0.9598849269,
+                -0.1784867641
+              ],
+              "P(positive) is 0.020. The reconstruction 0.8 × -0.960 + 0.6 × -0.178 gives -0.875 before rounding."
+            ],
+            [
+              [
+                -0.9311096087,
+                -0.008520521777
+              ],
+              "P(positive) is 0.034. The reconstruction 0.8 × -0.931 + 0.6 × -0.009 gives -0.75 before rounding."
+            ],
+            [
+              [
+                -0.8829261943,
+                0.135568259
+              ],
+              "P(positive) is 0.059. The reconstruction 0.8 × -0.883 + 0.6 × 0.136 gives -0.625 before rounding."
+            ],
+            [
+              [
+                -0.8044548003,
+                0.2392730671
+              ],
+              "P(positive) is 0.098. The reconstruction 0.8 × -0.804 + 0.6 × 0.239 gives -0.5 before rounding."
+            ],
+            [
+              [
+                -0.6822617902,
+                0.284682387
+              ],
+              "P(positive) is 0.159. The reconstruction 0.8 × -0.682 + 0.6 × 0.285 gives -0.375 before rounding."
+            ],
+            [
+              [
+                -0.5046723977,
+                0.2562298636
+              ],
+              "P(positive) is 0.248. The reconstruction 0.8 × -0.505 + 0.6 × 0.256 gives -0.25 before rounding."
+            ],
+            [
+              [
+                -0.2708471185,
+                0.152796158
+              ],
+              "P(positive) is 0.365. The reconstruction 0.8 × -0.271 + 0.6 × 0.153 gives -0.125 before rounding."
+            ],
+            [
+              [
+                0,
+                0
+              ],
+              "P(positive) is 0.500. The reconstruction 0.8 × 0.000 + 0.6 × 0.000 gives 0 before rounding."
+            ],
+            [
+              [
+                0.2708471185,
+                -0.152796158
+              ],
+              "P(positive) is 0.635. The reconstruction 0.8 × 0.271 + 0.6 × -0.153 gives 0.125 before rounding."
+            ],
+            [
+              [
+                0.5046723977,
+                -0.2562298636
+              ],
+              "P(positive) is 0.752. The reconstruction 0.8 × 0.505 + 0.6 × -0.256 gives 0.25 before rounding."
+            ],
+            [
+              [
+                0.6822617902,
+                -0.284682387
+              ],
+              "P(positive) is 0.841. The reconstruction 0.8 × 0.682 + 0.6 × -0.285 gives 0.375 before rounding."
+            ],
+            [
+              [
+                0.8044548003,
+                -0.2392730671
+              ],
+              "P(positive) is 0.902. The reconstruction 0.8 × 0.804 + 0.6 × -0.239 gives 0.5 before rounding."
+            ],
+            [
+              [
+                0.8829261943,
+                -0.135568259
+              ],
+              "P(positive) is 0.941. The reconstruction 0.8 × 0.883 + 0.6 × -0.136 gives 0.625 before rounding."
+            ],
+            [
+              [
+                0.9311096087,
+                0.008520521777
+              ],
+              "P(positive) is 0.966. The reconstruction 0.8 × 0.931 + 0.6 × 0.009 gives 0.75 before rounding."
+            ],
+            [
+              [
+                0.9598849269,
+                0.1784867641
+              ],
+              "P(positive) is 0.980. The reconstruction 0.8 × 0.960 + 0.6 × 0.178 gives 0.875 before rounding."
+            ],
+            [
+              [
+                0.9767853671,
+                0.3642861772
+              ],
+              "P(positive) is 0.988. The reconstruction 0.8 × 0.977 + 0.6 × 0.364 gives 1 before rounding."
+            ],
+            [
+              [
+                0.9866142982,
+                0.5595142691
+              ],
+              "P(positive) is 0.993. The reconstruction 0.8 × 0.987 + 0.6 × 0.560 gives 1.125 before rounding."
+            ],
+            [
+              [
+                0.9922979353,
+                0.7602694196
+              ],
+              "P(positive) is 0.996. The reconstruction 0.8 × 0.992 + 0.6 × 0.760 gives 1.25 before rounding."
+            ],
+            [
+              [
+                0.9955736482,
+                0.9642351357
+              ],
+              "P(positive) is 0.998. The reconstruction 0.8 × 0.996 + 0.6 × 0.964 gives 1.375 before rounding."
+            ],
+            [
+              [
+                0.9974579675,
+                1.170056043
+              ],
+              "P(positive) is 0.999. The reconstruction 0.8 × 0.997 + 0.6 × 1.170 gives 1.5 before rounding."
+            ]
+          ],
+          "source": "frontier.py#L195"
         }
       },
       {
@@ -17871,6 +19856,175 @@
             "hint": "Multiply each noise mean squared error by `t / (1 − t)` before averaging the clean errors.",
             "solution": "The noise averages are 0.10 for A and 0.125 for B, so A wins. The clean averages are `(0.25 × 0.04 + 4 × 0.16) / 2 = 0.325` and `(0.25 × 0.16 + 4 × 0.09) / 2 = 0.20`, so B wins. For a generator, also evaluate the full reverse trajectory because errors at later calls depend on earlier predictions."
           }
+        },
+        "figure": {
+          "title": "Amplify a small prediction error",
+          "control": "Noise fraction",
+          "inputs": [
+            0.05,
+            0.1,
+            0.15,
+            0.2,
+            0.25,
+            0.3,
+            0.35,
+            0.4,
+            0.45,
+            0.5,
+            0.55,
+            0.6,
+            0.65,
+            0.7,
+            0.75,
+            0.8,
+            0.85,
+            0.9,
+            0.95
+          ],
+          "start": 17,
+          "measure": "Absolute prediction error",
+          "labels": [
+            "Noise",
+            "Clean signal"
+          ],
+          "prompt": "Force the noise predictor to make a constant error of 0.1. Check the clean estimate when the retained signal is weak.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.1,
+                0.02294157339
+              ],
+              "The clean reconstruction multiplies absolute error by 0.229. Squared error is multiplied by 0.053."
+            ],
+            [
+              [
+                0.1,
+                0.03333333333
+              ],
+              "The clean reconstruction multiplies absolute error by 0.333. Squared error is multiplied by 0.111."
+            ],
+            [
+              [
+                0.1,
+                0.04200840252
+              ],
+              "The clean reconstruction multiplies absolute error by 0.420. Squared error is multiplied by 0.176."
+            ],
+            [
+              [
+                0.1,
+                0.05
+              ],
+              "The clean reconstruction multiplies absolute error by 0.500. Squared error is multiplied by 0.250."
+            ],
+            [
+              [
+                0.1,
+                0.05773502692
+              ],
+              "The clean reconstruction multiplies absolute error by 0.577. Squared error is multiplied by 0.333."
+            ],
+            [
+              [
+                0.1,
+                0.06546536707
+              ],
+              "The clean reconstruction multiplies absolute error by 0.655. Squared error is multiplied by 0.429."
+            ],
+            [
+              [
+                0.1,
+                0.07337993857
+              ],
+              "The clean reconstruction multiplies absolute error by 0.734. Squared error is multiplied by 0.538."
+            ],
+            [
+              [
+                0.1,
+                0.08164965809
+              ],
+              "The clean reconstruction multiplies absolute error by 0.816. Squared error is multiplied by 0.667."
+            ],
+            [
+              [
+                0.1,
+                0.09045340337
+              ],
+              "The clean reconstruction multiplies absolute error by 0.905. Squared error is multiplied by 0.818."
+            ],
+            [
+              [
+                0.1,
+                0.1
+              ],
+              "The clean reconstruction multiplies absolute error by 1.000. Squared error is multiplied by 1.000."
+            ],
+            [
+              [
+                0.1,
+                0.1105541597
+              ],
+              "The clean reconstruction multiplies absolute error by 1.106. Squared error is multiplied by 1.222."
+            ],
+            [
+              [
+                0.1,
+                0.1224744871
+              ],
+              "The clean reconstruction multiplies absolute error by 1.225. Squared error is multiplied by 1.500."
+            ],
+            [
+              [
+                0.1,
+                0.1362770288
+              ],
+              "The clean reconstruction multiplies absolute error by 1.363. Squared error is multiplied by 1.857."
+            ],
+            [
+              [
+                0.1,
+                0.1527525232
+              ],
+              "The clean reconstruction multiplies absolute error by 1.528. Squared error is multiplied by 2.333."
+            ],
+            [
+              [
+                0.1,
+                0.1732050808
+              ],
+              "The clean reconstruction multiplies absolute error by 1.732. Squared error is multiplied by 3.000."
+            ],
+            [
+              [
+                0.1,
+                0.2
+              ],
+              "The clean reconstruction multiplies absolute error by 2.000. Squared error is multiplied by 4.000."
+            ],
+            [
+              [
+                0.1,
+                0.2380476143
+              ],
+              "The clean reconstruction multiplies absolute error by 2.380. Squared error is multiplied by 5.667."
+            ],
+            [
+              [
+                0.1,
+                0.3
+              ],
+              "The clean reconstruction multiplies absolute error by 3.000. Squared error is multiplied by 9.000."
+            ],
+            [
+              [
+                0.1,
+                0.4358898944
+              ],
+              "The clean reconstruction multiplies absolute error by 4.359. Squared error is multiplied by 19.000."
+            ]
+          ],
+          "source": "frontier.py#L214"
         }
       },
       {
@@ -17925,6 +20079,159 @@
             "hint": "In one dimension, match sorted generated values with sorted reference values and average their absolute differences.",
             "solution": "A has distance zero and B has distance 0.04 to the nearest mode. For transport, half of A’s mass must move from +1 to −1, giving average cost one. Every point of B moves only 0.04 to its corresponding sign. This comparison rewards both location and coverage. For a larger experiment report cost against the number of denoiser calls and repeat the paired comparison on fresh starting draws."
           }
+        },
+        "figure": {
+          "title": "Take two steps back to clean data",
+          "control": "Starting value",
+          "inputs": [
+            -2.0,
+            -1.75,
+            -1.5,
+            -1.25,
+            -1.0,
+            -0.75,
+            -0.5,
+            -0.25,
+            0.0,
+            0.25,
+            0.5,
+            0.75,
+            1.0,
+            1.25,
+            1.5,
+            1.75,
+            2.0
+          ],
+          "start": 12,
+          "measure": "Clean estimate after deterministic sampling",
+          "labels": [
+            "One jump",
+            "Two jumps"
+          ],
+          "prompt": "Start at amplitude 0.1. Compare one jump to the end with a stop at 0.6. Inspect what happens if the starting sign flips or the input is exactly zero.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                -0.1993160447,
+                -0.9223652127
+              ],
+              "The intermediate noisy point is -1.7116. After two jumps the distance to the nearest valid sign is 0.0776."
+            ],
+            [
+              [
+                -0.1749492592,
+                -0.8862848221
+              ],
+              "The intermediate noisy point is -1.4980. After two jumps the distance to the nearest valid sign is 0.1137."
+            ],
+            [
+              [
+                -0.1503662639,
+                -0.8348446519
+              ],
+              "The intermediate noisy point is -1.2842. After two jumps the distance to the nearest valid sign is 0.1652."
+            ],
+            [
+              [
+                -0.1255959074,
+                -0.7630198385
+              ],
+              "The intermediate noisy point is -1.0703. After two jumps the distance to the nearest valid sign is 0.2370."
+            ],
+            [
+              [
+                -0.1006679606,
+                -0.6656081028
+              ],
+              "The intermediate noisy point is -0.8563. After two jumps the distance to the nearest valid sign is 0.3344."
+            ],
+            [
+              [
+                -0.07561297815,
+                -0.5385894265
+              ],
+              "The intermediate noisy point is -0.6423. After two jumps the distance to the nearest valid sign is 0.4614."
+            ],
+            [
+              [
+                -0.05046215218,
+                -0.3812064017
+              ],
+              "The intermediate noisy point is -0.4282. After two jumps the distance to the nearest valid sign is 0.6188."
+            ],
+            [
+              [
+                -0.02524715886,
+                -0.1980893097
+              ],
+              "The intermediate noisy point is -0.2141. After two jumps the distance to the nearest valid sign is 0.8019."
+            ],
+            [
+              [
+                0,
+                0
+              ],
+              "The intermediate noisy point is 0.0000. After two jumps the distance to the nearest valid sign is 1.0000."
+            ],
+            [
+              [
+                0.02524715886,
+                0.1980893097
+              ],
+              "The intermediate noisy point is 0.2141. After two jumps the distance to the nearest valid sign is 0.8019."
+            ],
+            [
+              [
+                0.05046215218,
+                0.3812064017
+              ],
+              "The intermediate noisy point is 0.4282. After two jumps the distance to the nearest valid sign is 0.6188."
+            ],
+            [
+              [
+                0.07561297815,
+                0.5385894265
+              ],
+              "The intermediate noisy point is 0.6423. After two jumps the distance to the nearest valid sign is 0.4614."
+            ],
+            [
+              [
+                0.1006679606,
+                0.6656081028
+              ],
+              "The intermediate noisy point is 0.8563. After two jumps the distance to the nearest valid sign is 0.3344."
+            ],
+            [
+              [
+                0.1255959074,
+                0.7630198385
+              ],
+              "The intermediate noisy point is 1.0703. After two jumps the distance to the nearest valid sign is 0.2370."
+            ],
+            [
+              [
+                0.1503662639,
+                0.8348446519
+              ],
+              "The intermediate noisy point is 1.2842. After two jumps the distance to the nearest valid sign is 0.1652."
+            ],
+            [
+              [
+                0.1749492592,
+                0.8862848221
+              ],
+              "The intermediate noisy point is 1.4980. After two jumps the distance to the nearest valid sign is 0.1137."
+            ],
+            [
+              [
+                0.1993160447,
+                0.9223652127
+              ],
+              "The intermediate noisy point is 1.7116. After two jumps the distance to the nearest valid sign is 0.0776."
+            ]
+          ],
+          "source": "frontier.py#L232"
         }
       }
     ],
@@ -18001,6 +20308,168 @@
             "hint": "Separate the shared successes from the exclusive successes. Several classes allow both models to be wrong in different ways.",
             "solution": "Teacher accuracy is 84 percent and student accuracy is 88 percent. Agreement is 90 percent. They share eight errors and make two different wrong predictions on the remaining disagreements. A single small test set leaves substantial uncertainty about a four-point gain. Examine paired disagreements and subgroup errors on additional held-out data, and measure the student’s latency and memory on the intended hardware."
           }
+        },
+        "figure": {
+          "title": "Reveal a teacher’s second choice",
+          "control": "Temperature",
+          "inputs": [
+            0.5,
+            1.0,
+            1.5,
+            2.0,
+            2.5,
+            3.0,
+            3.5,
+            4.0,
+            4.5,
+            5.0,
+            5.5,
+            6.0,
+            6.5,
+            7.0,
+            7.5,
+            8.0
+          ],
+          "start": 5,
+          "measure": "Soft target probabilities",
+          "labels": [
+            "Fox",
+            "Dog",
+            "Truck"
+          ],
+          "prompt": "Keep the teacher logits at 7, 3 and 0. How does the ratio of the two losing probabilities compare with their absolute values?",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.9996638189,
+                0.0003353498517,
+                8.312491749e-07
+              ],
+              "The winner stays the same. Dog is 403 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.9811352024,
+                0.01797011807,
+                0.0008946794969
+              ],
+              "The winner stays the same. Dog is 20.1 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.9268811166,
+                0.06440289885,
+                0.008715984558
+              ],
+              "The winner stays the same. Dog is 7.39 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.8579768106,
+                0.1161145347,
+                0.02590865472
+              ],
+              "The winner stays the same. Dog is 4.48 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.7919496226,
+                0.1598918712,
+                0.04815850615
+              ],
+              "The winner stays the same. Dog is 3.32 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.734986555,
+                0.1937403524,
+                0.07127309259
+              ],
+              "The winner stays the same. Dog is 2.72 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.687643535,
+                0.2192940324,
+                0.09306243258
+              ],
+              "The winner stays the same. Dog is 2.36 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.6486542371,
+                0.2386265582,
+                0.1127192047
+              ],
+              "The winner stays the same. Dog is 2.12 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.616452737,
+                0.2534312967,
+                0.1301159662
+              ],
+              "The winner stays the same. Dog is 1.95 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.5896483941,
+                0.2649461021,
+                0.1454055038
+              ],
+              "The winner stays the same. Dog is 1.82 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.5671210949,
+                0.2740471371,
+                0.158831768
+              ],
+              "The winner stays the same. Dog is 1.73 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.5479991517,
+                0.2813521457,
+                0.1706487026
+              ],
+              "The winner stays the same. Dog is 1.65 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.5316109025,
+                0.287300073,
+                0.1810890245
+              ],
+              "The winner stays the same. Dog is 1.59 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.5174383012,
+                0.2922067857,
+                0.1903549131
+              ],
+              "The winner stays the same. Dog is 1.54 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.5050793455,
+                0.2963028886,
+                0.1986177659
+              ],
+              "The winner stays the same. Dog is 1.49 times as likely as truck. The hard target alone would discard this ratio."
+            ],
+            [
+              [
+                0.4942194415,
+                0.2997592439,
+                0.2060213146
+              ],
+              "The winner stays the same. Dog is 1.45 times as likely as truck. The hard target alone would discard this ratio."
+            ]
+          ],
+          "source": "frontier.py#L253"
         }
       },
       {
@@ -18055,6 +20524,119 @@
             "hint": "Include the shared base once. Count both factors for every task and divide bytes by 1,048,576 to obtain MiB.",
             "solution": "One dense projection uses 2 MiB. Ten copies take 20 MiB. Each adapter adds `8 × (1024 + 1024) × 2 = 32,768` bytes. The shared collection uses 2.3125 MiB including the base. A single merged projection still takes 2 MiB at this precision. The storage savings come from sharing the base across tasks. Optimizer state, activations and runtime memory require a separate accounting."
           }
+        },
+        "figure": {
+          "title": "Find the adapter break-even rank",
+          "control": "Adapter rank",
+          "inputs": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "start": 1,
+          "measure": "Trainable scalar weights",
+          "labels": [
+            "Adapter",
+            "Full change"
+          ],
+          "prompt": "A 16-input, 12-output projection keeps its base frozen. Count both factors as you increase rank. At what point would a dense update use fewer parameters?",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                28.0,
+                192.0
+              ],
+              "The adapter uses 14.6% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                56.0,
+                192.0
+              ],
+              "The adapter uses 29.2% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                84.0,
+                192.0
+              ],
+              "The adapter uses 43.8% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                112.0,
+                192.0
+              ],
+              "The adapter uses 58.3% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                140.0,
+                192.0
+              ],
+              "The adapter uses 72.9% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                168.0,
+                192.0
+              ],
+              "The adapter uses 87.5% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                196.0,
+                192.0
+              ],
+              "The adapter uses 102.1% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                224.0,
+                192.0
+              ],
+              "The adapter uses 116.7% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                252.0,
+                192.0
+              ],
+              "The adapter uses 131.2% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                280.0,
+                192.0
+              ],
+              "The adapter uses 145.8% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                308.0,
+                192.0
+              ],
+              "The adapter uses 160.4% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ],
+            [
+              [
+                336.0,
+                192.0
+              ],
+              "The adapter uses 175.0% of the dense update’s parameter count. The original 192 base weights still occupy storage."
+            ]
+          ],
+          "source": "frontier.py#L272"
         }
       },
       {
@@ -18109,6 +20691,114 @@
             "hint": "Compare bytes per row for a general input width `d`. The scale costs four bytes regardless of width.",
             "solution": "The float16 matrix needs `64 × 2 × 2 = 256` bytes. Row-wise coding needs `64 × (2 + 4) = 384` bytes. The condition `d + 4 < 2d` first holds at five columns. Packing overhead, alignment and extra metadata can push the practical break-even point higher. Check the actual deployed format before reporting a compression ratio."
           }
+        },
+        "figure": {
+          "title": "Let an outlier set the scale",
+          "control": "Maximum in the other row",
+          "inputs": [
+            0.254,
+            1.27,
+            2.54,
+            6.35,
+            12.7,
+            25.4,
+            38.1,
+            50.8,
+            63.5,
+            127
+          ],
+          "start": 9,
+          "measure": "Output for input [1, 1]",
+          "labels": [
+            "Original",
+            "Global scale",
+            "Per row"
+          ],
+          "prompt": "Keep the small row at [0.254, −0.126]. Increase the largest magnitude elsewhere. Rounding can change the sign balance before it removes both codes.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0.128,
+                0.128,
+                0.128
+              ],
+              "Global step 0.002 gives codes [127, -63]. The separate small-row step is always 0.002, with codes [127, −63]."
+            ],
+            [
+              [
+                0.128,
+                0.12,
+                0.128
+              ],
+              "Global step 0.01 gives codes [25, -13]. The separate small-row step is always 0.002, with codes [127, −63]."
+            ],
+            [
+              [
+                0.128,
+                0.14,
+                0.128
+              ],
+              "Global step 0.02 gives codes [13, -6]. The separate small-row step is always 0.002, with codes [127, −63]."
+            ],
+            [
+              [
+                0.128,
+                0.1,
+                0.128
+              ],
+              "Global step 0.05 gives codes [5, -3]. The separate small-row step is always 0.002, with codes [127, −63]."
+            ],
+            [
+              [
+                0.128,
+                0.2,
+                0.128
+              ],
+              "Global step 0.1 gives codes [3, -1]. The separate small-row step is always 0.002, with codes [127, −63]."
+            ],
+            [
+              [
+                0.128,
+                0,
+                0.128
+              ],
+              "Global step 0.2 gives codes [1, -1]. The separate small-row step is always 0.002, with codes [127, −63]."
+            ],
+            [
+              [
+                0.128,
+                0.3,
+                0.128
+              ],
+              "Global step 0.3 gives codes [1, 0]. The separate small-row step is always 0.002, with codes [127, −63]."
+            ],
+            [
+              [
+                0.128,
+                0.4,
+                0.128
+              ],
+              "Global step 0.4 gives codes [1, 0]. The separate small-row step is always 0.002, with codes [127, −63]."
+            ],
+            [
+              [
+                0.128,
+                0.5,
+                0.128
+              ],
+              "Global step 0.5 gives codes [1, 0]. The separate small-row step is always 0.002, with codes [127, −63]."
+            ],
+            [
+              [
+                0.128,
+                0,
+                0.128
+              ],
+              "Global step 1 gives codes [0, 0]. The separate small-row step is always 0.002, with codes [127, −63]."
+            ]
+          ],
+          "source": "frontier.py#L291"
         }
       },
       {
@@ -18163,6 +20853,110 @@
             "hint": "Count both keys and values for every layer, using the number of key-value heads. Divide by `2²⁰` for MiB.",
             "solution": "One sequence costs `2 × 32 × 8 × 4096 × 128 × 2 = 536,870,912` bytes, or 512 MiB. Four independent sequences use 2 GiB. Query heads may outnumber key-value heads when several share a cache entry. Model weights, padding, allocation overhead and temporary workspaces add to this estimate. Benchmark prompt processing and subsequent token generation separately because they exercise different shapes and memory traffic."
           }
+        },
+        "figure": {
+          "title": "Append queries to an existing cache",
+          "control": "Already cached positions",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "start": 3,
+          "measure": "Two new queries × six key slots",
+          "labels": 6,
+          "prompt": "A one permits attention. Unused slots and future keys stay at zero. Move the prefix length and compare the two new mask rows with an upper-left triangle.",
+          "kind": "grid",
+          "frames": [
+            [
+              [
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1.0,
+                1.0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "The two queries can see 1 and 2 keys. Storing 2 positions for one batch, two heads, width four and float32 costs 128 bytes for keys and values."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                0,
+                0,
+                0,
+                0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                0,
+                0
+              ],
+              "The two queries can see 2 and 3 keys. Storing 3 positions for one batch, two heads, width four and float32 costs 192 bytes for keys and values."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                0,
+                0,
+                0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                0
+              ],
+              "The two queries can see 3 and 4 keys. Storing 4 positions for one batch, two heads, width four and float32 costs 256 bytes for keys and values."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0
+              ],
+              "The two queries can see 4 and 5 keys. Storing 5 positions for one batch, two heads, width four and float32 costs 320 bytes for keys and values."
+            ],
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "The two queries can see 5 and 6 keys. Storing 6 positions for one batch, two heads, width four and float32 costs 384 bytes for keys and values."
+            ]
+          ],
+          "source": "frontier.py#L309"
         }
       }
     ],
