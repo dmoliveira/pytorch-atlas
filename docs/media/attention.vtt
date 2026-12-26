@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000 line:80%
+Read each row as one query. Darker cells carry more weight. Every row sums to one before rounding.
+
+00:00:06.000 --> 00:00:12.000 line:80%
+Apply the causal mask. The first token can attend only to itself. Future keys are crossed out.
+
+00:00:12.000 --> 00:00:18.000 line:80%
+Raise the temperature. The available keys begin to share the weight more evenly.
+
+00:00:18.000 --> 00:00:24.000 line:80%
+Lower it again. The largest allowed score dominates, while blocked keys still receive zero.

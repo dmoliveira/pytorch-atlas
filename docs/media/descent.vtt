@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000 line:80%
+Start on the rim. The height of the point is the loss, a measure of error.
+
+00:00:06.000 --> 00:00:12.000 line:80%
+The gradient points uphill. Subtracting a fraction of it moves the model downhill.
+
+00:00:12.000 --> 00:00:18.000 line:80%
+Watch the point cross the valley. One coordinate changes sign with each update.
+
+00:00:18.000 --> 00:00:24.000 line:80%
+The steps shrink as the gradient approaches zero. Try a learning rate greater than one in the playground.

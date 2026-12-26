@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000 line:80%
+On a constant patch, the negative and positive weights cancel. The response is zero.
+
+00:00:06.000 --> 00:00:12.000 line:80%
+Slide the filter from left to right. Its right column reaches the bright region first.
+
+00:00:12.000 --> 00:00:18.000 line:80%
+Each row contributes one. Summing three rows gives an edge response of three.
+
+00:00:18.000 --> 00:00:24.000 line:80%
+Once the patch is entirely bright the weights cancel again. Only the transition remains.
