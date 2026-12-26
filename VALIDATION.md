@@ -12,6 +12,7 @@ Run on an Apple silicon Mac with Python 3.13.14, PyTorch 2.16.0, NumPy 2.5.5, pa
 - `python examples/digit_robustness.py --report runs/digit-study.json` used seeds 17, 31 and 53 on the fixed 450-row test split. Original and augmented models used the same initial weights and batch order within each pair. The [report](docs/digit-study.json) preserves six sets of counts, the first twelve images by split order and all their predictions. This is an exploratory follow-up on a known split.
 - `python examples/distributed_fit.py` and `torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py` reached the same validation MSE of 0.010387 after five epochs. Use a free loopback port. On this workload, distributed execution was slower.
 - `python examples/next_symbol.py` passed a future-token invariance check for both designs. The full attention model with learned positions predicted 4 of 30 held-out continuation tokens correctly. The local version without positions predicted 30 of 30. This tiny example changes **two** factors together. Compare all four combinations and repeat several seeds before attributing the effect to either factor.
+- Four exercise variants ran in addition to their unmodified programs. The scalar graph blocked a slope of 0.5 at ReLU, the byte tokenizer counted three overlapping pairs and made two replacements, the graph without self-loops returned a pulse only on even rounds, and shrinking patches to width two produced a 17-token sequence.
 
 ## Interpreting the outputs
 

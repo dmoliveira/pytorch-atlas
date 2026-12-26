@@ -1017,8 +1017,8 @@
         "title": "A backward engine in plain Python",
         "lead": "One sensor reading enters a circuit three times. Its output is x² + x. If x moves by a tiny amount, how much will the output move? Give each operation a list of incoming edges. Store the local derivative on each edge as you build the circuit.",
         "detail": "Walk from the output to its parents to find all the nodes, then reverse their finishing order. Each node has received all downstream contributions by the time it passes them on. The graph visits x once but the product has two distinct edges to x. This small reverse-mode engine uses neither a tensor library nor symbolic algebra.",
-        "exercise": "Replace the final expression with y = (x * x + x).relu() and try x = −0.5. What happens to all three paths?",
-        "answer": "The preactivation is −0.25. ReLU transmits zero through its incoming edge, so each earlier contribution is zero. At exactly zero our chosen subgradient is also zero.",
+        "exercise": "Try x = −0.25 first with y = x * x + x, then with y = (x * x + x).relu(). What happens to all three paths? Predict and update the assertion for the second run.",
+        "answer": "Before ReLU, the slope is 2 × (−0.25) + 1 = 0.5. The preactivation is −0.1875. ReLU transmits zero through its incoming edge, so each earlier contribution is zero. Check that x.grad == 0. At exactly zero our chosen subgradient is also zero.",
         "question": "What goes wrong if each parent gradient is assigned instead of incremented?",
         "choices": [
           "The last incoming edge overwrites the other paths",
@@ -1219,7 +1219,7 @@
         "title": "Build a reversible byte-pair tokenizer",
         "lead": "A tokenizer needs a way to represent a word it has never seen. Start with all 256 byte values. Repeatedly replace the most frequent adjacent pair in a training stream with a new symbol. Its byte spelling is the concatenation of the two original spellings.",
         "detail": "At inference, replay the learned rules in their original order. Never count new pairs on the test string. This compact variant treats spaces like any other byte and has no special tokens or language-specific splitting. A token can end inside a multibyte character. Join all the bytes before decoding as UTF-8.",
-        "exercise": "Train on aaaa for a single merge. Compare the number of overlapping pair occurrences with the number of replacements.",
+        "exercise": "Set the training text to aaaa and the merge budget to one. Compare the number of overlapping pair occurrences with the number of replacements.",
         "answer": "The adjacent pair aa occurs at offsets zero, one and two. The left-to-right pass consumes non-overlapping pairs, so it performs two replacements. The stream shrinks to two symbols.",
         "question": "What is needed to tokenize a new message consistently?",
         "choices": [
@@ -1228,7 +1228,7 @@
           "A list of every possible word"
         ],
         "why": "The rules determine which spans are combined first and fix their integer IDs. The original bytes cover any remaining text.",
-        "code": "from collections import Counter\n\n\ndef merge(ids, pair, token):\n    out, i = [], 0\n    while i < len(ids):\n        if tuple(ids[i : i + 2]) == pair:\n            out.append(token)\n            i += 2\n        else:\n            out.append(ids[i])\n            i += 1\n    return out\n\n\nspell = {i: bytes([i]) for i in range(256)}\nids = list(\"orbit orbits orbiting coral orbits\".encode())\nrules = []\nfor token in range(256, 263):\n    pair, count = Counter(zip(ids, ids[1:])).most_common(1)[0]\n    if count < 2:\n        break\n    spell[token] = spell[pair[0]] + spell[pair[1]]\n    rules.append((pair, token))\n    ids = merge(ids, pair, token)\n    print(token, spell[token])\n\nmessage = \"orbit 🍊\"\nencoded = list(message.encode())\nfor pair, token in rules:\n    encoded = merge(encoded, pair, token)\ndecoded = b\"\".join(spell[i] for i in encoded).decode()\nprint(encoded, decoded)\nassert message == decoded and len(encoded) < len(message.encode())",
+        "code": "from collections import Counter\n\n\ndef merge(ids, pair, token):\n    out, i = [], 0\n    while i < len(ids):\n        if tuple(ids[i : i + 2]) == pair:\n            out.append(token)\n            i += 2\n        else:\n            out.append(ids[i])\n            i += 1\n    return out\n\n\nspell = {i: bytes([i]) for i in range(256)}\ntraining = \"orbit orbits orbiting coral orbits\"\nbudget = 7\nids = list(training.encode())\nrules = []\nfor token in range(256, 256 + budget):\n    pair, count = Counter(zip(ids, ids[1:])).most_common(1)[0]\n    if count < 2:\n        break\n    spell[token] = spell[pair[0]] + spell[pair[1]]\n    rules.append((pair, token))\n    before = len(ids)\n    ids = merge(ids, pair, token)\n    print(token, spell[token], \"count\", count, \"replacements\", before - len(ids))\n\nmessage = \"orbit 🍊\"\nencoded = list(message.encode())\nfor pair, token in rules:\n    encoded = merge(encoded, pair, token)\ndecoded = b\"\".join(spell[i] for i in encoded).decode()\nprint(encoded, decoded)\nassert message == decoded and len(encoded) <= len(message.encode())",
         "ref": "https://github.com/karpathy/minbpe",
         "minutes": 35,
         "req": null,
@@ -1892,7 +1892,7 @@
         "lead": "A vision transformer starts by dividing an image into fixed-size patches and projecting each patch into an embedding. Implement the same operation twice. First extract all patches with unfold and apply one linear transformation. Then use a convolution whose kernel and stride both equal the patch width.",
         "detail": "An image with three channels and spatial size 8 by 8 yields four nonoverlapping 4 by 4 patches. Prepend a learned class token, add one learned position vector per slot and pass the sequence through a transformer encoder. This is a forward-pass check of a miniature untrained model.",
         "exercise": "Reduce the patch width to two. Recompute the sequence length and the number of pairwise score entries per attention head.",
-        "answer": "There are sixteen image tokens and one class token. Each head now has 17² = 289 scores per image, up from 5² = 25. Update the position table and the shape assertion too.",
+        "answer": "There are sixteen image tokens and one class token. Each head now has 17² = 289 scores per image, up from 5² = 25. The code sizes the position table from the patch count. The encoder width stays fixed.",
         "question": "Why must stride equal kernel width for this patchification?",
         "choices": [
           "Adjacent patches should tile the image without overlap",
@@ -1900,7 +1900,7 @@
           "It eliminates the class token"
         ],
         "why": "For a divisible image with zero padding disabled, equal stride and kernel width visit each pixel exactly once.",
-        "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(23)\nx = torch.randn(2, 3, 8, 8)\nsize, width = 4, 12\nconv = nn.Conv2d(3, width, kernel_size=size, stride=size)\ntokens = conv(x).flatten(2).transpose(1, 2)\nflat = F.unfold(x, kernel_size=size, stride=size).transpose(1, 2)\ndirect = F.linear(flat, conv.weight.flatten(1), conv.bias)\ntorch.testing.assert_close(tokens, direct)\ncls = nn.Parameter(torch.zeros(1, 1, width))\npos = nn.Parameter(torch.randn(1, tokens.size(1) + 1, width) * 0.02)\nseq = torch.cat((cls.expand(len(x), -1, -1), tokens), dim=1) + pos\nencoder = nn.TransformerEncoderLayer(\n    width, nhead=3, dim_feedforward=24, batch_first=True, dropout=0.0\n)\nrepresentation = encoder(seq)[:, 0]\nprint(\n    \"patches\",\n    list(flat.shape),\n    \"sequence\",\n    list(seq.shape),\n    \"class\",\n    list(representation.shape),\n)\nassert seq.shape == (2, 5, 12)",
+        "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(23)\nx = torch.randn(2, 3, 8, 8)\nsize, width = 4, 12\nconv = nn.Conv2d(3, width, kernel_size=size, stride=size)\ntokens = conv(x).flatten(2).transpose(1, 2)\nflat = F.unfold(x, kernel_size=size, stride=size).transpose(1, 2)\ndirect = F.linear(flat, conv.weight.flatten(1), conv.bias)\ntorch.testing.assert_close(tokens, direct)\ncls = nn.Parameter(torch.zeros(1, 1, width))\npos = nn.Parameter(torch.randn(1, tokens.size(1) + 1, width) * 0.02)\nseq = torch.cat((cls.expand(len(x), -1, -1), tokens), dim=1) + pos\nencoder = nn.TransformerEncoderLayer(\n    width, nhead=3, dim_feedforward=24, batch_first=True, dropout=0.0\n)\nrepresentation = encoder(seq)[:, 0]\nprint(\n    \"patches\",\n    list(flat.shape),\n    \"sequence\",\n    list(seq.shape),\n    \"class\",\n    list(representation.shape),\n)\nassert seq.shape == (2, (8 // size) ** 2 + 1, width)",
         "ref": "https://arxiv.org/abs/2010.11929",
         "minutes": 35,
         "req": null,
@@ -2128,7 +2128,7 @@
         "title": "Exchange messages on a path",
         "lead": "Imagine four sensors on a line. Only the first sees a pulse. A graph convolution mixes a node’s features with those of adjacent sensors. Add a self-loop at every node and divide each edge weight by the geometric mean of its endpoints’ degrees.",
         "detail": "The symmetric mixing matrix is D⁻¹ᐟ² (A + I) D⁻¹ᐟ² where D includes the self-loops. Unlike a row mean, this operator need not preserve a constant feature on an irregular graph. Apply it repeatedly without a learned matrix or nonlinearity so we can see exactly how far information travels.",
-        "exercise": "Delete the self-loops and rerun four rounds. At which times can the first node have a positive value?",
+        "exercise": "Set self_loops to False and rerun four rounds. At which times can the first node have a positive value?",
         "answer": "On this bipartite path each step switches sides. With a pulse at the first node, only even steps can return to that side. Self-loops permit an additional wait at each node.",
         "question": "Can an ordinary one-hop layer carry new information across three edges at once?",
         "choices": [
@@ -2137,7 +2137,7 @@
           "Yes, if the node has a self-loop"
         ],
         "why": "An off-diagonal entry is zero for non-neighbors. Multiplying the matrix three times includes walks of length three.",
-        "code": "import torch\n\na = torch.diag(torch.ones(3), diagonal=1)\na = a + a.T + torch.eye(4)\nscale = a.sum(1).rsqrt()\nmix = scale[:, None] * a * scale[None, :]\ntorch.testing.assert_close(mix, mix.T)\nx = torch.tensor([1.0, 0.0, 0.0, 0.0])\nfor step in range(5):\n    print(step, [round(t, 4) for t in x.tolist()])\n    assert (x[-1].item() > 0) == (step >= 3)\n    x = mix @ x",
+        "code": "import torch\n\na = torch.diag(torch.ones(3), diagonal=1)\nself_loops = True\na = a + a.T\nif self_loops:\n    a += torch.eye(4)\nscale = a.sum(1).rsqrt()\nmix = scale[:, None] * a * scale[None, :]\ntorch.testing.assert_close(mix, mix.T)\nx = torch.tensor([1.0, 0.0, 0.0, 0.0])\nfor step in range(5):\n    print(step, [round(t, 4) for t in x.tolist()])\n    reachable = step >= 3 and (self_loops or step % 2 == 1)\n    assert (x[-1].item() > 0) == reachable\n    x = mix @ x",
         "ref": "https://arxiv.org/abs/1609.02907",
         "minutes": 30,
         "req": null,

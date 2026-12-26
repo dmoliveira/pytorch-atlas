@@ -10,7 +10,7 @@ Each RGB patch contains 4 × 4 × 3 = 48 coefficients. Four image tokens and one
 
 Reduce the patch width to two. Recompute the sequence length and the number of pairwise score entries per attention head.
 
-There are sixteen image tokens and one class token. Each head now has 17² = 289 scores per image, up from 5² = 25. Update the position table and the shape assertion too.
+There are sixteen image tokens and one class token. Each head now has 17² = 289 scores per image, up from 5² = 25. The code sizes the position table from the patch count. The encoder width stays fixed.
 
 Why must stride equal kernel width for this patchification?|Adjacent patches should tile the image without overlap|It makes the projection matrix square|It eliminates the class token
 
@@ -46,4 +46,4 @@ print(
     "class",
     list(representation.shape),
 )
-assert seq.shape == (2, 5, 12)
+assert seq.shape == (2, (8 // size) ** 2 + 1, width)

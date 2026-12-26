@@ -309,6 +309,7 @@ function lesson(l) {
  <h2>Python lab</h2>
  <div class="row runlinks">${isMac ? "" : external("https://colab.research.google.com/github/dmoliveira/pytorch-atlas/blob/main/docs/notebooks/" + num(i) + ".ipynb", "Open module in Colab")}<a href="notebooks/${num(i)}.ipynb" download>${icon("download", 16)} Notebook</a></div><details ${n === 0 || l.req ? "open" : ""}><summary>Setup & running instructions</summary>
  <p>${isMac ? "This optional lab requires an Apple silicon Mac. " : ""}Use Python 3.11–3.13. From a local checkout, create a virtual environment, activate it and install the dependencies once. Alternatively, use the module notebook. This website displays Python and runs the visual experiments in JavaScript.</p>
+ <p>Run the original program first. Each assertion tests a specific prediction. If your experiment changes the assumptions, write down which checks should fail and replace those predictions with new ones.</p>
  <pre>git clone ${repo}.git
 cd pytorch-atlas
 python3 -m venv .venv

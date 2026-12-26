@@ -8,7 +8,7 @@ Can this vocabulary round-trip an unseen orange emoji without learning a special
 
 Yes. The four UTF-8 bytes of the orange are 240, 159, 141 and 138. The initial vocabulary already represents each of them. Decode after concatenating them.
 
-Train on aaaa for a single merge. Compare the number of overlapping pair occurrences with the number of replacements.
+Set the training text to aaaa and the merge budget to one. Compare the number of overlapping pair occurrences with the number of replacements.
 
 The adjacent pair aa occurs at offsets zero, one and two. The left-to-right pass consumes non-overlapping pairs, so it performs two replacements. The stream shrinks to two symbols.
 
@@ -35,16 +35,19 @@ def merge(ids, pair, token):
 
 
 spell = {i: bytes([i]) for i in range(256)}
-ids = list("orbit orbits orbiting coral orbits".encode())
+training = "orbit orbits orbiting coral orbits"
+budget = 7
+ids = list(training.encode())
 rules = []
-for token in range(256, 263):
+for token in range(256, 256 + budget):
     pair, count = Counter(zip(ids, ids[1:])).most_common(1)[0]
     if count < 2:
         break
     spell[token] = spell[pair[0]] + spell[pair[1]]
     rules.append((pair, token))
+    before = len(ids)
     ids = merge(ids, pair, token)
-    print(token, spell[token])
+    print(token, spell[token], "count", count, "replacements", before - len(ids))
 
 message = "orbit 🍊"
 encoded = list(message.encode())
@@ -52,4 +55,4 @@ for pair, token in rules:
     encoded = merge(encoded, pair, token)
 decoded = b"".join(spell[i] for i in encoded).decode()
 print(encoded, decoded)
-assert message == decoded and len(encoded) < len(message.encode())
+assert message == decoded and len(encoded) <= len(message.encode())

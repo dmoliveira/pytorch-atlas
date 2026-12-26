@@ -8,7 +8,7 @@ How many rounds are required before a signal at the first sensor can change the 
 
 Three. Every path from sensor one to sensor four contains at least three edges. Self-loops allow waiting but never shorten this path.
 
-Delete the self-loops and rerun four rounds. At which times can the first node have a positive value?
+Set self_loops to False and rerun four rounds. At which times can the first node have a positive value?
 
 On this bipartite path each step switches sides. With a pulse at the first node, only even steps can return to that side. Self-loops permit an additional wait at each node.
 
@@ -22,12 +22,16 @@ Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networ
 import torch
 
 a = torch.diag(torch.ones(3), diagonal=1)
-a = a + a.T + torch.eye(4)
+self_loops = True
+a = a + a.T
+if self_loops:
+    a += torch.eye(4)
 scale = a.sum(1).rsqrt()
 mix = scale[:, None] * a * scale[None, :]
 torch.testing.assert_close(mix, mix.T)
 x = torch.tensor([1.0, 0.0, 0.0, 0.0])
 for step in range(5):
     print(step, [round(t, 4) for t in x.tolist()])
-    assert (x[-1].item() > 0) == (step >= 3)
+    reachable = step >= 3 and (self_loops or step % 2 == 1)
+    assert (x[-1].item() > 0) == reachable
     x = mix @ x

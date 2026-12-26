@@ -201,7 +201,7 @@ def build():
         cells = [
             cell(
                 "markdown",
-                f"# {title}\n\n{intro} Run cells in order. Each experiment can also run as a standalone Python file.\n\n[Installation and course guide](https://github.com/dmoliveira/pytorch-atlas#readme)",
+                f"# {title}\n\n{intro} Run cells in order. Each experiment can also run as a standalone Python file. Run the baseline first. If you change an assumption, predict which assertions should fail and update the checks to test your new prediction.\n\n[Installation and course guide](https://github.com/dmoliveira/pytorch-atlas#readme)",
             )
         ]
         for slug in ids.split():
