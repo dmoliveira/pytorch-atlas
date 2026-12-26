@@ -8699,6 +8699,155 @@
             "hint": "Start with the two-operation chain `a = x × x` and `L = a + a`. Trace the stored derivative at a on both calls.",
             "solution": "At `x = 2` the first call gives `∂L/∂a = 2` and leaf gradient 8. If a still holds two, the second call adds two more and propagates four through the square. Even with a fresh leaf buffer the result becomes 16. Clear all reachable temporary derivatives before seeding a new pass. If accumulating across batches is desired, maintain that sum separately. Test repeated calls on both a chain and a graph with shared branches."
           }
+        },
+        "figure": {
+          "title": "Recover a missing gradient path",
+          "control": "Input x",
+          "inputs": [
+            -3.0,
+            -2.5,
+            -2.0,
+            -1.5,
+            -1.0,
+            -0.5,
+            0.0,
+            0.5,
+            1.0,
+            1.5,
+            2.0,
+            2.5,
+            3.0
+          ],
+          "start": 10,
+          "measure": "Derivative with respect to x",
+          "labels": [
+            "Direct path",
+            "First product path",
+            "Second product path",
+            "Total"
+          ],
+          "prompt": "For a = x² and L = a(a + 1) + a, break the derivative into the direct term and both contributions through the product.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                -6.0,
+                -60.0,
+                -54.0,
+                -120.0
+              ],
+              "At x = -3 the two edges of x × x each carry -60. The forward value 99 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                -5.0,
+                -36.25,
+                -31.25,
+                -72.5
+              ],
+              "At x = -2.5 the two edges of x × x each carry -36.25. The forward value 51.5625 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                -4.0,
+                -20.0,
+                -16.0,
+                -40.0
+              ],
+              "At x = -2 the two edges of x × x each carry -20. The forward value 24 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                -3.0,
+                -9.75,
+                -6.75,
+                -19.5
+              ],
+              "At x = -1.5 the two edges of x × x each carry -9.75. The forward value 9.5625 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                -2.0,
+                -4.0,
+                -2.0,
+                -8.0
+              ],
+              "At x = -1 the two edges of x × x each carry -4. The forward value 3 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                -1.0,
+                -1.25,
+                -0.25,
+                -2.5
+              ],
+              "At x = -0.5 the two edges of x × x each carry -1.25. The forward value 0.5625 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                0,
+                0,
+                0,
+                0
+              ],
+              "At x = 0 the two edges of x × x each carry 0. The forward value 0 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                1.0,
+                1.25,
+                0.25,
+                2.5
+              ],
+              "At x = 0.5 the two edges of x × x each carry 1.25. The forward value 0.5625 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                2.0,
+                4.0,
+                2.0,
+                8.0
+              ],
+              "At x = 1 the two edges of x × x each carry 4. The forward value 3 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                3.0,
+                9.75,
+                6.75,
+                19.5
+              ],
+              "At x = 1.5 the two edges of x × x each carry 9.75. The forward value 9.5625 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                4.0,
+                20.0,
+                16.0,
+                40.0
+              ],
+              "At x = 2 the two edges of x × x each carry 20. The forward value 24 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                5.0,
+                36.25,
+                31.25,
+                72.5
+              ],
+              "At x = 2.5 the two edges of x × x each carry 36.25. The forward value 51.5625 is unchanged if the sign of x flips."
+            ],
+            [
+              [
+                6.0,
+                60.0,
+                54.0,
+                120.0
+              ],
+              "At x = 3 the two edges of x × x each carry 60. The forward value 99 is unchanged if the sign of x flips."
+            ]
+          ],
+          "source": "language.py#L8"
         }
       },
       {
@@ -8753,6 +8902,115 @@
             "hint": "Compare the denominator multiplying the same total squared error. With missing outputs, decide whether examples or individual coordinates should carry equal weight.",
             "solution": "The collaborator divides by three and your original calculation divides by twelve. Their objective and each derivative are four times yours. With masks, averaging all valid coordinates weights an example in proportion to its valid count. Averaging each row’s own valid mean and then averaging rows gives each nonempty example one vote. Write the desired objective explicitly, set invalid contributions in D to zero and use the corresponding row or global denominator before forming any matrix product."
           }
+        },
+        "figure": {
+          "title": "Change the second label",
+          "control": "Second target",
+          "inputs": [
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "start": 2,
+          "measure": "Shared and local derivatives",
+          "labels": [
+            "Row 0",
+            "Row 1",
+            "Shared bias",
+            "First weight"
+          ],
+          "prompt": "Hold both predictions at zero. The second example has first coordinate two, so its contribution to the weight derivative is twice its contribution to the bias.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                -1.0,
+                4.0,
+                3.0,
+                7.0
+              ],
+              "The summed contributions give bias derivative 3 and weight derivative 7. A zero bias gradient can coexist with a nonzero weight gradient."
+            ],
+            [
+              [
+                -1.0,
+                3.0,
+                2.0,
+                5.0
+              ],
+              "The summed contributions give bias derivative 2 and weight derivative 5. A zero bias gradient can coexist with a nonzero weight gradient."
+            ],
+            [
+              [
+                -1.0,
+                2.0,
+                1.0,
+                3.0
+              ],
+              "The summed contributions give bias derivative 1 and weight derivative 3. A zero bias gradient can coexist with a nonzero weight gradient."
+            ],
+            [
+              [
+                -1.0,
+                1.0,
+                0,
+                1.0
+              ],
+              "The summed contributions give bias derivative 0 and weight derivative 1. A zero bias gradient can coexist with a nonzero weight gradient."
+            ],
+            [
+              [
+                -1.0,
+                0,
+                -1.0,
+                -1.0
+              ],
+              "The summed contributions give bias derivative -1 and weight derivative -1. A zero bias gradient can coexist with a nonzero weight gradient."
+            ],
+            [
+              [
+                -1.0,
+                -1.0,
+                -2.0,
+                -3.0
+              ],
+              "The summed contributions give bias derivative -2 and weight derivative -3. A zero bias gradient can coexist with a nonzero weight gradient."
+            ],
+            [
+              [
+                -1.0,
+                -2.0,
+                -3.0,
+                -5.0
+              ],
+              "The summed contributions give bias derivative -3 and weight derivative -5. A zero bias gradient can coexist with a nonzero weight gradient."
+            ],
+            [
+              [
+                -1.0,
+                -3.0,
+                -4.0,
+                -7.0
+              ],
+              "The summed contributions give bias derivative -4 and weight derivative -7. A zero bias gradient can coexist with a nonzero weight gradient."
+            ],
+            [
+              [
+                -1.0,
+                -4.0,
+                -5.0,
+                -9.0
+              ],
+              "The summed contributions give bias derivative -5 and weight derivative -9. A zero bias gradient can coexist with a nonzero weight gradient."
+            ]
+          ],
+          "source": "language.py#L26"
         }
       },
       {
@@ -8807,6 +9065,127 @@
             "hint": "Evaluate both one-sided slopes at zero, then move the test point away from the corner.",
             "solution": "The right derivative is one and the left derivative is zero. There is no unique ordinary derivative at the corner. A centered difference averages the two slopes while the implementation uses a chosen boundary convention. Verify the convention separately. Test the smooth regions with inputs far enough from zero that neither perturbation crosses the corner. For a larger network, log which ReLU units change sign across the perturbation and repeat the test with a smaller step or a different input."
           }
+        },
+        "figure": {
+          "title": "Shrink a numerical probe",
+          "control": "Step size h",
+          "inputs": [
+            1,
+            0.5,
+            0.25,
+            0.1,
+            0.01,
+            0.001,
+            0.0001,
+            1e-05,
+            1e-06,
+            1e-07,
+            1e-08,
+            1e-09,
+            1e-10
+          ],
+          "start": 4,
+          "measure": "Correct digits estimated from absolute error, capped at 16",
+          "labels": [
+            "Exact arithmetic",
+            "Float64"
+          ],
+          "prompt": "Check the derivative of w³ at two. Each extra unit on the scale corresponds to a tenfold reduction in absolute error. Look for the step where floating-point cancellation wins.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0
+              ],
+              "The centered estimate is 13. Theory leaves error 1. Direct floating-point evaluation differs from 12 by 1."
+            ],
+            [
+              [
+                0.6020599913,
+                0.6020599913
+              ],
+              "The centered estimate is 12.25. Theory leaves error 0.25. Direct floating-point evaluation differs from 12 by 0.25."
+            ],
+            [
+              [
+                1.204119983,
+                1.204119983
+              ],
+              "The centered estimate is 12.0625. Theory leaves error 0.062. Direct floating-point evaluation differs from 12 by 0.062."
+            ],
+            [
+              [
+                2.0,
+                2.0
+              ],
+              "The centered estimate is 12.01. Theory leaves error 0.01. Direct floating-point evaluation differs from 12 by 0.01."
+            ],
+            [
+              [
+                4.0,
+                4.000000001
+              ],
+              "The centered estimate is 12.0001. Theory leaves error 0.0001. Direct floating-point evaluation differs from 12 by 0.0001."
+            ],
+            [
+              [
+                6.0,
+                6.000000345
+              ],
+              "The centered estimate is 12.000001. Theory leaves error 1e-06. Direct floating-point evaluation differs from 12 by 1e-06."
+            ],
+            [
+              [
+                8.0,
+                7.999440552
+              ],
+              "The centered estimate is 12.00000001. Theory leaves error 1e-08. Direct floating-point evaluation differs from 12 by 1e-08."
+            ],
+            [
+              [
+                10.0,
+                9.673993191
+              ],
+              "The centered estimate is 12. Theory leaves error 1e-10. Direct floating-point evaluation differs from 12 by 2.1e-10."
+            ],
+            [
+              [
+                12.0,
+                9.462095346
+              ],
+              "The centered estimate is 12. Theory leaves error 1e-12. Direct floating-point evaluation differs from 12 by 3.5e-10."
+            ],
+            [
+              [
+                14.0,
+                8.199539302
+              ],
+              "The centered estimate is 11.999999994. Theory leaves error 1e-14. Direct floating-point evaluation differs from 12 by 6.3e-09."
+            ],
+            [
+              [
+                16.0,
+                7.137095861
+              ],
+              "The centered estimate is 11.999999927. Theory leaves error 1e-16. Direct floating-point evaluation differs from 12 by 7.3e-08."
+            ],
+            [
+              [
+                16.0,
+                6.00310129
+              ],
+              "The centered estimate is 12.000000993. Theory leaves error 1e-18. Direct floating-point evaluation differs from 12 by 9.9e-07."
+            ],
+            [
+              [
+                16.0,
+                6.00310129
+              ],
+              "The centered estimate is 12.000000993. Theory leaves error 1e-20. Direct floating-point evaluation differs from 12 by 9.9e-07."
+            ]
+          ],
+          "source": "language.py#L43"
         }
       },
       {
@@ -8861,6 +9240,159 @@
             "hint": "Compare one update at identical parameters and inputs. Keep the optimizer as plain gradient descent.",
             "solution": "The extra division shrinks every gradient by four. A nominal rate of 0.5 acts like 0.125 under this fixed batch size. Final accuracy may conceal the difference. Build identical parameter copies, differentiate the same mean loss with autograd on one copy and compare all four tensors before either update. Repeat after doubling the batch by duplicating each example. Correct mean-loss parameter gradients stay unchanged, while the accidental extra division halves them again."
           }
+        },
+        "figure": {
+          "title": "Turn a hidden XOR feature into decisions",
+          "control": "Output weight",
+          "inputs": [
+            -4.0,
+            -3.5,
+            -3.0,
+            -2.5,
+            -2.0,
+            -1.5,
+            -1.0,
+            -0.5,
+            0.0,
+            0.5,
+            1.0,
+            1.5,
+            2.0,
+            2.5,
+            3.0,
+            3.5,
+            4.0
+          ],
+          "start": 8,
+          "measure": "Predicted probability of class 1",
+          "labels": [
+            "Equal bits",
+            "Different bits"
+          ],
+          "prompt": "Keep the bias at zero. Equal bits give hidden value −1 and different bits give +1. Find the side where the loss prefers a positive weight.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.98201379,
+                0.01798620996
+              ],
+              "Mean log loss is 4.0181. Its derivative with respect to the output weight is -0.9820, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.9706877692,
+                0.02931223075
+              ],
+              "Mean log loss is 3.5298. Its derivative with respect to the output weight is -0.9707, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.9525741268,
+                0.04742587318
+              ],
+              "Mean log loss is 3.0486. Its derivative with respect to the output weight is -0.9526, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.92414182,
+                0.07585818002
+              ],
+              "Mean log loss is 2.5789. Its derivative with respect to the output weight is -0.9241, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.880797078,
+                0.119202922
+              ],
+              "Mean log loss is 2.1269. Its derivative with respect to the output weight is -0.8808, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.8175744762,
+                0.1824255238
+              ],
+              "Mean log loss is 1.7014. Its derivative with respect to the output weight is -0.8176, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.7310585786,
+                0.2689414214
+              ],
+              "Mean log loss is 1.3133. Its derivative with respect to the output weight is -0.7311, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.6224593312,
+                0.3775406688
+              ],
+              "Mean log loss is 0.9741. Its derivative with respect to the output weight is -0.6225, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.5,
+                0.5
+              ],
+              "Mean log loss is 0.6931. Its derivative with respect to the output weight is -0.5000, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.3775406688,
+                0.6224593312
+              ],
+              "Mean log loss is 0.4741. Its derivative with respect to the output weight is -0.3775, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.2689414214,
+                0.7310585786
+              ],
+              "Mean log loss is 0.3133. Its derivative with respect to the output weight is -0.2689, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.1824255238,
+                0.8175744762
+              ],
+              "Mean log loss is 0.2014. Its derivative with respect to the output weight is -0.1824, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.119202922,
+                0.880797078
+              ],
+              "Mean log loss is 0.1269. Its derivative with respect to the output weight is -0.1192, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.07585818002,
+                0.92414182
+              ],
+              "Mean log loss is 0.0789. Its derivative with respect to the output weight is -0.0759, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.04742587318,
+                0.9525741268
+              ],
+              "Mean log loss is 0.0486. Its derivative with respect to the output weight is -0.0474, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.02931223075,
+                0.9706877692
+              ],
+              "Mean log loss is 0.0298. Its derivative with respect to the output weight is -0.0293, which shrinks as the correct predictions become more confident."
+            ],
+            [
+              [
+                0.01798620996,
+                0.98201379
+              ],
+              "Mean log loss is 0.0181. Its derivative with respect to the output weight is -0.0180, which shrinks as the correct predictions become more confident."
+            ]
+          ],
+          "source": "language.py#L79"
         }
       }
     ],
@@ -8937,6 +9469,51 @@
             "hint": "Count continuations of the exact prefix `ab`. Compare them with continuations after `cb`.",
             "solution": "The combined row for b contains two endings and two transitions to a. After `ab` the model gives each outcome probability one half. A two-character model also sees one ending and one a after the exact context `ab`. Longer history can resolve collisions between different prefixes. It cannot turn conflicting continuations of an identical prefix into a deterministic rule. A useful generator should preserve that uncertainty."
           }
+        },
+        "figure": {
+          "title": "Read the next-character distribution",
+          "control": "Current symbol",
+          "inputs": [
+            ".",
+            "a",
+            "n"
+          ],
+          "start": 0,
+          "measure": "Next-symbol probability",
+          "labels": [
+            "Dot",
+            "a",
+            "n"
+          ],
+          "prompt": "Each character selects a different row of the transition table. Start from the boundary symbol and trace the chance of generating a single n.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                0,
+                0.6666666667,
+                0.3333333333
+              ],
+              "Counts [0, 2, 1] give a denominator of 3. The probability of stopping at this step is 0/3."
+            ],
+            [
+              [
+                0.5,
+                0,
+                0.5
+              ],
+              "Counts [2, 0, 2] give a denominator of 4. The probability of stopping at this step is 2/4."
+            ],
+            [
+              [
+                0.3333333333,
+                0.6666666667,
+                0
+              ],
+              "Counts [1, 2, 0] give a denominator of 3. The probability of stopping at this step is 1/3."
+            ]
+          ],
+          "source": "language.py#L97"
         }
       },
       {
@@ -8991,6 +9568,123 @@
             "hint": "Determine whether the new symbol has a column in the matrix before applying the probability formula.",
             "solution": "Smoothing changes probabilities for existing columns. The new character has no ID and cannot index the table. One option is to reserve an unknown symbol before fitting and map out-of-vocabulary characters to it consistently. Another is to define a byte vocabulary and retrain the model on bytes. Record how many unknowns appear and which units the score averages over. Character and byte perplexities cannot be compared directly without converting to a common evaluation unit."
           }
+        },
+        "figure": {
+          "title": "Give an unseen letter a chance",
+          "control": "Added count per letter",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "start": 1,
+          "measure": "Probability after smoothing",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "prompt": "Start with counts [3, 1, 0]. Watch how the first observed letter pays for the extra probability assigned to the other two.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.75,
+                0.25,
+                0
+              ],
+              "Total effective count is 4. For a held-out C the loss is infinite."
+            ],
+            [
+              [
+                0.5714285714,
+                0.2857142857,
+                0.1428571429
+              ],
+              "Total effective count is 7. For a held-out C the loss is 1.946 nats."
+            ],
+            [
+              [
+                0.5,
+                0.3,
+                0.2
+              ],
+              "Total effective count is 10. For a held-out C the loss is 1.609 nats."
+            ],
+            [
+              [
+                0.4615384615,
+                0.3076923077,
+                0.2307692308
+              ],
+              "Total effective count is 13. For a held-out C the loss is 1.466 nats."
+            ],
+            [
+              [
+                0.4375,
+                0.3125,
+                0.25
+              ],
+              "Total effective count is 16. For a held-out C the loss is 1.386 nats."
+            ],
+            [
+              [
+                0.4210526316,
+                0.3157894737,
+                0.2631578947
+              ],
+              "Total effective count is 19. For a held-out C the loss is 1.335 nats."
+            ],
+            [
+              [
+                0.4090909091,
+                0.3181818182,
+                0.2727272727
+              ],
+              "Total effective count is 22. For a held-out C the loss is 1.299 nats."
+            ],
+            [
+              [
+                0.4,
+                0.32,
+                0.28
+              ],
+              "Total effective count is 25. For a held-out C the loss is 1.273 nats."
+            ],
+            [
+              [
+                0.3928571429,
+                0.3214285714,
+                0.2857142857
+              ],
+              "Total effective count is 28. For a held-out C the loss is 1.253 nats."
+            ],
+            [
+              [
+                0.3870967742,
+                0.3225806452,
+                0.2903225806
+              ],
+              "Total effective count is 31. For a held-out C the loss is 1.237 nats."
+            ],
+            [
+              [
+                0.3823529412,
+                0.3235294118,
+                0.2941176471
+              ],
+              "Total effective count is 34. For a held-out C the loss is 1.224 nats."
+            ]
+          ],
+          "source": "language.py#L115"
         }
       },
       {
@@ -9045,6 +9739,114 @@
             "hint": "Compare the penalty for `[0, 0]` and `[5, 5]` while holding the data counts fixed.",
             "solution": "Both rows produce a uniform distribution and identical likelihood. Their squared norms are zero and fifty. A positive penalty therefore favors the first representation. For any fixed probability row, subtracting its mean logit minimizes the squared norm among equivalent common shifts. Pseudo-counts change the target frequencies while preserving the shift invariance of the likelihood. A logit penalty changes the geometry of the optimization problem and cannot generally be substituted with the same numerical strength."
           }
+        },
+        "figure": {
+          "title": "Find the zero of a likelihood gradient",
+          "control": "Effective count of C",
+          "inputs": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "start": 4,
+          "measure": "Total negative log likelihood gradient",
+          "labels": [
+            "Logit A",
+            "Logit B",
+            "Logit C"
+          ],
+          "prompt": "The model keeps probabilities 0.2, 0.3 and 0.5. Hold counts for A and B at two and three. Change how often the corpus actually contains C.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                -0.8,
+                -1.2,
+                2.0
+              ],
+              "Expected C count is 3 against 1 observations. The three derivatives sum to zero because a common logit shift leaves probabilities fixed."
+            ],
+            [
+              [
+                -0.6,
+                -0.9,
+                1.5
+              ],
+              "Expected C count is 3.5 against 2 observations. The three derivatives sum to zero because a common logit shift leaves probabilities fixed."
+            ],
+            [
+              [
+                -0.4,
+                -0.6,
+                1.0
+              ],
+              "Expected C count is 4 against 3 observations. The three derivatives sum to zero because a common logit shift leaves probabilities fixed."
+            ],
+            [
+              [
+                -0.2,
+                -0.3,
+                0.5
+              ],
+              "Expected C count is 4.5 against 4 observations. The three derivatives sum to zero because a common logit shift leaves probabilities fixed."
+            ],
+            [
+              [
+                0,
+                0,
+                0
+              ],
+              "Expected C count is 5 against 5 observations. The three derivatives sum to zero because a common logit shift leaves probabilities fixed."
+            ],
+            [
+              [
+                0.2,
+                0.3,
+                -0.5
+              ],
+              "Expected C count is 5.5 against 6 observations. The three derivatives sum to zero because a common logit shift leaves probabilities fixed."
+            ],
+            [
+              [
+                0.4,
+                0.6,
+                -1.0
+              ],
+              "Expected C count is 6 against 7 observations. The three derivatives sum to zero because a common logit shift leaves probabilities fixed."
+            ],
+            [
+              [
+                0.6,
+                0.9,
+                -1.5
+              ],
+              "Expected C count is 6.5 against 8 observations. The three derivatives sum to zero because a common logit shift leaves probabilities fixed."
+            ],
+            [
+              [
+                0.8,
+                1.2,
+                -2.0
+              ],
+              "Expected C count is 7 against 9 observations. The three derivatives sum to zero because a common logit shift leaves probabilities fixed."
+            ],
+            [
+              [
+                1.0,
+                1.5,
+                -2.5
+              ],
+              "Expected C count is 7.5 against 10 observations. The three derivatives sum to zero because a common logit shift leaves probabilities fixed."
+            ]
+          ],
+          "source": "language.py#L135"
         }
       },
       {
@@ -9099,6 +9901,47 @@
             "hint": "Store the target offset and sequence identity when each training window is created. Decide whether an end marker counts as a letter.",
             "solution": "Emit a record containing the name ID, target position, context IDs, target ID and an end-marker flag. Select offset two under zero-based indexing and require a real letter. Names shorter than three characters have no eligible target. Report how many names and windows were excluded. Split on complete names before generating contexts so overlapping windows from a single name stay together. Evaluate full-sequence loss separately if termination quality also matters."
           }
+        },
+        "figure": {
+          "title": "Split two histories with a longer context",
+          "control": "Occurrences of cat",
+          "inputs": [
+            0,
+            1,
+            2
+          ],
+          "start": 1,
+          "measure": "Best possible third-character accuracy",
+          "labels": [
+            "Last letter",
+            "Last two letters"
+          ],
+          "prompt": "Keep two copies of bar. Split the other two examples between car and cat. Both histories end in a, so a one-letter model shares one prediction.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                1.0,
+                1.0
+              ],
+              "There are 2 car, 0 cat and 2 bar examples. The additional context makes 0 more predictions possible out of four."
+            ],
+            [
+              [
+                0.75,
+                0.75
+              ],
+              "There are 1 car, 1 cat and 2 bar examples. The additional context makes 0 more predictions possible out of four."
+            ],
+            [
+              [
+                0.5,
+                1.0
+              ],
+              "There are 0 car, 2 cat and 2 bar examples. The additional context makes 2 more predictions possible out of four."
+            ]
+          ],
+          "source": "language.py#L153"
         }
       }
     ],
@@ -9175,6 +10018,75 @@
             "hint": "Multiply the average cost by the number of scored tokens before dividing by a common raw length.",
             "solution": "The first costs 840 nats, or 0.70 per byte. The second costs 960 nats, or 0.80 per byte. The lower per-token number belonged to the longer sequence. Compare exactly the same raw text with a consistent policy for start markers, end markers and context resets. These calculations score the particular deterministic tokenizations. Other segmentations of the same bytes could have different probabilities."
           }
+        },
+        "figure": {
+          "title": "Rebuild banana after every merge",
+          "control": "Rules applied",
+          "inputs": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "start": 1,
+          "measure": "Bytes per token · unused positions are zero",
+          "labels": [
+            "Slot 1",
+            "Slot 2",
+            "Slot 3",
+            "Slot 4",
+            "Slot 5",
+            "Slot 6"
+          ],
+          "prompt": "Try the three ordered rules an → X, bX → Y and YX → Z. Follow what happens to sequence length and the number of original bytes.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "b a n a n a decodes as b + a + n + a + n + a. The 6 tokens still cover exactly six bytes."
+            ],
+            [
+              [
+                1.0,
+                2.0,
+                2.0,
+                1.0,
+                0,
+                0
+              ],
+              "b X X a decodes as b + an + an + a. The 4 tokens still cover exactly six bytes."
+            ],
+            [
+              [
+                3.0,
+                2.0,
+                1.0,
+                0,
+                0,
+                0
+              ],
+              "Y X a decodes as ban + an + a. The 3 tokens still cover exactly six bytes."
+            ],
+            [
+              [
+                5.0,
+                1.0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "Z a decodes as banan + a. The 2 tokens still cover exactly six bytes."
+            ]
+          ],
+          "source": "language.py#L171"
         }
       },
       {
@@ -9229,6 +10141,135 @@
             "hint": "The score tensor has one square matrix per batch element and head. Each float32 value uses four bytes.",
             "solution": "The tensor holds `2 × 8 × 512² = 4194304` values, requiring 16 MiB. Sixteen heads double that allocation to 32 MiB while head width falls from 32 to 16. The total query, key and value widths stay fixed. The arithmetic per dot product shrinks while the number of score matrices grows. Fused attention kernels can avoid storing the complete score tensor, so the calculation describes the explicit implementation and provides a reference for profiling."
           }
+        },
+        "figure": {
+          "title": "Change one value in the second head",
+          "control": "Value at the final token",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "start": 5,
+          "measure": "Head outputs and projected coordinates",
+          "labels": [
+            "Head 0",
+            "Head 1",
+            "Sum",
+            "Difference"
+          ],
+          "prompt": "Both attention distributions stay fixed. The projection forms the sum and the difference. Which output changes sign?",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                4.0,
+                1.0,
+                5.0,
+                3.0
+              ],
+              "Head 1 contributes 1 + 0.7 × 0 = 1.00. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ],
+            [
+              [
+                4.0,
+                1.7,
+                5.7,
+                2.3
+              ],
+              "Head 1 contributes 1 + 0.7 × 1 = 1.70. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ],
+            [
+              [
+                4.0,
+                2.4,
+                6.4,
+                1.6
+              ],
+              "Head 1 contributes 1 + 0.7 × 2 = 2.40. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ],
+            [
+              [
+                4.0,
+                3.1,
+                7.1,
+                0.9
+              ],
+              "Head 1 contributes 1 + 0.7 × 3 = 3.10. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ],
+            [
+              [
+                4.0,
+                3.8,
+                7.8,
+                0.2
+              ],
+              "Head 1 contributes 1 + 0.7 × 4 = 3.80. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ],
+            [
+              [
+                4.0,
+                4.5,
+                8.5,
+                -0.5
+              ],
+              "Head 1 contributes 1 + 0.7 × 5 = 4.50. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ],
+            [
+              [
+                4.0,
+                5.2,
+                9.2,
+                -1.2
+              ],
+              "Head 1 contributes 1 + 0.7 × 6 = 5.20. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ],
+            [
+              [
+                4.0,
+                5.9,
+                9.9,
+                -1.9
+              ],
+              "Head 1 contributes 1 + 0.7 × 7 = 5.90. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ],
+            [
+              [
+                4.0,
+                6.6,
+                10.6,
+                -2.6
+              ],
+              "Head 1 contributes 1 + 0.7 × 8 = 6.60. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ],
+            [
+              [
+                4.0,
+                7.3,
+                11.3,
+                -3.3
+              ],
+              "Head 1 contributes 1 + 0.7 × 9 = 7.30. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ],
+            [
+              [
+                4.0,
+                8.0,
+                12.0,
+                -4.0
+              ],
+              "Head 1 contributes 1 + 0.7 × 10 = 8.00. A unit increase raises the sum by 0.7 and lowers the difference by 0.7."
+            ]
+          ],
+          "source": "language.py#L194"
         }
       },
       {
@@ -9283,6 +10324,151 @@
             "hint": "Inspect which lengths the position embedding accepts and which sequences were held out.",
             "solution": "The training set exhausts the four-bit domain and the position table supports only four slots. Perfect performance establishes the learned behavior on that finite task. Build a model that accepts longer contexts, train on a defined range of lengths and reserve unseen lengths and prefixes for evaluation. Randomize the intervening bits and compare with a model that sees only the latest token. Report final-bit accuracy by length along with suffix-invariance tests to detect information leaks."
           }
+        },
+        "figure": {
+          "title": "Find the loss floor of a perfect copier",
+          "control": "Independent bits",
+          "inputs": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "start": 3,
+          "measure": "Best limiting loss in nats per token",
+          "labels": [
+            "All positions",
+            "Copy only"
+          ],
+          "prompt": "Copy the first bit at the very end. Every earlier target is an unseen fair bit. Why can a longer sequence raise the average loss with perfect copying?",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0,
+                0
+              ],
+              "0 of 1 positions cost log 2 each. Best token accuracy on the balanced set is 100.00%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.3465735903,
+                0
+              ],
+              "1 of 2 positions cost log 2 each. Best token accuracy on the balanced set is 75.00%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.4620981204,
+                0
+              ],
+              "2 of 3 positions cost log 2 each. Best token accuracy on the balanced set is 66.67%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.5198603854,
+                0
+              ],
+              "3 of 4 positions cost log 2 each. Best token accuracy on the balanced set is 62.50%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.5545177444,
+                0
+              ],
+              "4 of 5 positions cost log 2 each. Best token accuracy on the balanced set is 60.00%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.5776226505,
+                0
+              ],
+              "5 of 6 positions cost log 2 each. Best token accuracy on the balanced set is 58.33%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.5941261548,
+                0
+              ],
+              "6 of 7 positions cost log 2 each. Best token accuracy on the balanced set is 57.14%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.606503783,
+                0
+              ],
+              "7 of 8 positions cost log 2 each. Best token accuracy on the balanced set is 56.25%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.6161308272,
+                0
+              ],
+              "8 of 9 positions cost log 2 each. Best token accuracy on the balanced set is 55.56%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.6238324625,
+                0
+              ],
+              "9 of 10 positions cost log 2 each. Best token accuracy on the balanced set is 55.00%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.6301338005,
+                0
+              ],
+              "10 of 11 positions cost log 2 each. Best token accuracy on the balanced set is 54.55%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.6353849155,
+                0
+              ],
+              "11 of 12 positions cost log 2 each. Best token accuracy on the balanced set is 54.17%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.6398281667,
+                0
+              ],
+              "12 of 13 positions cost log 2 each. Best token accuracy on the balanced set is 53.85%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.6436366677,
+                0
+              ],
+              "13 of 14 positions cost log 2 each. Best token accuracy on the balanced set is 53.57%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.6469373685,
+                0
+              ],
+              "14 of 15 positions cost log 2 each. Best token accuracy on the balanced set is 53.33%. The copy position alone can reach 100%."
+            ],
+            [
+              [
+                0.6498254818,
+                0
+              ],
+              "15 of 16 positions cost log 2 each. Best token accuracy on the balanced set is 53.12%. The copy position alone can reach 100%."
+            ]
+          ],
+          "source": "language.py#L211"
         }
       },
       {
@@ -9337,6 +10523,168 @@
             "hint": "Keep the prompt set and model fixed. Decide what should be measured across multiple samples and what should be scored under the original model.",
             "solution": "Preselect prompts, maximum lengths, stop conditions and a grid of temperature and k values. Generate several completions per prompt and setting with recorded random seeds. Compare the fraction of repeated phrases, distinct continuations and an independent task measure such as pass rate on a fixed set of unit tests for programming prompts. Summarize paired differences by prompt and inspect failure examples. Score teacher-forced likelihood under the same original model separately. Changing the sampler can change the distribution of generated text while leaving the original logits for a fixed prefix identical."
           }
+        },
+        "figure": {
+          "title": "Cool the next-token distribution",
+          "control": "Temperature",
+          "inputs": [
+            0.25,
+            0.5,
+            0.75,
+            1.0,
+            1.25,
+            1.5,
+            1.75,
+            2.0,
+            2.25,
+            2.5,
+            2.75,
+            3.0,
+            3.25,
+            3.5,
+            3.75,
+            4.0
+          ],
+          "start": 3,
+          "measure": "Sampling probability · all tokens retained",
+          "labels": [
+            "First",
+            "Second",
+            "Third"
+          ],
+          "prompt": "Keep the logits at log 4, log 2 and zero. Track how often the top token would be missed while sampling as the temperature increases.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.9377289377,
+                0.05860805861,
+                0.003663003663
+              ],
+              "The two lower-scoring tokens share 6.2% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.7619047619,
+                0.1904761905,
+                0.04761904762
+              ],
+              "The two lower-scoring tokens share 23.8% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.6433597195,
+                0.2553174739,
+                0.1013228067
+              ],
+              "The two lower-scoring tokens share 35.7% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.5714285714,
+                0.2857142857,
+                0.1428571429
+              ],
+              "The two lower-scoring tokens share 42.9% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.5251477075,
+                0.3016181539,
+                0.1732341386
+              ],
+              "The two lower-scoring tokens share 47.5% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.4933859667,
+                0.3108136826,
+                0.1958003507
+              ],
+              "The two lower-scoring tokens share 50.7% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.4704084997,
+                0.3165614452,
+                0.213030055
+              ],
+              "The two lower-scoring tokens share 53.0% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.4530818393,
+                0.320377241,
+                0.2265409197
+              ],
+              "The two lower-scoring tokens share 54.7% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.4395803191,
+                0.3230331786,
+                0.2373865023
+              ],
+              "The two lower-scoring tokens share 56.0% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.4287783213,
+                0.3249532025,
+                0.2462684762
+              ],
+              "The two lower-scoring tokens share 57.1% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.4199478834,
+                0.326384814,
+                0.2536673026
+              ],
+              "The two lower-scoring tokens share 58.0% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.412598948,
+                0.3274800021,
+                0.2599210499
+              ],
+              "The two lower-scoring tokens share 58.7% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.4063902558,
+                0.3283361278,
+                0.2652736164
+              ],
+              "The two lower-scoring tokens share 59.4% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.4010772208,
+                0.3290178248,
+                0.2699049544
+              ],
+              "The two lower-scoring tokens share 59.9% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.3964801545,
+                0.3295693295,
+                0.2739505161
+              ],
+              "The two lower-scoring tokens share 60.4% probability. Greedy decoding still selects the first token at every positive temperature."
+            ],
+            [
+              [
+                0.3924641858,
+                0.330021727,
+                0.2775140872
+              ],
+              "The two lower-scoring tokens share 60.8% probability. Greedy decoding still selects the first token at every positive temperature."
+            ]
+          ],
+          "source": "language.py#L229"
         }
       }
     ],
@@ -9413,6 +10761,79 @@
             "hint": "Observe the input entering the first layer, the gradient after backward and the parameter change after the step.",
             "solution": "Record the first-layer inputs and verify distinct rows and sensible feature ranges. After a single backward pass inspect gradient presence and magnitude in the head and body. A missing gradient can signal an accidental detach or an unused branch. Clone representative parameters immediately before the optimizer step and measure their change afterward. Nonzero gradients with zero changes suggest a zero learning rate, an incorrect parameter group or an update too small for the stored dtype. Restore regularization and new data gradually once the fixed batch behaves as predicted."
           }
+        },
+        "figure": {
+          "title": "Count irreconcilable labels",
+          "control": "Class-one copies of A",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "start": 1,
+          "measure": "Training examples",
+          "labels": [
+            "Can be correct",
+            "Must be wrong"
+          ],
+          "prompt": "Keep two class-zero copies of A and three unambiguous examples of B and C. A deterministic model must give every A the same prediction.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                5.0,
+                0
+              ],
+              "Best accuracy is 5/5 or 100.0%. The optimal probability of class one for A is 0.000."
+            ],
+            [
+              [
+                5.0,
+                1.0
+              ],
+              "Best accuracy is 5/6 or 83.3%. The optimal probability of class one for A is 0.333."
+            ],
+            [
+              [
+                5.0,
+                2.0
+              ],
+              "Best accuracy is 5/7 or 71.4%. The optimal probability of class one for A is 0.500."
+            ],
+            [
+              [
+                6.0,
+                2.0
+              ],
+              "Best accuracy is 6/8 or 75.0%. The optimal probability of class one for A is 0.600."
+            ],
+            [
+              [
+                7.0,
+                2.0
+              ],
+              "Best accuracy is 7/9 or 77.8%. The optimal probability of class one for A is 0.667."
+            ],
+            [
+              [
+                8.0,
+                2.0
+              ],
+              "Best accuracy is 8/10 or 80.0%. The optimal probability of class one for A is 0.714."
+            ],
+            [
+              [
+                9.0,
+                2.0
+              ],
+              "Best accuracy is 9/11 or 81.8%. The optimal probability of class one for A is 0.750."
+            ]
+          ],
+          "source": "language.py#L248"
         }
       },
       {
@@ -9467,6 +10888,111 @@
             "hint": "Square the negative-side slope before combining the two halves of the distribution.",
             "solution": "The positive half contributes 0.5 of the original second moment. The negative half contributes `0.5 × 0.1² = 0.005`. The retained fraction is 0.505. Solve `0.505 n s² = 1` to get `s² = 2 / (1.01n)`. Setting the negative slope to zero recovers the ordinary ReLU result, while a slope of one recovers the linear variance `1 / n`. These endpoint checks can catch a missing square in the derivation."
           }
+        },
+        "figure": {
+          "title": "Pass a signal through ten ReLU layers",
+          "control": "Layer count",
+          "inputs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "start": 4,
+          "measure": "Expected second moment",
+          "labels": [
+            "Variance 1/n",
+            "Variance 2/n"
+          ],
+          "prompt": "Start with second moment one. Compare two initializations under the assumptions of independent weights and symmetric pre-activations.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                1.0,
+                1.0
+              ],
+              "At depth 0, the first rule retains 100% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ],
+            [
+              [
+                0.5,
+                1.0
+              ],
+              "At depth 1, the first rule retains 50% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ],
+            [
+              [
+                0.25,
+                1.0
+              ],
+              "At depth 2, the first rule retains 25% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ],
+            [
+              [
+                0.125,
+                1.0
+              ],
+              "At depth 3, the first rule retains 12.5% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ],
+            [
+              [
+                0.0625,
+                1.0
+              ],
+              "At depth 4, the first rule retains 6.25% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ],
+            [
+              [
+                0.03125,
+                1.0
+              ],
+              "At depth 5, the first rule retains 3.12% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ],
+            [
+              [
+                0.015625,
+                1.0
+              ],
+              "At depth 6, the first rule retains 1.56% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ],
+            [
+              [
+                0.0078125,
+                1.0
+              ],
+              "At depth 7, the first rule retains 0.781% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ],
+            [
+              [
+                0.00390625,
+                1.0
+              ],
+              "At depth 8, the first rule retains 0.391% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ],
+            [
+              [
+                0.001953125,
+                1.0
+              ],
+              "At depth 9, the first rule retains 0.195% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ],
+            [
+              [
+                0.0009765625,
+                1.0
+              ],
+              "At depth 10, the first rule retains 0.0977% of the original second moment. The other rule compensates for the ReLU factor of one half in expectation."
+            ]
+          ],
+          "source": "language.py#L265"
         }
       },
       {
@@ -9521,6 +11047,235 @@
             "hint": "Inspect the state dictionary beyond named parameters. Keep the exact same probe image and classifier weights.",
             "solution": "Training-mode batch normalization can update running means and variances using the most recent camera’s distribution. Save two identical model copies, pass different camera batches through their frozen bodies in training mode without an optimizer step, then evaluate the same probe in evaluation mode. Compare stored buffers, body representations and head outputs. Repeat with both bodies kept in evaluation mode throughout. A difference only in the first experiment implicates changing normalization state."
           }
+        },
+        "figure": {
+          "title": "Change only a neighbor in the batch",
+          "control": "Offset on example 1",
+          "inputs": [
+            -10,
+            -9,
+            -8,
+            -7,
+            -6,
+            -5,
+            -4,
+            -3,
+            -2,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "start": 10,
+          "measure": "First feature of example 0",
+          "labels": [
+            "Batch mean",
+            "Row mean",
+            "Batch-normalized",
+            "Row-normalized"
+          ],
+          "prompt": "Add an offset to [5, 3]. Leave [1, 3] alone. At the offset that makes both first coordinates equal, the centered first feature has zero variance.",
+          "kind": "bars",
+          "frames": [
+            [
+              [
+                -2.0,
+                2.0,
+                0.9999994444,
+                -0.999995
+              ],
+              "Example 1 is now [-5, -7]. Batch variance for feature zero is 9. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                -1.5,
+                2.0,
+                0.9999992,
+                -0.999995
+              ],
+              "Example 1 is now [-4, -6]. Batch variance for feature zero is 6.25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                -1.0,
+                2.0,
+                0.99999875,
+                -0.999995
+              ],
+              "Example 1 is now [-3, -5]. Batch variance for feature zero is 4. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                -0.5,
+                2.0,
+                0.9999977778,
+                -0.999995
+              ],
+              "Example 1 is now [-2, -4]. Batch variance for feature zero is 2.25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                0,
+                2.0,
+                0.999995,
+                -0.999995
+              ],
+              "Example 1 is now [-1, -3]. Batch variance for feature zero is 1. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                0.5,
+                2.0,
+                0.9999800006,
+                -0.999995
+              ],
+              "Example 1 is now [0, -2]. Batch variance for feature zero is 0.25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                1.0,
+                2.0,
+                0,
+                -0.999995
+              ],
+              "Example 1 is now [1, -1]. Batch variance for feature zero is 0. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                1.5,
+                2.0,
+                -0.9999800006,
+                -0.999995
+              ],
+              "Example 1 is now [2, 0]. Batch variance for feature zero is 0.25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                2.0,
+                2.0,
+                -0.999995,
+                -0.999995
+              ],
+              "Example 1 is now [3, 1]. Batch variance for feature zero is 1. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                2.5,
+                2.0,
+                -0.9999977778,
+                -0.999995
+              ],
+              "Example 1 is now [4, 2]. Batch variance for feature zero is 2.25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                3.0,
+                2.0,
+                -0.99999875,
+                -0.999995
+              ],
+              "Example 1 is now [5, 3]. Batch variance for feature zero is 4. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                3.5,
+                2.0,
+                -0.9999992,
+                -0.999995
+              ],
+              "Example 1 is now [6, 4]. Batch variance for feature zero is 6.25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                4.0,
+                2.0,
+                -0.9999994444,
+                -0.999995
+              ],
+              "Example 1 is now [7, 5]. Batch variance for feature zero is 9. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                4.5,
+                2.0,
+                -0.9999995918,
+                -0.999995
+              ],
+              "Example 1 is now [8, 6]. Batch variance for feature zero is 12.25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                5.0,
+                2.0,
+                -0.9999996875,
+                -0.999995
+              ],
+              "Example 1 is now [9, 7]. Batch variance for feature zero is 16. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                5.5,
+                2.0,
+                -0.9999997531,
+                -0.999995
+              ],
+              "Example 1 is now [10, 8]. Batch variance for feature zero is 20.25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                6.0,
+                2.0,
+                -0.9999998,
+                -0.999995
+              ],
+              "Example 1 is now [11, 9]. Batch variance for feature zero is 25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                6.5,
+                2.0,
+                -0.9999998347,
+                -0.999995
+              ],
+              "Example 1 is now [12, 10]. Batch variance for feature zero is 30.25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                7.0,
+                2.0,
+                -0.9999998611,
+                -0.999995
+              ],
+              "Example 1 is now [13, 11]. Batch variance for feature zero is 36. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                7.5,
+                2.0,
+                -0.9999998817,
+                -0.999995
+              ],
+              "Example 1 is now [14, 12]. Batch variance for feature zero is 42.25. The row statistics of example 0 never depend on that change."
+            ],
+            [
+              [
+                8.0,
+                2.0,
+                -0.999999898,
+                -0.999995
+              ],
+              "Example 1 is now [15, 13]. Batch variance for feature zero is 49. The row statistics of example 0 never depend on that change."
+            ]
+          ],
+          "source": "language.py#L282"
         }
       },
       {
@@ -9575,6 +11330,279 @@
             "hint": "Write both epoch multipliers as powers. Solve for the factor raised to the twenty-fifth power.",
             "solution": "Let the original factor be `f = 1 − ηλ` with `0 < f < 1`. The original epoch multiplies by `f¹⁰⁰`. Matching it over 25 steps requires `g²⁵ = f¹⁰⁰`, so `g = f⁴`. At unchanged learning rate the matching coefficient is `(1 − f⁴) / η`. This matches only the isolated decay component. Gradient noise, moment estimates and the number of data-driven updates also change with batch size."
           }
+        },
+        "figure": {
+          "title": "Distinguish two kinds of shrinkage",
+          "control": "Positive initial weight",
+          "inputs": [
+            0.5,
+            1.0,
+            1.5,
+            2.0,
+            2.5,
+            3.0,
+            3.5,
+            4.0,
+            4.5,
+            5.0,
+            5.5,
+            6.0,
+            6.5,
+            7.0,
+            7.5,
+            8.0,
+            8.5,
+            9.0,
+            9.5,
+            10.0,
+            10.5,
+            11.0,
+            11.5,
+            12.0,
+            12.5,
+            13.0,
+            13.5,
+            14.0,
+            14.5,
+            15.0,
+            15.5,
+            16.0
+          ],
+          "start": 15,
+          "measure": "First-step decrease",
+          "labels": [
+            "Coupled Adam",
+            "AdamW"
+          ],
+          "prompt": "Hold the explicit data gradient at zero, the rate at 0.05 and decay at 0.4. Start with empty moments and neglect tiny epsilon. Find where the two decreases match.",
+          "kind": "curve",
+          "frames": [
+            [
+              [
+                0.05,
+                0.01
+              ],
+              "Coupled Adam removes 10.00% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.02
+              ],
+              "Coupled Adam removes 5.00% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.03
+              ],
+              "Coupled Adam removes 3.33% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.04
+              ],
+              "Coupled Adam removes 2.50% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.05
+              ],
+              "Coupled Adam removes 2.00% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.06
+              ],
+              "Coupled Adam removes 1.67% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.07
+              ],
+              "Coupled Adam removes 1.43% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.08
+              ],
+              "Coupled Adam removes 1.25% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.09
+              ],
+              "Coupled Adam removes 1.11% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.1
+              ],
+              "Coupled Adam removes 1.00% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.11
+              ],
+              "Coupled Adam removes 0.91% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.12
+              ],
+              "Coupled Adam removes 0.83% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.13
+              ],
+              "Coupled Adam removes 0.77% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.14
+              ],
+              "Coupled Adam removes 0.71% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.15
+              ],
+              "Coupled Adam removes 0.67% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.16
+              ],
+              "Coupled Adam removes 0.62% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.17
+              ],
+              "Coupled Adam removes 0.59% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.18
+              ],
+              "Coupled Adam removes 0.56% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.19
+              ],
+              "Coupled Adam removes 0.53% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.2
+              ],
+              "Coupled Adam removes 0.50% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.21
+              ],
+              "Coupled Adam removes 0.48% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.22
+              ],
+              "Coupled Adam removes 0.45% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.23
+              ],
+              "Coupled Adam removes 0.43% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.24
+              ],
+              "Coupled Adam removes 0.42% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.25
+              ],
+              "Coupled Adam removes 0.40% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.26
+              ],
+              "Coupled Adam removes 0.38% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.27
+              ],
+              "Coupled Adam removes 0.37% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.28
+              ],
+              "Coupled Adam removes 0.36% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.29
+              ],
+              "Coupled Adam removes 0.34% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.3
+              ],
+              "Coupled Adam removes 0.33% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.31
+              ],
+              "Coupled Adam removes 0.32% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ],
+            [
+              [
+                0.05,
+                0.32
+              ],
+              "Coupled Adam removes 0.31% of this weight. AdamW removes 2.00% regardless of the starting magnitude."
+            ]
+          ],
+          "source": "language.py#L302"
         }
       }
     ],

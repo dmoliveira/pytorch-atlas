@@ -58,6 +58,7 @@ def build_figures():
     from . import (
         applications,  # noqa: F401
         foundations,  # noqa: F401
+        language,  # noqa: F401
         systems,  # noqa: F401
     )
 
