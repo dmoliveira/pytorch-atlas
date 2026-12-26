@@ -1380,10 +1380,40 @@
         "why": "The Nyquist frequency is half the sampling rate. Frequencies above it alias without appropriate filtering.",
         "code": "import numpy as np\nimport torch\nfrom scipy.fft import rfft, rfftfreq\nfrom scipy.signal.windows import hann\n\nt = np.arange(256) / 256\nx = np.sin(2 * np.pi * 20 * t) + 0.5 * np.sin(2 * np.pi * 60 * t)\nf = rfftfreq(len(t), d=1 / 256)\nfor window in (np.ones(256), hann(256, sym=False)):\n    amp = abs(rfft(x * window))\n    print(f[amp.argsort()[-5:][::-1]])\n    np.testing.assert_allclose(\n        amp, torch.fft.rfft(torch.from_numpy(x * window)).abs().numpy(), atol=1e-10\n    )",
         "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "At 256 samples per second for one second, what is the spacing between DFT bins? Which two bins should contain the tones?",
-        "resolution": "The spacing is sample rate divided by sample count, or 256 / 256 = 1 Hz. Bins 20 and 60 match the tones. The second sinusoid has half the amplitude of the first. A Hann window spreads each peak into neighboring bins."
+        "resolution": "The spacing is sample rate divided by sample count, or 256 / 256 = 1 Hz. Bins 20 and 60 match the tones. The second sinusoid has half the amplitude of the first. A Hann window spreads each peak into neighboring bins.",
+        "chapter": {
+          "idea": {
+            "title": "How many cycles fit inside a measurement?",
+            "text": "A vibration trace looks complicated in time, yet a rotating machine may produce only a few strong repeating patterns. A frequency spectrum asks how strongly the observed samples align with sinusoids at different rates. Each comparison has two components, one against a cosine and one against a sine, so a shift in the starting phase need not erase the evidence for a tone.\n\nThe discrete Fourier transform, DFT, computes these comparisons on a grid. For `N` equally spaced measurements at `fₛ` samples per second, the record represents `N / fₛ` seconds. Frequency bin `k` describes a sinusoid completing `k` cycles in that period. Its frequency is `k fₛ / N` hertz. The fast Fourier transform is an efficient way to compute these same coefficients.\n\nFor real measurements the negative-frequency coefficients mirror the positive ones through complex conjugation. `rfft` returns the nonnegative side, including the zero-frequency term that measures the total level. When the sample count is even, the final bin represents half the sampling rate, called the Nyquist frequency."
+          },
+          "worked": {
+            "title": "Decode a small frequency grid",
+            "text": "Record 16 samples at eight samples per second. The sample times run from zero to 1.875 seconds. The next regularly spaced sample would begin a new two-second block. The bin spacing is therefore 0.5 Hz.\n\n| Bin | Cycles in block | Frequency | Interpretation |\n| --- | --- | --- | --- |\n| 0 | 0 | 0 Hz | Constant term |\n| 1 | 1 | 0.5 Hz | One slow cycle |\n| 3 | 3 | 1.5 Hz | Three cycles |\n| 8 | 8 | 4 Hz | Alternating samples |\n\nA 1.5 Hz sinusoid completes exactly three cycles and aligns with bin 3. A 1.7 Hz sinusoid completes 3.4 cycles. Fitting that finite record with periodic grid functions spreads energy across several bins. This is spectral leakage. A taper such as a Hann window reduces the influence of the endpoints. Its tradeoff is a wider main peak and a change in amplitude scaling.",
+            "question": "Keep the sampling rate at 8 Hz and record 64 samples. What is the new bin spacing in hertz?",
+            "hint": "Divide the sampling rate by the number of samples. Equivalently, invert the duration of the record.",
+            "answer": "0.125",
+            "reason": " Hz. The block spans eight seconds. Frequencies separated by one eighth of a cycle per second differ by one full cycle over that record."
+          },
+          "walkthrough": {
+            "title": "Explain the extra entries in the printed ranking",
+            "text": "The lab creates one second of observations at 256 Hz. A 20 Hz component and a 60 Hz component both land on grid points. The second has half the amplitude of the first. `rfftfreq` uses the interval `1 / 256` in seconds, converting array indices into physically meaningful frequencies.\n\nThe code always prints five bin locations. Under the rectangular window, most bins outside the two tones contain only numerical noise. Sorting those tiny values still produces a third, fourth and fifth place. Inspect their magnitudes before declaring extra vibrations. The periodic Hann window spreads each exact tone into adjacent bins. The final assertion compares the complete magnitude vectors from SciPy and PyTorch, avoiding a fragile check on the ranking of near ties."
+          },
+          "experiment": {
+            "title": "Create two frequencies that look identical",
+            "text": "Keep the sample rate fixed and compare two cosine waves, one below and one above half the rate. Predict which frequency a spectrum of the faster wave will report.",
+            "after": "The 13 Hz wave produces a peak at 3 Hz. At sample index `n` its angle equals `2πn − 2π × 3n / 16`. Cosine repeats every full turn and is symmetric about zero. The samples therefore coincide. This ambiguity is aliasing. A longer recording at the same rate cannot separate these two signals. A suitable acquisition filter and sampling rate must address it before the measurements are collected.",
+            "code": "import numpy as np\n\nrate = 16\ntime = np.arange(32) / rate\nslow = np.cos(2 * np.pi * 3 * time)\nfast = np.cos(2 * np.pi * 13 * time)\nbins = np.fft.rfftfreq(len(time), d=1 / rate)\npeak = bins[np.abs(np.fft.rfft(fast)).argmax()]\nprint(peak, np.max(np.abs(slow - fast)))\nnp.testing.assert_allclose(slow, fast, atol=1e-12)\nassert peak == 3"
+          },
+          "challenge": {
+            "title": "Evaluate a proposed resolution upgrade",
+            "text": "A colleague collects 100 samples at 100 Hz and pads the trace with 900 zeros before taking an FFT. They report a 0.1 Hz bin spacing and claim they can now reliably resolve two unknown nearby tones separated by 0.1 Hz. Evaluate both parts of the claim.",
+            "hint": "Count how many seconds of new observations the added zeros provide. Compare a longer physical record with a denser display grid.",
+            "solution": "The 1,000-point transform does evaluate frequencies spaced by 0.1 Hz. The original one-second observation still determines the width of its window response. Zero padding samples that response more finely and can help locate the peak of an isolated tone. It supplies no new measurements of the two waves beating against each other. Collect a longer trace under stable conditions and test separation using realistic noise, relative amplitudes and window choice."
+          }
+        }
       },
       {
         "id": "forecast",
@@ -1402,10 +1432,40 @@
         "why": "Adjacent windows often share almost all readings and a later training window can contain an earlier test target.",
         "code": "import torch\n\ntorch.manual_seed(6)\nseries = torch.sin(torch.arange(160) * 0.22) + 0.05 * torch.randn(160)\nwindows = series.unfold(0, 9, 1)\nx, y = windows[:, :8], windows[:, 8]\ntrain = torch.arange(8, len(series)) < 120\nw = torch.linalg.lstsq(x[train], y[train]).solution\nfor p in (x[~train, -1], x[~train] @ w):\n    print(\"MAE\", (p - y[~train]).abs().mean().item())",
         "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "A 160-point series uses eight past values to predict the ninth. How many targets are available before and after the split at time 120?",
-        "resolution": "With zero-based indexing, possible targets run from 8 through 159. Training uses indices 8 through 119, giving 112 examples. The next 40 targets form the evaluation period. The first evaluation input uses the observed values at 112 through 119."
+        "resolution": "With zero-based indexing, possible targets run from 8 through 159. Training uses indices 8 through 119, giving 112 examples. The next 40 targets form the evaluation period. The first evaluation input uses the observed values at 112 through 119.",
+        "chapter": {
+          "idea": {
+            "title": "What information existed when the prediction was made?",
+            "text": "A campus server team wants tomorrow’s request volume. Yesterday’s logs are available. Tomorrow’s realized traffic and the average of the entire semester are unavailable. A faithful evaluation reconstructs what the forecasting process could have known at each decision time. A table of finished historical records can easily contain columns that violate this rule.\n\nDefine the forecast origin as the index of the latest available reading. A lookback of `L` includes that reading and the preceding `L − 1` values. A horizon of `h` means predicting the value `h` steps after the origin. For a window starting at `s`, the last input index is `s + L − 1` and the target index is `s + L − 1 + h`.\n\nCompare your predictor with a simple persistence forecast, which repeats the latest observation. A slowly changing series can make this rule difficult to beat at short horizons. If the process strongly follows a weekly cycle, a second useful baseline repeats the corresponding value from last week."
+          },
+          "worked": {
+            "title": "Build a two-step prediction table",
+            "text": "Use ten observations indexed 0 through 9, a lookback of three and a horizon of two. The target cutoff is 7. We will fit on target indices below 7 and measure the rest. Each row skips the unobserved step between origin and target.\n\n| Start | Input indices | Origin | Target | Partition |\n| --- | --- | --- | --- | --- |\n| 0 | 0, 1, 2 | 2 | 4 | Fit |\n| 1 | 1, 2, 3 | 3 | 5 | Fit |\n| 2 | 2, 3, 4 | 4 | 6 | Fit |\n| 3 | 3, 4, 5 | 5 | 7 | Evaluate |\n| 4 | 4, 5, 6 | 6 | 8 | Evaluate |\n| 5 | 5, 6, 7 | 7 | 9 | Evaluate |\n\nThis table exposes a second boundary. The first evaluation prediction is made at origin 5. Fitting once on every target below 7 would already use target 6, which was unavailable at that origin. For a model frozen before the first evaluation prediction, stop fitting at target 5. A rolling refit can add later labels only after they arrive. Checking input slices alone would miss this error.",
+            "question": "For a single frozen model evaluated from origin 5 onward, how many of the listed fitting rows have known targets by that first origin?",
+            "hint": "Compare each candidate target with the origin, including measurements at the origin itself.",
+            "answer": "2",
+            "reason": ". Targets 4 and 5 are available. Target 6 enters history one step later."
+          },
+          "walkthrough": {
+            "title": "Reconstruct the one-step lab split",
+            "text": "`series.unfold(0, 9, 1)` creates 152 overlapping windows from 160 readings. In each window the first eight values form the features and the ninth is the target. Target indices begin at 8. The training mask includes 8 through 119, giving 112 targets. The remaining 40 begin at 120 with origin 119. Here the one-step horizon makes the fit boundary line up with the first decision.\n\n`lstsq` chooses coefficients minimizing squared error on the training rows. The evaluation loop reports mean absolute error for persistence and for the fitted linear predictor. The recorded errors are about 0.147 and 0.046. Later evaluation rows use real earlier evaluation values as inputs. This simulates repeated one-step predictions as new observations arrive."
+          },
+          "experiment": {
+            "title": "Contrast rolling observations with a single issue date",
+            "text": "Imagine being asked for a three-step forecast at one instant. Compare persistence with and without receiving updates after the original issue time.",
+            "after": "Rolling predictions are 6, 8 and 10. The fixed-origin prediction repeats 6 three times. Its final error is six units. Both methods obey a persistence rule, but only one gets updates. Label the evaluation protocol beside the metric so a reader can tell which service was actually tested.",
+            "code": "import torch\n\nseries = torch.tensor([2., 4., 6., 8., 10., 12.])\nfuture = series[3:]\nupdated = series[2:-1]\nfrozen = series[2].expand_as(future)\n\ndef mae(pred):\n    return (pred - future).abs().mean()\n\nprint(updated.tolist(), frozen.tolist(), mae(updated).item(), mae(frozen).item())\nassert mae(updated) == 2 and mae(frozen) == 4"
+          },
+          "challenge": {
+            "title": "Plan a four-step backtest",
+            "text": "A series has indices 0 through 199. Use twelve past readings and a horizon of four. The first evaluation target is 160. The model is trained once with all labels available at its first forecast origin. Find the first and last eligible training targets and count the training rows. Identify the first evaluation feature range.",
+            "hint": "The earliest target follows a complete lookback plus the horizon. Work backward from 160 for the latest known reading.",
+            "solution": "The first origin is 11 and the first target is 15. Predicting target 160 requires origin 156. Labels through 156 are available then, so the fitting targets run from 15 through 156 inclusive, a total of 142. The first evaluation features cover 145 through 156. Targets 157, 158 and 159 lie between the fitting and evaluation blocks. They must stay out of this initial fit even though each precedes the first evaluation target."
+          }
+        }
       },
       {
         "id": "recurrent",
@@ -1424,10 +1484,40 @@
         "why": "The batch-first input has dimensions [2, 10, 3]. The hidden state has shape [1, 2, 5].",
         "code": "import torch\n\ntorch.manual_seed(2)\ngru = torch.nn.GRU(3, 5, batch_first=True)\nx = torch.randn(2, 10, 3)\nfull, _ = gru(x)\nleft, h = gru(x[:, :4])\nright, _ = gru(x[:, 4:], h)\nprint(h.shape, (full[:, 4:] - right).abs().max())\ntorch.testing.assert_close(full, torch.cat((left, right), dim=1))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "After four time steps, what is the shape of the hidden state? How many outputs from each sequence remain to be computed?",
-        "resolution": "A single unidirectional layer, a batch of two and a hidden width of five give state shape [1, 2, 5]. Six of the ten time steps remain. Passing the state across the split makes their outputs match the last six of the uninterrupted pass."
+        "resolution": "A single unidirectional layer, a batch of two and a hidden width of five give state shape [1, 2, 5]. Six of the ten time steps remain. Passing the state across the split makes their outputs match the last six of the uninterrupted pass.",
+        "chapter": {
+          "idea": {
+            "title": "Can a model pause halfway through a recording?",
+            "text": "A device receives audio features in packets of four frames. A downstream model was trained on longer streams. Processing each packet as a brand-new sequence discards the context collected before the boundary. Processing the entire recording again after every packet repeats work and requires keeping all the frames. A recurrent model offers a third arrangement. Pass a compact hidden state from one packet to the next.\n\nA recurrence has the form `hₜ = f(xₜ, hₜ₋₁)`. The same function processes every time step. Its state summarizes the prefix that came before the next input. A gated recurrent unit, GRU, learns how much of its old state to carry and how much candidate information to insert. Its gates depend on the current input and previous state.\n\nIt helps to separate three questions. What numerical state should continue? Which stream does each state belong to? How far should gradients travel during training? A program can answer the first correctly and still mix up two customers’ recordings or keep an entire hour of intermediate activations alive."
+          },
+          "worked": {
+            "title": "Carry a scalar state across a boundary",
+            "text": "Use a simple fixed update `h_new = 0.5h_old + 0.5x` and initialize the state to zero. The first packet holds 4 and 8. The second holds 2 and 0. Compare continuing the state with restarting it at the second packet.\n\n| Time | Input | Continued state | Restart at time 3 |\n| --- | --- | --- | --- |\n| 1 | 4 | 2 | 2 |\n| 2 | 8 | 5 | 5 |\n| 3 | 2 | 3.5 | 1 |\n| 4 | 0 | 1.75 | 0.5 |\n\nThe first frame of packet two combines the new value 2 with the existing state 5. A restart discards the contribution `0.5 × 5 = 2.5`. At the next frame the gap falls to 1.25. With this recurrence, information from the missing state decays by a factor of one half per step. A learned gate can make the amount retained depend on the sequence.",
+            "question": "If the next input is 6, what state follows 1.75 on the uninterrupted path?",
+            "hint": "Take half of the old state and half of the new input.",
+            "answer": "3.875",
+            "reason": ". The previous contribution is 0.875 and the input contributes 3. The packet boundary has no role in the recurrence."
+          },
+          "walkthrough": {
+            "title": "Match the GRU’s state and output axes",
+            "text": "The lab passes two sequences of ten frames, each frame with three features. `batch_first=True` puts the batch axis first in the input and per-step output. The hidden state has its own convention, `[layers × directions, batch, hidden size]`. One forward layer, two streams and five hidden coordinates give `[1, 2, 5]`.\n\nThe first call on the prefix returns both the four per-step outputs and the final state. The next call consumes six more steps starting from that state. Concatenating along dimension 1 restores the original time order. The equality check works here because the recurrence is unidirectional, parameters are fixed and there is no stochastic transformation between chunks. A bidirectional encoder would also need information from future frames."
+          },
+          "experiment": {
+            "title": "Break continuity without changing any shapes",
+            "text": "A streaming scheduler reverses the batch order before the second packet. Try passing the old hidden tensor unchanged and compare with reordering it along its batch dimension.",
+            "after": "Both calls return the same shape. Only the reordered state reproduces the reference. Keep a mapping from stable stream IDs to states, and remove a state when that stream ends. Test transitions where one stream finishes early and a new one enters the batch.",
+            "code": "import torch\n\ntorch.manual_seed(11)\ncell = torch.nn.GRU(1, 2, batch_first=True)\nx = torch.tensor([[[1.], [2.]], [[-3.], [-4.]]])\nfull, _ = cell(x)\n_, h = cell(x[:, :1])\norder = torch.tensor([1, 0])\nsecond = x[order, 1:]\nbad, _ = cell(second, h)\ngood, _ = cell(second, h[:, order])\nprint((bad - good).abs().max().item())\ntorch.testing.assert_close(good, full[order, 1:])\nassert not torch.allclose(bad, good)"
+          },
+          "challenge": {
+            "title": "Bound the training history",
+            "text": "During training a single stream contains 10,000 steps. You want forward context across the whole stream but a gradient path limited to each block of 100. How should you handle the hidden state, and what long-range signal would this choice lose?",
+            "hint": "Distinguish discarding a numerical value from disconnecting the computation that produced it.",
+            "solution": "Carry the final hidden tensor into the next block using `h = h.detach()` at the boundary. Compute the block loss and backpropagate within that block. Detachment keeps the values while ending the earlier gradient path. An error at step 101 can use the state from step 100 in its prediction, but it cannot send a direct derivative back through the computation at step 100. Shared parameters still learn from losses in other blocks. Compare several truncation lengths on a task where the relevant cue may occur before a boundary."
+          }
+        }
       },
       {
         "id": "denoise",
@@ -1446,10 +1536,40 @@
         "why": "The network is optimized to return clean readings from corrupted observations.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(7)\nclean = torch.randn(320, 2) @ torch.randn(2, 8)\nnoisy = clean + 0.3 * torch.randn_like(clean)\nnet = nn.Sequential(nn.Linear(8, 2), nn.Linear(2, 8))\nopt = torch.optim.Adam(net.parameters(), lr=0.04)\nfor _ in range(250):\n    loss = (net(noisy[:256]) - clean[:256]).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nfor pred in (noisy[256:], net(noisy[256:])):\n    print(\"validation MSE\", (pred - clean[256:]).square().mean().item())",
         "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "How many independent directions can the clean eight-dimensional signal occupy? Why might two bottleneck coordinates be enough?",
-        "resolution": "Each clean row is a linear combination of the two rows of a 2 × 8 matrix. The clean data therefore has rank at most two. A two-unit bottleneck can represent that subspace. Noise within the same subspace may remain."
+        "resolution": "Each clean row is a linear combination of the two rows of a 2 × 8 matrix. The clean data therefore has rank at most two. A two-unit bottleneck can represent that subspace. Noise within the same subspace may remain.",
+        "chapter": {
+          "idea": {
+            "title": "Why could throwing information away improve a signal?",
+            "text": "Eight microphones record two sources in a quiet room. In a simplified model each microphone receives a different weighted sum of the same two source amplitudes at each time. The clean observation has eight coordinates but can move in at most two independent directions. Independent microphone noise adds variation outside that plane.\n\nAn encoder maps the eight readings to a short code. A decoder maps the code back to eight estimated clean readings. The intermediate code is called a bottleneck. For linear maps with a two-dimensional code, the product of the encoder and decoder weight matrices has rank at most two. Bias terms can translate the reconstruction plane. They cannot create a third independent direction.\n\nCompression helps only when the discarded variation is less useful than the retained variation. If an unusually quiet source matters, a small bottleneck might remove it. The choice of training target matters too. A denoising model trained with clean targets has direct evidence about what should be recovered. A model trained to reproduce noisy inputs receives a different objective."
+          },
+          "worked": {
+            "title": "Project two channels onto a shared signal",
+            "text": "Start with two sensors measuring the same true level `s`. Clean pairs have the form `[s, s]` and lie on a diagonal line. Compress a noisy pair to its mean `m = (x₁ + x₂) / 2`. Reconstruct `[m, m]`. This is the nearest point on that line under squared distance.\n\n| Truth | Noisy pair | Code | Raw MSE | Reconstructed MSE |\n| --- | --- | --- | --- | --- |\n| 5 | 7, 3 | 5 | 4 | 0 |\n| 5 | 7, 5 | 6 | 2 | 1 |\n| 5 | 7, 7 | 7 | 4 | 4 |\n\nOpposite errors cancel in the first row. Shared drift survives untouched in the last row because it lies on the same diagonal as the clean signal. For independent zero-mean noise of equal variance `σ²`, the variance of the average is `(σ² + σ²) / 4 = σ² / 2`. Positive correlation adds a covariance term and reduces this gain.",
+            "question": "Four independent sensors have zero-mean noise with variance 16 each. What is the noise variance of their average?",
+            "hint": "Independent variances add. Dividing an amplitude by four divides its variance by sixteen.",
+            "answer": "4",
+            "reason": ". The sum has variance 64. Scaling by one quarter multiplies the variance by one sixteenth."
+          },
+          "walkthrough": {
+            "title": "Identify the hidden rank assumption in the program",
+            "text": "The first random matrix has 320 rows and two columns. Multiplication by a fixed two-by-eight mixing matrix produces eight-channel samples. All clean samples are linear combinations of its two rows. Independent noise with standard deviation 0.3 adds an expected squared error of about 0.09 per coordinate before denoising.\n\nThe network has two linear layers with no intervening activation. Their composition is an affine map with the rank constraint above. The training target is `clean[:256]`. The remaining 64 examples share the same mixing matrix but different source values and noise. The recorded validation MSE drops from roughly 0.101 to 0.031. Check whether the improvement survives a new mixing matrix before assuming the encoder can move to another room."
+          },
+          "experiment": {
+            "title": "Construct noise that no diagonal projection removes",
+            "text": "Give two identical clean channels the same noise in one trial and opposite noise in another. Both trials should begin with equal MSE. Predict the errors after reconstruction.",
+            "after": "Both raw noise patterns contribute the same squared magnitudes. Their directions decide what the bottleneck removes. A single aggregate noise level cannot describe this distinction. Inspect cross-channel residual correlations when the system performs well on simulated independent noise and poorly on real devices.",
+            "code": "import torch\n\nlevel = torch.tensor([2., 5., -1.])\nclean = level[:, None].repeat(1, 2)\nerror = torch.tensor([1., -2., 2.])\ncommon = torch.stack([error, error], 1)\nopposed = torch.stack([error, -error], 1)\nlosses = []\nfor noise in (common, opposed):\n    raw = clean + noise\n    restored = raw.mean(1, keepdim=True).expand_as(raw)\n    losses.append((restored - clean).square().mean().item())\nprint(losses)\nassert losses == [3., 0.]\ntorch.testing.assert_close(common.square().mean(), opposed.square().mean())"
+          },
+          "challenge": {
+            "title": "Audit a changing installation",
+            "text": "A denoiser scores well when random rows from every recording are held out. After microphones are moved it fails. Propose two evaluation splits and one diagnostic that distinguish memorizing the mixing geometry from removing generic noise.",
+            "hint": "Decide which samples share a room configuration and what information a deployment to a new room would lack.",
+            "solution": "First hold out complete recording intervals within each fixed layout. This checks new source amplitudes and noise without leaking near-duplicate adjacent rows. Then hold out entire microphone layouts, including their clean targets, until evaluation. Compare the noisy baseline and reconstruction errors per layout. With clean evaluation pairs, measure reconstruction error when the input is already clean. Large errors on clean examples from new layouts suggest that the learned plane excludes legitimate signals. More diverse training geometries or explicit recalibration may be needed."
+          }
+        }
       }
     ],
     "demo": "signals"
@@ -1485,10 +1605,40 @@
         "why": "Storage scales with the sum of the two table sizes times the embedding width.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(4)\nusers, items = nn.Embedding(3, 2), nn.Embedding(4, 2)\nu = torch.tensor([0, 0, 1, 1, 2, 2])\ni = torch.tensor([0, 1, 1, 2, 2, 3])\nr = torch.tensor([5.0, 2.0, 4.0, 1.0, 5.0, 3.0])\nopt = torch.optim.Adam([users.weight, items.weight], lr=0.05)\nfor _ in range(150):\n    pred = (users(u) * items(i)).sum(1)\n    loss = (pred - r).square().mean() + 0.01 * (\n        users.weight.square().mean() + items.weight.square().mean()\n    )\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(\"Estimated scores\", (users.weight @ items.weight.T).detach())",
         "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "predict": "How many user–item pairs appear in the loss? How many entries will the full score matrix show?",
-        "resolution": "Six ratings supply prediction errors. Three users times four items gives twelve possible scores. The other six are estimates for unobserved pairs. A low error on the six known ratings gives little evidence about the missing ones."
+        "resolution": "Six ratings supply prediction errors. Three users times four items gives twelve possible scores. The other six are estimates for unobserved pairs. A low error on the six known ratings gives little evidence about the missing ones.",
+        "chapter": {
+          "idea": {
+            "title": "What can six ratings tell us about twelve pairs?",
+            "text": "A campus library recommends technical workshops. Each student has rated only a few sessions. Filling every blank with zero would turn a lack of exposure into a strong negative opinion. Begin with the observed triples, one student ID, one workshop ID and one rating. Let the model propose scores for the rest while keeping their uncertainty in mind.\n\nMatrix factorization gives each student a vector and each workshop a vector of the same length. The predicted preference is their dot product. If these vectors have `d` coordinates, `U` students and `I` workshops require `(U + I)d` parameters. An unconstrained score table needs `UI` entries. The smaller representation can share patterns across rows and columns when the catalog is large and `d` is modest.\n\nThe coordinates are latent, meaning we learn them indirectly from ratings. They need no fixed names such as “mathematics” or “design.” Rotating all vectors by the same orthogonal transformation preserves every dot product. Different training runs can therefore produce different axes while giving equivalent recommendations."
+          },
+          "worked": {
+            "title": "Compute a small preference table",
+            "text": "Use two students with vectors `[2, 1]` and `[0, 3]`. Represent the workshops by A = `[1, 1]`, B = `[2, 0]` and C = `[−1, 1]`. Evaluate each score by multiplying matching coordinates and adding.\n\n| Student | A | B | C | Highest score |\n| --- | --- | --- | --- | --- |\n| 0 | 3 | 4 | −1 | B |\n| 1 | 3 | 0 | 3 | A and C |\n\nSuppose student 0 actually gave A a rating of 5. The residual is `3 − 5 = −2`. For half the squared error, the gradient with respect to the student vector is the residual multiplied by A’s vector, giving `[−2, −2]`. A positive learning rate therefore moves this student closer in score to A. Other workshops can also move up or down in that student’s ranking even if their own vectors are held fixed.",
+            "question": "Hold all workshops fixed and take one gradient step of size 0.1 on student 0 using the gradient above. What is the new score for A?",
+            "hint": "Subtract one tenth of the gradient from the original student vector. A sums the two coordinates.",
+            "answer": "3.4",
+            "reason": ". The student becomes `[2.2, 1.2]`. This update also raises B’s score from 4 to 4.4."
+          },
+          "walkthrough": {
+            "title": "Distinguish training pairs from the full matrix",
+            "text": "The lab uses `Embedding` as a trainable row lookup. The two index arrays have six entries each. Multiplication followed by `sum(1)` forms six paired scores. Taking a matrix product at this stage would create all cross-pairs, changing which labels meet which predictions.\n\nThe mean squared error covers only the six observed pairs. A second term penalizes the average squared magnitude of both complete embedding tables. It can affect even an unused row, but supplies no evidence about that row’s preferences. At the end, `users.weight @ items.weight.T` creates all twelve estimates. The recorded matrix includes negative scores and one near six. An unconstrained dot product can leave the original rating range.\n\nFor this tiny dataset the embeddings actually contain 14 trainable scalars, more than the 12 scores. The example teaches parameter sharing and partial observation. Compression becomes persuasive at a larger scale."
+          },
+          "experiment": {
+            "title": "Give an unknown item an accidental label",
+            "text": "Train one student vector against just the first of two fixed items. Compare its gradient with the result of adding an invented zero rating for the unseen second item. Use a sum in both versions to isolate the extra term.",
+            "after": "The extra target introduces a gradient of four along a coordinate with no observed feedback. An implicit-feedback system may deliberately sample unobserved pairs as negatives. That decision defines a new objective whose sampling assumptions need evaluation. An accidental zero fill can implement it without anyone noticing.",
+            "code": "import torch\n\nperson = torch.tensor([1., 2.], requires_grad=True)\nitems = torch.eye(2)\nscores = items @ person\nobserved = (scores[0] - 3).square()\ng_real, = torch.autograd.grad(observed, person, retain_graph=True)\ng_filled, = torch.autograd.grad(observed + scores[1].square(), person)\nprint(g_real.tolist(), g_filled.tolist())\ntorch.testing.assert_close(g_real, torch.tensor([-4., 0.]))\ntorch.testing.assert_close(g_filled, torch.tensor([-4., 4.]))"
+          },
+          "challenge": {
+            "title": "Design a cold-start evaluation",
+            "text": "A new semester includes returning students, first-time students and workshops with no ratings. Propose a split and a prediction fallback that let you evaluate performance on both established and unseen entities.",
+            "hint": "Use the date of the recommendation as a boundary. Count which table rows received any training evidence before that date.",
+            "solution": "Fit on earlier interactions and freeze the catalog as it would appear at the evaluation date. Partition later queries by whether both IDs, only one or neither appeared during fitting. Report results by group and the number of queries each covers. For new students, fall back to eligible popular items computed from training history. For new workshops, use content features or a controlled exploration policy. Evaluate those policies explicitly. A random vector assigned to an unseen ID has no learned basis for personalization."
+          }
+        }
       },
       {
         "id": "cosine",
@@ -1507,10 +1657,40 @@
         "why": "When both norms are one, dividing by their product leaves the dot product unchanged.",
         "code": "import torch\nfrom torch.nn.functional import normalize\n\nq = torch.tensor([[1.0, 0.0]])\nx = torch.tensor([[1.0, 0.0], [2.0, 3.0], [-1.0, 0.0]])\nprint(\"dot\", (q @ x.T).argsort(descending=True))\nu, v = normalize(q), normalize(x)\ns = u @ v.T\nprint(\"cosine\", s.argsort(descending=True))\ntorch.testing.assert_close(torch.cdist(u, v).square(), 2 - 2 * s)",
         "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "The query is [1, 0]. Which wins by dot product, [1, 0] or [2, 3]? Does normalization change the winner?",
-        "resolution": "The dot products are 1 and 2, so the second wins. After normalization, the scores become 1 and 2 / √13, about 0.555. The first vector points in exactly the query direction."
+        "resolution": "The dot products are 1 and 2, so the second wins. After normalization, the scores become 1 and 2 / √13, about 0.555. The first vector points in exactly the query direction.",
+        "chapter": {
+          "idea": {
+            "title": "Should a longer vector win a search?",
+            "text": "A student searches for a short tutorial on sorting. A very long reference manual contains many related terms and a high-magnitude representation. A two-page example points almost exactly in the query’s direction but has a shorter representation. Which should rank first? The answer depends on whether magnitude carries useful signal or reflects document length and exposure.\n\nFor nonzero vectors `q` and `x`, their dot product equals `‖q‖ ‖x‖ cos(θ)`. Fixing the query leaves two ways for a positive candidate score to grow. The candidate can point closer to the query or have a larger norm. Dividing by both norms gives cosine similarity, which compares directions on a unit sphere.\n\nThe choice also affects deployment. If training relied on vector norms to encode confidence or popularity, normalizing only at search time changes the scoring rule. If vector length mostly measures an unwanted artifact, normalization may help. Check both on the same queries and relevance labels, separating frequent from rare items."
+          },
+          "worked": {
+            "title": "Calculate the competing rankings",
+            "text": "Take a query `q = [3, 4]` with length 5. Candidate A points along the first axis. Candidate B shares the query direction. Candidate C points exactly opposite the query.\n\n| Item | Vector | Norm | Dot product | Cosine |\n| --- | --- | --- | --- | --- |\n| A | 10, 0 | 10 | 30 | 0.6 |\n| B | 1.5, 2 | 2.5 | 12.5 | 1 |\n| C | −3, −4 | 5 | −25 | −1 |\n\nThe raw dot product chooses A. After division by the lengths, B wins. The direction alone captures its exact alignment. The negative score for C matters too. Multiplying C by a positive constant increases its norm and makes its raw score even more negative. Its cosine remains −1.\n\nFor unit-length vectors `u` and `v`, expand the squared distance. The two squared norms contribute one each and the cross term contributes `−2u·v`. This gives `‖u − v‖² = 2 − 2u·v`. Maximizing cosine is therefore equivalent to minimizing Euclidean distance after unit normalization.",
+            "question": "For the normalized query and normalized item A, what is the squared Euclidean distance?",
+            "hint": "Insert the cosine from the table into the unit-vector distance identity. Keep the result squared.",
+            "answer": "0.8",
+            "reason": ". The two unit vectors are `[0.6, 0.8]` and `[1, 0]`. Their coordinate differences square to 0.16 and 0.64."
+          },
+          "walkthrough": {
+            "title": "Explain the lab’s two index orders",
+            "text": "The query in the program is already a unit vector on the first axis. A raw matrix product extracts the first coordinate of each candidate, giving 1, 2 and −1. Sorting in descending order puts index 1 first. Dividing the second candidate by its length reduces its first coordinate to `2 / √13`, about 0.555. The perfectly aligned first candidate now wins.\n\n`normalize` operates along the row’s feature axis here. Normalizing down the catalog axis instead would make an item’s vector depend on which other items happen to be present. The final assertion compares all squared pairwise distances with the identity above. It is a useful check when changing the vector search implementation."
+          },
+          "experiment": {
+            "title": "Catch a zero vector in the catalog",
+            "text": "An empty document receives the all-zero vector. Examine how the numerical normalization behaves and find which assumption behind the geometric identity breaks.",
+            "after": "The zero row stays zero under the numerical safeguard. Its computed dot product is zero, above the opposite vector’s score of −1. Geometrically it has no defined direction. A production system needs a policy for empty inputs, such as excluding invalid items or routing empty queries to a fallback. Track how often this policy fires.",
+            "code": "import torch\nfrom torch.nn.functional import normalize\n\nq = torch.tensor([[1., 0.]])\nitems = torch.tensor([[0., 0.], [-1., 0.], [1., 0.]])\nunit = normalize(items, dim=1)\nscore = (unit @ q.T).flatten()\ndistance = (unit - q).square().sum(1)\nkeep = items.norm(dim=1) > 0\nprint(score.tolist(), distance.tolist())\ntorch.testing.assert_close(distance[keep], 2 - 2 * score[keep])\nassert distance[0] == 1 and 2 - 2 * score[0] == 2"
+          },
+          "challenge": {
+            "title": "Decide where normalization belongs",
+            "text": "A service ranks a fixed set of nonzero items by inner product. Every query is nonzero. An engineer normalizes only the query, then claims the ranking now matches cosine search. Determine what changes for a single query and what could change for a score threshold shared across queries.",
+            "hint": "Treat the query norm as a constant for one ranked list. Consider two queries with very different lengths.",
+            "solution": "Every score for the same query is divided by the same positive value. Relative order is unchanged, apart from numerical ties. Candidate norms still influence ranking. A shared threshold can accept a different number of results because the scale changes by query. To obtain cosine scores, normalize both query and item vectors under the same zero-vector policy. Rebuild or transform the indexed items and compare returned scores against a small exact calculation."
+          }
+        }
       },
       {
         "id": "faiss_search",
@@ -1529,10 +1709,40 @@
         "why": "IndexFlatIP computes inner products, so unit vectors give cosine scores.",
         "code": "import faiss\nimport numpy as np\n\nrng = np.random.default_rng(9)\nx = rng.normal(size=(1000, 16)).astype(\"float32\")\nq = rng.normal(size=(2, 16)).astype(\"float32\")\nfaiss.normalize_L2(x)\nfaiss.normalize_L2(q)\nindex = faiss.IndexFlatIP(16)\nindex.add(x)\nscores, ids = index.search(q, 3)\nprint(ids, scores)\nnp.testing.assert_allclose(scores, np.sort(q @ x.T)[:, -3:][:, ::-1], atol=1e-5)",
         "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
-        "minutes": 25,
+        "minutes": 40,
         "req": "faiss-cpu",
         "predict": "Two queries each ask for three neighbors. What shapes do the ID and score arrays have, and which score should come first?",
-        "resolution": "Both arrays have shape [2, 3]. IndexFlatIP returns the largest inner products first. With unit-length vectors these are cosine similarities. For each query the first column should match the maximum of one row of the dense product."
+        "resolution": "Both arrays have shape [2, 3]. IndexFlatIP returns the largest inner products first. With unit-length vectors these are cosine similarities. For each query the first column should match the maximum of one row of the dense product.",
+        "chapter": {
+          "idea": {
+            "title": "What does the nearest-neighbor index actually return?",
+            "text": "A course catalog holds a vector for each tutorial. A student submits a question and a separate encoder maps it into the same coordinate system. The search service must return the most relevant tutorial titles. Between a vector score and a displayed title are three decisions. Which metric defines a neighbor? Which entries were searched? How does a returned integer identify an actual tutorial?\n\nStart with an exact index to establish a reference. FAISS `IndexFlatIP` stores full vectors and searches them by inner product. It scores every indexed entry for the query. Its value in a small experiment is a clear comparison point for any faster approximate method. Query and catalog vectors must use the same dimension and compatible encoders.\n\nFor cosine search, normalize the nonzero vectors on both sides before computing inner products. Keep the catalog row order or a durable mapping from row positions to application IDs. An index can provide perfectly accurate neighbors for the vectors it holds while the application assigns them incorrect names."
+          },
+          "worked": {
+            "title": "Trace scores back to catalog IDs",
+            "text": "A query points along `[1, 0]`. Four unit vectors are added in the order below. Their external IDs are chosen by the catalog database and have no numerical relationship to the insertion positions.\n\n| Added row | Tutorial ID | Unit vector | Inner product |\n| --- | --- | --- | --- |\n| 0 | 204 | 0, 1 | 0 |\n| 1 | 821 | 0.8, 0.6 | 0.8 |\n| 2 | 106 | 1, 0 | 1 |\n| 3 | 450 | −1, 0 | −1 |\n\nAn exact top-two search returns row positions 2 and 1 with scores 1 and 0.8. The application should display tutorials 106 and 821. Sorting the metadata by external ID after index construction changes the meaning of position 2. Keeping the mapping versioned with the vector index prevents this class of failure.\n\nA flat scan over `N` rows of width `d` evaluates about `Nd` multiplications per query, plus additions and selection. Dense float32 storage uses `4Nd` bytes. The application also needs room for IDs, input batches, search results and temporary buffers.",
+            "question": "How many bytes of raw float32 vector data do 5,000 tutorials with 64 coordinates each occupy?",
+            "hint": "Multiply the row count by the dimension and by four bytes per coordinate.",
+            "answer": "1280000",
+            "reason": " bytes. That is 1.28 decimal megabytes. The estimate excludes all index metadata and working memory."
+          },
+          "walkthrough": {
+            "title": "Verify the lab with an independent matrix product",
+            "text": "The lab creates a thousand catalog rows of width sixteen and two queries. Converting them to float32 establishes the representation used in the comparison. `faiss.normalize_L2` modifies the supplied arrays in place. Copy the originals first if another experiment needs the unnormalized vectors.\n\n`index.search(q, 3)` returns scores and row identifiers, each with shape `[2, 3]`. The reference multiplies `q @ x.T` to form all 2,000 scores, sorts each row and selects the last three in reverse order. The assertion compares scores within a tolerance for arithmetic differences. A tie can produce more than one valid ID order. Also verify that each returned ID actually retrieves a vector with the stated score."
+          },
+          "experiment": {
+            "title": "Reproduce a stale metadata lookup",
+            "text": "Simulate exact retrieval with NumPy and reorder the metadata independently. Predict what the incorrect application will display for the highest-scoring row.",
+            "after": "The incorrectly displayed first tutorial is 450. Its real vector points in the opposite direction from the query. The numerical score check still passes because it examines the correct row in the vector array. Add an end-to-end test that starts with a known query and ends with an expected application ID.",
+            "code": "import numpy as np\n\nitems = np.array([[0., 1.], [.8, .6], [1., 0.], [-1., 0.]])\ncatalog = np.array([204, 821, 106, 450])\nq = np.array([1., 0.])\nscores = items @ q\nrows = np.argsort(-scores)[:2]\ncorrect = catalog[rows]\nstale = np.sort(catalog)[rows]\nprint(rows.tolist(), correct.tolist(), stale.tolist())\nassert correct.tolist() == [106, 821]\nassert stale.tolist() == [450, 204]\nnp.testing.assert_allclose(items[rows] @ q, [1., .8])"
+          },
+          "challenge": {
+            "title": "Assess a faster index",
+            "text": "For one query, an exact reference returns IDs `[7, 3, 9, 1, 4]`. A proposed approximate index returns `[7, 5, 3, 8, 4]` in half the time. Compute recall against the exact top five. What else would you measure before deploying it?",
+            "hint": "Count distinct IDs in both sets. Retrieval fidelity and relevance to the user are separate questions.",
+            "solution": "The overlap contains 7, 3 and 4. Recall against the exact reference is `3 / 5 = 0.6`. Repeat over representative queries, record latency percentiles at realistic concurrency and check build time, memory and update cost. Score both lists against independent relevance judgments too. Exact search can faithfully return poor matches from a weak encoder. An approximate method can lose exact neighbors yet preserve task quality when many candidates are interchangeable."
+          }
+        }
       },
       {
         "id": "ranking",
@@ -1551,10 +1761,40 @@
         "why": "Eligibility must reflect the product objective. Repeat-consumption products may need a different evaluation.",
         "code": "ranked = [1, 3, 5, 4, 2, 6]\nseen = {1}\nrelevant = {5, 4, 6}\nk = 3\ntop = [i for i in ranked if i not in seen][:k]\nhits = [j for j, i in enumerate(top, 1) if i in relevant]\nprint(\"precision\", len(hits) / k, \"recall\", len(hits) / len(relevant))\nprint(\"reciprocal rank\", 1 / hits[0] if hits else 0)\nassert top == [3, 5, 4]",
         "ref": "https://scikit-learn.org/stable/modules/model_evaluation.html",
-        "minutes": 25,
+        "minutes": 40,
         "req": null,
         "predict": "Remove the previously seen item before taking three results. Which IDs remain and at what rank does the first relevant item appear?",
-        "resolution": "Removing item 1 shifts [3, 5, 4] into the first three places. Items 5 and 4 are relevant, with the first hit at rank 2. Precision and recall are both 2/3 here, while reciprocal rank is 1/2."
+        "resolution": "Removing item 1 shifts [3, 5, 4] into the first three places. Items 5 and 4 are relevant, with the first hit at rank 2. Precision and recall are both 2/3 here, while reciprocal rank is 1/2.",
+        "chapter": {
+          "idea": {
+            "title": "How good are the first three recommendations?",
+            "text": "A student opens an app that displays three recommended projects. There are hundreds of eligible projects, but only three fit on the first screen. The evaluation should reflect what the student could actually choose. An accurate prediction deep in a list may have little effect on that experience.\n\nStart with a decision time. Use interactions before it to train the recommender and identify previously seen projects. Construct an eligible catalog as it existed then. Later interactions supply one source of relevance labels. These labels are incomplete because students cannot choose projects they never encounter. State how the evaluation handles missing feedback and unavailable items.\n\nPrecision at `k` asks how many of the displayed positions are useful. Recall at `k` asks what fraction of all known relevant eligible projects appear. Reciprocal rank rewards an early first hit. These measures encode different goals. A student seeking one prerequisite may care about the earliest useful result. A curator assembling a reading list may care about coverage."
+          },
+          "worked": {
+            "title": "Rebuild a list after filtering",
+            "text": "The score order is A, B, C, D, E, F. The student has already completed A and C. Future records indicate B, E and F are relevant. Build a three-place list by skipping completed projects and filling the screen from the remaining candidates.\n\n| Candidate | Original rank | Display rank | Relevant |\n| --- | --- | --- | --- |\n| B | 2 | 1 | Yes |\n| D | 4 | 2 | No |\n| E | 5 | 3 | Yes |\n| F | 6 | 4 | Yes |\n\nTwo of the three displayed items are relevant, so precision is `2/3`. There are three known relevant items, giving recall `2/3` too. Their equality is a coincidence of denominators. The first hit is at position one, so reciprocal rank is one. If we truncated before removing completed items, only B would survive on screen.",
+            "question": "Increase the display limit to four and keep the same eligible rankings. What is precision at four as a decimal?",
+            "hint": "The newly visible item is F. Count the relevant positions in the enlarged list.",
+            "answer": "0.75",
+            "reason": ". Three of the four results are relevant. Recall becomes one because the list now covers all known relevant items."
+          },
+          "walkthrough": {
+            "title": "Translate the list comprehension into a policy",
+            "text": "The baseline builds a new list excluding the set `seen` and then takes its first three elements. The resulting IDs are 3, 5 and 4. Starting `enumerate` at one makes the displayed position agree with a human rank. The hit positions are 2 and 3, so the reciprocal rank is 0.5. The conditional gives zero when no displayed item is relevant.\n\nThe lab assumes distinct candidate IDs, enough eligible items to fill the screen and a nonempty relevance set. Real evaluation code must decide what to do if any assumption fails. Duplicate rows could count one project twice. A user with no future positives has undefined recall. Keep a count of excluded queries and explain the rule."
+          },
+          "experiment": {
+            "title": "Let two users disagree about the average",
+            "text": "One student has one known relevant project. Another has nine. Both see three recommendations. Compute the mean of their individual recalls and the ratio of their combined hit count to their combined relevant count.",
+            "after": "The first student has perfect recall and the second gets two ninths. Giving each student equal weight yields about 0.611. Pooling all known relevant items yields 0.3. The latter gives the more active student nine times as much influence. Report both if your stakeholders care about individual experience and total coverage.",
+            "code": "import numpy as np\n\nrankings = [[4, 1, 2], [7, 8, 40]]\nrelevant = [{4}, set(range(1, 10))]\nhits = np.array([len(set(row) & truth)\n                 for row, truth in zip(rankings, relevant)])\nsizes = np.array([len(truth) for truth in relevant])\nmacro = (hits / sizes).mean()\npooled = hits.sum() / sizes.sum()\nprint(hits.tolist(), macro, pooled)\nnp.testing.assert_allclose([macro, pooled], [11 / 18, .3])"
+          },
+          "challenge": {
+            "title": "Locate the loss in a two-stage system",
+            "text": "A retrieval stage produces 20 candidates for a student with ten relevant projects. Only four of the relevant projects enter the candidate set. The final ranker displays three relevant items in its first five places. Compute candidate recall, final precision and final recall. Could an ideal ranker on the same candidates reach a recall of 0.5 at five?",
+            "hint": "Separate projects the ranker never sees from those it could have moved higher.",
+            "solution": "Candidate recall is `4 / 10 = 0.4`. Precision at five is `3 / 5 = 0.6` and final recall is `3 / 10 = 0.3`. A perfect ordering can promote the fourth available relevant item, giving recall 0.4. The fifth relevant result needed for recall 0.5 is missing from the candidates. Improve retrieval coverage or expand the candidate budget before expecting the ranker to reach that target."
+          }
+        }
       }
     ],
     "demo": "cosine"
