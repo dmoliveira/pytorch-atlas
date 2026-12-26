@@ -124,6 +124,50 @@ def catalog():
             yield title, intro, ids, demo, name, {"guide": guide}
 
 
+def lesson_guide(course):
+    """Give the repository and classroom handouts stable links into each lesson."""
+    site = "https://dmoliveira.github.io/pytorch-atlas/"
+    levels = list(dict.fromkeys(m["level"] for m in course))
+    lines = [
+        "# PyTorch Atlas · Lesson library",
+        "",
+        "Follow a lesson in order, or go straight to a figure, an experiment or a debugging exercise. "
+        "Each notebook contains all four lessons in its module. Notes link to the source text, including the worked solutions.",
+        "",
+        " · ".join(
+            f"[{level}](#{level.lower().replace(' ', '-')})" for level in levels
+        ),
+        "",
+        f"[Course home]({site}) · [Python setup](README.md#-run-your-first-lab) · [Original readings](CLASSICS.md) · [Coding exercises](EXERCISES.md) · [Project briefs](PROJECTS.md)",
+    ]
+    previous = None
+    for i, module in enumerate(course, 1):
+        if previous != module["level"]:
+            previous = module["level"]
+            lines.extend(["", f"## {previous}"])
+        lines.extend(
+            [
+                "",
+                f"### {i:02} · {module['title']}",
+                "",
+                f"[Notebook {i:02}](docs/notebooks/{i:02}.ipynb) · [Coding exercise]({site}#exercise/{i:02}) · [Module review]({site}#practice/{i:02})",
+                "",
+                "| Lesson | Interactive figure | Python experiment | Fix a bug |",
+                "| --- | --- | --- | --- |",
+            ]
+        )
+        for lab in module["lessons"]:
+            slug = lab["id"]
+            path = f"{site}#lesson/{slug}"
+            lines.append(
+                f"| [{lab['title']}]({path})<br>[Notes](chapters/{i:02}/{slug}.md) · [Lab](docs/labs/{lab['file']}) "
+                f"| [{lab['figure']['title']}]({path}/figure) "
+                f"| [{lab['chapter']['experiment']['title']}]({path}/experiment) "
+                f"| [{lab['repair']['title']}]({path}/debug) |"
+            )
+    return "\n".join(lines) + "\n"
+
+
 def reading_guide(course):
     """Keep the source index and direct teaching links in sync with the labs."""
     site = "https://dmoliveira.github.io/pytorch-atlas/"
@@ -345,6 +389,7 @@ def build():
     stray = set((ROOT / "chapters").glob("*/*.md")) - chapters
     assert not stray, f"Chapters outside the course: {sorted(stray)}"
     emit(DOCS / "course.json", json.dumps(course, ensure_ascii=False, indent=2) + "\n")
+    emit(ROOT / "LESSONS.md", lesson_guide(course))
     emit(ROOT / "CLASSICS.md", reading_guide(course))
     emit(ROOT / "EXERCISES.md", exercise_index(course))
     print(f"{len(course)} modules, {len(used)} validated Python lessons")

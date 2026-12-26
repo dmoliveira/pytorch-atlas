@@ -199,6 +199,10 @@ for page in docs.parent.glob("*.md"):
         else:
             continue
         checked.add(target)
+    if page.name == "LESSONS.md":
+        for slug in ids:
+            for part in ["", "/figure", "/experiment", "/debug"]:
+                assert f"#lesson/{slug}{part})" in body, (slug, part)
     if page.name == "CLASSICS.md":
         for m in course:
             if "guide" in m:
