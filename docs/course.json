@@ -4602,11 +4602,41 @@
         "why": "A translation with a blank boundary discards pixels leaving the frame. A circular shift creates nonphysical wraparound strokes.",
         "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(17)\ntorch.set_num_threads(1)\ndigits = load_digits()\nx = torch.tensor(digits.images, dtype=torch.float32).unsqueeze(1) / 16\ny = torch.tensor(digits.target, dtype=torch.long)\ntrain, test = train_test_split(torch.arange(len(y)), random_state=5, stratify=y)\nmodel = nn.Sequential(\n    nn.Conv2d(1, 6, 3, padding=1),\n    nn.Tanh(),\n    nn.AvgPool2d(2),\n    nn.Conv2d(6, 16, 3, padding=1),\n    nn.Tanh(),\n    nn.AvgPool2d(2),\n    nn.Flatten(),\n    nn.Linear(16 * 2 * 2, 32),\n    nn.Tanh(),\n    nn.Linear(32, 10),\n)\nopt = torch.optim.Adam(model.parameters(), lr=0.01)\nfor _ in range(10):\n    for batch in train[torch.randperm(len(train))].split(64):\n        loss = nn.functional.cross_entropy(model(x[batch]), y[batch])\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\nclean = x[test]\nshifted = nn.functional.pad(clean[..., :-1], (1, 0))\nwith torch.inference_mode():\n    model.eval()\n    for label, images in [(\"original\", clean), (\"one right\", shifted)]:\n        pred = model(images).argmax(1)\n        print(label, round((pred == y[test]).float().mean().item(), 3))\n        assert pred.shape == y[test].shape\n    assert not shifted[..., 0].any()",
         "ref": "https://bottou.org/papers/lecun-98h",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "LeCun et al. · Gradient-Based Learning Applied to Document Recognition (1998)",
         "predict": "After two 2 by 2 pooling steps, how many features reach the first dense layer if the second convolution has 16 channels?",
-        "resolution": "The two pooling operations reduce 8 × 8 to 4 × 4 and then 2 × 2. Sixteen maps with four values each yield 64 features per image."
+        "resolution": "The two pooling operations reduce 8 × 8 to 4 × 4 and then 2 × 2. Sixteen maps with four values each yield 64 features per image.",
+        "chapter": {
+          "idea": {
+            "title": "Will the same digit survive a one-pixel shift?",
+            "text": "A digit recognizer looks excellent on centered handwriting. Someone draws a seven slightly to the right and the prediction changes. A natural question is why this can happen in a convolutional network that shares its filters across locations. The answer lies in the distinction between moving a representation and keeping a decision fixed.\n\nA transformation is translation equivariant when shifting the input shifts the output correspondingly. A stride-one convolution on a sufficiently extended grid has this property. A classifier is translation invariant when its final prediction stays the same under the input shift. Equivariance in an early layer alone gives no guarantee about the final classifier.\n\nThe small LeNet-inspired network in the lab alternates local filters, smooth nonlinearities and average pooling before its dense layers. Strided pooling chooses a fixed spatial grid. Flattening exposes the locations on that grid to a classifier with separate coefficients. The edges of a finite image introduce another complication, because a shift can remove real pixels."
+          },
+          "worked": {
+            "title": "Trace one stroke through a pooling grid",
+            "text": "Use a six-pixel row and nonoverlapping two-pixel averages. The stroke covers two neighboring pixels. Move it one place to the right per trial without losing any ink. To make the consequence visible, compute a final score with coefficients `[2, 0, −1]` on the three pooled values.\n\n| Shift | Raw row | Pooled row | Score |\n| --- | --- | --- | --- |\n| 0 | 1 1 0 0 0 0 | 1, 0, 0 | 2 |\n| 1 | 0 1 1 0 0 0 | 0.5, 0.5, 0 | 1 |\n| 2 | 0 0 1 1 0 0 | 0, 1, 0 | 0 |\n\nThe total ink is two in every case. After the first shift the stroke straddles a pooling boundary, reducing the peak response. After the second shift the peak returns but in a different slot. A fixed threshold of 1.5 would accept only the first image. Summing all pooled activations would remove this sensitivity here, at the cost of discarding location information.",
+            "question": "Move the same two-pixel stroke into the last two positions of the six-pixel row. What score does the given classifier return?",
+            "hint": "The pooled representation has one nonzero entry. Match it to the final coefficient.",
+            "answer": "-1",
+            "reason": ". The pooled row is `[0, 0, 1]`. Location alone reverses the sign of the score."
+          },
+          "walkthrough": {
+            "title": "Follow the digit through the reduced architecture",
+            "text": "The first three-by-three convolution uses padding one to preserve eight-by-eight spatial dimensions. Tanh acts independently on each response. Average pooling cuts the grid to four by four. The second convolution produces sixteen channels and another pooling step leaves two by two. Flattening gives `16 × 2 × 2 = 64` values for the first dense layer.\n\nThe training loop visits only the training indices. Evaluation uses the held-out images twice. `clean[..., :-1]` removes the last column and `pad(..., (1, 0))` inserts a zero column on the left. The recorded accuracy falls from about 0.918 to 0.411. This experiment measures the combined effect of a grid change and possible cropping. Preserve the paired sample IDs to identify which originally correct digits are lost."
+          },
+          "experiment": {
+            "title": "Separate pooling phase from lost ink",
+            "text": "Build a small batch of identical strokes at successive offsets. Use a fixed averaging operation and compute both the maximum and total response. Include a control that would change if the shift removed ink.",
+            "after": "The peaks alternate between one and one half. Total input and output mass stay constant within their respective scales. This isolates the sampling grid as a sufficient source of variation before any learned layer is involved. Try stride one and inspect the positions of the maxima.",
+            "code": "import torch\nfrom torch.nn.functional import avg_pool1d\n\nrows = torch.zeros(4, 1, 8)\nfor s in range(4):\n    rows[s, 0, s:s+2] = 1\npooled = avg_pool1d(rows, kernel_size=2, stride=2)\npeaks = pooled.amax(dim=(1, 2))\nprint(pooled[:, 0].tolist(), peaks.tolist())\ntorch.testing.assert_close(rows.sum((1, 2)), torch.full((4,), 2.))\ntorch.testing.assert_close(peaks, torch.tensor([1., .5, 1., .5]))\nassert torch.equal(pooled.sum((1, 2)), torch.ones(4))"
+          },
+          "challenge": {
+            "title": "Audit the augmentation claim",
+            "text": "A shifted test set contains 450 images. A baseline loses 230 previously correct predictions after the shift but fixes 10 previous errors. An augmented model loses 80 and fixes 20. Can you conclude which model has higher shifted accuracy? Specify the missing evidence and a useful comparison.",
+            "hint": "Express shifted correct count as clean correct count minus losses plus gains for each model.",
+            "solution": "The baseline’s shifted count equals its clean count minus 220. The augmented model’s equals its clean count minus 60. You know the change for each model, but the two clean counts could differ by more than 160. Report both clean and shifted scores, paired transitions and counts of cropped foreground pixels. Compare the same split, initializations, update budget and preprocessing. Restrict augmentation to training and reserve a second shift direction for checking whether the improvement generalizes."
+          }
+        }
       },
       {
         "id": "residual",
@@ -4625,11 +4655,41 @@
         "why": "A learned projection can change width or stride. The shortcut then carries its own Jacobian instead of an exact identity.",
         "code": "import torch\n\ndepth = 8\ncoefficient = -0.1\nfor skip in (False, True):\n    x = torch.ones(4, requires_grad=True, dtype=torch.float64)\n    h = x\n    for _ in range(depth):\n        branch = coefficient * h\n        h = h + branch if skip else branch\n    (gradient,) = torch.autograd.grad(h.sum(), x)\n    predicted = (coefficient + int(skip)) ** depth\n    print(\"skip\", skip, f\"gradient per coordinate {gradient[0]:.8g}\")\n    torch.testing.assert_close(\n        gradient, torch.full_like(x, predicted), atol=1e-14, rtol=1e-10\n    )",
         "ref": "https://arxiv.org/abs/1512.03385",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "credit": "He et al. · Deep Residual Learning for Image Recognition (2015)",
         "predict": "What is the input derivative of the sum of the final coordinates after eight residual blocks?",
-        "resolution": "Each block scales the signal by 1 − 0.1 = 0.9. Eight blocks give 0.9⁸, about 0.43047, for each coordinate of the input gradient."
+        "resolution": "Each block scales the signal by 1 − 0.1 = 0.9. Eight blocks give 0.9⁸, about 0.43047, for each coordinate of the input gradient.",
+        "chapter": {
+          "idea": {
+            "title": "What can an identity connection guarantee?",
+            "text": "A deep vision model needs repeated transformations while retaining useful information from early layers. A residual block writes its output as `y = x + F(x)`. The branch learns a correction to a value already present. Setting the branch to zero leaves the input unchanged. This makes the identity mapping easy to express when the shapes match.\n\nBackpropagation through addition mirrors that structure. Let `g` be the derivative of a final loss with respect to y. The derivative arriving at x is `g + J_F(x)ᵀg`, where the Jacobian contains the local derivatives of the branch outputs with respect to its inputs. One contribution travels directly through the addition. A second can reinforce, rotate or cancel it.\n\nThis distinction matters when interpreting residual networks. An identity path offers a route for gradients. The sum of all routes still determines the actual gradient. The magnitude can grow or shrink depending on the branch, depth and directions that matter to the final loss."
+          },
+          "worked": {
+            "title": "Multiply four scalar blocks by hand",
+            "text": "Consider a scalar branch `F(x) = ax` with a common coefficient across four layers. Without a skip, each layer multiplies its input by a. With a skip, it multiplies by `1 + a`. The derivative of the four-layer composition equals the fourth power of the corresponding multiplier.\n\n| Branch a | Plain derivative | Residual derivative | Interpretation |\n| --- | --- | --- | --- |\n| 0 | 0 | 1 | Identity survives |\n| −0.5 | 0.0625 | 0.0625 | Same final magnitude |\n| −1 | 1 | 0 | Branch cancels skip |\n| 0.5 | 0.0625 | 5.0625 | Contributions reinforce |\n\nFor a residual branch of −0.5 the one-step multiplier is positive 0.5. For the plain path it is negative 0.5. Four applications erase that sign difference. If you inspect only the final norm, you miss the alternating signs along the plain route. Examining individual layers can reveal the mechanism behind matching end results.",
+            "question": "A residual branch has coefficient −0.25 for two consecutive blocks. What is the derivative of the final scalar output with respect to the original input?",
+            "hint": "Each full block contributes one plus the branch coefficient. Multiply both full-block derivatives.",
+            "answer": "0.5625",
+            "reason": ". The derivative is `0.75 × 0.75`. The two identity contributions do not add up to a constant gradient of two."
+          },
+          "walkthrough": {
+            "title": "Resolve the large ratio in the Python trace",
+            "text": "The lab uses four independent coordinates, an eight-block chain and scalar coefficient −0.1. The final operation sums the output coordinates. That gives an upstream derivative of one in every coordinate. With no skip, the resulting input derivative is `(−0.1)⁸ = 10⁻⁸`. With the skip, `0.9⁸` gives about 0.430467.\n\nThe code uses float64 and a tight absolute tolerance so a missing small derivative cannot casually pass as zero. `autograd.grad` returns the input derivative directly. The theoretical expression combines the two modes by converting the Boolean skip flag to zero or one. This clean experiment has no learned weights, normalization or activation after the addition. Those details affect the actual Jacobian of a vision block."
+          },
+          "experiment": {
+            "title": "Cancel one direction and amplify another",
+            "text": "Replace the scalar branch by a two-dimensional linear map. Choose a branch that subtracts all of the first coordinate and adds half of the second. Predict the derivative vector after three residual blocks.",
+            "after": "The first coordinate vanishes immediately, while the second grows by a factor of 1.5 per layer. The final gradient has a substantial norm despite losing one input direction completely. Monitoring only a single average or norm can hide such selective collapse. Try changing the loss to depend only on the first coordinate and inspect the result.",
+            "code": "import torch\n\nx = torch.tensor([2., 3.], requires_grad=True)\nbranch = torch.diag(torch.tensor([-1., .5]))\nh = x\nfor _ in range(3):\n    h = h + branch @ h\ng, = torch.autograd.grad(h.sum(), x)\nprint(h.tolist(), g.tolist())\ntorch.testing.assert_close(h, torch.tensor([0., 10.125]))\ntorch.testing.assert_close(g, torch.tensor([0., 3.375]))"
+          },
+          "challenge": {
+            "title": "Design a shortcut across a resolution change",
+            "text": "A residual stage maps a tensor of shape `[B, 32, 28, 28]` to `[B, 64, 14, 14]`. Explain why adding the input directly fails. Propose a learned shortcut and count its weights without a bias. How does the direct gradient term change?",
+            "hint": "Match both spatial resolution and channel count. Consider a one-by-one convolution with a stride.",
+            "solution": "The channel and spatial dimensions differ and cannot be matched by ordinary elementwise addition. A one-by-one convolution with stride two and 64 output channels maps the 32-channel input to the target shape. Its weights contain `64 × 32 = 2048` scalars. Writing the shortcut as `P(x)` gives gradient contribution `J_P(x)ᵀg` in place of g. The shortcut can now select, combine and discard input coordinates. It no longer preserves every direction automatically."
+          }
+        }
       },
       {
         "id": "gradcam",
@@ -4648,11 +4708,41 @@
         "why": "A differentiable class score carries local sensitivity back to the convolutional maps. A discrete class index stays constant over most small perturbations.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(7)\ntorch.set_num_threads(1)\nx = torch.zeros(12, 1, 8, 8)\nfor i in range(6):\n    x[i, 0, :, i + 1] = 1\n    x[i + 6, 0, i + 1, :] = 1\ny = torch.arange(12) // 6\nfeatures = nn.Sequential(nn.Conv2d(1, 8, 3, padding=1), nn.ReLU())\nhead = nn.Linear(8, 2)\nopt = torch.optim.Adam([*features.parameters(), *head.parameters()], lr=0.04)\nfor _ in range(100):\n    logits = head(features(x).mean((2, 3)))\n    loss = nn.functional.cross_entropy(logits, y)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nmaps = features(x[2:3])\nvertical = head(maps.mean((2, 3)))[0, 0]\n(gradient,) = torch.autograd.grad(vertical, maps)\nweights = gradient.mean((2, 3), keepdim=True)\ntorch.testing.assert_close(weights.flatten(), head.weight[0] / 64)\nheat = (weights * maps).sum(1).relu()[0].detach()\nprint(\"training hits\", (logits.argmax(1) == y).sum().item(), \"/ 12\")\nprint(\"heat over columns\", (heat.mean(0) * 1000).round().int().tolist())\nassert heat.max() > 0",
         "ref": "https://arxiv.org/abs/1610.02391",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Selvaraju et al. · Grad-CAM (2017)",
         "predict": "For 8 by 8 maps and a linear head after global averaging, what constant divides each classifier weight in the gradient?",
-        "resolution": "Divide the head weight by 64. The spatial mean assigns 1/64 of each feature map’s averaged value to the derivative at each location."
+        "resolution": "Divide the head weight by 64. The spatial mean assigns 1/64 of each feature map’s averaged value to the derivative at each location.",
+        "chapter": {
+          "idea": {
+            "title": "Which parts of an image raised a particular score?",
+            "text": "A classifier correctly identifies a vertical bar. It could have responded to the bar itself, its endpoints or an accidental pattern at the border. Grad-CAM builds a coarse, class-specific map from the activation maps of a convolutional layer and the sensitivity of a chosen score to those maps. It gives a hypothesis about spatial evidence that you can test with controlled changes.\n\nLet `Aₖ` be one feature map at the selected layer and `s` the logit for the class of interest. Compute the derivative of s with respect to every position of `Aₖ`. Average those derivatives over spatial positions to obtain a channel weight `αₖ`. Form a weighted sum of the feature maps and apply ReLU to display the positive part of the combined signal.\n\nThe choice of class matters. A different score can give different weights to the same maps. The choice of layer matters too. Late activations can be semantically useful but spatially coarse. Upsampling makes the map easier to overlay on a large image without adding evidence about exactly which original pixel caused a decision."
+          },
+          "worked": {
+            "title": "Derive the map for a head you can inspect",
+            "text": "Use two feature maps, each with four positions. The classifier averages each channel and applies weights 2 and −1 with zero bias. The derivative at every position of the first map is `2 / 4 = 0.5`. The derivative at every position of the second is `−1 / 4 = −0.25`. Averaging constant gradients leaves those same channel weights.\n\n| Position | Map A | Map B | Weighted sum | Positive heat |\n| --- | --- | --- | --- | --- |\n| Top left | 2 | 0 | 1 | 1 |\n| Top right | 1 | 4 | −0.5 | 0 |\n| Bottom left | 0 | 0 | 0 | 0 |\n| Bottom right | 3 | 2 | 1 | 1 |\n\nThe signed contributions sum to 1.5, the original class score. The displayed heat sums to two because ReLU discards the negative contribution. A dark location might have little influence or might contain evidence against the class. The final positive map alone cannot distinguish those cases.",
+            "question": "Keep the same classifier but increase the map to three rows and four columns. What is the derivative of the score with respect to one activation in map B, rounded to four decimal places?",
+            "hint": "Divide the second classifier weight by the number of spatial locations. Keep its sign.",
+            "answer": "-0.0833",
+            "reason": ". The derivative is −1 divided by 12. The spatial averaging spreads the same channel weight over more entries."
+          },
+          "walkthrough": {
+            "title": "Explain the vertical-bar result in the lab",
+            "text": "The program creates six vertical and six horizontal bars, then trains a single convolution and linear head. Spatial averaging gives one number per channel before the classifier. The selected example `x[2:3]` contains a vertical bar at column three and retains a batch dimension. The target is its class-zero logit before softmax.\n\nThe gradient is taken with respect to feature maps at resolution eight by eight. The exact weight check compares the averaged gradients with the vertical classifier’s coefficients divided by 64. This equality follows from the particular global average and linear head. A nonlinear classifier above the maps would require a new derivation.\n\nThe recorded map peaks near column two even though the stroke lies at column three. A three-by-three filter can respond beside a feature because its receptive field includes neighboring pixels. Inspect the filter support before interpreting an offset peak as a localization error."
+          },
+          "experiment": {
+            "title": "Keep negative evidence visible",
+            "text": "Reconstruct the worked map with automatic differentiation. Compute both the signed sum and the positive display, and verify which quantity recovers the target logit for this special architecture.",
+            "after": "The top-right region suppresses the score. Removing only its map entries would raise the classifier output by 0.5. Removing input pixels in that region could have a different effect because several overlapping convolutional responses would change together.",
+            "code": "import torch\n\nmaps = torch.tensor([[[2., 1.], [0., 3.]], [[0., 4.], [0., 2.]]],\n                    requires_grad=True)\nscore = torch.tensor([2., -1.]) @ maps.mean((1, 2))\ngrad, = torch.autograd.grad(score, maps)\nalpha = grad.mean((1, 2), keepdim=True)\nsigned = (alpha * maps).sum(0)\nprint(score.item(), signed.tolist(), signed.relu().sum().item())\ntorch.testing.assert_close(signed.sum(), score)\nassert signed.relu().sum() == 2 and signed[0, 1] == -.5"
+          },
+          "challenge": {
+            "title": "Test an explanation against a control",
+            "text": "An analyst removes a high-heat image patch and the class score falls. Does that observation establish that the map uniquely identifies the features the classifier uses? Design a better perturbation study.",
+            "hint": "Compare regions of equal area and consider whether the replacement operation itself creates unusual images.",
+            "solution": "Measure the change in the same pre-softmax score after replacing high-heat, low-heat and randomly selected patches of equal size. Repeat across many examples, patch sizes and replacement strategies such as local averaging. Include a control for original pixel intensity or foreground coverage. If high-heat removals consistently reduce the score more, the map has evidence of useful localization under those interventions. Correlated features, unrealistic replacements and overlapping receptive fields still limit a causal interpretation."
+          }
+        }
       },
       {
         "id": "patches",
@@ -4671,11 +4761,41 @@
         "why": "For a divisible image with zero padding disabled, equal stride and kernel width visit each pixel exactly once.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(23)\nx = torch.randn(2, 3, 8, 8)\nsize, width = 4, 12\nconv = nn.Conv2d(3, width, kernel_size=size, stride=size)\ntokens = conv(x).flatten(2).transpose(1, 2)\nflat = F.unfold(x, kernel_size=size, stride=size).transpose(1, 2)\ndirect = F.linear(flat, conv.weight.flatten(1), conv.bias)\ntorch.testing.assert_close(tokens, direct)\ncls = nn.Parameter(torch.zeros(1, 1, width))\npos = nn.Parameter(torch.randn(1, tokens.size(1) + 1, width) * 0.02)\nseq = torch.cat((cls.expand(len(x), -1, -1), tokens), dim=1) + pos\nencoder = nn.TransformerEncoderLayer(\n    width, nhead=3, dim_feedforward=24, batch_first=True, dropout=0.0\n)\nrepresentation = encoder(seq)[:, 0]\nprint(\n    \"patches\",\n    list(flat.shape),\n    \"sequence\",\n    list(seq.shape),\n    \"class\",\n    list(representation.shape),\n)\nassert seq.shape == (2, (8 // size) ** 2 + 1, width)",
         "ref": "https://arxiv.org/abs/2010.11929",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Dosovitskiy et al. · An Image Is Worth 16x16 Words (2020)",
         "predict": "How many input coefficients does a single 4 by 4 RGB patch contain? What shape reaches the encoder at width 12 and batch size two?",
-        "resolution": "Each RGB patch contains 4 × 4 × 3 = 48 coefficients. Four image tokens and one class token produce a sequence tensor of shape [2, 5, 12]."
+        "resolution": "Each RGB patch contains 4 × 4 × 3 = 48 coefficients. Four image tokens and one class token produce a sequence tensor of shape [2, 5, 12].",
+        "chapter": {
+          "idea": {
+            "title": "How do sixteen pixels become one transformer token?",
+            "text": "A transformer accepts a sequence of vectors. An image arrives as a grid with channels, rows and columns. A vision transformer can divide the grid into nonoverlapping rectangles and project each rectangle into a vector of fixed width. The resulting sequence can enter an attention block much like a sequence of text embeddings.\n\nA square patch of side P in a C-channel image contains `CP²` scalar values. Flatten those values in a consistent order and multiply by a learned projection. Reuse the same projection at every location. That operation is equivalent to a convolution whose kernel size and stride both equal P, provided channel order, weights, bias and padding agree.\n\nOrder still needs attention. The vector for a patch describes its contents. A position vector can indicate where it came from. A separate learned classification token gives the encoder a designated position at which to aggregate information from the patches. Its output can then feed a prediction head."
+          },
+          "worked": {
+            "title": "Tokenize a four-by-four grayscale image",
+            "text": "Write the integers 0 through 15 in row-major order on a four-by-four grid. Divide the image into four two-by-two patches. Use two output features per patch. The first sums its entries and the second subtracts the left column sum from the right column sum.\n\n| Patch | Flattened entries | Sum | Right minus left |\n| --- | --- | --- | --- |\n| Upper left | 0, 1, 4, 5 | 10 | 2 |\n| Upper right | 2, 3, 6, 7 | 18 | 2 |\n| Lower left | 8, 9, 12, 13 | 42 | 2 |\n| Lower right | 10, 11, 14, 15 | 50 | 2 |\n\nThe first projection row is `[1, 1, 1, 1]` and the second is `[−1, 1, −1, 1]`. A simple reshape of the contiguous image into four consecutive groups of four would instead make each image row a token. The numerical shape would be correct while every patch contained the wrong neighborhood.",
+            "question": "Keep the same four patches and add one classification token. How many entries are in one head’s full square attention score matrix for this image?",
+            "hint": "Include the classification token as both a query and a key.",
+            "answer": "25",
+            "reason": ". Five queries each compare with five keys. The patch projection width controls the length of a dot product, while token count controls the number of pairs."
+          },
+          "walkthrough": {
+            "title": "Prove the two implementations agree in the lab",
+            "text": "The input has two RGB images of side eight. Each four-by-four patch contains 48 numbers. A stride-four convolution produces twelve channels on a two-by-two grid. Flattening the spatial axes and transposing gives shape `[2, 4, 12]`. The explicit `unfold` version first exposes `[2, 4, 48]` and applies the flattened convolution weights with `linear`.\n\nThe equality test checks both the arrangement of the pixels and the shared parameters. Next, `cls.expand` gives each image the same trainable starting vector. Concatenation adds a fifth position and the position table has matching length. The three-head encoder transforms this sequence and the program reads position zero, giving one width-twelve representation per image. The weights are untrained, so this test establishes the tensor pipeline."
+          },
+          "experiment": {
+            "title": "Expose a patch-order bug with a numbered grid",
+            "text": "Compare the explicit neighborhood extraction with the tempting direct reshape. Apply the two fixed projections from the worked example and verify their outputs using a convolution.",
+            "after": "Numbering every pixel makes it easy to locate a misplaced value. Once the order is correct, compare on a batch with several channels and nonzero biases. A grayscale identity alone cannot detect a red-blue channel swap.",
+            "code": "import torch\nfrom torch.nn import functional as F\n\nimage = torch.arange(16.).reshape(1, 1, 4, 4)\npatch = F.unfold(image, 2, stride=2).transpose(1, 2)\nwrong = image.reshape(1, 4, 4)\nw = torch.tensor([[1., 1., 1., 1.], [-1., 1., -1., 1.]])\ntokens = patch @ w.T\nconv = F.conv2d(image, w.reshape(2, 1, 2, 2), stride=2)\nprint(tokens.tolist())\nassert patch.shape == wrong.shape and not torch.equal(patch, wrong)\ntorch.testing.assert_close(tokens, conv.flatten(2).transpose(1, 2))\nassert tokens[0, :, 0].tolist() == [10., 18., 42., 50.]"
+          },
+          "challenge": {
+            "title": "Choose a patch size for a larger input",
+            "text": "A 224-by-224 RGB image uses 16-by-16 patches and one classification token. A teammate proposes eight-by-eight patches with the same model width. Compute the two sequence lengths and the number of attention score entries per head. How does the size of each projection row change?",
+            "hint": "Halving the side doubles the number of patches along both axes. Square the full sequence length only after adding the extra token.",
+            "solution": "The first sequence has `14² + 1 = 197` positions and 38,809 score entries. The second has `28² + 1 = 785` positions and 616,225 entries. The explicit score grid grows by nearly sixteen times. Each projection row shrinks from `3 × 16² = 768` weights to `3 × 8² = 192`. Finer tokenization can preserve smaller visual details while shifting substantially more work into the encoder. Benchmark the complete model at the intended resolution."
+          }
+        }
       }
     ],
     "demo": "patches",
@@ -4716,11 +4836,41 @@
         "why": "A norm cap rescales a gradient only above the chosen maximum. It cannot restore information already lost through a chain of small derivatives.",
         "code": "import torch\n\nfor w, start in [(0.8, 0.0), (1.2, 0.0), (1.2, 0.5)]:\n    initial = torch.tensor(start, dtype=torch.float64, requires_grad=True)\n    state, slope = initial, torch.ones_like(initial)\n    for _ in range(30):\n        state = (w * state).tanh()\n        slope *= w * (1 - state.detach().square())\n    (automatic,) = torch.autograd.grad(state, initial)\n    torch.testing.assert_close(automatic, slope)\n    print(f\"w={w}   start={start}   end={state.item():.5g}   derivative={slope:.5g}\")",
         "ref": "https://proceedings.mlr.press/v28/pascanu13.html",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "credit": "Pascanu, Mikolov & Bengio · On the difficulty of training recurrent neural networks (2013)",
         "predict": "With w = 1.2, h₀ = 0 and 30 steps, does a zero final state imply a zero gradient?",
-        "resolution": "No. At zero, tanh has unit slope. The derivative product is 1.2³⁰, about 237.38, despite the zero output."
+        "resolution": "No. At zero, tanh has unit slope. The derivative product is 1.2³⁰, about 237.38, despite the zero output.",
+        "chapter": {
+          "idea": {
+            "title": "Can a zero memory carry an exploding derivative?",
+            "text": "A recurrent network repeatedly updates a hidden state. At the end of a long sequence, an error should tell the network what to change about an early event. Backpropagation through time unfolds the recurrence into a chain of computations, then sends derivatives back through that chain. The hidden values and the derivatives traveling through them can behave quite differently.\n\nConsider the scalar recurrence `hₜ = tanh(w hₜ₋₁)` with no new inputs. Its local derivative with respect to the previous state is `w(1 − hₜ²)`. The derivative of the final state with respect to the initial one is the product of all these factors. The same parameter w occurs at every step, but the activation slope depends on the path through state space.\n\nWhen the magnitude of each factor is consistently below one, a distant gradient can fade. When the product grows rapidly, a small change near the beginning can cause a large local change at the end. A bounded activation function controls the magnitude of the states. Its repeated composition can still have a very steep slope near a particular starting point."
+          },
+          "worked": {
+            "title": "Follow two nearby starting conditions",
+            "text": "Use `w = 2` and start at zero. The state remains zero exactly. Tanh has unit slope at zero, so the local derivative is two on every step. Compare the derivative with the actual trajectory from a very small positive perturbation.\n\n| Step | State from zero | Derivative at zero | Linear estimate from 0.001 |\n| --- | --- | --- | --- |\n| 0 | 0 | 1 | 0.001 |\n| 1 | 0 | 2 | 0.002 |\n| 2 | 0 | 4 | 0.004 |\n| 5 | 0 | 32 | 0.032 |\n| 10 | 0 | 1024 | 1.024 |\n\nThe final estimate exceeds one, which tanh cannot reach for a finite input. The derivative is a local statement. A fixed perturbation eventually becomes too large for the linear approximation along this trajectory. Once a perturbed state moves into saturation, its local slope decreases. The original zero trajectory stays at the steepest point.",
+            "question": "Set w to 0.5 and keep the initial state at zero. What is the derivative of the state after four steps with respect to the start?",
+            "hint": "Every local factor equals w because the state remains zero. Multiply four such factors.",
+            "answer": "0.0625",
+            "reason": ". The gradient halves four times. The forward state itself remains zero for either choice of weight."
+          },
+          "walkthrough": {
+            "title": "Reconcile the three printed paths",
+            "text": "The lab stores the initial state as a float64 leaf and computes thirty repeated updates. The `slope` accumulator multiplies the local derivatives using detached state values. This keeps the manual calculation separate from the graph used by `autograd.grad`. Both routes estimate the same derivative with respect to the initial state.\n\nStarting from zero, the two weights yield about `0.8³⁰ = 0.00124` and `1.2³⁰ = 237.38`. Starting at 0.5 with the larger weight changes the story. The state moves toward about 0.659. Each saturated local factor is then much smaller than 1.2. The recorded final derivative is around `2.24 × 10⁻⁵`. The weight alone cannot determine gradient growth for a nonlinear trajectory."
+          },
+          "experiment": {
+            "title": "Separate remembering a value from training through it",
+            "text": "Run a linear recurrence with a learned weight used at all six steps. Detach the state after the third update in one run. Predict how much of the derivative with respect to the shared weight remains.",
+            "after": "Both final values are one sixty-fourth. The complete graph has six contributions to the weight derivative, each equal to `0.5⁵`. The detached graph keeps only three. Truncation changes the training signal even when the carried value is numerically identical. This is the key tradeoff in cutting long sequences into manageable blocks.",
+            "code": "import torch\n\nderivatives = []\nfor truncate in (False, True):\n    w = torch.tensor(.5, requires_grad=True)\n    h = torch.tensor(1.)\n    for t in range(6):\n        h = w * h\n        if truncate and t == 2:\n            h = h.detach()\n    grad, = torch.autograd.grad(h, w)\n    derivatives.append(grad.item())\n    assert h.item() == .5**6\nprint(derivatives)\nassert derivatives == [6 * .5**5, 3 * .5**5]"
+          },
+          "challenge": {
+            "title": "Explain what gradient clipping can repair",
+            "text": "A model receives a parameter gradient vector `[3, 4]`. A training rule clips the total Euclidean norm to at most two. Compute the clipped vector in exact arithmetic. Could this step restore a gradient that already vanished across a long recurrence?",
+            "hint": "Compute the norm before changing any coordinate. Apply a common multiplier only when the norm exceeds the limit.",
+            "solution": "The original norm is five. Scaling by `2/5` gives `[1.2, 1.6]` and keeps the direction. A gradient already below the threshold is left alone. Clipping can limit damaging large parameter updates. It cannot restore derivative paths through saturated units or reconnect detached history. Inspect gradient sizes across time along with the frequency of clipping before choosing among shorter paths, gated recurrence and different optimization settings."
+          }
+        }
       },
       {
         "id": "lstm_cell",
@@ -4739,11 +4889,41 @@
         "why": "The recurrence contains a term f times c from the previous step. The candidate contributes to a different, input-gated term.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn.functional import linear\n\ntorch.manual_seed(7)\ncell = nn.LSTMCell(3, 4)\nx, h, c = torch.randn(2, 3), torch.randn(2, 4), torch.randn(2, 4)\ngates = linear(x, cell.weight_ih, cell.bias_ih) + linear(\n    h, cell.weight_hh, cell.bias_hh\n)\ni, f, g, o = gates.chunk(4, dim=-1)\nmemory = f.sigmoid() * c + i.sigmoid() * g.tanh()\nexposed = o.sigmoid() * memory.tanh()\nactual_h, actual_c = cell(x, (h, c))\ntorch.testing.assert_close(actual_c, memory)\ntorch.testing.assert_close(actual_h, exposed)\nprint(\"mean forget gate\", round(f.sigmoid().mean().item(), 3))\nfor factor in (0.5, 0.9, 0.99):\n    print(f\"constant {factor}   retained after ten steps {factor**10:.4f}\")",
         "ref": "https://pubmed.ncbi.nlm.nih.gov/9377276/",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Hochreiter & Schmidhuber · Long Short-Term Memory (1997)",
         "predict": "With input gates shut and a constant forget factor of 0.9, what fraction of a stored value remains after ten steps?",
-        "resolution": "About 34.87% remains. With no new input, the multiplier is 0.9¹⁰. The output gate can hide this stored value without erasing it."
+        "resolution": "About 34.87% remains. With no new input, the multiplier is 0.9¹⁰. The output gate can hide this stored value without erasing it.",
+        "chapter": {
+          "idea": {
+            "title": "How can a memory be present but temporarily hidden?",
+            "text": "A sequence model reads a reminder early in a document and needs it many words later. Ideally it can store the reminder, avoid overwriting it and decide when it should influence the output. The long short-term memory cell, LSTM, maintains two related vectors. The cell state carries memory. The hidden state exposes a controlled view of that memory.\n\nThree sigmoid gates produce values between zero and one for every coordinate. The forget gate `f` scales the previous cell state. The input gate `i` scales a proposed update `g` produced by tanh. The new memory is `c_new = f ⊙ c_old + i ⊙ g`. The output gate `o` then produces `h_new = o ⊙ tanh(c_new)`. Each product is elementwise.\n\nThe gates depend on the current input and previous hidden state, so they can respond to context. The additive update also gives a direct path through memory. Holding the other inputs fixed, the direct derivative of a new memory coordinate with respect to its predecessor is its forget factor. A full derivative through many steps also includes indirect routes through the hidden state and future gates."
+          },
+          "worked": {
+            "title": "Separate storage, writing and exposure",
+            "text": "Trace one coordinate by hand. Begin with memory 2. Use idealized gates, including exact zeros and ones for clarity. A finite sigmoid approaches those extremes without attaining them in exact arithmetic.\n\n| Step | Forget f | Input i | Candidate g | Output o | New memory |\n| --- | --- | --- | --- | --- | --- |\n| 1 | 0.5 | 1 | 0.5 | 0 | 1.5 |\n| 2 | 1 | 0 | −0.8 | 0 | 1.5 |\n| 3 | 0.8 | 0 | 0.2 | 1 | 1.2 |\n\nAt step one, half the original memory survives and another 0.5 is written. The visible hidden value is zero. Step two preserves that memory and ignores the negative candidate. Step three exposes `tanh(1.2)`, about 0.834, after a small decay. An observer who recorded only the first two hidden outputs would miss a stored value carried across both steps.",
+            "question": "Start again from memory 2. Use a forget factor of 0.75, an input gate of 0.5 and a candidate of −0.4. What is the next cell state?",
+            "hint": "Add the retained memory to the gated candidate. The output gate does not enter this update.",
+            "answer": "1.3",
+            "reason": ". The retained term is 1.5 and the new write is −0.2. A closed output gate could still conceal the result."
+          },
+          "walkthrough": {
+            "title": "Unpack the two affine maps in the program",
+            "text": "The cell receives input width three and hidden width four. Each affine map produces sixteen numbers per example so that all four gate-related vectors can be computed together. The code adds contributions from `weight_ih` and `weight_hh`, including both biases, then chunks the result in input, forget, candidate and output order.\n\nSigmoid applies to the three gates. Tanh applies to the candidate and then again to the updated memory before exposure. The reference module returns hidden state first and cell state second. The assertions compare both results independently, a useful protection against accidentally swapping the tuple.\n\nThe printed average forget gate near 0.446 describes one random call. Raising that average to a power would not generally predict the retained memory of a real sequence. Each coordinate sees a sequence of changing factors and new writes."
+          },
+          "experiment": {
+            "title": "Compare memory paths with equal average gates",
+            "text": "Use two ten-step schedules with the same arithmetic mean forget factor. Set new writes to zero and compare the amount that remains. Also check the derivative through this simplified memory path.",
+            "after": "The constant schedule retains about 0.107. The alternating schedule retains about 0.090. For a common positive arithmetic mean the geometric mean is largest when the factors are equal. Even one small gate can erase a large fraction of past memory.",
+            "code": "import torch\n\ngates = torch.tensor([[.8] * 10, [.65, .95] * 5], dtype=torch.float64)\ninitial = torch.ones(2, dtype=torch.float64, requires_grad=True)\nstate = initial\nfor f in gates.T:\n    state = f * state\ngrad, = torch.autograd.grad(state.sum(), initial)\nprint(gates.mean(1).tolist(), state.tolist())\ntorch.testing.assert_close(gates.mean(1), gates.new_full((2,), .8))\ntorch.testing.assert_close(grad, gates.prod(1))\nassert state[0] > state[1]"
+          },
+          "challenge": {
+            "title": "Choose a gate for a target half-life",
+            "text": "Assume constant forget factor f, no new writes and a desired retention of half the initial value after 20 steps. Solve for f. If the gate preactivation consists only of a bias, estimate the bias producing that factor.",
+            "hint": "The direct retention is `f²⁰`. Invert the sigmoid with the natural logarithm of the odds.",
+            "solution": "Set `f = 0.5^(1/20)`, about 0.966. The corresponding log odds are `log(f / (1 − f))`, approximately 3.345. In a cell with two bias vectors their forget-block contributions add, so this number describes their combined preactivation when the other inputs vanish. During training, data-dependent gate terms, new writes and other gradient paths can change the effective retention substantially."
+          }
+        }
       },
       {
         "id": "seq2seq",
@@ -4762,11 +4942,41 @@
         "why": "Shifting the target by one position lets each prediction use only earlier symbols. The start token supplies the first input.",
         "code": "import itertools\n\nimport torch\nfrom torch import nn\n\ntorch.set_num_threads(1)\ntorch.manual_seed(4)\nall_x = torch.tensor(list(itertools.product([1, 2, 3], repeat=3)))\nheld = torch.arange(len(all_x)) % 5 == 0\nx = all_x[~held]\ntarget = x.flip(1)\nembed = nn.Embedding(4, 8)\nencoder, decoder = nn.GRU(8, 24, batch_first=True), nn.GRU(8, 24, batch_first=True)\nread = nn.Linear(24, 4)\nmodel = nn.ModuleList([embed, encoder, decoder, read])\nopt = torch.optim.Adam(model.parameters(), lr=0.02)\nteacher = torch.cat([torch.zeros_like(x[:, :1]), target[:, :-1]], dim=1)\nfor _ in range(180):\n    _, state = encoder(embed(x))\n    out, _ = decoder(embed(teacher), state)\n    loss = nn.functional.cross_entropy(read(out).transpose(1, 2), target)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n\n\n@torch.no_grad()\ndef reverse(src):\n    _, state = encoder(embed(src))\n    token = torch.zeros_like(src[:, :1])\n    sequence = []\n    for _ in range(src.shape[1]):\n        out, state = decoder(embed(token), state)\n        token = read(out).argmax(-1)\n        sequence.append(token)\n    return torch.cat(sequence, dim=1)\n\n\nfor subset in (x, all_x[held]):\n    result = reverse(subset)\n    hits = (result == subset.flip(1)).all(1).sum().item()\n    print(\n        \"exact\",\n        hits,\n        \"/\",\n        len(subset),\n        \"example\",\n        subset[0].tolist(),\n        \"→\",\n        result[0].tolist(),\n    )\n    correct = subset.flip(1)\n    shifted = torch.cat([torch.zeros_like(subset[:, :1]), correct[:, :-1]], dim=1)\n    with torch.no_grad():\n        _, state = encoder(embed(subset))\n        out, _ = decoder(embed(shifted), state)\n        forced = read(out).argmax(-1)\n    assert torch.equal((result == correct).all(1), (forced == correct).all(1))\n    print(\n        \"token hits, generated and teacher-forced\",\n        (result == correct).sum().item(),\n        (forced == correct).sum().item(),\n    )",
         "ref": "https://arxiv.org/abs/1409.3215",
-        "minutes": 45,
+        "minutes": 60,
         "req": null,
         "credit": "Sutskever, Vinyals & Le · Sequence to Sequence Learning with Neural Networks (2014)",
         "predict": "For an input [1, 2, 3], what should the three teacher-forced decoder inputs be if zero is the start symbol?",
-        "resolution": "Use [0, 3, 2]. The desired output is [3, 2, 1]. Insert the start token and withhold the final answer when preparing decoder inputs."
+        "resolution": "Use [0, 3, 2]. The desired output is [3, 2, 1]. Insert the start token and withhold the final answer when preparing decoder inputs.",
+        "chapter": {
+          "idea": {
+            "title": "How can a decoder practice with answers it will never receive at inference?",
+            "text": "Reversing a string is easy to specify and surprisingly informative as a learning problem. The first predicted character depends on the end of the input. The last depends on its beginning. An encoder must retain the sequence, and a decoder must produce it in a new order while remembering how far it has progressed.\n\nAn encoder-decoder model first reads the source into a hidden state. The decoder uses this state to begin producing the target. In teacher forcing, the decoder receives the true previous target at each step. In free generation, it receives its own previous prediction. The difference changes the contexts under which later tokens are evaluated.\n\nThe first decoder input is a designated start token. At every later step the decoder input is one position behind the desired output. Giving it the current target would reveal the answer directly. During training, assembling the shifted input sequence in advance lets a recurrent layer process the full teacher-forced example with one interface call."
+          },
+          "worked": {
+            "title": "Trace a wrong first prediction",
+            "text": "Reverse the source `[2, 1, 3]`. The target is `[3, 1, 2]` and zero marks the start. Imagine a deterministic decoder that predicts 2 at the first step. With the correct previous token it can recover the remaining answers, while feeding back the mistake sends it down a different path.\n\n| Step | Target | Forced input | Forced prediction | Free input | Free prediction |\n| --- | --- | --- | --- | --- | --- |\n| 1 | 3 | 0 | 2 | 0 | 2 |\n| 2 | 1 | 3 | 1 | 2 | 3 |\n| 3 | 2 | 1 | 2 | 3 | 1 |\n\nThe forced run gets two of three tokens right. The free run gets none. Both fail exact sequence matching. Up to the first error, the two runs receive identical prefixes and must make identical deterministic choices. An earlier mistake can change later token accuracy without changing whether the sequence has already failed.",
+            "question": "A deterministic free run gets the first two target tokens right and misses the third. How many tokens must the teacher-forced run get right on this same three-token example?",
+            "hint": "Compare the inputs to the decoder at all three steps, including the step where the error occurs.",
+            "answer": "2",
+            "reason": ". The prefix entering the third step is still correct. The two predictions must agree at that step as well, so both miss the final token."
+          },
+          "walkthrough": {
+            "title": "Find the contract between the two GRUs",
+            "text": "The baseline enumerates all 27 length-three strings over three ordinary symbols. The index split keeps six strings out of training. An embedding table maps IDs, including start symbol zero, into eight coordinates. The final 24-coordinate encoder state becomes the initial decoder state. The shared embedding and both GRUs appear in the `ModuleList` so the optimizer sees their parameters.\n\nDuring training the decoder receives the shifted reversed sequence. During generation `reverse` supplies only the start token and feeds back the selected ID after each step. The fixed input length determines when to stop. A variable-length system would need a different stopping policy, often an end symbol and a length cap.\n\nThe recorded six held-out strings yield three exact matches in both modes. Token hits differ, 14 versus 15. The assertion compares the exact-match indicator per row. For this deterministic greedy decoder, a first mismatch must happen in both modes at the same position. Stochastic sampling or different decoding rules would change the argument."
+          },
+          "experiment": {
+            "title": "Reproduce error propagation without a neural network",
+            "text": "Use a lookup rule for the next output. It predicts 2 after start, 2 after 1, 3 after 2 and 1 after 3. Enumerate every possible three-symbol target and verify the exact-match argument directly.",
+            "after": "The free sequence is always `[2, 3, 1]`. Some teacher-forced paths gain token matches because the supplied prefix repairs a past error. Others lose matches that free decoding obtained by accident. Report per-step performance alongside exact match when diagnosing a generation system.",
+            "code": "from itertools import product\n\nrule = [2, 2, 3, 1]\nfree = []\nfor _ in range(3):\n    free.append(rule[free[-1] if free else 0])\ndifferences = 0\nfor target in product((1, 2, 3), repeat=3):\n    forced = [rule[previous] for previous in (0, *target[:-1])]\n    a = sum(p == t for p, t in zip(free, target))\n    b = sum(p == t for p, t in zip(forced, target))\n    assert (a == 3) == (b == 3)\n    differences += int(a != b)\nprint(free, differences)\nassert differences > 0"
+          },
+          "challenge": {
+            "title": "Test whether the model learned reversal",
+            "text": "A student proposes that solving every length-three training example proves the network learned a general reversal algorithm. Design an evaluation that distinguishes memorization from systematic generalization. Include a control that removes the need to remember order.",
+            "hint": "Vary length and symbol composition independently. Use two sources with identical symbol counts but different order.",
+            "solution": "Train on a declared set of lengths and evaluate both unseen permutations at familiar lengths and entirely unseen longer lengths. Include pairs such as `[1, 2, 3]` and `[3, 1, 2]`, which share counts and have different reversals. A bag-of-symbols control or a target that simply sorts the symbols can show whether the data reward ignoring order. Report exact matches by length, the first error position and separate repeated-symbol cases. Genuine reversal requires preserving positional information across all of those tests."
+          }
+        }
       },
       {
         "id": "alignment",
@@ -4785,11 +4995,41 @@
         "why": "Zeroing the probabilities after normalization would leave a row sum below one unless you renormalized the remaining entries.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(2)\nsource = torch.randn(2, 4, 5)\ndecoder = torch.randn(2, 3, 7)\nlengths = torch.tensor([4, 2])\nkey, query, energy = nn.Linear(5, 8), nn.Linear(7, 8), nn.Linear(8, 1, bias=False)\nvalid = torch.arange(4)[None, :] < lengths[:, None]\nassert valid.any(dim=1).all()\n\n\ndef align(src):\n    hidden = (query(decoder)[:, :, None, :] + key(src)[:, None, :, :]).tanh()\n    scores = energy(hidden).squeeze(-1)\n    weights = scores.masked_fill(~valid[:, None, :], -torch.inf).softmax(-1)\n    return weights, weights @ src\n\n\np, context = align(source)\naltered = source.clone()\naltered[~valid] = 10000\ntorch.testing.assert_close(align(altered)[1], context)\ntorch.testing.assert_close(p.sum(-1), torch.ones(2, 3))\nprint(\"short source\", p[1].detach())\nprint(\"contexts\", list(context.shape))",
         "ref": "https://arxiv.org/abs/1409.0473",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Bahdanau, Cho & Bengio · Neural Machine Translation by Jointly Learning to Align and Translate (2014)",
         "predict": "Two examples have four and two real source tokens. How many nonzero probabilities should each query row have for each example?",
-        "resolution": "Four and two respectively. Each row normalizes its real source positions, while the two padded columns of the shorter input receive exactly zero."
+        "resolution": "Four and two respectively. Each row normalizes its real source positions, while the two padded columns of the shorter input receive exactly zero.",
+        "chapter": {
+          "idea": {
+            "title": "How can a decoder consult the source again?",
+            "text": "A single final encoder state has to summarize an entire sentence for every output step. When a decoder generates a number or a name, it may benefit from looking back at the source positions where that information appeared. An alignment mechanism computes a fresh weighted combination of source states for each decoder query.\n\nIn additive attention, project a decoder state and each source state into a common space. Add the projected vectors, apply tanh and take a learned scalar projection. The result is one compatibility score per decoder-source pair. A softmax across source positions gives an alignment distribution. The context vector is the weighted sum of the original source states.\n\nThe projections permit different encoder and decoder widths. The nonlinear activation matters. Without it, a linear score of the sum would split into a decoder-only scalar plus a source-only scalar. The decoder term would be identical across all source positions in that row. Softmax would cancel it and every query would use the same alignment."
+          },
+          "worked": {
+            "title": "Compute a context from two real tokens and one pad",
+            "text": "A decoder query sees source states A = `[2, 0]`, B = `[0, 4]` and a padding state `[90, 90]`. Suppose the learned score function produces the following values. The padding value is deliberately extreme so mistakes are easy to spot.\n\n| Source | Raw score | Allowed | Weight after mask | Weighted state |\n| --- | --- | --- | --- | --- |\n| A | 0 | Yes | 0.25 | 0.5, 0 |\n| B | log 3 | Yes | 0.75 | 0, 3 |\n| Padding | 10 | No | 0 | 0, 0 |\n\nThe allowed exponential weights are one and three. Their sum is four, so the context is `[0.5, 3]`. Masking only the source vectors after computing unmasked weights would erase the large padding value but leave almost all probability assigned to it. Real tokens would receive tiny contributions. Exclude invalid scores before normalization.",
+            "question": "Keep the same source states and mask. A different query gives equal scores to A and B. What is the second coordinate of its context vector?",
+            "hint": "Equal allowed scores divide the probability evenly between the two real states.",
+            "answer": "2",
+            "reason": ". The first state contributes zero to the second coordinate. The second contributes half of four. The padded position contributes nothing."
+          },
+          "walkthrough": {
+            "title": "Trace the broadcast across decoder time",
+            "text": "The lab has two examples with four possible source positions of width five. Each decoder emits three queries of width seven. The two linear projections map to width eight. Adding singleton axes gives shapes `[2, 3, 1, 8]` and `[2, 1, 4, 8]`. Broadcasting creates a comparison vector for every query and source pair.\n\nThe scalar energy projection and `squeeze(-1)` leave `[2, 3, 4]` scores. The validity mask is derived from source lengths, then broadcast over decoder time. In the shorter example only the first two positions participate. Multiplying the resulting probabilities by the source tensor returns `[2, 3, 5]` contexts. The context width is the source width because the weighted values come from the original source.\n\nChanging every padded source state to 10,000 leaves the contexts unchanged. This is a stronger test than inspecting one printed alignment. It directly challenges the promised irrelevance of the padding."
+          },
+          "experiment": {
+            "title": "Remove the nonlinearity and lose query dependence",
+            "text": "Use two scalar queries and three scalar keys. Compare a purely additive score with the same operation followed by tanh. Predict which alignment rows should be identical.",
+            "after": "In the first table the query contributes only a common shift. In the second, tanh compresses different parts of the key range depending on the query. The resulting probabilities differ even though the largest key stays the largest in this scalar example. A richer projected space can change the ordering as well.",
+            "code": "import torch\n\nquery = torch.tensor([[-2.], [2.]])\nkey = torch.tensor([[-1., 0., 1.]])\njoint = query + key\nplain = joint.softmax(-1)\ncurved = joint.tanh().softmax(-1)\nprint(plain.tolist(), curved.tolist())\ntorch.testing.assert_close(plain[0], plain[1])\nassert not torch.allclose(curved[0], curved[1])\ntorch.testing.assert_close(curved.sum(1), torch.ones(2))"
+          },
+          "challenge": {
+            "title": "Design a test for source-order handling",
+            "text": "You permute the already encoded source states and their validity mask together while keeping the decoder query fixed. The context remains unchanged. Does this prove the whole translation model ignores source word order? Explain the result and design a second test.",
+            "hint": "Separate the weighted-sum operation from the encoder that produced the states. Write the context as a sum indexed by source position.",
+            "solution": "Permuting the states and mask together simply reorders the terms of the same weighted sum when scoring is shared across positions. Each state carries its own score through the permutation. An order-aware encoder may already have stored word position and surrounding context inside each vector. Permute the original input tokens before running the encoder again, then compare the new contexts and decoded outputs. Include examples whose meaning changes with word order. Invariance of one aggregation stage tells you little about information already encoded upstream."
+          }
+        }
       }
     ],
     "demo": "memorygate",
