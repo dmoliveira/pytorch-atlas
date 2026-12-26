@@ -10,7 +10,7 @@
 [![Discussions](https://img.shields.io/badge/Community-Discussions-633f97?style=flat-square&logo=github)](https://github.com/dmoliveira/pytorch-atlas/discussions)
 [![Stripe](https://img.shields.io/badge/Support-Stripe-635BFF?style=flat-square&logo=stripe&logoColor=white)](https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00)
 
-**[Start learning](https://dmoliveira.github.io/pytorch-atlas/#lesson/shapes) · [Study the classics](https://dmoliveira.github.io/pytorch-atlas/#classics) · [Open the playground](https://dmoliveira.github.io/pytorch-atlas/#play) · [Choose a project](https://dmoliveira.github.io/pytorch-atlas/#projects) · [Ask a question](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/q-a)**
+**[Start learning](https://dmoliveira.github.io/pytorch-atlas/#lesson/shapes) · [Study the classics](https://dmoliveira.github.io/pytorch-atlas/#classics) · [Open the playground](https://dmoliveira.github.io/pytorch-atlas/#play) · [Write Python](https://dmoliveira.github.io/pytorch-atlas/#exercises) · [Choose a project](https://dmoliveira.github.io/pytorch-atlas/#projects) · [Ask a question](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/q-a)**
 
 </div>
 
@@ -26,6 +26,22 @@ That is how this course works. **Predict, experiment, explain, then change one t
 | One afternoon | [Train a digit classifier](https://dmoliveira.github.io/pytorch-atlas/#lesson/digits), inspect the confusion matrix and build a linear baseline. |
 | One semester | Pick a [project brief](https://dmoliveira.github.io/pytorch-atlas/#projects), follow the [12-week schedule](PROJECTS.md) and ask a peer to reproduce a claim. |
 | Several years | Work through the eight suggested semesters. Keep your reports, unsuccessful runs and peer reviews as a portfolio. |
+
+## 🛠️ Write the missing function
+
+[**28 coding exercises**](https://dmoliveira.github.io/pytorch-atlas/#exercises) pair each module with a Python starter, tests and a worked implementation. Try the [backpropagation problem](https://dmoliveira.github.io/pytorch-atlas/#exercise/13). It uses just Python. Download [13.py](docs/exercises/13.py), or run the last code cell of [notebook 13](docs/notebooks/13.ipynb) on its own.
+
+For `y = x × x + x` at `x = 3`, the two product edges each send back 3 and the direct edge adds 1. Write a backward pass that gets 7, then make it work on any ordered graph. Replace `raise PendingExercise` and run `python 13.py` from the download folder. The tests cover shared inputs, disconnected nodes, zero slopes and a deep chain.
+
+| Practice | A case that can break an implementation |
+| --- | --- |
+| [Pad a batch](https://dmoliveira.github.io/pytorch-atlas/#exercise/03) | Zero is both a real ID and the padding value. |
+| [Mask attention](https://dmoliveira.github.io/pytorch-atlas/#exercise/09) | A padded query has no valid keys. Check its gradients. |
+| [Weight DDP loss](https://dmoliveira.github.io/pytorch-atlas/#exercise/11) | Workers process 1, 3 and 2 examples in one synchronized step. |
+| [Extract image patches](https://dmoliveira.github.io/pytorch-atlas/#exercise/21) | A shape-correct reshape mixes adjacent patches. |
+| [Calculate KV cache size](https://dmoliveira.github.io/pytorch-atlas/#exercise/28) | Several query heads share each stored key and value. |
+
+Browse the [file index](EXERCISES.md) for all starters, workbooks and solutions. The tests run in your own Python environment. Use **I passed the checks** to record completion in your browser. Progress is self-reported and independent of the lesson quizzes.
 
 ## ✍️ Train and inspect models in your browser
 

@@ -15,6 +15,12 @@ Run on an Apple silicon Mac with Python 3.13.14, PyTorch 2.16.0, NumPy 2.5.5, pa
 - `python examples/next_symbol.py` passed a future-token invariance check for both designs. The full attention model with learned positions predicted 4 of 30 held-out continuation tokens correctly. The local version without positions predicted 30 of 30. This tiny example changes **two** factors together. Compare all four combinations and repeat several seeds before attributing the effect to either factor.
 - Four exercise variants ran in addition to their unmodified programs. The scalar graph blocked a slope of 0.5 at ReLU, the byte tokenizer counted three overlapping pairs and made two replacements, the graph without self-loops returned a pulse only on even rounds, and shrinking patches to width two produced a 17-token sequence.
 
+## Coding exercises
+
+`python tests/exercises.py` ran every unmodified starter, every reference program and each starter with the reference implementation inserted. All 28 exercises accepted their solutions and rejected a specific incorrect implementation. The [tests](tests/exercises.py) include examples of reversing a convolution kernel, overwriting accumulated gradients, counting the wrong number of cache heads and averaging a padded query. Those checks are examples students can extend. They do not prove correctness on every input.
+
+The final exercise cells of the notebooks match the downloadable files. Modules 01, 13, 21 and 28 ran in fresh local Jupyter kernels after the additions. The browser suite checks all 28 problem pages, compares a download byte-for-byte with the starter, filters on completion and restores a manually recorded result from a backup.
+
 ## Interpreting the outputs
 
 | Experiment | Observed result | What remains open |

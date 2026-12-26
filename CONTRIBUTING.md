@@ -11,6 +11,12 @@ Ask for help in [Q&A](https://github.com/dmoliveira/pytorch-atlas/discussions/ca
 5. Check the knowledge question in Quick review. It should make sense away from the lesson, with the setup and code available on request. Keep the alternatives plausible and explain the answer in words.
 6. Link exact documentation for any new library. Explain the expected shapes, data split, metrics and limits of the experiment. Add an explicit hardware fallback or label a device-only lesson.
 
+## Maintain a coding exercise
+
+The [reference directory](solutions/) contains one file per module. Its four opening paragraphs supply the title, problem, hint and explanation. Then come imports, the reference function with a one-line signature, a `check(fn)` function and the script entry point. Keep the problem self-contained. Test a normal input, a boundary case and a plausible error. State required shapes, conventions and tie rules.
+
+Run `python scripts/build.py` to generate [the index](EXERCISES.md), downloadable starters and final notebook cells. Editing these generated files by hand will lose changes on the next build. In [tests/exercises.py](tests/exercises.py), specify a small incorrect change to the reference function. The test substitutes this mistake in a temporary file, checks for an assertion failure and verifies that the working answer passes. If an exercise changes, review its deliberate mistake too.
+
 ## Check the Python material
 
 Use a fresh environment from [the setup instructions](README.md#-run-your-first-lab).
@@ -18,6 +24,7 @@ Use a fresh environment from [the setup instructions](README.md#-run-your-first-
 ```bash
 python scripts/build.py --check
 python tests/content.py
+python tests/exercises.py
 python scripts/run_labs.py --core
 python -m pip install -r extended.txt
 python scripts/run_labs.py
