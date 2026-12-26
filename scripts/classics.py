@@ -98,4 +98,36 @@ TRACKS = [
             ),
         ],
     ),
+    (
+        "Modern methods",
+        "Explore decision-making and generative modeling in tiny worlds. Then make inference cheaper and check which results survive.",
+        "frontier",
+        "attention",
+        [
+            (
+                "Reinforcement learning",
+                "Explore a bandit and teach two agents to find a reward.",
+                "bandit bellman q_learning replay",
+                "bellman",
+            ),
+            (
+                "Latent generators",
+                "Differentiate through samples and train miniature VAEs and GANs.",
+                "reparam vae gan_loss adversary",
+                "latent",
+            ),
+            (
+                "Diffusion models",
+                "Corrupt a signal, learn its noise and generate points in reverse.",
+                "diffuse posterior noise_net ddim",
+                "diffusion",
+            ),
+            (
+                "Efficient inference",
+                "Distill, adapt, quantize and cache a decoder’s keys and values.",
+                "distill lora int8 kv_cache",
+                "lowrank",
+            ),
+        ],
+    ),
 ]

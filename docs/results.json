@@ -94,5 +94,21 @@
   "gcn": "0 [1.0, 0.0, 0.0, 0.0]\n1 [0.5, 0.4082, 0.0, 0.0]\n2 [0.4167, 0.3402, 0.1361, 0.0]\n3 [0.3472, 0.3289, 0.1588, 0.0556]\n4 [0.3079, 0.3043, 0.1852, 0.0926]",
   "equivariance": "consistent error 0.0\nfeatures only 0.574",
   "gat": "sender weights tensor([[0.5193, 0.4807, 0.0000, 0.0000],\n        [0.4419, 0.3005, 0.2576, 0.0000],\n        [0.0000, 0.2134, 0.1544, 0.6323],\n        [0.0000, 0.0000, 0.4300, 0.5700]])\nchange per receiver tensor([0.0000, 0.0000, 2.4007, 1.9143])",
-  "node_labels": "unlabeled predictions [0, 0, 0, 1, 1, 1] correct 6 / 6"
+  "node_labels": "unlabeled predictions [0, 0, 0, 1, 1, 1] correct 6 / 6",
+  "bandit": "epsilon 0.0   mean regret 25.06   standard error 1.84\nepsilon 0.1   mean regret 14.02   standard error 0.80\nepsilon 1.0   mean regret 44.80   standard error 0.12",
+  "bellman": "1 start 0.0 changed 2\n2 start 0.0 changed 2\n3 start 0.0 changed 2\n4 start 0.729 changed 1\n5 start 0.729 changed 0\n[[0.729 0.81  0.9  ]\n [0.81  0.    1.   ]\n [0.9   1.    0.   ]]",
+  "q_learning": "left and right values [[0.656 0.729]\n [0.656 0.81 ]\n [0.729 0.9  ]\n [0.81  1.   ]]\ngreedy moves [1 1 1 1]",
+  "replay": "greedy actions [1, 1, 1, 1]\nright values [0.729, 0.808, 0.902, 1.0]",
+  "reparam": "sample gradient tensor([1.3896, 0.9922])\npopulation tensor([1.4000, 1.0000]) KL 0.245",
+  "vae": "0 reconstruction 2.783   KL 0.053\n200 reconstruction 0.016   KL 0.834\n400 reconstruction 0.303   KL 0.874\npattern counts [437, 416] valid 853 / 1000",
+  "gan_loss": "logit  -10   minimax -0.00005   non-saturating -0.99995\nlogit   -3   minimax -0.04743   non-saturating -0.95257\nlogit    0   minimax -0.50000   non-saturating -0.50000\nlogit    3   minimax -0.95257   non-saturating -0.04743\nlogit   10   minimax -0.99995   non-saturating -0.00005",
+  "adversary": "0   shift 0.020   D loss 1.393   G loss 0.419\n100   shift 2.041   D loss 1.385   G loss 0.763\n250   shift 2.027   D loss 1.387   G loss 0.705\n500   shift 2.033   D loss 1.386   G loss 0.698",
+  "diffuse": "theory   mean 1.042   variance 0.729\nchain    mean 1.044   variance 0.729\ndirect   mean 1.040   variance 0.731",
+  "posterior": "observations [-1.   -0.25  0.    0.25  1.  ]\nP(positive) [0.012 0.248 0.5   0.752 0.988]\nposterior mean [-0.977 -0.505  0.     0.505  0.977]\nestimated noise [-0.364  0.256  0.    -0.256  0.364]",
+  "noise_net": "zero 0.997   model 0.330\nlow noise 0.281   high noise 0.140",
+  "ddim": "1 steps   distance 0.9921   positive 0.499\n 4 steps   distance 0.3127   positive 0.499\n16 steps   distance 0.0234   positive 0.499\n64 steps   distance 0.0001   positive 0.499",
+  "distill": "0   scaled KL 2.398   hard CE 1.095   agreement 2/4\n50   scaled KL 0.277   hard CE 0.098   agreement 4/4\n150   scaled KL 0.057   hard CE 0.054   agreement 4/4",
+  "lora": "trainable 56 full 192\ntarget MSE 0.0000000\nmerge max error 2.9e-06",
+  "int8": "per row False bytes 260 small row nonzeros 0\nsmall row MSE 0.00305   mean MSE 9.51\nper row True bytes 288 small row nonzeros 32\nsmall row MSE 1.18e-07   mean MSE 1.43",
+  "kv_cache": "cache bytes 384\nmax error 1.8e-07"
 }

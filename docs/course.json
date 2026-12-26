@@ -2170,5 +2170,393 @@
       "art": "vision",
       "prerequisite": "nonlinear"
     }
+  },
+  {
+    "title": "Reinforcement learning",
+    "intro": "Explore a bandit and teach two agents to find a reward.",
+    "level": "Modern methods",
+    "lessons": [
+      {
+        "id": "bandit",
+        "title": "How expensive is exploration?",
+        "lead": "A packet scheduler chooses among three routes with unknown success rates. Each round reveals only the chosen route’s binary outcome. A greedy policy exploits its best running estimate. An epsilon-greedy policy sometimes explores uniformly, even when another route currently looks better.",
+        "detail": "Generate a shared table of potential outcomes for paired trials. Every policy sees the same opportunities but only reads the entries it selects. Pull each route once, then compare cumulative pseudo-regret. This is the sum of gaps between the best true mean and each selected mean, not a sum of observed failures.",
+        "exercise": "Raise exploration to one after the three warm-up pulls. Compute expected cumulative pseudo-regret over 300 rounds.",
+        "answer": "Each uniform pull costs 0.15 on average. The three warm-up pulls cost 0.45 in total, so expected regret is 0.45 + 297 × 0.15 = 45. The realized selection sequence will fluctuate.",
+        "question": "Why average across many trials?",
+        "choices": [
+          "Early random outcomes can lock a greedy policy onto a poor route",
+          "The best true route changes every round",
+          "Exploration always wins after one trial"
+        ],
+        "why": "A lucky first success may keep a weaker arm in use. Paired opportunities and repeated trials help separate this variation from differences between policies.",
+        "code": "import numpy as np\n\nmeans = np.array([0.4, 0.55, 0.7])\ntrials, rounds = 300, 300\nrng = np.random.default_rng(4)\noutcomes = rng.random((rounds, trials, 3)) < means\nrandom_arm = rng.integers(3, size=(rounds, trials))\ncoin = rng.random((rounds, trials))\nrows = np.arange(trials)\nfor eps in (0.0, 0.1, 1.0):\n    estimate = np.zeros((trials, 3))\n    counts = np.zeros_like(estimate)\n    regret = np.zeros(trials)\n    for t in range(rounds):\n        action = (\n            np.full(trials, t)\n            if t < 3\n            else np.where(coin[t] < eps, random_arm[t], estimate.argmax(1))\n        )\n        reward = outcomes[t, rows, action]\n        counts[rows, action] += 1\n        estimate[rows, action] += (reward - estimate[rows, action]) / counts[\n            rows, action\n        ]\n        regret += means.max() - means[action]\n    print(\n        f\"epsilon {eps:.1f}   mean regret {regret.mean():.2f}   standard error {regret.std(ddof=1) / trials**0.5:.2f}\"\n    )\n    assert np.all(counts.sum(1) == rounds)",
+        "ref": "https://mitpress.mit.edu/9780262039246/reinforcement-learning/",
+        "minutes": 35,
+        "req": null,
+        "predict": "For true means 0.4, 0.55 and 0.7, what is the one-step pseudo-regret of choosing the first route if it succeeds?",
+        "credit": "Sutton & Barto · Reinforcement Learning, An Introduction (2nd ed., 2018)"
+      },
+      {
+        "id": "bellman",
+        "title": "Send a reward backward through a grid",
+        "lead": "A robot moves on a three by three grid. The center is a wall. Entering the lower-right goal pays one and ends the episode. Every other move pays zero. The Bellman optimality update chooses the largest immediate reward plus discounted future value across legal moves.",
+        "detail": "Start with all values zero. In a synchronous sweep each state reads only from the previous table. A state one move from the goal gets value one immediately. More distant states must wait for the wave of values to reach them. The goal stays at zero because the reward was already paid on entry.",
+        "exercise": "Change the discount to 0.5. Derive the new start value. Does the preferred path length change for discounts strictly between zero and one?",
+        "answer": "A four-move trip pays after three discounts, giving 0.5³ = 0.125. With only a positive terminal reward, shorter paths retain more value at any discount strictly between zero and one.",
+        "question": "Why leave the terminal value at zero?",
+        "choices": [
+          "Its entry reward was already counted and no actions follow",
+          "An optimal goal is worthless",
+          "Every legal move must cost one"
+        ],
+        "why": "A terminal state has no future return. Including another unit of value there would count the goal twice.",
+        "code": "import numpy as np\n\nwall, goal, gamma = 4, 8, 0.9\n\n\ndef neighbors(i):\n    row, col = divmod(i, 3)\n    for r, c in [(row - 1, col), (row + 1, col), (row, col - 1), (row, col + 1)]:\n        if 0 <= r < 3 and 0 <= c < 3 and 3 * r + c != wall:\n            yield 3 * r + c\n\n\nvalue = np.zeros(9)\nfor step in range(1, 6):\n    new = value.copy()\n    for i in range(9):\n        if i not in (wall, goal):\n            new[i] = max(float(j == goal) + gamma * value[j] for j in neighbors(i))\n    print(step, \"start\", round(new[0], 4), \"changed\", np.count_nonzero(new != value))\n    value = new\nprint(value.reshape(3, 3))\nnp.testing.assert_allclose(value[0], gamma**3)",
+        "ref": "https://www.davidsilver.uk/teaching/",
+        "minutes": 35,
+        "req": null,
+        "predict": "At discount 0.9, what value reaches the upper-left corner after four sweeps?",
+        "credit": "David Silver · Reinforcement Learning, Planning by Dynamic Programming"
+      },
+      {
+        "id": "q_learning",
+        "title": "Learn the corridor from experience",
+        "lead": "Now hide the transition table. A walker on squares zero through four can go left or right. A move into square four pays one and terminates the episode. Store a separate value for each state and action. Update only the entry touched by the latest transition.",
+        "detail": "During exploration the walker sometimes moves randomly. The learning target still uses the maximum estimated value at the next state. This makes Q-learning off-policy. Check the resulting greedy route against the shortest path and compare its start value with the analytic discounted reward.",
+        "exercise": "Start every episode at square three. What happens to coverage of earlier states as exploration decreases?",
+        "answer": "After learning the last step, a greedy walker immediately terminates. Reaching earlier states requires exploratory left moves. Without enough visits their action values can remain inaccurate even though the policy at the starting square succeeds.",
+        "question": "What does the learning rate control?",
+        "choices": [
+          "The fraction of the temporal-difference error applied",
+          "The goal location",
+          "The number of possible actions"
+        ],
+        "why": "The update adds the learning rate times target minus current estimate. A small rate retains more of the old estimate.",
+        "code": "import numpy as np\n\nrng = np.random.default_rng(5)\nq = np.zeros((5, 2))\ngamma = 0.9\nfor _ in range(500):\n    s = 0\n    for _ in range(40):\n        best = np.flatnonzero(q[s] == q[s].max())\n        a = rng.integers(2) if rng.random() < 0.2 else rng.choice(best)\n        nxt = max(0, s + 2 * a - 1)\n        done = nxt == 4\n        target = 1.0 if done else gamma * q[nxt].max()\n        q[s, a] += 0.3 * (target - q[s, a])\n        if done:\n            break\n        s = nxt\nprint(\"left and right values\", q[:4].round(3))\nprint(\"greedy moves\", q[:4].argmax(1))\nnp.testing.assert_allclose(q[:4, 1], gamma ** np.arange(3, -1, -1), atol=1e-4)",
+        "ref": "https://www.gatsby.ucl.ac.uk/~dayan/papers/cjch.pdf",
+        "minutes": 35,
+        "req": null,
+        "predict": "A walker at square three goes right. Should the target include a discounted estimate of a next action?",
+        "credit": "Watkins & Dayan · Q-learning (1992)"
+      },
+      {
+        "id": "replay",
+        "title": "Replace the Q-table with a tiny network",
+        "lead": "Use the same five-square corridor and replace the table with a network that predicts two action values from a one-hot state. This time a complete replay buffer contains all eight nonterminal state-action transitions. Sample from it repeatedly and update only the selected action at each sampled state.",
+        "detail": "Freeze a target copy between periodic synchronizations to slow the movement of the bootstrap target. This small DQN-style experiment isolates replay and target updates. It omits image processing, online exploration and the large environment used in Atari research. A deterministic corridor gives us a reference answer.",
+        "exercise": "Set the copy interval longer than the entire training run. What information can propagate back from the goal?",
+        "answer": "The immediate reward still trains the final right action. Earlier targets always refer to the same untrained copy, so they cannot bootstrap from the learned final value. Parameter sharing may still change earlier predictions.",
+        "question": "Which prediction receives a direct loss term for a sampled transition?",
+        "choices": [
+          "The online network’s value for the sampled action",
+          "Every action in the target network",
+          "Only the maximum online action"
+        ],
+        "why": "Gather indexes the action actually stored in replay. The detached target uses the best estimated next action for bootstrapping.",
+        "code": "import copy\n\nimport torch\nfrom torch import nn\n\ntorch.manual_seed(5)\ntorch.set_num_threads(1)\nx = torch.eye(5)\ns = torch.arange(4).repeat_interleave(2)\na = torch.tensor([0, 1] * 4)\nnxt = (s + 2 * a - 1).clamp_min(0)\ndone = nxt == 4\nonline = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 2))\nfrozen = copy.deepcopy(online).requires_grad_(False)\nopt = torch.optim.Adam(online.parameters(), lr=0.01)\nfor step in range(600):\n    i = torch.randint(8, (24,))\n    estimate = online(x[s[i]]).gather(1, a[i, None]).squeeze(1)\n    future = frozen(x[nxt[i]]).max(1).values\n    target = torch.where(done[i], 1.0, 0.9 * future)\n    loss = nn.functional.smooth_l1_loss(estimate, target)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n    if (step + 1) % 30 == 0:\n        frozen.load_state_dict(online.state_dict())\npred = online(x[:4]).detach()\nprint(\"greedy actions\", pred.argmax(1).tolist())\nprint(\"right values\", [round(v, 3) for v in pred[:, 1].tolist()])\nassert (pred.argmax(1) == 1).all() and not target.requires_grad",
+        "ref": "https://arxiv.org/abs/1312.5602",
+        "minutes": 35,
+        "req": null,
+        "predict": "If a sample enters square four, can arbitrary network predictions for square four change its target?",
+        "credit": "Mnih et al. · Playing Atari with Deep Reinforcement Learning (2013)"
+      }
+    ],
+    "demo": "bellman",
+    "guide": {
+      "summary": "Explore decision-making and generative modeling in tiny worlds. Then make inference cheaper and check which results survive.",
+      "art": "frontier",
+      "prerequisite": "attention"
+    }
+  },
+  {
+    "title": "Latent generators",
+    "intro": "Differentiate through samples and train miniature VAEs and GANs.",
+    "level": "Modern methods",
+    "lessons": [
+      {
+        "id": "reparam",
+        "title": "Differentiate through a random draw",
+        "lead": "A variational encoder predicts a mean and log variance. To sample a latent value, draw independent standard normal noise and transform it as z = mean + exp(log variance / 2) × noise. Moving uncertainty into a parameter-free draw leaves a differentiable path from the sample back to the encoder.",
+        "detail": "Use z² as a simple loss. Under a normal distribution its expectation is mean² plus variance, so the population derivatives are 2 times the mean and the variance itself. Compare these exact answers with sample estimates. A standard-normal prior also gives a closed-form KL penalty.",
+        "exercise": "Replace every noise sample with zero. What happens to the estimated derivative of the reconstruction loss with respect to log variance?",
+        "answer": "Every sample becomes exactly the mean. The reconstruction term loses its dependence on log variance, so that gradient vanishes. The KL term may still contribute a variance gradient if included.",
+        "question": "Why halve the log variance before exponentiation?",
+        "choices": [
+          "The noise multiplier is a standard deviation",
+          "It forces a zero mean",
+          "The loss has two derivatives"
+        ],
+        "why": "The standard deviation is the square root of the variance. Taking a square root multiplies its logarithm by one half.",
+        "code": "import torch\n\ntorch.manual_seed(4)\nmu = torch.tensor(0.7, requires_grad=True)\nlogvar = torch.tensor(0.0, requires_grad=True)\nnoise = torch.randn(100000)\nz = mu + (logvar / 2).exp() * noise\nsample = torch.autograd.grad(z.square().mean(), (mu, logvar))\nexact = torch.stack((2 * mu, logvar.exp())).detach()\nkl = 0.5 * (mu.square() + logvar.exp() - 1 - logvar)\nprint(\"sample gradient\", torch.stack(sample))\nprint(\"population\", exact, \"KL\", round(kl.item(), 4))\ntorch.testing.assert_close(torch.stack(sample), exact, rtol=0, atol=0.03)",
+        "ref": "https://arxiv.org/abs/1312.6114",
+        "minutes": 30,
+        "req": null,
+        "predict": "At mean 0.7 and log variance zero, what are the two population derivatives?",
+        "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)"
+      },
+      {
+        "id": "vae",
+        "title": "Generate four-bit patterns with a VAE",
+        "lead": "Create a tiny dataset of four-bit patterns. Exactly one of the two adjacent pairs is on. Train an encoder to predict the parameters of a one-dimensional Gaussian. A decoder maps sampled latent values to four Bernoulli logits. Sum the bitwise reconstruction loss within each row and average over examples.",
+        "detail": "A KL term encourages each approximate posterior to stay close to a standard normal prior. Draw fresh latent values from that prior and sample the four bits independently given each value. Report the fraction of valid patterns and inspect the balance between them. Good reconstructions alone do not imply good prior samples.",
+        "exercise": "Try KL weights 0 and 5. Record reconstruction loss, KL, validity and frequency of each valid pattern under matched random draws.",
+        "answer": "A zero penalty allows codes far from typical prior samples. A strong penalty can make the decoder ignore the code. Compare both metrics and sample counts because validity alone can miss collapse to one pattern.",
+        "question": "What distribution produces new latent values when generating without an input?",
+        "choices": [
+          "The standard normal prior",
+          "The posterior of an unknown input",
+          "The training label histogram"
+        ],
+        "why": "At generation time there is no input to encode. The learned decoder consumes a draw from the prior.",
+        "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(7)\ntorch.set_num_threads(1)\npatterns = torch.tensor([[1.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 1.0]])\nx = patterns.repeat(32, 1)\nencoder = nn.Linear(4, 2)\ndecoder = nn.Sequential(nn.Linear(1, 12), nn.Tanh(), nn.Linear(12, 4))\nopt = torch.optim.Adam([*encoder.parameters(), *decoder.parameters()], lr=0.02)\nfor step in range(401):\n    mu, logvar = encoder(x).chunk(2, 1)\n    z = mu + (logvar / 2).exp() * torch.randn_like(mu)\n    reconstruction = F.binary_cross_entropy_with_logits(\n        decoder(z), x, reduction=\"sum\"\n    ) / len(x)\n    kl = 0.5 * (mu.square() + logvar.exp() - 1 - logvar).mean()\n    loss = reconstruction + kl\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n    if step in (0, 200, 400):\n        print(step, f\"reconstruction {reconstruction.item():.3f}   KL {kl.item():.3f}\")\nwith torch.no_grad():\n    sample = torch.bernoulli(decoder(torch.randn(1000, 1)).sigmoid())\n    count = (sample[:, None, :] == patterns).all(-1).sum(0)\n    print(\"pattern counts\", count.tolist(), \"valid\", count.sum().item(), \"/ 1000\")\n    assert torch.isfinite(loss) and 0 <= count.sum() <= 1000",
+        "ref": "https://arxiv.org/abs/1312.6114",
+        "minutes": 35,
+        "req": null,
+        "predict": "If four independent fair bits were generated without using the data, what fraction of the 16 possible strings would be valid?",
+        "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)"
+      },
+      {
+        "id": "gan_loss",
+        "title": "Why change the generator’s objective?",
+        "lead": "A discriminator outputs a logit s and gives a generated sample probability D = sigmoid(s) of being real. A generator minimizing log(1 − D) wants a high score, yet the derivative with respect to s is −D. A confident discriminator that rejects fakes can leave the generator almost no learning signal.",
+        "detail": "The non-saturating alternative minimizes −log(D), whose derivative is D − 1. Use stable softplus expressions for both losses and inspect their derivatives on the same logits. This comparison measures the gradient entering the discriminator, before its own input Jacobian and the generator’s parameter derivatives.",
+        "exercise": "Derive both derivatives at score zero. Does the larger gradient at negative scores guarantee useful generator updates?",
+        "answer": "At zero both derivatives are −0.5. If the discriminator is locally constant with respect to its input, its input Jacobian can still block both gradients. Changing the scalar objective addresses only one source of saturation.",
+        "question": "Which loss gives a strong logit gradient for a confidently rejected fake?",
+        "choices": [
+          "Negative log of the predicted real probability",
+          "Log of one minus the real probability",
+          "A detached scalar score"
+        ],
+        "why": "The derivative of negative log sigmoid approaches −1 as the score becomes very negative.",
+        "code": "import torch\nfrom torch.nn.functional import softplus\n\ns = torch.tensor([-10.0, -3.0, 0.0, 3.0, 10.0], requires_grad=True)\nminimax = -softplus(s)\nnon_saturating = softplus(-s)\n(g1,) = torch.autograd.grad(minimax.sum(), s)\n(g2,) = torch.autograd.grad(non_saturating.sum(), s)\nfor score, a, b in zip(s.tolist(), g1.tolist(), g2.tolist()):\n    print(f\"logit {score:4.0f}   minimax {a:.5f}   non-saturating {b:.5f}\")\ntorch.testing.assert_close(g1, -s.sigmoid())\ntorch.testing.assert_close(g2, s.sigmoid() - 1)",
+        "ref": "https://arxiv.org/abs/1406.2661",
+        "minutes": 30,
+        "req": null,
+        "predict": "At a fake logit of −10, which objective gives a derivative with magnitude close to one?",
+        "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)"
+      },
+      {
+        "id": "adversary",
+        "title": "Alternate two optimizers in a tiny GAN",
+        "lead": "Real observations follow a Gaussian centered at two. Give the generator a single trainable shift applied to unit Gaussian noise. Its opponent is a one-dimensional logistic discriminator. This restricted game lets us inspect the learned shift directly and removes complications of image generation.",
+        "detail": "For the discriminator step detach fake data from the generator graph. For the generator step freeze discriminator parameters but keep the path through its input differentiable. Each optimizer owns different parameters. Log several checkpoints because simultaneous learning can oscillate even when an ideal equilibrium exists.",
+        "exercise": "Double the standard deviation of the real samples without changing the generator. Can agreement of the two means certify success?",
+        "answer": "A translation preserves variance, so the generator family cannot match the new spread. A linear discriminator also has limited ability to distinguish symmetric scale changes. Compare standard deviations and distributions alongside the two losses.",
+        "question": "Why does wrapping the generator step in no_grad break training?",
+        "choices": [
+          "It also cuts the path from the discriminator output to the shift",
+          "It switches labels automatically",
+          "It samples more noise"
+        ],
+        "why": "Disabling gradients for the discriminator’s parameters preserves its input derivative. Disabling graph recording for the whole forward pass removes that derivative.",
+        "code": "import torch\nfrom torch import nn\nfrom torch.nn.functional import softplus\n\ntorch.manual_seed(8)\ntorch.set_num_threads(1)\nshift = nn.Parameter(torch.tensor(0.0))\njudge = nn.Linear(1, 1)\ng_opt = torch.optim.Adam([shift], lr=0.02, betas=(0.5, 0.99))\nd_opt = torch.optim.Adam(judge.parameters(), lr=0.03, betas=(0.5, 0.99))\nfor step in range(501):\n    real = 2 + torch.randn(128, 1)\n    fake = shift + torch.randn(128, 1)\n    judge.requires_grad_(True)\n    d_loss = (softplus(-judge(real)) + softplus(judge(fake.detach()))).mean()\n    d_opt.zero_grad()\n    d_loss.backward()\n    d_opt.step()\n\n    judge.requires_grad_(False)\n    g_loss = softplus(-judge(fake)).mean()\n    g_opt.zero_grad()\n    g_loss.backward()\n    g_opt.step()\n    if step in (0, 100, 250, 500):\n        print(\n            f\"{step}   shift {shift.item():.3f}   D loss {d_loss.item():.3f}   G loss {g_loss.item():.3f}\"\n        )\nassert torch.isfinite(shift) and shift.grad is not None",
+        "ref": "https://arxiv.org/abs/1406.2661",
+        "minutes": 35,
+        "req": null,
+        "predict": "If both distributions have the same unit variance, which shift would make them identical?",
+        "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)"
+      }
+    ],
+    "demo": "latent",
+    "guide": {
+      "summary": "Explore decision-making and generative modeling in tiny worlds. Then make inference cheaper and check which results survive.",
+      "art": "frontier",
+      "prerequisite": "attention"
+    }
+  },
+  {
+    "title": "Diffusion models",
+    "intro": "Corrupt a signal, learn its noise and generate points in reverse.",
+    "level": "Modern methods",
+    "lessons": [
+      {
+        "id": "diffuse",
+        "title": "Jump directly to a noisy timestep",
+        "lead": "At each step of a forward diffusion process multiply the signal by the square root of alpha and add independent Gaussian noise with variance 1 − alpha. A long sequence of such steps can be collapsed into one draw using the cumulative product of the alphas.",
+        "detail": "For a fixed clean value x₀, the noisy variable has mean √ᾱ x₀ and variance 1 − ᾱ. Compare a step-by-step simulation and a direct sample against these quantities. Their individual draws need not match. Their conditional distributions do, which is what makes sampling arbitrary training timesteps efficient.",
+        "exercise": "Set every step’s retention to one. What changes about the distribution? What would happen at a step with retention zero?",
+        "answer": "All ones preserve the clean value exactly. A zero step replaces it with independent standard Gaussian noise, and the cumulative product stays zero afterward. The original value cannot be recovered from that sample alone.",
+        "question": "Which coefficient multiplies the clean signal in a direct noisy draw?",
+        "choices": [
+          "Square root of cumulative retention",
+          "Cumulative noise variance",
+          "Sum of per-step retentions"
+        ],
+        "why": "Each step multiplies the previous signal by a square root. The product of those factors is the square root of their product.",
+        "code": "import numpy as np\n\nrng = np.random.default_rng(6)\nn = 50000\nretention = np.linspace(0.995, 0.88, 20)\nx = np.full(n, 2.0)\nfor a in retention:\n    x = np.sqrt(a) * x + np.sqrt(1 - a) * rng.normal(size=n)\nbar = retention.prod()\nmean, variance = 2 * np.sqrt(bar), 1 - bar\ndirect = mean + np.sqrt(variance) * rng.normal(size=n)\nprint(f\"theory   mean {mean:.3f}   variance {variance:.3f}\")\nfor name, sample in [(\"chain\", x), (\"direct\", direct)]:\n    print(f\"{name:6}   mean {sample.mean():.3f}   variance {sample.var():.3f}\")\n    np.testing.assert_allclose(\n        [sample.mean(), sample.var()], [mean, variance], atol=0.025\n    )",
+        "ref": "https://arxiv.org/abs/2006.11239",
+        "minutes": 35,
+        "req": null,
+        "predict": "If the cumulative retention ᾱ is 0.25 and x₀ is 2, what mean and variance should the noisy observations have?",
+        "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)"
+      },
+      {
+        "id": "posterior",
+        "title": "Derive an exact denoiser for two points",
+        "lead": "Suppose the clean signal is equally likely to be −1 or +1. We observe y = a x + σ ε with standard Gaussian noise ε. The likelihood ratio gives posterior log odds 2ay / σ² in favor of +1. Converting those odds into a conditional mean gives tanh(ay / σ²).",
+        "detail": "Under squared loss the best deterministic estimate is this conditional mean. At y near zero the two origins are hard to distinguish, so the estimate lies between the possible clean values. A posterior draw, a most likely class and a mean answer three different questions. Use this tiny distribution to test a denoiser exactly.",
+        "exercise": "Keep a fixed, double the noise standard deviation and find the new posterior log odds for y = 1.",
+        "answer": "Doubling the standard deviation multiplies variance by four. The log odds shrink to one quarter of the original value. With a = 0.8 and σ changing from 0.6 to 1.2 the new log odds are about 1.11.",
+        "question": "Why can the best squared-error estimate be zero?",
+        "choices": [
+          "The posterior can place equal mass on −1 and +1",
+          "The clean dataset includes zero",
+          "Noise can never change a sign"
+        ],
+        "why": "A mean can lie between support points. Zero balances the expected squared errors of two equally likely values.",
+        "code": "import numpy as np\nfrom scipy.special import softmax\nfrom scipy.stats import norm\n\na, sigma = 0.8, 0.6\nclean = np.array([-1.0, 1.0])\ny = np.array([-1.0, -0.25, 0.0, 0.25, 1.0])\nlog_density = norm.logpdf(y[:, None], loc=a * clean, scale=sigma)\nprobability = softmax(log_density, axis=1)\nestimate = probability @ clean\nclosed = np.tanh(a * y / sigma**2)\nnp.testing.assert_allclose(estimate, closed, atol=1e-12)\nprint(\"observations\", y)\nprint(\"P(positive)\", probability[:, 1].round(3))\nprint(\"posterior mean\", estimate.round(3))\nprint(\"estimated noise\", ((y - a * estimate) / sigma).round(3))",
+        "ref": "https://arxiv.org/abs/2208.11970",
+        "minutes": 30,
+        "req": null,
+        "predict": "What should the estimate be at y = 0, and is that estimate a possible clean sample?",
+        "credit": "Luo · Understanding Diffusion Models, A Unified Perspective (2022)"
+      },
+      {
+        "id": "noise_net",
+        "title": "Train a time-conditioned noise predictor",
+        "lead": "Scatter four tiny clusters around the corners of a square. For every training example select a fresh noise level, corrupt the two coordinates and train a network to predict the exact Gaussian noise used. The input includes the noise level because the same noisy coordinate has different meanings at different times.",
+        "detail": "Hold out a fixed collection of noise draws and clean points. Compare mean squared error with a zero predictor and inspect low-noise and high-noise regions separately. Predicting the added noise can be easiest where the clean object is hardest to see. A single denoising score is insufficient to establish sample quality.",
+        "exercise": "Remove the time feature from both the model and inputs. Compare errors within each noise range over several seeds. Why might the impact differ by range?",
+        "answer": "At a given noisy position a low-noise point may be close to its original corner, while a high-noise point may be almost pure noise. A model without the level averages incompatible targets when these regions overlap. Keep the evaluation draws fixed.",
+        "question": "What is the training target for this model?",
+        "choices": [
+          "The sampled Gaussian perturbation before scaling",
+          "The class index of a corner",
+          "The current timestep"
+        ],
+        "why": "The squared loss trains a conditional mean noise estimate. The timestep helps the model interpret the observed coordinates.",
+        "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(12)\ntorch.set_num_threads(1)\n\n\ndef draw(n):\n    clean = 2 * torch.randint(2, (n, 2)).float() - 1 + 0.05 * torch.randn(n, 2)\n    t = torch.rand(n, 1) * 0.98 + 0.01\n    eps = torch.randn_like(clean)\n    noisy = (1 - t).sqrt() * clean + t.sqrt() * eps\n    return torch.cat([noisy, t], dim=1), eps\n\n\ntest, truth = draw(4096)\nmodel = nn.Sequential(\n    nn.Linear(3, 64), nn.SiLU(), nn.Linear(64, 64), nn.SiLU(), nn.Linear(64, 2)\n)\nopt = torch.optim.Adam(model.parameters(), lr=0.005)\nfor _ in range(600):\n    x, target = draw(128)\n    loss = (model(x) - target).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.no_grad():\n    error = (model(test) - truth).square().mean(1)\n    low, high = test[:, 2] < 0.2, test[:, 2] > 0.8\n    print(f\"zero {truth.square().mean():.3f}   model {error.mean():.3f}\")\n    print(f\"low noise {error[low].mean():.3f}   high noise {error[high].mean():.3f}\")\n    assert error.mean() < truth.square().mean()",
+        "ref": "https://arxiv.org/abs/2006.11239",
+        "minutes": 35,
+        "req": null,
+        "predict": "Near pure noise, should a good predictor return something closer to the noisy input or to zero?",
+        "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)"
+      },
+      {
+        "id": "ddim",
+        "title": "Run a deterministic reverse trajectory",
+        "lead": "Return to the two-point distribution. Start with Gaussian noise at nearly zero signal strength. At each reverse step use the exact posterior mean to estimate the clean value, reconstruct the expected noise and recombine the two estimates at a higher signal strength. This is the zero-randomness DDIM update on a toy schedule.",
+        "detail": "Hold initial noise fixed when comparing schedules. The denoiser here is analytic, separate from the learned network in the preceding experiment. A deterministic sampler can still produce a distribution because its starting values are random. Measure both distance from the two valid points and the balance of positive and negative outcomes.",
+        "exercise": "Force all starting values positive. Why can output distance look excellent while the generator remains inadequate?",
+        "answer": "The posterior mean preserves sign in this symmetric example, and positive starts lead to positive results on this schedule. Samples can sit close to +1 while missing the entire negative mode. Measure coverage alongside distance.",
+        "question": "What changes between two deterministic runs if every setting and initial noise is identical?",
+        "choices": [
+          "Nothing in this calculation",
+          "A fresh noise draw at every step",
+          "The posterior formula"
+        ],
+        "why": "At zero stochasticity each step is a deterministic function of the current value and the selected signal strengths.",
+        "code": "import numpy as np\n\ninitial = np.random.default_rng(42).standard_normal(4096)\n\n\ndef sample(start, steps):\n    x = start.copy()\n    schedule = np.linspace(0.01, 1.0, steps + 1)\n    for a, b in zip(schedule, schedule[1:]):\n        sigma = np.sqrt(1 - a * a)\n        clean = np.tanh(a * x / sigma**2)\n        noise = (x - a * clean) / sigma\n        x = b * clean + np.sqrt(1 - b * b) * noise\n    return x\n\n\nfor steps in (1, 4, 16, 64):\n    generated = sample(initial, steps)\n    distance = np.abs(np.abs(generated) - 1).mean()\n    print(\n        f\"{steps:2} steps   distance {distance:.4f}   positive {(generated > 0).mean():.3f}\"\n    )\n    np.testing.assert_array_equal(generated, sample(initial, steps))\n    assert np.isfinite(generated).all()",
+        "ref": "https://arxiv.org/abs/2010.02502",
+        "minutes": 35,
+        "req": null,
+        "predict": "With a single jump from almost pure noise to a clean estimate, will most samples land near zero or near the valid modes?",
+        "credit": "Song, Meng & Ermon · Denoising Diffusion Implicit Models (2020)"
+      }
+    ],
+    "demo": "diffusion",
+    "guide": {
+      "summary": "Explore decision-making and generative modeling in tiny worlds. Then make inference cheaper and check which results survive.",
+      "art": "frontier",
+      "prerequisite": "attention"
+    }
+  },
+  {
+    "title": "Efficient inference",
+    "intro": "Distill, adapt, quantize and cache a decoder’s keys and values.",
+    "level": "Modern methods",
+    "lessons": [
+      {
+        "id": "distill",
+        "title": "Teach a student with soft targets",
+        "lead": "A teacher chooses a class and also expresses how plausible the alternatives are. Divide its logits by a temperature above one to expose more of that structure. Give a student the same temperature and penalize the KL divergence from the teacher distribution to the student distribution.",
+        "detail": "Fit a tiny linear student to a frozen table of teacher logits. Multiply the soft loss by temperature squared to compensate for the approximate shrinkage of logit gradients at high temperature. Also train on hard labels at ordinary temperature. Measure agreement on these examples only. This isolates the objective from the challenge of compressing a large model.",
+        "exercise": "Add the same constant to each of the teacher’s scores within one row. Will the soft targets change? Why?",
+        "answer": "The common exponential factor cancels between numerator and denominator. A shift changes neither the distribution nor the teacher’s preferred class. Relative gaps carry the information.",
+        "question": "Which argument of PyTorch’s kl_div receives the student log probabilities here?",
+        "choices": [
+          "The first argument",
+          "The second argument",
+          "The reduction argument"
+        ],
+        "why": "With a probability target, kl_div takes log predictions first and target probabilities second. Batchmean averages the summed per-class divergences over examples.",
+        "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(5)\ntorch.set_num_threads(1)\nx = torch.tensor([[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]])\nteacher = torch.tensor(\n    [[7.0, 3.0, 0.0], [0.0, 6.0, 2.0], [0.0, 2.0, 6.0], [4.0, 0.0, 2.0]]\n)\ntemperature = 3.0\ntarget = (teacher / temperature).softmax(-1)\nstudent = nn.Linear(2, 3)\nopt = torch.optim.Adam(student.parameters(), lr=0.05)\nfor step in range(151):\n    logits = student(x)\n    soft = (\n        F.kl_div((logits / temperature).log_softmax(-1), target, reduction=\"batchmean\")\n        * temperature**2\n    )\n    hard = F.cross_entropy(logits, teacher.argmax(1))\n    loss = 0.7 * soft + 0.3 * hard\n    if step in (0, 50, 150):\n        hits = (logits.argmax(1) == teacher.argmax(1)).sum().item()\n        print(\n            f\"{step}   scaled KL {soft.item():.3f}   hard CE {hard.item():.3f}   agreement {hits}/4\"\n        )\n    if step == 0:\n        start = loss.item()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nassert loss.item() < start",
+        "ref": "https://arxiv.org/abs/1503.02531",
+        "minutes": 35,
+        "req": null,
+        "predict": "For teacher scores [7, 3, 0], which of the two losing classes should receive more probability after smoothing?",
+        "credit": "Hinton, Vinyals & Dean · Distilling the Knowledge in a Neural Network (2015)"
+      },
+      {
+        "id": "lora",
+        "title": "Train and merge a low-rank adapter",
+        "lead": "Keep a large linear map W fixed and train an update BA where A compresses the input to rank r and B expands it to the output width. Initializing B to zero preserves the original model on the first forward pass. A random A breaks symmetry and lets B receive a gradient.",
+        "detail": "Create a synthetic target differing from the base by a rank-two map. Train only the adapter with scale one. At inference add its product to the frozen matrix once. Verify on new inputs that merged and unmerged predictions agree, then separately measure whether either prediction fits the target. These are different tests.",
+        "exercise": "Initialize both factors to zero. Inspect their gradients on the first backward pass and explain why optimization stalls.",
+        "answer": "Each factor’s derivative contains the other factor. When both are zero their gradients both vanish, even though the target differs from the base. One random factor makes the first update possible.",
+        "question": "What does successful merging prove?",
+        "choices": [
+          "The two ways of applying the learned update are numerically consistent",
+          "The adapter recovered every target",
+          "The base was trained from scratch"
+        ],
+        "why": "Matrix multiplication distributes over addition. Agreement tests the implementation and says nothing on its own about task quality.",
+        "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(20)\nbase = torch.randn(12, 16)\ntarget = base + torch.randn(12, 2) @ torch.randn(2, 16)\nx, test = torch.randn(128, 16), torch.randn(32, 16)\na = nn.Parameter(0.1 * torch.randn(2, 16))\nb = nn.Parameter(torch.zeros(12, 2))\nopt = torch.optim.Adam([a, b], lr=0.05)\n\n\ndef adapted(x):\n    return x @ base.T + (x @ a.T) @ b.T\n\n\nfor _ in range(300):\n    loss = (adapted(x) - x @ target.T).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.no_grad():\n    merged = base + b @ a\n    torch.testing.assert_close(adapted(test), test @ merged.T, atol=1e-5, rtol=1e-5)\n    print(\"trainable\", a.numel() + b.numel(), \"full\", base.numel())\n    print(f\"target MSE {(adapted(test) - test @ target.T).square().mean():.7f}\")\n    print(f\"merge max error {(adapted(test) - test @ merged.T).abs().max():.2g}\")",
+        "ref": "https://arxiv.org/abs/2106.09685",
+        "minutes": 35,
+        "req": null,
+        "predict": "With 16 inputs, 12 outputs and rank two, how many weights can the adapter train? How many would a full update need?",
+        "credit": "Hu et al. · LoRA, Low-Rank Adaptation of Large Language Models (2021)"
+      },
+      {
+        "id": "int8",
+        "title": "Spend an integer scale on each channel",
+        "lead": "A weight matrix has one output row with much larger magnitude than its neighbors. A single symmetric scale must accommodate that extreme value. Small weights may all round to zero. Assigning a separate scale to each output channel can preserve more of their structure.",
+        "detail": "Use signed integers from −127 through 127 and store a floating-point scale for each group. Dequantize before multiplying to isolate rounding error. Count both codes and scales. This is a storage simulation. It cannot establish latency gains without a device-specific integer kernel and timing measurements.",
+        "exercise": "Replace one row with all zeros. Why is a special case needed when computing that row’s scale?",
+        "answer": "Its maximum is zero, so naive division gives an invalid ratio. Choose any positive fallback scale such as one. An all-zero code then reconstructs that row exactly.",
+        "question": "What is the storage cost of eight float32 row scales?",
+        "choices": [
+          "32 bytes",
+          "8 bytes",
+          "256 bytes"
+        ],
+        "why": "Every float32 scale occupies four bytes. Packed weights and scales both belong in the storage budget.",
+        "code": "import torch\n\ntorch.manual_seed(11)\nw = torch.randn(8, 32)\nw[0] *= 100\nw[1] *= 0.01\nw[2] = 0\nx = torch.randn(128, 32)\nfor per_row in (False, True):\n    limit = w.abs().amax(1, keepdim=True) if per_row else w.abs().max()\n    scale = torch.where(limit > 0, limit / 127, torch.ones_like(limit))\n    codes = (w / scale).round().clamp(-127, 127).to(torch.int8)\n    restored = codes.float() * scale\n    error = (x @ restored.T - x @ w.T).square().mean(0)\n    total = codes.numel() * codes.element_size() + scale.numel() * scale.element_size()\n    print(\n        \"per row\",\n        per_row,\n        \"bytes\",\n        total,\n        \"small row nonzeros\",\n        codes[1].count_nonzero().item(),\n    )\n    print(f\"small row MSE {error[1]:.3g}   mean MSE {error.mean():.3g}\")\n    assert (w - restored).abs().le(scale / 2 + 1e-5).all()",
+        "ref": "https://arxiv.org/abs/1712.05877",
+        "minutes": 35,
+        "req": null,
+        "predict": "If the largest magnitude is 127, which weights round to zero under a single tensor-wide scale?",
+        "credit": "Jacob et al. · Quantization and Training of Neural Networks (2017)"
+      },
+      {
+        "id": "kv_cache",
+        "title": "Cache keys and values without changing the answer",
+        "lead": "A causal decoder produces one new query at a time. Old keys and values depend only on positions already processed. Store them and score each new query against the entire prefix. Compare this incremental path with one full triangular attention operation on the same inputs.",
+        "detail": "The new query has length one and the cached keys have length t. All t keys are legal here because no future positions have entered the cache. Do not blindly reuse a square causal mask for this rectangular case. This educational implementation concatenates tensors, which copies data. Production caches can preallocate memory instead.",
+        "exercise": "Set is_causal=True in the one-query call and compare the outputs. Why can an upper-left-aligned triangular mask give the wrong result?",
+        "answer": "The only query is placed at row zero in a one-by-t mask, so an upper-left triangle permits only the first key. For a single new token with a complete prefix, every cached key is legal. For multiple new queries, build a position-aware offset mask.",
+        "question": "What grows linearly with sequence length in this cache?",
+        "choices": [
+          "Stored key and value elements per layer",
+          "The head width",
+          "The number of model parameters"
+        ],
+        "why": "Each generated position contributes one more key and one more value per head. A cache trades memory for reuse.",
+        "code": "import torch\nfrom torch.nn import functional as F\n\ntorch.manual_seed(8)\nq, k, v = torch.randn(3, 1, 2, 6, 4)\nfull = F.scaled_dot_product_attention(q, k, v, is_causal=True)\nkeys, values = k[:, :, :0], v[:, :, :0]\nout = []\nfor t in range(q.size(2)):\n    keys = torch.cat([keys, k[:, :, t : t + 1]], dim=2)\n    values = torch.cat([values, v[:, :, t : t + 1]], dim=2)\n    latest = F.scaled_dot_product_attention(\n        q[:, :, t : t + 1], keys, values, is_causal=False\n    )\n    out.append(latest)\ncached = torch.cat(out, dim=2)\ntorch.testing.assert_close(cached, full)\nprint(\"cache bytes\", sum(t.numel() * t.element_size() for t in (keys, values)))\nprint(\"max error\", f\"{(cached - full).abs().max():.2g}\")",
+        "ref": "https://huggingface.co/docs/transformers/en/cache_explanation",
+        "minutes": 35,
+        "req": null,
+        "predict": "For batch one, two heads, six positions, head width four and float32, how many bytes do the keys and values together occupy?",
+        "credit": "Hugging Face Transformers · How caching works"
+      }
+    ],
+    "demo": "lowrank",
+    "guide": {
+      "summary": "Explore decision-making and generative modeling in tiny worlds. Then make inference cheaper and check which results survive.",
+      "art": "frontier",
+      "prerequisite": "attention"
+    }
   }
 ]
