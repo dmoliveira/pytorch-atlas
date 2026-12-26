@@ -255,10 +255,40 @@
         "why": "Backward accumulates gradients. An optimizer performs the update separately.",
         "code": "import torch\n\n\ndef loss(w):\n    return (3 * w - 6) ** 2\n\n\nw = torch.tensor(1.0, dtype=torch.float64, requires_grad=True)\nloss(w).backward()\nh = 1e-5\nestimate = (loss(w.detach() + h) - loss(w.detach() - h)) / (2 * h)\nprint(w.grad, estimate)\ntorch.testing.assert_close(w.grad, estimate)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "What is the sign and magnitude of the derivative at w = 1? Should a small descent step raise or lower w?",
-        "resolution": "The residual 3w − 6 is −3 and its slope is 3. Squaring gives a derivative of 2 × (−3) × 3 = −18. Subtracting a small multiple of a negative gradient increases w toward 2."
+        "resolution": "The residual 3w − 6 is −3 and its slope is 3. Squaring gives a derivative of 2 × (−3) × 3 = −18. Subtracting a small multiple of a negative gradient increases w toward 2.",
+        "chapter": {
+          "idea": {
+            "title": "What does a single gradient actually measure?",
+            "text": "A distance sensor counts wheel rotations. One trip produced four rotations and a measured distance of 10 meters. Our simplest model predicts distance as rotations times a learned circumference. Suppose the current estimate is two meters per rotation. We can see the prediction falls two meters short. How much does a tiny change in circumference change the squared error?\n\nThe derivative answers that local question. If a scalar parameter changes by a small amount `δ`, the loss changes by approximately `δ × derivative`. Its sign tells you which way the loss rises. Its magnitude depends on both the error and the units in which you express the parameter. A large value alone gives little guidance about how far to travel.\n\nPyTorch records operations on participating tensors when gradient tracking is enabled. Each operation knows how to translate sensitivity of its output into sensitivity of its inputs. For a scalar loss, `backward()` starts with one unit of sensitivity at the loss and visits the recorded graph in reverse. The chain rule says to multiply sensitivities along a path. When a quantity contributes along several paths, add their contributions."
+          },
+          "worked": {
+            "title": "Run a forward pass and a reverse pass on paper",
+            "text": "Break the sensor model into named intermediate values. In the last column, ask how much the final loss would change per unit change in the indicated variable at this exact point.\n\n| Variable | Rule | Forward value | Loss derivative |\n| --- | --- | --- | --- |\n| Circumference w | initial guess | 2 | −16 |\n| Prediction p | 4w | 8 | −4 |\n| Residual r | p − 10 | −2 | −4 |\n| Loss L | r² | 4 | 1 |\n\nRead the third column downward, then the fourth upward. The slope of squaring at −2 is `2 × (−2) = −4`. Subtracting a constant has slope one. Multiplication by four scales the sensitivity by four, giving −16 at the circumference. Increasing the circumference by 0.01 should lower the loss by about 0.16. The new residual is −1.96 and the exact loss is 3.8416. The small discrepancy comes from omitting a term quadratic in the size of the change.",
+            "question": "Keep the target and the four rotations. At a circumference of 3 meters, what is the signed derivative of squared error with respect to circumference?",
+            "hint": "Find the residual first. Multiply twice that residual by the input count.",
+            "answer": "16",
+            "reason": ". The new residual is +2. The loss is again 4, but this time increasing circumference makes the fit worse."
+          },
+          "walkthrough": {
+            "title": "Compare two independent routes to the slope",
+            "text": "The lab changes the input to 3 and the target to 6. The leaf tensor `w` is the value we want to differentiate with respect to. At its initial value of 1 the prediction is 3, the residual is −3 and the local slope of the square is −6. Multiplication by the input gives the derivative printed in `w.grad`.\n\nThe second route samples the loss on either side of `w`. The denominator is `2 * h` because the two points lie that far apart. Detaching gives a value for the numerical check without building another differentiable computation. Double precision helps when subtracting nearby losses. Making `h` extremely small eventually causes floating-point cancellation. Try a few powers of ten and watch the agreement change."
+          },
+          "experiment": {
+            "title": "Follow one parameter down two paths",
+            "text": "Two calibration runs share one circumference. The first favors a larger value, the second a smaller one. Predict which influence wins when the two squared errors have equal weight.",
+            "after": "The two prediction derivatives are −4 and +2. Their contributions to the parameter are `−4 × 4 = −16` and `2 × 2 = 4`. Adding gives −12. Calling `retain_grad()` lets you inspect the intermediate prediction after the backward pass. Without it, this intermediate ordinarily has no populated `.grad` even though its derivatives were used. A mean reduction would halve both contributions.",
+            "code": "import torch\n\nw = torch.tensor(2., requires_grad=True)\np = w * torch.tensor([4., 2.])\np.retain_grad()\nlosses = (p - torch.tensor([10., 3.])).square()\nlosses.sum().backward()\nprint(p.grad.tolist(), w.grad.item())\ntorch.testing.assert_close(p.grad, torch.tensor([-4., 2.]))\nassert w.grad.item() == -12"
+          },
+          "challenge": {
+            "title": "Find a misleading zero gradient",
+            "text": "An engineer enforces a positive circumference by writing `w = u²` and initializing `u` to zero. The prediction is `4w` and the target is still 10. Compute the loss and the derivatives with respect to both variables. Explain why an optimizer using only the gradient could stall and suggest a repair.",
+            "hint": "The path from the loss to the adjustable variable contains one extra multiplication by a derivative.",
+            "solution": "At zero the loss is 100 and its derivative with respect to `w` is `2 × (−10) × 4 = −80`. The derivative of `w` with respect to `u` is `2u = 0`. Their product is zero. Ordinary gradient descent starts and stays at this stationary point even though nearby nonzero values improve the fit. Initialize away from zero or try a smooth positive mapping such as softplus, which has a nonzero derivative at zero. Check both the intermediate sensitivity and the leaf gradient when diagnosing a stalled run."
+          }
+        }
       },
       {
         "id": "descent",
@@ -277,10 +307,40 @@
         "why": "The multiplier is −0.5, so each step crosses the minimum with a smaller error.",
         "code": "import torch\n\nfor rate in (0.25, 0.75, 1.0, 1.1):\n    w = torch.tensor(0.0, requires_grad=True)\n    opt = torch.optim.SGD([w], lr=rate)\n    path = []\n    for _ in range(6):\n        opt.zero_grad()\n        loss = (w - 3).square()\n        loss.backward()\n        opt.step()\n        path.append(round(w.item(), 4))\n    print(rate, path)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "The loss is (w − 3)² and w starts at zero. What are the first two iterates for a learning rate of 0.75?",
-        "resolution": "The derivative is 2(w − 3). The first update gives 0 − 0.75 × (−6) = 4.5, then 4.5 − 0.75 × 3 = 2.25. The signed distance from 3 flips and halves on every step."
+        "resolution": "The derivative is 2(w − 3). The first update gives 0 − 0.75 × (−6) = 4.5, then 4.5 − 0.75 × 3 = 2.25. The signed distance from 3 flips and halves on every step.",
+        "chapter": {
+          "idea": {
+            "title": "Can a falling loss hide an unstable-looking path?",
+            "text": "Picture tuning the offset of a weighing scale against a reference mass. You read the error, adjust the knob and measure again. If the adjustment takes you past the right setting, should you stop? It depends on how much of the original error remains after you cross the target. A sequence can alternate sides on every step while making steady progress.\n\nGradient descent updates a parameter by subtracting the derivative of the loss multiplied by a learning rate. For a local slope of −8 and rate 0.1 the adjustment is +0.8. The slope describes the immediate neighborhood. Moving too far can take you to a region with a very different slope. A simple quadratic lets us solve for that limit exactly.\n\nWrite the desired setting as `a` and the current error as `e = w − a`. If the loss is `e²`, the derivative is `2e`. A step with rate `η` therefore gives `e_next = e − 2ηe = (1 − 2η)e`. Everything about this particular trajectory comes from one multiplier."
+          },
+          "worked": {
+            "title": "Measure progress in error coordinates",
+            "text": "Use `a = 5` and start at `w = 1`. The initial error is −4 and the loss is 16. Track the signed error and the squared loss separately.\n\n| Rate | Multiplier | Error after step 1 | Error after step 2 | Loss after step 2 |\n| --- | --- | --- | --- | --- |\n| 0.2 | 0.6 | −2.4 | −1.44 | 2.0736 |\n| 0.8 | −0.6 | 2.4 | −1.44 | 2.0736 |\n| 1.0 | −1 | 4 | −4 | 16 |\n| 1.2 | −1.4 | 5.6 | −7.84 | 61.4656 |\n\nThe first pair of runs produces identical loss curves, even though their first settings are 2.6 and 7.4. Squaring discards the sign. At a rate of 1 the error simply flips between two values. Beyond that point each step magnifies the discrepancy. For any nonzero starting error, convergence requires the absolute multiplier to be smaller than one. Solving that inequality gives `0 < η < 1` for this specific loss.",
+            "question": "Use the same initial error of −4. With rate 0.375, what is the signed error after two steps?",
+            "hint": "Apply the multiplier twice. Keep track of the sign until you have the error.",
+            "answer": "-0.25",
+            "reason": ". Each update keeps one quarter of the preceding error. The scale reads 4.75 after the second adjustment."
+          },
+          "walkthrough": {
+            "title": "Match the Python loop to the recurrence",
+            "text": "The loop creates a new scalar and a new optimizer for each rate. This matters for a comparison because every run must begin from the same point. The gradient buffer is cleared before differentiation. The calculation of `loss` uses the current parameter, `backward()` computes its slope and `opt.step()` applies the change.\n\nThe program appends `w.item()` after the update. For rate 0.75 and target 3, the initial error −3 becomes +1.5, so the first printed setting is 4.5. The loss tensor from that iteration still holds the value 9 from before the update. When plotting both, label your time axis carefully. Logging a pre-step loss with a post-step parameter can create an apparent discrepancy of one iteration."
+          },
+          "experiment": {
+            "title": "Give two parameters different curvatures",
+            "text": "Try the same rate on two directions whose losses have very different steepness. Start both coordinates at 1. Predict which coordinate will move farther in the first update.",
+            "after": "The first coordinate shrinks by a factor of 0.7. The second multiplies by `1 − 0.15 × 20 = −2`, reaching −8. The total loss grows as one parameter quietly improves. The steeper direction requires a rate below 0.1 here. Try scaling that coordinate’s update down by ten. Compare the two paths, including the loss, with a single smaller global rate.",
+            "code": "import torch\n\npoint = torch.tensor([1., 1.], requires_grad=True)\nfor _ in range(3):\n    loss = point[0].square() + 10 * point[1].square()\n    loss.backward()\n    with torch.no_grad():\n        point -= 0.15 * point.grad\n    point.grad = None\n    print(point.detach().tolist())\ntorch.testing.assert_close(point, torch.tensor([0.343, -8.]))"
+          },
+          "challenge": {
+            "title": "Debug a batch-size change",
+            "text": "A team trains on a loss averaged over eight examples. They switch to a sum to report total error and keep the same optimizer settings. Assume plain SGD without momentum, clipping or weight decay. Derive the learning rate that would preserve the original update. Would it also work for a final batch of two?",
+            "hint": "Differentiate the sum and the mean for exactly the same examples at the same weights.",
+            "solution": "The gradient of an eight-example sum is eight times the gradient of its mean. Divide the original rate by eight to recover the update. On a two-example batch, dividing by eight gives only one quarter of the desired mean-based step. Divide by the actual count for each batch, or keep the mean for training and report the detached sum separately. The stability interval changes when you rescale the objective."
+          }
+        }
       },
       {
         "id": "accumulate",
@@ -299,10 +359,40 @@
         "why": "Clearing inside the accumulation window discards earlier contributions.",
         "code": "import torch\n\nx = torch.arange(1.0, 5.0)\nw = torch.tensor(0.0, requires_grad=True)\n((w * x - 1) ** 2).mean().backward()\nfull = w.grad.clone()\nw.grad = None\nfor chunk in x.split([1, 3]):\n    (((w * chunk - 1) ** 2).sum() / len(x)).backward()\nprint(full, w.grad)\ntorch.testing.assert_close(full, w.grad)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "How much does the one-row chunk contribute to the full gradient? How much comes from the other three rows?",
-        "resolution": "At w = 0, each row contributes −2x divided by four. The first gives −0.5 and the rest give −2 × (2 + 3 + 4) / 4 = −4.5. Their sum is −5. Equal weighting of the two chunk means would overrepresent the single row."
+        "resolution": "At w = 0, each row contributes −2x divided by four. The first gives −0.5 and the rest give −2 × (2 + 3 + 4) / 4 = −4.5. Their sum is −5. Equal weighting of the two chunk means would overrepresent the single row.",
+        "chapter": {
+          "idea": {
+            "title": "What exactly is one training example worth?",
+            "text": "A graphics card holds only two large images at once. You want each update to represent five images. One solution is to process them in groups of two, two and one. The last group presents a subtle problem. If each group contributes the same amount, its only image has twice the influence of any image in the other groups.\n\nDecide what you are averaging before choosing an implementation. For a mean over examples, each of the five losses should carry weight one fifth. Differentiation is linear, so the gradient of a weighted sum equals the same weighted sum of gradients, provided all terms are evaluated at the same parameter values. That last condition explains why we wait until all groups have contributed before stepping the optimizer.\n\nPyTorch adds derivatives into each leaf’s gradient buffer. A backward call can release its own intermediate activations while the buffer survives. Running several smaller forward and backward passes therefore lets you keep the parameter gradients and carry only one group’s intermediate activations at a time. This technique is called gradient accumulation."
+          },
+          "worked": {
+            "title": "Give the last group the right vote",
+            "text": "Suppose each image gives the following derivative with respect to one scalar weight. A negative contribution would push that weight up under gradient descent. The last image points strongly in the other direction.\n\n| Group | Individual derivatives | Sum | Local mean | Share of global mean |\n| --- | --- | --- | --- | --- |\n| A | −4, −2 | −6 | −3 | −1.2 |\n| B | −2, −2 | −4 | −2 | −0.8 |\n| C | 8 | 8 | 8 | 1.6 |\n\nThe global derivative is `(−6 − 4 + 8) / 5 = −0.4`. Averaging the three local means gives `(−3 − 2 + 8) / 3 = 1`. The discrepancy changes the direction of the update. Both implementations may report smooth loss values, so inspect a gradient directly before trusting a long training job.\n\nTwo equivalent recipes are available. Sum each group’s losses and divide by five, or multiply each group mean by its fraction of the sample count. The first keeps the denominator explicit and works naturally when the groups have different lengths.",
+            "question": "If the final image’s derivative were 5 instead of 8, what would the correct mean derivative be over the five images?",
+            "hint": "Replace only the final sum. The earlier two groups still contribute −10 together.",
+            "answer": "-1",
+            "reason": ". The total becomes −5 and the sample count remains five. Equal weighting of the three local means would incorrectly give zero."
+          },
+          "walkthrough": {
+            "title": "Explain why the lab saves a clone",
+            "text": "For the squared residual `(wx − 1)²`, the derivative at `w = 0` is `−2x`. The four inputs give −2, −4, −6 and −8. A full mean gives −5. The first backward pass saves this reference using `clone()` so that later changes to a gradient buffer cannot change the reference.\n\nThe line `w.grad = None` starts a fresh accumulation. The first chunk adds −0.5 and the second adds −4.5 because each uses the common denominator four. Each backward call sees a fresh graph built from its own inputs. There is no need to keep an old graph alive. A zeroing call inside this loop would discard earlier work, while an optimizer step inside it would change the evaluation point."
+          },
+          "experiment": {
+            "title": "Count valid tokens in padded sentences",
+            "text": "For token-level training, two sequences of different lengths should get different weights if the objective averages over valid tokens. Predict the result if you accidentally average the two sentences equally.",
+            "after": "The short sentence contains the largest target. Equal sentence weighting gives that target half of the total weight. Token weighting gives it a quarter. If your objective really values every sentence equally, the first choice may be appropriate. Write the objective in the experiment record and use its denominator for validation too.",
+            "code": "import torch\n\ngroups = [torch.tensor([1., 2., 3.]), torch.tensor([10.])]\nw = torch.tensor(0., requires_grad=True)\ntokens = sum(g.numel() for g in groups)\nfor g in groups:\n    ((w - g).square().sum() / tokens).backward()\nreference = -2 * torch.cat(groups).mean()\nequal_sentences = -2 * torch.stack([g.mean() for g in groups]).mean()\nprint(w.grad.item(), equal_sentences.item())\ntorch.testing.assert_close(w.grad, reference)\nassert w.grad.item() == -8 and equal_sentences.item() == -12"
+          },
+          "challenge": {
+            "title": "Investigate a failed equivalence test",
+            "text": "A team switches from one large forward pass to four equal chunks. All losses are scaled correctly and the optimizer steps once, yet the gradients differ substantially. The network uses training-mode batch normalization. Explain the discrepancy and design a control experiment.",
+            "hint": "Ask whether a particular example’s output can depend on the other examples in the same forward pass.",
+            "solution": "Batch normalization uses statistics computed from the current input group in training mode. Splitting the batch changes those statistics and therefore the individual losses themselves. Its running statistics can also update four times. Compare two copies with identical weights, fixed normalization statistics and stochastic layers disabled. Leave gradients enabled and compare the buffers before either optimizer steps. Small rounding differences are plausible. A large discrepancy in this control directs attention back to the reductions, sample order and gradient clearing."
+          }
+        }
       },
       {
         "id": "stability",
@@ -321,10 +411,40 @@
         "why": "Softmax depends on score differences. A shared shift cancels algebraically.",
         "code": "import torch\nimport torch.nn.functional as F\n\ns = torch.tensor([[1000.0, 1001.0]])\nstable = (s - s.amax(1, keepdim=True)).exp()\np = stable / stable.sum(1, keepdim=True)\nprint(p, F.cross_entropy(s, torch.tensor([0])))\ntorch.testing.assert_close(p, s.softmax(1))",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "After subtracting the maximum of [1000, 1001], what is the probability of class 0? Estimate its cross-entropy.",
-        "resolution": "The shifted scores are −1 and 0. The first probability is 1 / (1 + e), about 0.269. Its negative natural logarithm is about 1.313. Neither exponential needs a large positive argument."
+        "resolution": "The shifted scores are −1 and 0. The first probability is 1 / (1 + e), about 0.269. Its negative natural logarithm is about 1.313. Neither exponential needs a large positive argument.",
+        "chapter": {
+          "idea": {
+            "title": "Why can a confident classifier produce an infinite loss?",
+            "text": "A classifier assigns one real score to every possible label. These scores, called logits, can be negative or very large. They describe relative preference. Turning them into probabilities requires a positive weight for each class and a total of one. Softmax exponentiates the scores and divides each weight by the sum of all weights.\n\nExponentiation gives a useful interpretation. If class A leads class B by one logit, the ratio of their probabilities is `exp(1)`, about 2.72, regardless of the other classes. Raising every score by the same amount preserves all these ratios. In a computer, though, evaluating the exponentials separately can exceed the range of the number format. Dividing one overflowed value by another can then produce an undefined result.\n\nFactor out a common scale first. If `m` is the largest logit, divide the numerator and denominator by `exp(m)` symbolically. The remaining weights are `exp(score − m)`. For finite inputs the largest is one, every other weight is at most one and the denominator includes at least that one. The algebra preserves the probabilities while making the intermediate numbers manageable."
+          },
+          "worked": {
+            "title": "Normalize three scores by hand",
+            "text": "A sorting robot sees scores 102, 101 and 100 for its three bins. Work with the gaps to the best score. Four decimal places are sufficient to estimate the probabilities.\n\n| Bin | Logit | Shifted | Weight | Probability |\n| --- | --- | --- | --- | --- |\n| A | 102 | 0 | 1.0000 | 0.6652 |\n| B | 101 | −1 | 0.3679 | 0.2447 |\n| C | 100 | −2 | 0.1353 | 0.0900 |\n\nThe denominator is about 1.5032. If the true bin is B, cross-entropy for this single example is the negative natural logarithm of 0.2447, about 1.408. The loss would fall to about 0.408 for A and rise to 2.408 for C. The differences in losses are exactly the corresponding gaps between logits before rounding.\n\nThere is a second numerical opportunity. Instead of computing a probability and then taking its logarithm, compute the loss as `log(sum(exp(shifted))) − shifted[target]`. Even if a very small weight rounds to zero, the shifted target score can still be available.",
+            "question": "Increase all three scores by 500. How much does the exact cross-entropy for bin B change?",
+            "hint": "Compute the three gaps to the new maximum. Compare them with the shifted column.",
+            "answer": "0",
+            "reason": ". The gaps stay at 0, −1 and −2. The shared shift cancels out of the entire probability distribution."
+          },
+          "walkthrough": {
+            "title": "Trace the class axis in the program",
+            "text": "The lab stores a single example as a matrix with shape `[1, 2]`. The maximum along dimension 1 is computed separately for each example. Preserving the singleton lets subtraction align the maximum with the correct row even if more examples arrive. For these two scores the shifted weights are about 0.3679 and 1.\n\nThe integer target `[0]` selects the smaller score, which gives the larger loss. `F.cross_entropy` expects the original logits for this classification setup and internally handles the log normalization. Passing `p` there would treat already normalized probabilities as a fresh pair of logits and alter both the objective and its derivative. Check the argument to the loss when training appears mysteriously slow."
+          },
+          "experiment": {
+            "title": "Make the probability underflow on purpose",
+            "text": "The common shift controls overflow. Test a different risk by separating the two scores by a thousand. Inspect both the loss and the training signal when the true class is extremely unlikely.",
+            "after": "The tiny probability rounds to zero in the default precision. Its logarithm gives negative infinity. Working directly in log space preserves a loss of 1,000 and a gradient of `[1, −1]`. A descent step lowers the mistaken favorite and raises the true class. Clamping the probability to a small constant could hide how wrong the model is and flatten the gradient through the clamped region.",
+            "code": "import torch\nimport torch.nn.functional as F\n\nscores = torch.tensor([[0., -1000.]], requires_grad=True)\ntarget = torch.tensor([1])\nnaive = -scores.softmax(1)[0, 1].log()\nloss = F.cross_entropy(scores, target)\nloss.backward()\nprint(naive.item(), loss.item(), scores.grad.tolist())\nassert torch.isinf(naive) and loss.item() == 1000\ntorch.testing.assert_close(scores.grad, torch.tensor([[1., -1.]]))"
+          },
+          "challenge": {
+            "title": "Design an attention mask for an empty row",
+            "text": "A sequence model excludes padding by replacing forbidden scores with negative infinity before softmax. A completely padded query has no legal keys. Predict what the max-shift computation does and design a policy for this case.",
+            "hint": "Work through the maximum and the first subtraction when every entry is negative infinity.",
+            "solution": "The maximum is negative infinity. Subtracting it from any entry gives an undefined difference. Detect empty rows from the Boolean validity mask before applying softmax. Give those rows safe finite temporary inputs, compute probabilities and then explicitly set their outputs to zero. Exclude them from loss reductions when they represent padding. Test that valid rows sum to one, masked positions contribute zero and empty rows have finite zero outputs and gradients."
+          }
+        }
       }
     ],
     "demo": "descent"
@@ -360,10 +480,40 @@
         "why": "An identifier represents identity. Numeric parsing can erase part of its representation.",
         "code": "from io import BytesIO, StringIO\n\nimport pandas as pd\nimport torch\n\ndf = pd.read_csv(\n    StringIO(\"id,temp,rpm\\n001,18,500\\n002,,700\\n003,22,600\\n\"), dtype={\"id\": \"string\"}\n)\nprint(df.isna().sum())\ndata = BytesIO()\ndf.to_parquet(data, index=False)\nfeatures = pd.read_parquet(data, columns=[\"rpm\"])\nx = torch.from_numpy(features.to_numpy(dtype=\"float32\", copy=True))\nprint(df.id.tolist(), x)\nassert df.id.iloc[0] == \"001\" and x.shape == (3, 1)",
         "ref": "https://pandas.pydata.org/docs/user_guide/io.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "Which column contains the missing value? After projecting only rpm, how many rows and columns reach PyTorch?",
-        "resolution": "Only temp is missing a value. Selecting rpm keeps all three records and gives a [3, 1] tensor containing 500, 700 and 600. Reading id as a string preserves the leading zeros."
+        "resolution": "Only temp is missing a value. Selecting rpm keeps all three records and gives a [3, 1] tensor containing 500, 700 and 600. Reading id as a string preserves the leading zeros.",
+        "chapter": {
+          "idea": {
+            "title": "Which parts of a spreadsheet belong in a model?",
+            "text": "A workshop wants to predict tool wear from temperature and shaft speed. The technician hands you a spreadsheet containing an equipment code, both measurements and an inspection result. Feeding every column to a network would let it see the answer during training. Throwing away the equipment code immediately would make a bad prediction hard to investigate.\n\nGive each field a role before reading the first batch. A key connects observations to their origin. A feature is a value available when the prediction is made. A target is the outcome you want to learn. Fields can look similar on disk and have completely different roles. The characters `007` may identify a machine whose inventory record would be lost if a parser converted the code to integer 7.\n\nCSV represents rows as text, so the reader must decide how to interpret each field. Parquet records a schema and organizes data by column within groups of rows. Reading only selected columns is called projection. Selecting rows with a condition is filtering. Both can reduce memory use, but only a suitable storage layout and reader can skip the corresponding bytes on disk. Measure the full read when performance matters."
+          },
+          "worked": {
+            "title": "Reconcile the model matrix with its source rows",
+            "text": "Suppose a first pipeline requires both measurements. Keep the machine code beside the feature matrix so you can identify which rows survive. A dash here means the instrument supplied no reading.\n\n| Source row | Machine | Temperature °C | Speed rpm | Inspection |\n| --- | --- | --- | --- | --- |\n| 0 | 007 | 21 | 500 | pass |\n| 1 | 010 | — | 640 | fail |\n| 2 | 032 | 0 | 800 | pass |\n\nFiltering on the presence of both measurements retains rows 0 and 2. The ordered matrix is `[[21, 500], [0, 800]]` and the audit keys are `[\"007\", \"032\"]`. Zero is a real temperature. A truth-value filter could remove it accidentally. Apply the very same row selection to the inspection labels before resetting any index.\n\nThe discarded row is the only failure. This tiny example shows how an apparently harmless cleanup can remove the outcome you most want to predict. Count missingness by group and class on training data. Consider fitting an imputer and keeping an indicator for readings that were absent.",
+            "question": "Use only speed as the feature and keep every row with a recorded speed. How many bytes are needed for the raw values in a float32 feature tensor?",
+            "hint": "Count the remaining rows and columns. Each float32 value occupies four bytes.",
+            "answer": "12",
+            "reason": " bytes. There are three rows and one feature. Key strings, the original frame and tensor metadata use additional storage."
+          },
+          "walkthrough": {
+            "title": "Inspect the boundaries in the Python pipeline",
+            "text": "`StringIO` lets the example exercise a real CSV reader without a separate file. The explicit string dtype protects leading zeros. `isna().sum()` reports one missing temperature. Writing with `index=False` keeps the incidental DataFrame index out of the data schema.\n\nThe lab reads back a one-column frame using `columns=[\"rpm\"]`. Retaining two dimensions means a linear layer can read the second axis as the input features. The call to `to_numpy` fixes the numeric dtype and requests a copy. `torch.from_numpy` can then share that array’s storage, so future in-place tensor edits can affect the array. Keeping the original keys alongside the projected values is safe here because row order was preserved. Make that alignment explicit when joins or filters enter the pipeline."
+          },
+          "experiment": {
+            "title": "Repair a shuffled label file",
+            "text": "Inspection results arrive in a different order. Predict how many incorrect labels a positional pairing would produce. Then verify that joining on a unique key repairs the mismatch.",
+            "after": "A positional pairing falsely marks 007 and misses the failure on 010. The merge preserves the sensor-side keys. Validation rejects duplicate keys on either side. A missing match is a separate concern, so the program also checks that the label column is complete.",
+            "code": "from io import StringIO\nimport pandas as pd\n\nsensors = pd.read_csv(StringIO(\"id,rpm\\n007,500\\n010,640\\n032,800\\n\"),\n                      dtype={\"id\": \"string\"})\nlabels = pd.DataFrame({\"id\": [\"010\", \"032\", \"007\"], \"fail\": [1, 0, 0]})\njoined = sensors.merge(labels, how=\"left\", on=\"id\", validate=\"one_to_one\")\nprint(joined[[\"id\", \"fail\"]].to_dict(\"records\"))\nassert joined[\"fail\"].notna().all()\nassert joined[\"fail\"].tolist() == [0, 1, 0]\nassert (joined[\"fail\"].to_numpy() != labels[\"fail\"].to_numpy()).sum() == 2"
+          },
+          "challenge": {
+            "title": "Plan a day of multi-file ingestion",
+            "text": "A machine can send several readings per shift. You receive one file per hour, some overlapping after a retry. Explain why deduplicating on machine ID alone destroys useful observations. Propose a key, a conflict policy and two totals to publish with every ingest.",
+            "hint": "Decide whether two readings from the same machine represent one event or two. Consider a correction that arrives later with a changed value.",
+            "solution": "Prefer an immutable event ID supplied by the device. Otherwise combine machine ID, a timestamp with a declared time zone and a sequence number that distinguishes repeated readings. Collapse exact retries while keeping their source locations for an audit. If the same key carries different measurements, use an explicit revision number or quarantine the conflict. Record counts of incoming rows and unique accepted events, with dropped duplicates and conflicts reconciled against the difference. This makes a sudden input loss visible before training."
+          }
+        }
       },
       {
         "id": "splits",
@@ -382,10 +532,40 @@
         "why": "Each fold must learn its own preprocessing inside the training boundary.",
         "code": "import numpy as np\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\n\ntrain = np.array([[1.0], [np.nan], [3.0]])\npipe = make_pipeline(SimpleImputer(strategy=\"median\"), StandardScaler())\nprint(pipe.fit_transform(train))\nprint(pipe.transform([[100.0]]))\nassert pipe[-1].mean_[0] == 2",
         "ref": "https://docs.pytorch.org/docs/stable/data.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "What median will fill the gap between 1 and 3? Estimate the standardized value of the held-out observation 100.",
-        "resolution": "The median is 2. The completed training values have mean 2 and population variance 2/3. Applying those statistics to 100 gives (100 − 2) / √(2/3), roughly 120. A huge value here is a useful warning about the input distribution."
+        "resolution": "The median is 2. The completed training values have mean 2 and population variance 2/3. Applying those statistics to 100 gives (100 − 2) / √(2/3), roughly 120. A huge value here is a useful warning about the input distribution.",
+        "chapter": {
+          "idea": {
+            "title": "Can preprocessing see tomorrow?",
+            "text": "A forecasting model receives hourly readings from several buildings. During development, a student standardizes the entire history once, then cuts off the last month for evaluation. No future labels enter training, yet each training reading has already been shifted using the future month’s statistics. Information from evaluation has slipped into the fitted pipeline. This is a form of leakage.\n\nA split is a simulation of deployment. If the model must forecast next month for familiar buildings, preserve time order and respect when each feature becomes available. If it must work in a new building, hold out whole buildings. Randomly scattering adjacent readings can create near copies across both sides. Those three tests can produce different scores because they ask different questions.\n\nAfter you choose the boundary, distinguish learning a transformation from applying one. `fit` computes state, such as a median or a scale. `transform` uses existing state on new rows. An imputer, scaler, vocabulary or feature selector belongs inside the training procedure. In cross-validation, that procedure begins again for every fold."
+          },
+          "worked": {
+            "title": "Watch a single future value change the past",
+            "text": "Take two training measurements, 2 and 6, and one held-out reading, 10. Standardization subtracts the fitted mean and divides by the fitted standard deviation. Use the population convention with denominator equal to the number of fitting rows.\n\n| Fitting rows | Mean | Variance | Transformed 2 | Transformed 10 |\n| --- | --- | --- | --- | --- |\n| 2, 6 | 4 | 4 | −1 | 3 |\n| 2, 6, 10 | 6 | 32 / 3 | −1.225 | 1.225 |\n\nFor the training-only fit, the two squared deviations from 4 are 4 and 4. Their average is 4, so the scale is 2. A reading of 10 lands three training standard deviations above the mean. Including the held-out row moves the mean to 6 and increases the scale to about 3.266. A genuinely unusual observation begins to look ordinary.\n\nThe effect on a final accuracy score depends on the estimator. A model with an intercept might absorb an affine change, while distances, penalties and early training dynamics can respond strongly. The procedural test is more reliable than hoping leakage will show up as a suspicious score.",
+            "question": "With the training-only fit unchanged, what standardized value should a new measurement of −2 receive?",
+            "hint": "Subtract the stored mean of 4 and divide by the stored scale of 2.",
+            "answer": "-3",
+            "reason": ". A transformed value may fall far outside the range occupied by the training rows. Standardization imposes no hard bounds."
+          },
+          "walkthrough": {
+            "title": "Derive the lab’s surprisingly large number",
+            "text": "The pipeline first sees `[1, missing, 3]`. The median of the observed values is 2. Imputation produces `[1, 2, 3]`, so the scaler learns mean 2 and variance `(1 + 0 + 1) / 3`. The scale is approximately 0.8165. The held-out value 100 therefore becomes `98 / 0.8165`, or about 120.025.\n\nThe large result tells you that the evaluation point is far from the fitting distribution on this feature. Check the units and look for a distribution change before clipping anything. The final assertion inspects the fitted mean directly. Another useful guard is to save a transformed training row and verify that replacing the entire held-out set leaves its representation unchanged."
+          },
+          "experiment": {
+            "title": "Change the split while keeping the classifier fixed",
+            "text": "Suppose each machine has an almost constant signature. Can a nearest-neighbor classifier look perfect while learning to recognize the machine instead of a transferable pattern? Compare two evaluations of the same table.",
+            "after": "In the first split every test reading has a nearby partner from its own machine. In the second, all test rows are closest to the training machine near 10, so they all receive class 1. Only half are correct. Four toy machines establish a possible failure mode. You would need many held-out groups to estimate deployment performance precisely.",
+            "code": "import numpy as np\nfrom sklearn.neighbors import KNeighborsClassifier\n\nx = np.array([0., 0.1, 10., 10.1, 20., 20.1, 30., 30.1])[:, None]\ny = np.repeat([0, 1, 0, 1], 2)\n\ndef evaluate(train, test):\n    model = KNeighborsClassifier(n_neighbors=1).fit(x[train], y[train])\n    return model.score(x[test], y[test])\n\nseen = evaluate([0, 2, 4, 6], [1, 3, 5, 7])\nnew = evaluate([0, 1, 2, 3], [4, 5, 6, 7])\nprint(seen, new)\nassert seen == 1.0 and new == 0.5"
+          },
+          "challenge": {
+            "title": "Protect a rolling target",
+            "text": "A feature uses the past seven days ending on day `t`. Its target is total demand on days `t+1` through `t+7`. Validation starts at the beginning of day 101, when data through day 100 are available. What is the latest training origin whose target is fully known? Can validation features use historical readings from training dates?",
+            "hint": "Assign an availability date to every feature and label. Check the end of the target window.",
+            "solution": "The target for origin 93 ends on day 100. Origin 94 would require day 101 and must wait. Historical readings can enter a validation feature if they would be known at prediction time. Overlap in past inputs is often realistic. Future targets crossing the fit boundary are a different matter. Record the origin, last feature timestamp and last label timestamp for each row, and assert the availability constraints before fitting."
+          }
+        }
       },
       {
         "id": "batches",
@@ -404,10 +584,40 @@
         "why": "The collator merges samples after index selection and before the training loop consumes them.",
         "code": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\nfrom torch.utils.data import DataLoader\n\n\ndef collate(rows):\n    ids = pad_sequence(rows, batch_first=True, padding_value=0)\n    return ids, ids.ne(0)\n\n\nrows = [torch.arange(1, n + 1) for n in (1, 2, 3)]\nids, mask = next(iter(DataLoader(rows, batch_size=3, collate_fn=collate)))\nprint(ids, mask, \"waste\", (~mask).sum())\nassert mask.sum() == 6",
         "ref": "https://docs.pytorch.org/docs/stable/data.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "Three sequences have lengths 1, 2 and 3. How many cells in the padded batch should the mask mark valid?",
-        "resolution": "The batch occupies 3 × 3 = 9 cells. Six hold real tokens and three hold padding. The second mask row is true, true, false. Zero must be reserved for padding for this comparison to work."
+        "resolution": "The batch occupies 3 × 3 = 9 cells. Six hold real tokens and three hold padding. The second mask row is true, true, false. Zero must be reserved for padding for this comparison to work.",
+        "chapter": {
+          "idea": {
+            "title": "How much of a batch is real data?",
+            "text": "A student builds a model for compiler diagnostics. One message is two tokens long, another is twelve and the next is empty. A Python list happily stores all three. A dense matrix needs a single width, so stacking the raw vectors fails. The function that takes a list of examples and turns it into one training batch is the collation function.\n\nPadding is one way to build the rectangle. Choose a maximum length, copy each sequence into its row and put a reserved value in unused positions. Also provide a Boolean mask identifying positions that came from the original data. The mask tells a later operation which entries can participate in a sum, a loss or an attention calculation. The numerical padding value alone has no universal meaning.\n\nChoose a convention and pass it through the pipeline explicitly. In this lesson a true entry means a valid token. Some downstream operations accept a mask marking excluded positions, which requires a logical inversion. Check the receiving function by running a two-token example where one position is clearly padding."
+          },
+          "worked": {
+            "title": "Count useful slots and wasted work",
+            "text": "Four messages have lengths 2, 3, 8 and 9. First form a single batch, then try two batches paired by length. For a batch with `B` rows and maximum length `T`, the dense rectangle contains `B × T` positions.\n\n| Group | Lengths | Allocated | Real | Padding |\n| --- | --- | --- | --- | --- |\n| All messages | 2, 3, 8, 9 | 36 | 22 | 14 |\n| Short pair | 2, 3 | 6 | 5 | 1 |\n| Long pair | 8, 9 | 18 | 17 | 1 |\n\nThe single batch spends `14 / 36`, roughly 39 percent, of its slots on padding. The paired batches use 24 slots, with only two padded. If every query compares with every key in a dense attention layer, the score matrices contain `4 × 9² = 324` entries together versus `2 × 3² + 2 × 9² = 180` entries after grouping. This counts possible scores. Actual runtime also depends on the kernels and overhead of extra calls.",
+            "question": "Pair lengths 2 and 9 in one batch and 3 and 8 in the other. How many padding slots are allocated in total?",
+            "hint": "Each pair has two rows. Compute the two rectangle sizes and subtract the same 22 real tokens.",
+            "answer": "12",
+            "reason": ". The two rectangles hold 18 and 16 slots. Saving space comes largely from pairing similar lengths."
+          },
+          "walkthrough": {
+            "title": "Walk from the data loader to the mask",
+            "text": "`DataLoader` collects three one-dimensional tensors and passes a list to `collate`. The function calls `pad_sequence` with `batch_first=True`. That puts examples on axis zero and time on axis one. Every generated token starts at 1, so `ids.ne(0)` is a safe test for validity in this dataset.\n\nThe returned tuple is unpacked by `next(iter(...))`, which requests just the first batch. Counting true entries gives `1 + 2 + 3 = 6`. Flipping the mask with `~` exposes the other three entries. If a vocabulary later assigns ID zero to a real token, this code silently erases it. Test the contract at the boundary between tokenization and collation."
+          },
+          "experiment": {
+            "title": "Keep a real zero and an empty row",
+            "text": "Build the mask from lengths instead of comparing values. Before running the program, decide what average each row should report and how the empty row should be identified downstream.",
+            "after": "The comparison combines a row of position indices with a column of lengths. Position zero is valid for the first two sequences, and only the first sequence includes position one. The clamped denominator avoids division by zero. The third output is a placeholder. Use `lengths > 0` to exclude it from a mean over nonempty messages. Comparing values against zero would have changed the first average from 3 to 6.",
+            "code": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\n\nrows = [torch.tensor([0., 6.]), torch.tensor([4.]), torch.empty(0)]\nlengths = torch.tensor([len(row) for row in rows])\nvalues = pad_sequence(rows, batch_first=True)\nvalid = torch.arange(values.shape[1])[None, :] < lengths[:, None]\naverages = values.masked_fill(~valid, 0).sum(1) / lengths.clamp_min(1)\nprint(valid.tolist(), averages.tolist())\nassert valid.sum().item() == 3 and valid[0, 0]\ntorch.testing.assert_close(averages, torch.tensor([3., 4., 0.]))"
+          },
+          "challenge": {
+            "title": "Design a batch under a token budget",
+            "text": "A device can hold at most 32 padded token positions. Messages arrive with lengths 4, 7, 8, 9 and 16, in that order. Pack them greedily, closing a batch just before the next addition would exceed the budget. Explain why tracking only the sum of lengths would give the wrong first batch.",
+            "hint": "Recompute the maximum length each time you consider a new row. The whole rectangle can grow.",
+            "solution": "The first three fit in `3 × 8 = 24` positions. Adding the fourth would require `4 × 9 = 36` despite a raw sum of 28. Close the first batch and put 9 and 16 together in exactly 32 positions. Total padding is `24 + 32 − 44 = 12`. If a single message exceeds capacity, choose an explicit truncation, chunking or rejection policy. Avoid a loop that retries an impossible item forever."
+          }
+        }
       },
       {
         "id": "streams",
@@ -426,10 +636,40 @@
         "why": "Assign the worker ID as the initial offset and the worker count as the stride.",
         "code": "from torch.utils.data import DataLoader, IterableDataset, get_worker_info\n\n\nclass Records(IterableDataset):\n    def __iter__(self):\n        info = get_worker_info()\n        start, step = (info.id, info.num_workers) if info else (0, 1)\n        yield from range(start, 11, step)\n\n\nif __name__ == \"__main__\":\n    ids = list(DataLoader(Records(), batch_size=None, num_workers=2))\n    print(ids)\n    assert sorted(ids) == list(range(11))",
         "ref": "https://docs.pytorch.org/docs/stable/data.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "With two workers reading IDs 0 through 10, which IDs will worker 1 produce? Which worker sees an extra row?",
-        "resolution": "Worker 1 starts at 1 and advances by two, producing 1, 3, 5, 7 and 9. Worker 0 also gets 10, so it reads six rows. The union contains exactly eleven IDs even if arrival order changes."
+        "resolution": "Worker 1 starts at 1 and advances by two, producing 1, 3, 5, 7 and 9. Worker 0 also gets 10, so it reads six rows. The union contains exactly eleven IDs even if arrival order changes.",
+        "chapter": {
+          "idea": {
+            "title": "How do several readers share an endless source?",
+            "text": "A server receives an ordered stream of measurement events. You would like two workers to parse them while a model processes the previous batch. Opening the same file independently in both workers can make the job appear twice as busy. Count distinct event IDs and you may find each measurement was consumed twice.\n\nA map-style dataset lets a sampler choose indices and ask for specific items. An iterable dataset provides a procedure that yields the next item. When loader workers hold replicas of that procedure, each needs a rule for deciding which records it owns. Coordination becomes part of the dataset design.\n\nOne such rule uses integer remainders. Number the records from zero. Give record `i` to worker `i % W`, where `W` is the number of workers. Worker `k` can generate its owned indices as `k, k + W, k + 2W, …`. Every nonnegative integer has exactly one remainder for a positive divisor. That simple fact proves coverage and disjointness for a fixed, consistently ordered source."
+          },
+          "worked": {
+            "title": "Audit the last partial round",
+            "text": "Send ten records, IDs 0 through 9, to three workers. Draw each worker’s sequence and count its items before considering arrival order.\n\n| Worker | First index | Step | Owned IDs | Count |\n| --- | --- | --- | --- | --- |\n| 0 | 0 | 3 | 0, 3, 6, 9 | 4 |\n| 1 | 1 | 3 | 1, 4, 7 | 3 |\n| 2 | 2 | 3 | 2, 5, 8 | 3 |\n\nThere are three full rounds and one leftover record. Worker zero receives that remainder. The total is ten and the intersections are empty. Checking only the total would miss the case where ID 6 was read twice and ID 7 disappeared. For a small test, compare the sorted output including repeats to the full reference list.\n\nThe rule also has a cost. If workers must each scan and discard most of a compressed file, the I/O can multiply. When many independently readable files exist, assign files or row groups first and decode only the assigned pieces. Balance groups by expected bytes or work if their sizes vary substantially.",
+            "question": "Using the same rule with 17 records numbered 0 through 16 and four workers, how many records does worker 2 own?",
+            "hint": "Start at index 2 and repeatedly add four while the index remains below 17.",
+            "answer": "4",
+            "reason": ". Worker 2 owns 2, 6, 10 and 14. The single extra record goes to worker zero."
+          },
+          "walkthrough": {
+            "title": "Follow the worker metadata through the lab",
+            "text": "`Records.__iter__` looks up `get_worker_info()` inside iteration, where it can see the worker currently requesting data. A loader with zero worker processes runs in the calling process, so the fallback uses a start of zero and a step of one. With two workers the starts become zero and one, both with step two.\n\n`range(start, 11, step)` excludes 11. The even worker therefore owns six records and the odd worker five. `batch_size=None` leaves the individual records visible. The main guard separates construction of the loader from the class definition so a newly spawned interpreter can import the definition without launching another loader. Sorting before the assertion keeps the coverage test independent of completion order."
+          },
+          "experiment": {
+            "title": "Reproduce an invisible duplicate",
+            "text": "Suppose two workers are assigned complementary positions but shuffle their source independently first. A four-record simulation is enough to expose the error without starting any subprocesses.",
+            "after": "The two workers choose different positions and still return identical IDs, 0 and 2. A shared order before partitioning repairs the problem. Another option is to partition by stable ownership first and shuffle only within each private partition. The latter preserves ownership while allowing workers to use independent random seeds.",
+            "code": "from collections import Counter\n\nleft = [0, 1, 2, 3]\nright = [1, 0, 3, 2]\nbroken = left[::2] + right[1::2]\nfixed = left[::2] + left[1::2]\nprint(Counter(broken), Counter(fixed))\nassert len(broken) == len(fixed) == 4\nassert Counter(broken) == {0: 2, 2: 2}\nassert sorted(fixed) == left"
+          },
+          "challenge": {
+            "title": "Recover after a worker crashes",
+            "text": "An importer stores only a global count of processed rows. After ten outputs it crashes. Workers finish at different speeds, and a restart uses a different number of workers. Can skipping the first ten source rows guarantee that every event is committed once? Design a stronger recovery protocol.",
+            "hint": "Think about a slow event with a low ID that had begun processing when the crash occurred.",
+            "solution": "Ten completed outputs could include ID 10 while ID 3 is still pending. Skipping the first ten would lose ID 3 and might repeat ID 10. Track durable offsets by stable source partition and advance each through a contiguous committed prefix. Make the sink idempotent by keying writes on a unique event ID, or atomically commit the output and offset when the system supports it. On restart, reassign partitions and replay unconfirmed work. Test a crash between an output write and the checkpoint."
+          }
+        }
       }
     ],
     "demo": "shards"
@@ -465,10 +705,40 @@
         "why": "An [N] target and [N, 1] prediction can broadcast to [N, N].",
         "code": "import torch\n\ntorch.manual_seed(7)\nx = torch.linspace(-1, 1, 32)[:, None]\ny = 2 * x + 1\nmodel = torch.nn.Linear(1, 1)\nopt = torch.optim.SGD(model.parameters(), lr=0.2)\nfor _ in range(100):\n    loss = (model(x) - y).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(model.weight.item(), model.bias.item(), loss.item())\nassert loss.item() < 1e-6",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "What slope and intercept can give zero error? What should the fitted model predict at x = −0.5?",
-        "resolution": "The target is exactly 2x + 1. A weight of 2 and bias of 1 give a prediction of zero at −0.5. A small positive loss after training can reflect both the finite update count and floating-point rounding."
+        "resolution": "The target is exactly 2x + 1. A weight of 2 and bias of 1 give a prediction of zero at −0.5. A small positive loss after training can reflect both the finite update count and floating-point rounding.",
+        "chapter": {
+          "idea": {
+            "title": "Can a trained line beat a calculation on paper?",
+            "text": "An encoder reports a position in arbitrary units. You have a reference ruler and a handful of paired readings. A calibration rule should correct both a scale error and a fixed shift. Write `prediction = weight × reading + bias`. The weight gives reference units per encoder unit. The bias gives the predicted reference position at a reading of zero.\n\nA linear layer with one input and one output can express exactly this rule. To learn its two parameters, choose a way to measure disagreement. Subtract each reference value from the corresponding prediction to get a residual. Squaring makes positive and negative misses contribute in the same direction. Averaging gives mean squared error, or MSE. Doubling one residual multiplies its contribution by four, which makes bad measurements influential.\n\nThere is an unusual opportunity in this first training problem. Least squares has a direct solution, so you can check both the implementation and the optimizer against a known target. Later networks will rarely offer such a convenient reference."
+          },
+          "worked": {
+            "title": "Fit three imperfect calibration points",
+            "text": "Suppose the encoder reads −1, 0 and 1. The ruler reads 1, 2 and 6. Because the inputs average to zero, the best intercept for squared loss is the mean reference value, 3. To see why, change the bias slightly. The derivative of MSE with respect to bias is twice the average residual. At the optimum the residuals must sum to zero.\n\n| Reading x | Reference y | Prediction | Residual | x × residual |\n| --- | --- | --- | --- | --- |\n| −1 | 1 | 0.5 | −0.5 | 0.5 |\n| 0 | 2 | 3 | 1 | 0 |\n| 1 | 6 | 5.5 | −0.5 | −0.5 |\n\nThe derivative with respect to weight is twice the mean of `x × residual`. Setting it to zero gives `weight = Σxy / Σx² = (−1 + 6) / 2 = 2.5` on this centered grid. Both derivative columns now balance. The fitted line misses every measurement, yet no other straight line has smaller MSE. Squaring and averaging the residuals gives `(0.25 + 1 + 0.25) / 3 = 0.5`.",
+            "question": "Using the fitted line, what reference position does an encoder reading of 0.4 predict?",
+            "hint": "Multiply by the fitted slope, then restore the intercept.",
+            "answer": "4",
+            "reason": " reference units. The change from zero is one unit. This is interpolation within the observed input range."
+          },
+          "walkthrough": {
+            "title": "Read a training loop as an experiment",
+            "text": "`linspace` creates 32 evenly spaced readings. The added singleton dimension in `[:, None]` makes the data a batch with one feature per example. Both the model output and target have shape `[32, 1]`. If the target were a flat vector of length 32, subtraction could silently compare every prediction to every target.\n\nThe program chooses exact targets on a line. A seeded initial layer starts away from that line. Each iteration measures the full-batch loss, clears old gradients, computes the new derivatives and updates the parameters. The printed weight is very close to 2 and the bias to 1. A tiny remaining loss reflects finite optimization and arithmetic. This synthetic check verifies the training loop under ideal assumptions. Evaluating calibration on new conditions requires separate measurements."
+          },
+          "experiment": {
+            "title": "Expose the effect of a bad reference",
+            "text": "Fit the three-point example directly with `torch.linalg.lstsq`. Change only the middle ruler value. Predict which fitted coefficient will remain fixed before running.",
+            "after": "The column of ones represents the intercept. Adding six to one of three targets increases its fitted coefficient by two. The altered row has `x = 0` and the design is centered, so it contributes nothing to the slope numerator. Repeat with the rightmost measurement. That change influences both coefficients.",
+            "code": "import torch\n\nx = torch.tensor([-1., 0., 1.], dtype=torch.float64)\ndesign = torch.stack([x, torch.ones_like(x)], dim=1)\ny = torch.tensor([1., 2., 6.], dtype=torch.float64)\nfirst = torch.linalg.lstsq(design, y).solution\ny[1] += 6\nsecond = torch.linalg.lstsq(design, y).solution\nprint(first.tolist(), second.tolist())\ntorch.testing.assert_close(first, x.new_tensor([2.5, 3.]))\ntorch.testing.assert_close(second, x.new_tensor([2.5, 5.]))"
+          },
+          "challenge": {
+            "title": "Diagnose an unidentifiable calibration",
+            "text": "Every row in a collection has encoder reading 4, and the mean reference value is 11. A colleague gets weight 2 and bias 3. You get weight 1 and bias 7. Decide which model fits better and design one more measurement that would help choose between them.",
+            "hint": "Compare the two predictions on every available input. Look for a condition under which the predictions diverge.",
+            "solution": "Both models predict 11 at every observed row, so their residuals and losses match exactly. Every pair satisfying `4w + b = 11` shares that property. More repeats at 4 can refine the estimate of the mean but cannot identify the slope. Measure a substantially different input in the valid operating range, such as zero if feasible. The models predict 3 and 7 there. Use several spaced inputs in practice to reduce sensitivity to measurement noise."
+          }
+        }
       },
       {
         "id": "nonlinear",
@@ -487,10 +757,40 @@
         "why": "The sigmoid of zero is one half, so sign gives the decision at this threshold.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(3)\nx = torch.tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])\ny = torch.tensor([[0.0], [1.0], [1.0], [0.0]])\nnet = nn.Sequential(nn.Linear(2, 16), nn.ReLU(), nn.Linear(16, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.05)\nfor _ in range(200):\n    loss = nn.BCEWithLogitsLoss()(net(x), y)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(net(x).sigmoid().detach().flatten())\nassert ((net(x) > 0) == y.bool()).all()",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "In the listed input order, which of the four probabilities should approach one? What shape should the logits have?",
-        "resolution": "Only the rows [0, 1] and [1, 0] light the lamp. The desired probabilities are near 0, 1, 1, 0. Each of the four rows needs one binary logit, so the prediction and target both have shape [4, 1]."
+        "resolution": "Only the rows [0, 1] and [1, 0] light the lamp. The desired probabilities are near 0, 1, 1, 0. Each of the four rows needs one binary logit, so the prediction and target both have shape [4, 1].",
+        "chapter": {
+          "idea": {
+            "title": "Why does a hidden layer help with exactly one switch?",
+            "text": "A control panel has two switches. Its indicator should light when exactly one switch is on. The inputs are two bits and the desired output is their exclusive OR, shortened to XOR. All four cases fit on a page. Before training anything, ask whether a single threshold on a weighted sum could implement the rule.\n\nLet the score be `a x₁ + b x₂ + c`, with a positive score meaning on. The origin must switch the light off, so `c ≤ 0`. The two positive cases require `a + c > 0` and `b + c > 0`. Adding these inequalities gives `a + b + 2c > 0`. Because `c ≤ 0`, the score `a + b + c` at the final corner must also be positive. That contradicts the required off state.\n\nThis is a limitation on what the model can represent. A different optimizer cannot remove it. A nonlinear hidden layer can change the coordinates in which the final threshold operates. We can even choose the hidden features by hand."
+          },
+          "worked": {
+            "title": "Assemble the decision from two hinges",
+            "text": "Count the active switches with `s = x₁ + x₂`. The possible sums are 0, 1 and 2. A rectified linear unit, ReLU, returns its input when positive and zero otherwise. Use two such units to construct `h₁ = ReLU(s)` and `h₂ = ReLU(s − 1)`.\n\n| Input | Sum | First unit | Second unit | h₁ − 2h₂ |\n| --- | --- | --- | --- | --- |\n| 0, 0 | 0 | 0 | 0 | 0 |\n| 0, 1 | 1 | 1 | 0 | 1 |\n| 1, 0 | 1 | 1 | 0 | 1 |\n| 1, 1 | 2 | 2 | 1 | 0 |\n\nBetween zero and one the first unit supplies a rising line. Beyond one the second unit turns on and subtracts twice the excess. The combined slope becomes −1. The resulting triangular profile peaks when exactly one switch is active. Subtract 0.5 from that profile to obtain a score with the right sign at every corner.",
+            "question": "Allow fractional switch readings of 0.8 and 0.6. What is the value of the triangular profile before subtracting 0.5?",
+            "hint": "The sum is larger than one. Both hidden units contribute.",
+            "answer": "0.6",
+            "reason": ". The first unit contributes 1.4 and the second subtracts twice 0.4. The original four labels alone never specified how the circuit should respond to fractional values."
+          },
+          "walkthrough": {
+            "title": "Identify the roles of the three modules",
+            "text": "The first `Linear` maps each two-value input to sixteen learned affine responses. `ReLU` selectively passes positive responses. The last linear layer combines those features into one logit for each row. A positive logit corresponds to a sigmoid probability above 0.5. Keeping the target as a column matches the output shape `[4, 1]`.\n\n`BCEWithLogitsLoss` combines the sigmoid and binary cross-entropy calculation in a numerically stable way. The code applies a separate sigmoid only to display probabilities. The final assertion checks the signs directly. The particular trained network predicts high probabilities on the two middle rows. Its sixteen hidden units give it many ways to solve the task. The values of individual learned weights can differ across successful runs."
+          },
+          "experiment": {
+            "title": "Build a second exact solution",
+            "text": "An alternative representation looks for a difference between the switches in either direction. Compare it with the sum-based construction on the training corners and at the center of the square.",
+            "after": "At the center, the sum equals one but the difference vanishes. The two circuits agree on all observations and disagree completely between them. This ambiguity matters whenever continuous measurements are trained on a few discrete settings. Sample the region where the proposed rules separate, or encode the behavior you want through the feature design.",
+            "code": "import torch\n\nx = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.], [.5, .5]])\ns = x.sum(1)\ntriangle = s.relu() - 2 * (s - 1).relu()\nd = x[:, 0] - x[:, 1]\ndifference = d.relu() + (-d).relu()\nprint(triangle.tolist(), difference.tolist())\ntorch.testing.assert_close(triangle[:4], difference[:4])\nassert triangle[-1].item() == 1 and difference[-1].item() == 0"
+          },
+          "challenge": {
+            "title": "Compress a network with no activation",
+            "text": "An engineer stacks a layer with weights `W₁` and bias `b₁` and another with `W₂` and `b₂`. There is no activation between them. Derive a single equivalent layer using column vectors and explain whether adding more hidden units could solve XOR.",
+            "hint": "Substitute the entire first affine expression into the second and collect terms involving the input.",
+            "solution": "Expanding `W₂(W₁x + b₁) + b₂` gives `(W₂W₁)x + (W₂b₁ + b₂)`. The equivalent weight matrix is the product and the equivalent bias is the transformed first bias plus the second. The scalar output still defines one affine threshold. No increase in intermediate width overcomes the corner contradiction. Testing the composed layer on a random continuous batch provides a useful check on matrix orientation."
+          }
+        }
       },
       {
         "id": "modes",
@@ -509,10 +809,40 @@
         "why": "Evaluation mode makes the dropout module an identity. Seeding only controls the random sequence.",
         "code": "import torch\n\ntorch.manual_seed(9)\nmodel = torch.nn.Dropout(0.5)\nx = torch.ones(12)\nwith torch.inference_mode():\n    print(model(x), model(x))\n    model.eval()\n    print(model(x))\n    torch.testing.assert_close(model(x), x)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "While dropout is in training mode, what two values can an input of one produce? What is its expected output?",
-        "resolution": "With a drop probability of 0.5, half the outcomes are zero and the rest are scaled to 2. The expectation is 1. Inference mode disables gradient tracking but leaves the module’s training flag unchanged. Calling eval() makes dropout an identity."
+        "resolution": "With a drop probability of 0.5, half the outcomes are zero and the rest are scaled to 2. The expectation is 1. Inference mode disables gradient tracking but leaves the module’s training flag unchanged. Calling eval() makes dropout an identity.",
+        "chapter": {
+          "idea": {
+            "title": "Why did two predictions disagree on the same input?",
+            "text": "A team freezes an image model for a demo. They wrap the prediction in an inference context to save memory. The same image still receives different scores on consecutive calls. Before looking for random input corruption, examine two independent choices in the program. Which behavior should each module use? Should PyTorch record the operations for differentiation?\n\nCalling `model.train()` or `model.eval()` changes the training flag recursively on the module tree. Certain layers read this flag. Dropout randomly discards activations while training. A typical batch normalization layer estimates statistics from its training batches and uses stored statistics during evaluation. Ordinary linear layers use the same affine rule in either mode.\n\nGradient recording is controlled separately. Under ordinary gradient tracking you can evaluate a trained network and still differentiate a score with respect to the input. This is useful when studying which pixels affect a prediction. `torch.inference_mode()` is designed for computations that will stay out of autograd. Place the model in evaluation mode as well when you want its evaluation behavior."
+          },
+          "worked": {
+            "title": "Account for dropout’s scale factor",
+            "text": "Take a single activation of 6 and a dropout probability of 0.25. Training keeps the value with probability 0.75. To compensate for occasional zeros, a surviving activation is divided by the keep probability.\n\n| Training outcome | Probability | Returned value | Weighted contribution |\n| --- | --- | --- | --- |\n| Dropped | 0.25 | 0 | 0 |\n| Retained | 0.75 | 8 | 6 |\n\nThe expected output is 6. One pass produces either 0 or 8. Over a finite collection of independent trials the mean can differ from 6. The second moment is `0.75 × 8² = 48`, so the variance is `48 − 6² = 12`. Evaluation dropout passes the original 6 through unchanged.\n\nPreserving the expected activation at one layer does not generally preserve the expected result of a whole nonlinear network. A later square operation would average 48 during these training passes and return 36 on the evaluation value. This is one reason to measure validation performance with the intended evaluation behavior.",
+            "question": "With a dropout probability of 0.6, what value is returned when an input activation of 10 survives a training pass?",
+            "hint": "Divide by the probability of keeping a value. The probability of keeping and the probability of dropping sum to one.",
+            "answer": "25",
+            "reason": ". The keep probability is 0.4. An output of 25 on 40 percent of trials preserves the original mean of 10."
+          },
+          "walkthrough": {
+            "title": "Interpret every line of the repeated prediction",
+            "text": "The example creates a dropout module in its default training mode. It seeds the random generator once, then calls the module twice inside `inference_mode`. The two calls consume successive draws. A seed lets you reproduce a sequence under matching conditions. It does not restart that sequence at every forward pass.\n\nThe printed training vectors contain zeros and twos because each input is one and the layer drops half in expectation. `model.eval()` changes subsequent calls to the identity. The assertion compares the whole returned vector with the input. Avoid asserting that two training calls must always differ, since identical random masks remain possible on a small vector."
+          },
+          "experiment": {
+            "title": "Differentiate through an evaluation model",
+            "text": "Construct a known linear score behind a dropout layer. Put the module in evaluation mode and inspect the sensitivity to its two inputs. Then keep the module flag fixed and switch only the gradient context.",
+            "after": "Both calls return 5. The first also reveals a derivative of 2 for the first feature and −3 for the second. The second produces a tensor without a recorded gradient path. If you need to compute sensitivities later, repeat the forward calculation with gradient tracking enabled.",
+            "code": "import torch\nfrom torch import nn\n\nnet = nn.Sequential(nn.Dropout(0.5), nn.Linear(2, 1, bias=False))\nwith torch.no_grad():\n    net[1].weight.copy_(torch.tensor([[2., -3.]]))\nnet.eval()\nx = torch.tensor([[4., 1.]], requires_grad=True)\nscore = net(x)\nscore.backward()\nwith torch.inference_mode():\n    prediction = net(x)\nprint(score.item(), x.grad.tolist(), prediction.requires_grad)\nassert score.item() == prediction.item() == 5\ntorch.testing.assert_close(x.grad, net[1].weight)\nassert not prediction.requires_grad"
+          },
+          "challenge": {
+            "title": "Restore training after validation",
+            "text": "A training script runs validation after each epoch using `model.eval()` and `torch.no_grad()`. In the next epoch the optimizer still changes weights, yet dropout stays inactive. Explain the failure and write a mode-restoration plan for a network whose modules normally switch modes together.",
+            "hint": "Leaving a context manager restores the context’s setting. Which state lives on the model object?",
+            "solution": "The gradient context ends when execution leaves the block. The module remains in evaluation mode until changed. Save `was_training = model.training` before validation and restore `model.train(was_training)` in a `finally` block so an exception cannot strand the model. For a model with intentionally frozen normalization layers, preserve their individual flags or reapply the training policy. Include a test that inspects the first dropout layer at the start of the next epoch."
+          }
+        }
       },
       {
         "id": "checkpoints",
@@ -531,10 +861,40 @@
         "why": "Parameter names can match even when a different activation changes the function.",
         "code": "from io import BytesIO\n\nimport torch\n\ntorch.manual_seed(4)\nnet = torch.nn.Linear(2, 1)\nbuf = BytesIO()\ntorch.save(net.state_dict(), buf)\nbuf.seek(0)\nrestored = torch.nn.Linear(2, 1)\nrestored.load_state_dict(torch.load(buf, map_location=\"cpu\", weights_only=True))\nx = torch.tensor([[3.0, 4.0]])\nprint(restored(x))\ntorch.testing.assert_close(net(x), restored(x))",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html",
-        "minutes": 15,
+        "minutes": 30,
         "req": null,
         "predict": "How many scalar parameters must be restored for a two-input, one-output linear layer? Which output equality should hold?",
-        "resolution": "The state contains two coefficients and one bias. For the input [3, 4], both networks evaluate 3w₁ + 4w₂ + b with identical values after loading, even though their initializations differed."
+        "resolution": "The state contains two coefficients and one bias. For the input [3, 4], both networks evaluate 3w₁ + 4w₂ + b with identical values after loading, even though their initializations differed.",
+        "chapter": {
+          "idea": {
+            "title": "When is a saved model really the same model?",
+            "text": "An engineering team trains a two-feature predictor on Friday. On Monday a new process must reproduce its predictions. A second process should continue training from the same point. Those two jobs need different evidence. Matching a prediction demonstrates part of the forward calculation. Matching the next training step also depends on the state of the optimizer and the examples it sees.\n\nA module’s `state_dict()` maps names to parameter tensors and persistent buffers. A linear layer contributes weights and usually a bias. A batch normalization layer may contribute running statistics as buffers. The names and shapes form a contract with the architecture that will load them. Ordinary Python code defining the forward pass and the meanings of input columns live outside this mapping.\n\nFor inference, describe the architecture, preprocessing, ordered input features, output labels and version alongside the learned tensors. Include a small set of representative inputs and expected outputs. For continued training, include optimizer state, progress counters and any scheduler or gradient scaler you use. Reproducing a stochastic training trajectory can additionally require random generator states, data ordering and a compatible execution environment."
+          },
+          "worked": {
+            "title": "Separate shape checks from meaning checks",
+            "text": "Suppose a layer takes temperature in degrees and rotational speed in hundreds of rpm. Its weights are `[2, −0.5]` and its bias is 1. Use a reference observation of 20 degrees and 600 rpm.\n\n| Input supplied | Tensor row | Predicted value |\n| --- | --- | --- |\n| Expected units and order | 20, 6 | 38 |\n| Columns reversed | 6, 20 | 3 |\n| Speed left in rpm | 20, 600 | −259 |\n\nAll three rows have shape `[1, 2]`. Every call can succeed with exactly the same parameters. The correct calculation is `2 × 20 − 0.5 × 6 + 1 = 38`. A test that begins with an already prepared tensor would miss a faulty unit conversion. Store at least one reference case that starts with a raw record.",
+            "question": "The original layer gains a second output, with a separate bias for each output. How many scalar parameters must be restored for the resulting two-input layer?",
+            "hint": "Count the entries in a two-by-two weight matrix and a two-element bias.",
+            "answer": "6",
+            "reason": ". Each of the two output rows contains two weights. Each row has one additional bias."
+          },
+          "walkthrough": {
+            "title": "Trace the in-memory file through the lab",
+            "text": "`BytesIO` behaves like an open binary file in memory. After saving, the cursor points past the written bytes. `seek(0)` moves it back to the beginning. Constructing another `Linear(2, 1)` creates new initial values. Loading the dictionary replaces them with the saved two weights and one bias.\n\nThe program loads onto the CPU and uses `weights_only=True` for the tensor dictionary. The final comparison applies the same test vector to both modules. A mismatch in weight dimensions should send you back to the architecture configuration. A matching shape with different outputs calls for checking preprocessing, mode and forward logic. For a more demanding comparison include a zero input, coordinate vectors and real examples spanning the expected range."
+          },
+          "experiment": {
+            "title": "Catch a moving best checkpoint",
+            "text": "Suppose the validation loss reaches a new low and you keep `best = model.state_dict()` in memory until training ends. Predict whether a later in-place parameter update can change the value observed through that mapping.",
+            "after": "The original mapping still refers to storage affected by the update. The deep copy preserves 2 and restores the earlier prediction of 6. Serializing immediately at the moment of improvement also captures the values then present. When memory is limited, compare the size of an extra in-memory copy with the cost of writing checkpoints.",
+            "code": "from copy import deepcopy\nimport torch\n\nlayer = torch.nn.Linear(1, 1, bias=False)\nwith torch.no_grad():\n    layer.weight.fill_(2.)\nlive = layer.state_dict()\nsaved = deepcopy(live)\nwith torch.no_grad():\n    layer.weight.add_(5.)\nprint(live[\"weight\"].item(), saved[\"weight\"].item())\nassert live[\"weight\"].item() == 7 and saved[\"weight\"].item() == 2\nlayer.load_state_dict(saved)\nassert layer(torch.tensor([[3.]])).item() == 6"
+          },
+          "challenge": {
+            "title": "Explain a diverging restart",
+            "text": "Two processes restore identical weights and see the same next batch. They use SGD with momentum 0.9, learning rate 0.1 and the update rule `v_new = 0.9v_old + gradient` followed by `w_new = w − 0.1v_new`. Both start with weight 2 and gradient 3. Only one restores the previous velocity of 4. Compute the two new weights.",
+            "hint": "A fresh optimizer begins this example with zero velocity. Work out each velocity before updating the weight.",
+            "solution": "The restored velocity becomes `0.9 × 4 + 3 = 6.6`, giving weight 1.34. The fresh optimizer uses velocity 3, giving weight 1.7. Identical pre-update predictions therefore coexist with different next steps. Add a restart test that saves immediately before a known batch, performs one uninterrupted update, then reloads and repeats that batch. Compare both model parameters and optimizer buffers within the expected numerical tolerance."
+          }
+        }
       }
     ],
     "demo": "fit"
