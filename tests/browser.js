@@ -86,6 +86,50 @@ try {
   await snaps("desktop");
   await audit();
   assert.equal(await page.locator(".card").count(), catalog.length);
+  await page.click(".catTitle .libraryLink");
+  await page.waitForSelector(".shelfModule");
+  assert.equal(await page.locator(".shelfModule").count(), catalog.length);
+  assert.equal(await page.locator(".shelfModule li").count(), lessons.length);
+  await page.selectOption("#shelfActivity", "debug");
+  await page.selectOption("#shelfTrack", "From scratch");
+  assert.equal(await page.locator(".shelfModule li").count(), 16);
+  await page.fill(".shelfControls input", "Karpathy micrograd");
+  assert.equal(await page.locator(".shelfModule li").count(), 1);
+  assert.equal(
+    await page.getAttribute(".shelfModule li a", "href"),
+    "#lesson/scalar_graph/debug",
+  );
+  assert(page.url().endsWith("#library/debug"));
+  await audit();
+  await page.click('[data-mark="scalar_graph"]');
+  await page.click(".shelfCount button");
+  await page.selectOption("#shelfState", "saved");
+  assert.equal(await page.locator(".shelfModule li").count(), 1);
+  await page.click('[data-mark="scalar_graph"]');
+  await page.waitForSelector(".shelfResults p");
+  await page.click(".shelfCount button");
+  for (const kind of [
+    "worked",
+    "figure",
+    "lab",
+    "walkthrough",
+    "experiment",
+    "debug",
+    "challenge",
+    "lessons",
+  ]) {
+    await page.selectOption("#shelfActivity", kind);
+    const urls = await page
+      .locator(".shelfModule li a")
+      .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+    assert.deepEqual(
+      urls,
+      lessons.map(
+        (l) => "#lesson/" + l.id + (kind === "lessons" ? "" : "/" + kind),
+      ),
+    );
+  }
+  await page.click(".library .back");
   await page.click('[data-level="Advanced"]');
   assert.equal(await page.locator(".card").count(), 4);
   await page.click('[data-view="list"]');
@@ -992,6 +1036,16 @@ try {
     );
     await fits();
   }
+  await go("library/debug", "#shelfActivity");
+  await page.selectOption("#shelfState", "finished");
+  assert.equal(await page.locator(".shelfDone").count(), lessons.length);
+  await page.selectOption("#shelfTrack", "Foundations");
+  assert.equal(await page.locator(".shelfDone").count(), 16);
+  await page.selectOption("#shelfState", "open");
+  assert(await page.isVisible(".shelfResults p"));
+  await page.click(".shelfCount button");
+  await fits();
+  await audit();
   await go("progress", ".progressRepairs");
   assert.match(await page.innerText(".progressRepairs"), /112 \/ 112/);
   assert.deepEqual(errors, []);

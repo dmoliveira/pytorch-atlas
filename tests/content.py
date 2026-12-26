@@ -157,6 +157,19 @@ paths = {m["guide"]["art"] for m in course if "guide" in m}
 routes = {
     "",
     "classics",
+    "library",
+    *(
+        f"library/{part}"
+        for part in (
+            "worked",
+            "figure",
+            "lab",
+            "walkthrough",
+            "experiment",
+            "debug",
+            "challenge",
+        )
+    ),
     "play",
     "progress",
     "practice",

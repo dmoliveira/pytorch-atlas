@@ -1,0 +1,278 @@
+/* The lesson library has a persistent outline per module. */
+.library {
+  max-width: 1100px;
+  padding: 42px 0 70px;
+}
+.shelfHeading,
+.shelfControls,
+.shelfModule {
+  display: grid;
+  align-items: start;
+  gap: 28px;
+}
+.shelfHeading {
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  margin: 30px 0;
+}
+.shelfHeading h1 {
+  font-size: clamp(40px, 4.5vw, 58px);
+  margin-top: 12px;
+}
+.shelfHeading em {
+  color: var(--link);
+  font-family: News, Georgia, serif;
+  font-weight: 500;
+}
+.shelfHeading p {
+  font-size: 17px;
+  line-height: 1.65;
+}
+.shelfControls {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 1.25fr;
+  gap: 14px;
+  padding: 18px;
+  background: #efeee7;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.shelfControls label {
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.shelfControls input,
+.shelfControls select {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  height: 42px;
+  background: #fffefa;
+  border: 1px solid #cac9c1;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 460;
+  text-overflow: ellipsis;
+}
+.shelfCount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.shelfCount button {
+  min-height: 32px;
+  color: var(--link);
+  white-space: nowrap;
+}
+.shelfCount button:disabled {
+  cursor: default;
+  visibility: hidden;
+}
+.shelfModule {
+  grid-template-columns: minmax(215px, 28%) minmax(0, 1fr);
+  gap: 6%;
+  border-top: 1px solid #cfcec6;
+  padding: 26px 0 32px;
+}
+.shelfModule .plate {
+  height: 128px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.shelfModule .plate svg {
+  max-height: 122px;
+}
+.shelfModule h2 {
+  font-size: 25px;
+  margin: 8px 0 12px;
+}
+.shelfModule > div a {
+  color: var(--link);
+  margin: 2px 11px 2px 0;
+  font-size: 14px;
+  min-height: 28px;
+}
+.shelfModule ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shelfModule li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.shelfModule li + li {
+  border-top: 1px solid var(--line);
+}
+.shelfModule li a {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 15px 0;
+  font-size: 18px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.shelfModule strong {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.shelfModule strong + span {
+  display: block;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 430;
+  margin-top: 4px;
+}
+.shelfDone {
+  display: flex;
+  color: #146247;
+}
+.shelfModule a:hover strong,
+.libraryLink:hover,
+.shelfModule > div a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.libraryLink {
+  color: var(--link);
+}
+.stats .libraryLink {
+  gap: 5px;
+}
+.catTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 19px;
+  margin-right: auto;
+}
+.catTitle .libraryLink {
+  font-size: 15px;
+}
+@media (max-width: 1130px) and (min-width: 761px) {
+  .catTitle {
+    display: block;
+  }
+  .catTitle .libraryLink {
+    font-size: 14px;
+    margin-top: 4px;
+  }
+}
+@media (max-width: 990px) {
+  .shelfControls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shelfModule {
+    gap: 28px;
+  }
+  .shelfHeading {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  .shelfHeading p {
+    max-width: 64ch;
+  }
+}
+@media (max-width: 760px) {
+  .catTitle {
+    gap: 12px;
+  }
+  .cathead .switch {
+    padding-left: 0;
+  }
+  .cathead {
+    gap: 12px;
+  }
+  .catTitle :is(h2, a) {
+    white-space: nowrap;
+  }
+  .catTitle .libraryLink {
+    font-size: 14px;
+  }
+  .library {
+    padding-top: 23px;
+  }
+  .shelfHeading {
+    margin: 22px 0;
+  }
+  .shelfControls {
+    gap: 10px;
+    padding: 12px;
+  }
+  .shelfControls input,
+  .shelfControls select {
+    font-size: 16px;
+    padding-inline: 5px;
+  }
+  .shelfModule {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding-block: 20px;
+  }
+  .shelfModule .plate {
+    display: none;
+  }
+  .shelfModule h2 {
+    font-size: 23px;
+    margin-block: 4px;
+  }
+  .shelfModule li,
+  .shelfModule li a {
+    gap: 9px;
+    font-size: 16px;
+  }
+  .shelfModule li a > svg {
+    display: none;
+  }
+  .shelfModule li a {
+    grid-template-columns: 18px minmax(0, 1fr);
+  }
+  .shelfModule strong + span {
+    font-size: 14px;
+  }
+}
+@media (max-width: 510px) {
+  .shelfControls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shelfControls label {
+    display: grid;
+    grid-template-columns: 5.2em minmax(0, 1fr);
+    gap: 6px;
+    align-items: center;
+  }
+  .shelfControls input,
+  .shelfControls select {
+    margin-top: 0;
+  }
+  .shelfCount {
+    font-size: 13px;
+    gap: 10px;
+  }
+  .catTitle .libraryLink {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .catTitle h2 {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 388px) {
+  .catTitle {
+    display: block;
+  }
+  .catTitle .libraryLink {
+    margin-top: 4px;
+  }
+}

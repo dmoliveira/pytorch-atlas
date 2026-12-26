@@ -138,7 +138,7 @@ def lesson_guide(course):
             f"[{level}](#{level.lower().replace(' ', '-')})" for level in levels
         ),
         "",
-        f"[Course home]({site}) · [Python setup](README.md#-run-your-first-lab) · [Original readings](CLASSICS.md) · [Coding exercises](EXERCISES.md) · [Project briefs](PROJECTS.md)",
+        f"[Filter the lesson library]({site}#library) · [Python setup](README.md#-run-your-first-lab) · [Original readings](CLASSICS.md) · [Coding exercises](EXERCISES.md) · [Project briefs](PROJECTS.md)",
     ]
     previous = None
     for i, module in enumerate(course, 1):

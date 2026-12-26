@@ -16,6 +16,7 @@ import { study, studyLinks, studyFrom, boostingCurve } from "./studies.js";
 import { challenges } from "./experiments.js";
 import { demos, mount } from "./playground.js";
 import { plate } from "./plates.js";
+import { library } from "./library.js";
 import { films } from "./films.js";
 import { projects } from "./projects.js";
 const $ = (s) => document.querySelector(s);
@@ -229,7 +230,7 @@ function catalog() {
   const showCore = filter !== levels.at(-1),
     showStudio = !showCore || filter === levels[0];
   $("#catalog").innerHTML =
-    `<div class="row cathead"><h2>Learning path</h2><div class="tabs">${levels.map((s) => `<button aria-pressed="${filter === s}" data-level="${s}">${s}</button>`).join("")}</div>
+    `<div class="row cathead"><div class="catTitle"><h2>Learning path</h2><a class="libraryLink" href="#library">All lessons ${icon("arrow-right", 16)}</a></div><div class="tabs">${levels.map((s) => `<button aria-pressed="${filter === s}" data-level="${s}">${s}</button>`).join("")}</div>
  <div class="switch">${["grid", "list"].map((v) => `<button class="square" aria-pressed="${view === v}" data-view="${v}" aria-label="${v} view">${icon(v === "grid" ? "grid-2x2" : "list", 18)}</button>`).join("")}</div></div>
  ${showCore ? grid(filter === levels[0] ? core : core.filter((m) => m.level === filter)) : ""}
  ${
@@ -244,9 +245,9 @@ function catalog() {
 function home() {
   main.innerHTML = `<section class="hero wrap"><div class="intro"><div class="kicker">Interactive deep learning course</div>
  <h1>PyTorch <em>Atlas</em></h1>
- <p>Explore deep learning with Python labs and interactive diagrams, from your first tensor to a working language model.</p>
+ <p>From your first tensor to a working GPT. Work through the math, run Python experiments and learn to debug a model.</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">${state.last ? "Continue learning" : "Start learning"} ${icon("arrow-right")}</a><a class="outline" href="#play">${icon("box", 19)} Open playground</a></div>
- <div class="stats">${icon("layers-3", 17)} ${modules.length} modules <span></span> ${icon("flask-conical", 17)} ${keys.length} Python labs <span></span> ${icon("circle-play", 17)} ${Object.keys(films).length} films</div></div>
+ <div class="stats">${icon("layers-3", 17)} ${modules.length} modules <span></span> <a class="libraryLink" href="#library">${icon("book-open", 17)} ${keys.length} lessons</a> <span></span> ${icon("circle-play", 17)} ${Object.keys(films).length} films</div></div>
  <a class="heroart machine" href="#classics"><img src="assets/editions/machine.webp" width="1500" height="844" fetchpriority="high" alt="A paper tape curls into a cutaway neural computer with a loss surface on its screen"><div><small>FEATURE</small> Classic experiments ${icon("arrow-up-right", 15)}</div></a></section>
  <section class="wrap" id="catalog"></section>
  <section class="wrap endblock"><h2>Build with others</h2><p>Bring a learning curve, a broken assumption or a useful experiment to the student community.</p>${external(forum + "/categories/q-a", "Ask a question")} ${external(forum + "/categories/show-and-tell", "Show your work")}</section>`;
@@ -292,7 +293,7 @@ function outline(i) {
   return `<aside><a href="${modules[i].guide ? "#classics/" + modules[i].guide.art : "#home"}" class="back">${icon("arrow-left", 16)} ${modules[i].guide ? modules[i].level : "Curriculum"}</a>
  <small>MODULE ${num(i)} / ${modules.length}</small><h3>${modules[i].title}</h3><progress aria-label="Module progress" value="${count(i)}" max="4"></progress>
  ${modules[i].lessons.map((l) => lessonRow(l.id)).join("")}<div class="other"><label>Jump to module<select id="jump">${modules.map((m, n) => `<option value="${nextIn(n).id}" ${n === i ? "selected" : ""}>${num(n)} · ${m.title}</option>`).join("")}</select></label>
- <a href="#exercise/${num(i)}">${icon("flask-conical")} Coding exercise</a><a href="#practice/${num(i)}">${icon("circle-check")} Review this module</a><a href="notebooks/${num(i)}.ipynb" download>${icon("download")} Module notebook</a>${external(forum + "/categories/q-a", "Get help")}</div></aside>`;
+ <a href="#library">${icon("book-open")} All lessons</a><a href="#exercise/${num(i)}">${icon("flask-conical")} Coding exercise</a><a href="#practice/${num(i)}">${icon("circle-check")} Review this module</a><a href="notebooks/${num(i)}.ipynb" download>${icon("download")} Module notebook</a>${external(forum + "/categories/q-a", "Get help")}</div></aside>`;
 }
 function syntax(src) {
   const re =
@@ -600,7 +601,7 @@ function progress() {
  <div class="summary"><h2>${pct()}% complete</h2><progress aria-label="Course progress" value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of ${keys.length} lessons · ${state.passed.length} checks passed · ${state.solved.length} / ${Object.keys(challenges).length} calculations · ${state.saved.length} bookmarks</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">Continue ${icon("arrow-right")}</a><a class="outline" href="#practice">Quick review${ready ? " · " + ready + " ready" : ""}</a><button class="outline" id="export">${icon("download")} Export</button><button class="outline" id="import">${icon("upload")} Import</button><input type="file" accept=".json" hidden></div></div>
  <div class="row progressMath"><a href="#lesson/${nextCheck || keys[0]}/worked">${icon("circle-check", 18)} ${nextCheck ? "Next worked example" : "Revisit the examples"} ${icon("arrow-right", 15)}</a><span>${state.calculated.length} / ${keys.length} numerical checks passed</span></div>
- <div class="row progressRepairs"><a href="#lesson/${nextRepair || keys[0]}/debug">${icon("flask-conical", 18)} ${nextRepair ? "Next debugging exercise" : "Revisit the debugging exercises"} ${icon("arrow-right", 15)}</a><span>${state.repaired.length} / ${keys.length} programs repaired</span></div>
+ <div class="row progressRepairs"><a href="#lesson/${nextRepair || keys[0]}/debug">${icon("flask-conical", 18)} ${nextRepair ? "Next debugging exercise" : "Revisit the debugging exercises"} ${icon("arrow-right", 15)}</a><span>${state.repaired.length} / ${keys.length} programs repaired · <a href="#library/debug">Browse all</a></span></div>
  <div class="row progressExercises"><a href="#exercises">${icon("flask-conical", 18)} Coding exercises ${icon("arrow-right", 15)}</a><span>${state.coded.length} / ${modules.length} marked complete</span></div>
  <div class="path-progress">${[["Core curriculum", core, "#home"], ...studios.map((s) => [s.title, classicModules.filter((m) => m.level === s.title), "#classics/" + s.art])].map(([title, group, url]) => `<a href="${url}"><span>${title}</span><b>${completedIn(group)} / ${lessonsOf(group).length}</b><progress aria-label="${title}" value="${completedIn(group)}" max="${lessonsOf(group).length}"></progress></a>`).join("")}</div>
  <details class="progress-questions"><summary>Playground calculations <small>${state.solved.length}/${Object.keys(challenges).length}</small></summary><div class="pills">${Object.keys(
@@ -794,6 +795,8 @@ function render() {
   };
   const routes = {
     home,
+    library: (activity) =>
+      library(main, activity, { modules, state, icon, esc, mark }),
     classics,
     study: (id) => study(main, id, esc, repo),
     live: (id) => live(main, id, esc, repo),

@@ -4,7 +4,7 @@ Follow a lesson in order, or go straight to a figure, an experiment or a debuggi
 
 [Foundations](#foundations) · [Applied](#applied) · [Advanced](#advanced) · [From scratch](#from-scratch) · [Classical ML](#classical-ml) · [Architectures](#architectures) · [Modern methods](#modern-methods)
 
-[Course home](https://dmoliveira.github.io/pytorch-atlas/) · [Python setup](README.md#-run-your-first-lab) · [Original readings](CLASSICS.md) · [Coding exercises](EXERCISES.md) · [Project briefs](PROJECTS.md)
+[Filter the lesson library](https://dmoliveira.github.io/pytorch-atlas/#library) · [Python setup](README.md#-run-your-first-lab) · [Original readings](CLASSICS.md) · [Coding exercises](EXERCISES.md) · [Project briefs](PROJECTS.md)
 
 ## Foundations
 
