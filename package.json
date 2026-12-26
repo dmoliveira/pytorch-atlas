@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/experiments.js && node tests/models.js && node tests/training.js && node tests/review.js && node tests/browser.js",
+    "test": "node tests/experiments.js && node tests/models.js && node tests/training.js && node tests/review.js && node tests/chapters.js && node tests/browser.js",
     "serve": "node scripts/serve.js"
   },
   "devDependencies": {

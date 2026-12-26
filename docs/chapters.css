@@ -200,3 +200,12 @@
 .reader #experimentOutput pre {
   margin-bottom: 20px;
 }
+
+#quantityPassed {
+  color: #1c6645;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#quantityPassed .icon {
+  vertical-align: middle;
+}

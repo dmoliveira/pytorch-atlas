@@ -52,10 +52,10 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
   const section = (part, tail = "") =>
     `<section class="lessonPart part-${part}">${title(part, chapter[part].title)}${prose(chapter[part].text)}${tail}</section>`;
   const quick = `<div class="quickCheck">
-    <h3>Quick check</h3>
+    <h3>Quick check <span id="quantityPassed" hidden>${icon("circle-check", 19)} Passed</span></h3>
     <div id="quantityPrompt">${prose(worked.question)}</div>
     <form id="quantityForm">
-      <input aria-label="Numerical answer" aria-describedby="quantityPrompt" name="quantity" placeholder="Your number" autocomplete="off" required>
+      <input aria-label="Numerical answer" aria-describedby="quantityPrompt" name="quantity" placeholder="Number or fraction" autocomplete="off" maxlength="80" required>
       <button class="primary">Check</button>
     </form>
     <div class="quantityStatus" role="status"></div>
@@ -93,11 +93,40 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
   };
 }
 
-export function wireCheck(lesson, esc) {
+// Parse numbers and simple fractions. Never evaluate learner input as code.
+export function gradeQuantity(input, { answer, question }) {
+  const parts = input
+    .trim()
+    .replaceAll("−", "-")
+    .split("/")
+    .map((s) => s.trim().replace(",", "."));
+  if (
+    parts.length > 2 ||
+    parts.some(
+      (s) =>
+        !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s) ||
+        !Number.isFinite(Number(s)) ||
+        (Number(s) === 0 && /[1-9]/.test(s.split(/e/i)[0])),
+    )
+  )
+    return null;
+  const [top, bottom = 1] = parts.map(Number);
+  const value = top / bottom;
+  if (!Number.isFinite(value) || (value === 0 && top !== 0)) return null;
+  const target = Number(answer);
+  const places = answer.split(".")[1]?.length;
+  if (places && /round(?:ed)? to /i.test(question))
+    return Number(value.toFixed(places)) === target;
+  return Math.abs(value - target) <= 4 * Number.EPSILON * Math.abs(target);
+}
+
+export function wireCheck(lesson, esc, passed, onPass) {
   const form = document.getElementById("quantityForm");
   if (!form) return;
   const output = form.nextElementSibling;
-  const { answer, hint } = lesson.chapter.worked;
+  const badge = document.getElementById("quantityPassed");
+  badge.hidden = !passed;
+  const worked = lesson.chapter.worked;
   const clear = () => {
     output.textContent = "";
     delete output.dataset.correct;
@@ -105,24 +134,21 @@ export function wireCheck(lesson, esc) {
   form.oninput = clear;
   form.onsubmit = (event) => {
     event.preventDefault();
-    const raw = form.elements.quantity.value
-      .trim()
-      .replace("−", "-")
-      .replace(",", ".");
-    const value = Number(raw);
+    const right = gradeQuantity(form.elements.quantity.value, worked);
     clear();
-    if (
-      !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) ||
-      !Number.isFinite(value)
-    ) {
-      output.textContent = "Enter a number without units or digit grouping.";
+    if (right === null) {
+      output.textContent =
+        "Enter a number or fraction such as 3/4, without units or digit grouping.";
       return;
     }
-    const right = value === Number(answer);
+    if (right && badge.hidden) {
+      badge.hidden = false;
+      onPass();
+    }
     output.dataset.correct = String(right);
     output.innerHTML = right
       ? "Correct. Open the reasoning to compare your method."
-      : "Try again. " + markup(hint, esc);
+      : "Try again. " + markup(worked.hint, esc);
   };
 }
 

@@ -105,6 +105,9 @@ try {
   const numeric = page.locator("#quantityForm input");
   for (const [value, expected] of [
     ["2x", "Enter a number"],
+    ["1/0", "Enter a number"],
+    ["1/2/3", "Enter a number"],
+    ["42/2", "Correct."],
     ["-1", "Try again"],
     [shapeText.worked.answer, "Correct."],
   ]) {
@@ -112,6 +115,7 @@ try {
     await numeric.press("Enter");
     assert((await page.innerText(".quantityStatus")).startsWith(expected));
   }
+  assert.equal(await page.isVisible("#quantityPassed"), true);
   await page.click(".quickCheck summary");
   assert(
     (await page.innerText(".quickCheck details")).includes(
@@ -171,6 +175,7 @@ try {
   await page.waitForSelector("textarea");
   assert.equal(await page.inputValue("textarea"), "Run <one> & compare");
   assert.match(await page.innerText("#done"), /Completed/);
+  assert.equal(await page.isVisible("#quantityPassed"), true);
   await page.click(".progress");
   await page.waitForSelector("#export");
   await audit();
@@ -185,6 +190,7 @@ try {
   await page.setInputFiles("input[type=file]", backup);
   await page.waitForSelector(".note");
   assert.equal(await page.innerText(".note"), "Run <one> & compare");
+  assert.match(await page.innerText(".progressMath"), /1 \/ 112/);
   await page.setInputFiles("input[type=file]", {
     name: "bad.json",
     mimeType: "application/json",
@@ -395,6 +401,7 @@ try {
   );
   assert.match(await page.innerText(".progressExercises"), /0 \/ 28/);
   assert.match(await page.innerText(".path-progress"), /48 \/ 48/);
+  assert.match(await page.innerText(".progressMath"), /0 \/ 112/);
   assert.match(await page.innerText(".summary"), /2 bookmarks/);
   await page.click(".summary .primary");
   await page.waitForSelector('[data-mark="scalar_graph"]');

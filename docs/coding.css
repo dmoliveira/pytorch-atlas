@@ -190,13 +190,16 @@
   font-size: 14px;
   color: var(--muted);
 }
+.progressMath,
 .progressExercises {
   margin: 22px 0 26px;
 }
+.progressMath a,
 .progressExercises a,
 .codingEntry {
   color: var(--link);
 }
+.progressMath span,
 .progressExercises span {
   color: var(--muted);
   font-size: 15px;
