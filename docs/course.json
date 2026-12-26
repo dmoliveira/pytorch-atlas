@@ -1830,10 +1830,40 @@
         "why": "The embedding controls one lookup table. Later operations still need a padding policy.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(3)\nvocab = {\"blue\": 2, \"sky\": 3}\nids = torch.tensor([vocab.get(t, 1) for t in \"blue sky blue\".split()] + [0])\nword = nn.Embedding(4, 8, padding_idx=0)\nposition = nn.Embedding(4, 8)\nx = word(ids) + position(torch.arange(len(ids)))\nx = x.masked_fill(ids.eq(0)[:, None], 0)\nprint(ids, x)\nassert x[-1].abs().sum() == 0",
         "ref": "https://huggingface.co/docs/transformers/model_doc/bert",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "predict": "The same word appears twice. Which rows are equal before positions are added? What should the padded row look like afterward?",
-        "resolution": "Rows 0 and 2 both look up token 2, so their word embeddings match. The two position vectors differ. Masking after addition zeros all eight components of the last row, including its position signal."
+        "resolution": "Rows 0 and 2 both look up token 2, so their word embeddings match. The two position vectors differ. Masking after addition zeros all eight components of the last row, including its position signal.",
+        "chapter": {
+          "idea": {
+            "title": "How does a sentence become a matrix?",
+            "text": "Compare “robots guide students” with “students guide robots.” The two sentences contain the same words and imply different relationships. A bag of word counts loses that distinction. Before a transformer can use word order, its input representation and processing must make position available somehow.\n\nA tokenizer first turns text into a sequence of discrete symbols. The symbols might be words, subwords or individual bytes. A vocabulary maps them to integer IDs. An embedding layer then retrieves one learned row per ID. If the vocabulary contains `V` entries and each row has width `D`, the table contains `VD` scalars. Integer closeness has no built-in relationship to word meaning. The learned rows and their use in the model carry that information.\n\nA learned absolute position table supplies another vector of width `D` for each index. Adding the word and position rows gives each occurrence a representation with the same width as the original word vector. Other architectures encode position while computing attention. Here the addition is explicit so you can inspect it before any contextual mixing occurs."
+          },
+          "worked": {
+            "title": "Add two tiny tables by hand",
+            "text": "Let the token vectors for “go” and “now” be `[2, 1]` and `[−1, 3]`. A four-slot batch holds “go now go” followed by padding. Give each slot its own two-coordinate position vector. Treat the padding token’s word vector as zero.\n\n| Slot | Token | Word row | Position row | Sum before mask |\n| --- | --- | --- | --- | --- |\n| 0 | go | 2, 1 | 0, 0 | 2, 1 |\n| 1 | now | −1, 3 | 1, 0 | 0, 3 |\n| 2 | go | 2, 1 | 0, 2 | 2, 3 |\n| 3 | pad | 0, 0 | 1, 2 | 1, 2 |\n\nThe repeated word starts with exactly the same row twice. Subtracting the first combined vector from the third gives `[0, 2]`, entirely explained by the position difference. The final slot has become nonzero even though its word vector was zero. If you intend padded rows to be zero at this stage, apply the mask after adding positions.",
+            "question": "Move “now” to slot 2 without changing the tables. What is the second coordinate of its combined vector?",
+            "hint": "Select the word row for “now” and the position row for slot 2. Add the second entries.",
+            "answer": "5",
+            "reason": ". The word contributes 3 and the position contributes 2. The first coordinate would be −1."
+          },
+          "walkthrough": {
+            "title": "Audit the vocabulary contract in the lab",
+            "text": "The IDs are `[2, 3, 2, 0]`. The fallback in `vocab.get(t, 1)` reserves row 1 for unknown words. Row 0 denotes padding. Both are valid integer lookups, though they serve different purposes. `nn.Embedding(4, 8)` accepts indices 0 through 3 and retrieves eight coordinates per occurrence. The four position indices also fit their table.\n\n`ids.eq(0)[:, None]` expands the padding test to a column that can cover all eight coordinates. The assertion checks the last combined vector. It says nothing about whether a later attention layer will assign weight to a padded key. Supply an appropriate attention mask there as well. A sentence longer than four positions would require an explicit length policy for this toy table."
+          },
+          "experiment": {
+            "title": "Count the gradients sent to repeated rows",
+            "text": "Make every token contribute the sum of its embedding coordinates to one scalar loss. Predict which lookup rows receive a gradient of two, one or zero. Include one unknown token and a padding ID.",
+            "after": "Every selected coordinate has local derivative one. Row 2 participates twice and receives two additions in each coordinate. Row 3 is absent. Row 0 is present but its embedding gradient is suppressed by `padding_idx`. The unknown row receives a normal update. With a contextual loss the two occurrences could supply very different gradient vectors, still added into the same parameter row.",
+            "code": "import torch\n\ntable = torch.nn.Embedding(5, 2, padding_idx=0)\nids = torch.tensor([2, 1, 2, 0, 4])\ntable(ids).sum().backward()\ngrad = table.weight.grad\nprint(grad.tolist())\nexpected = torch.tensor([0., 1., 2., 0., 1.])\ntorch.testing.assert_close(grad[:, 0], expected)\ntorch.testing.assert_close(grad[:, 1], expected)"
+          },
+          "challenge": {
+            "title": "Diagnose a vocabulary migration",
+            "text": "A new tokenizer assigns “go” ID 1 and “now” ID 2. The original checkpoint used the reverse mapping. Table sizes match, and loading succeeds. Describe a test that detects the swap and a repair when the token set is otherwise unchanged.",
+            "hint": "Test the entire text-to-vector path on known words. Decide which row should occupy each new index.",
+            "solution": "Keep a small set of reference strings and the embedding vectors returned by the previous pipeline before position addition. Compare token boundaries and the vectors for the same text. Permute the embedding rows so each new ID retrieves its original token’s vector. Apply the same vocabulary permutation to any separate output projection and bias indexed by token, preserving tied weights. Verify special tokens independently. If token boundaries have changed, a row permutation alone cannot recover the original behavior."
+          }
+        }
       },
       {
         "id": "attention",
@@ -1852,10 +1882,40 @@
         "why": "Softmax over the last dimension creates one probability distribution per query.",
         "code": "import torch\nfrom torch.nn.functional import scaled_dot_product_attention\n\ntorch.manual_seed(7)\nq, k, v = torch.randn(3, 1, 1, 4, 8)\nscores = q @ k.transpose(-1, -2) / 8**0.5\nallowed = torch.ones(4, 4, dtype=torch.bool).tril()\np = scores.masked_fill(~allowed, -torch.inf).softmax(-1)\nprint(p[0, 0])\ntorch.testing.assert_close(p @ v, scaled_dot_product_attention(q, k, v, is_causal=True))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "predict": "With four causal tokens, how many entries in the 4 × 4 attention matrix must be zero? What is the first row?",
-        "resolution": "The lower triangle including the diagonal contains 1 + 2 + 3 + 4 = 10 allowed entries. The remaining six are masked. Only the first key is visible to the first query, giving [1, 0, 0, 0]."
+        "resolution": "The lower triangle including the diagonal contains 1 + 2 + 3 + 4 = 10 allowed entries. The remaining six are masked. Only the first key is visible to the first query, giving [1, 0, 0, 0].",
+        "chapter": {
+          "idea": {
+            "title": "How can one token choose information from several others?",
+            "text": "In “the robot lifted the crate because it was heavy,” resolving “it” may depend on earlier words. A transformer can construct a different weighted combination of nearby information for each position. Self-attention produces those combinations using three learned views of the input called queries, keys and values.\n\nA query represents the features used to search. A key represents the features available for comparison. Their dot product is a compatibility score. A value contains the information to mix into the output. All three can be computed from the same input through different projections. A position can therefore be easy to recognize by one feature while providing a different feature to its neighbors.\n\nDivide each query-key dot product by the square root of the key width. Under a simple model of independent, centered, unit-variance coordinates, each product contributes variance one and their sum has variance equal to the width. Dividing by the square root restores a scale near one. This helps keep the softmax from becoming excessively peaked as the dimension grows. Learned features need not obey the simple statistical model exactly."
+          },
+          "worked": {
+            "title": "Compute one complete attention row",
+            "text": "Take a query `[2, 0, 0, 0]` and three keys whose first coordinates are 0, 1 and 2. Their remaining coordinates are zero. The width is four, so divide dot products by two. Use scalar values 10, 20 and 40 to keep the last operation visible.\n\n| Key | Dot | Scaled score | Shifted exponential | Value |\n| --- | --- | --- | --- | --- |\n| A | 0 | 0 | 0.1353 | 10 |\n| B | 2 | 1 | 0.3679 | 20 |\n| C | 4 | 2 | 1.0000 | 40 |\n\nSubtract the maximum score before exponentiating. Dividing the last three weights by their sum gives about `[0.0900, 0.2447, 0.6652]`. Multiply each by its value and add. The output is approximately `0.90 + 4.89 + 26.61 = 32.40`. This lies between the smallest and largest values because the weights are nonnegative and sum to one.\n\nNow suppose key C comes from a future token. Causal attention excludes it before normalization. The remaining weights become about 0.269 and 0.731. The output falls to about 17.31. Simply zeroing C’s weight after softmax would leave too little total mass on A and B.",
+            "question": "If only A and B are allowed and their two scores are equal, what scalar output should the head produce?",
+            "hint": "Equal scores split the available mass evenly. Combine the values 10 and 20.",
+            "answer": "15",
+            "reason": ". Each permitted value contributes half. Changing both scores by the same offset would preserve this result."
+          },
+          "walkthrough": {
+            "title": "Read the triangular matrix in the lab",
+            "text": "Unpacking `torch.randn(3, 1, 1, 4, 8)` gives three tensors, each with batch one, head count one, four positions and width eight. Transposing the last two axes of the keys makes the matrix product compare every query with every key. The last two dimensions of the result are four by four.\n\n`tril()` marks the current and previous keys as allowed. The six positions strictly above the diagonal receive negative infinity before softmax. The first query can attend only to itself, so its first weight is one. Later rows normalize separately. The check compares the hand-assembled weighted sum with PyTorch’s scaled dot-product operation in causal mode. A transposed mask or normalization over queries would generally fail this comparison."
+          },
+          "experiment": {
+            "title": "Test causality through a gradient",
+            "text": "Put all compatible scores at zero so each row averages its permitted values. Differentiate the output of the second position with respect to every value in the sequence. Predict which entries can influence that output.",
+            "after": "The derivative exposes the two equal paths into the selected output. Both future values have exactly zero influence. Here the scores are independent of the values. In a full model each input can affect queries, keys and values, so attention weights alone do not describe the entire derivative of a prediction.",
+            "code": "import torch\n\nscores = torch.zeros(4, 4)\nallowed = torch.ones_like(scores, dtype=torch.bool).tril()\nweights = scores.masked_fill(~allowed, -torch.inf).softmax(-1)\nvalues = torch.tensor([2., 6., 10., 14.], requires_grad=True)\nout = weights @ values\nout[1].backward()\nprint(out.tolist(), values.grad.tolist())\ntorch.testing.assert_close(out, torch.tensor([2., 4., 6., 8.]))\ntorch.testing.assert_close(values.grad, torch.tensor([.5, .5, 0., 0.]))"
+          },
+          "challenge": {
+            "title": "Check whether a decoder can see its answer",
+            "text": "A teammate removes the diagonal from the causal mask to prevent cheating in next-token prediction. Inputs are `[start, A, B]` and targets are `[A, B, end]`. Explain whether the diagonal leaks the answer and what happens to the first row under the proposed change.",
+            "hint": "Compare the input and target at the same position. Count the valid keys for the first query.",
+            "solution": "The first position should see the start token while predicting A. The second sees A while predicting B. The diagonal identifies the current input, and the shift places the answer one token later. Removing the diagonal leaves the first row with no allowed keys. In the manual softmax that produces an undefined normalization. Keep the diagonal and test target alignment separately. If input and target are the same unshifted sequence, a residual connection could also carry the answer directly."
+          }
+        }
       },
       {
         "id": "encoder",
@@ -1874,10 +1934,40 @@
         "why": "Each head gets an equal slice of the model dimension in this implementation.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(2)\nblock = nn.TransformerEncoderLayer(\n    8, 2, dim_feedforward=16, batch_first=True, dropout=0.0\n).eval()\nx = torch.randn(1, 3, 8)\npad = torch.tensor([[False, False, True]])\ny = block(x, src_key_padding_mask=pad)\nchanged = x.clone()\nchanged[:, 2] += 50\nz = block(changed, src_key_padding_mask=pad)\nprint(y[:, :2].mean(1))\ntorch.testing.assert_close(y[:, :2], z[:, :2])",
         "ref": "https://huggingface.co/docs/transformers/model_doc/bert",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "predict": "The third token is marked as padding. If you add 50 to its coordinates, which outputs does the assertion require to stay unchanged?",
-        "resolution": "The first and second queries cannot read the third key or value. Their outputs must match the original run. A key padding mask does not automatically zero the output at a padded query, so the assertion deliberately compares only the first two positions."
+        "resolution": "The first and second queries cannot read the third key or value. Their outputs must match the original run. A key padding mask does not automatically zero the output at a padded query, so the assertion deliberately compares only the first two positions.",
+        "chapter": {
+          "idea": {
+            "title": "Where can padding enter a transformer block?",
+            "text": "An encoder accepts a batch of issue descriptions. Each description should receive the same representation whether it is processed alone or beside a much longer message. Padding makes a rectangular batch possible. It also creates artificial positions that can enter attention, residual connections and the final pooling calculation through different routes.\n\nAn encoder layer alternates two kinds of processing. Multi-head self-attention mixes information across positions. A feed-forward network then transforms each position separately with the same learned weights. Residual connections add the input of each sublayer to its transformed output. The matching widths let information travel directly through the block even when one transformation is small.\n\nLayer normalization rescales features within a token. In the default post-normalization arrangement, each residual addition is followed by normalization. A pre-normalization variant normalizes the input to each transformation. In either case, normalizing feature coordinates does not remove padded positions from a sequence-level average. You still need to choose which rows belong in that average."
+          },
+          "worked": {
+            "title": "Track a valid token and a padded token separately",
+            "text": "Consider three output vectors from a two-feature encoder. Two rows represent real words. The last row came from padding. A key padding mask prevents a query from taking information from that last key. The padded position can still act as a query, receive information from real keys and carry its own residual.\n\n| Position | Output | Valid weight | Contribution to masked sum |\n| --- | --- | --- | --- |\n| 0 | 3, 1 | 1 | 3, 1 |\n| 1 | 1, 5 | 1 | 1, 5 |\n| 2 | 8, −3 | 0 | 0, 0 |\n\nThe valid sum is `[4, 6]` and the valid count is two. The masked mean is `[2, 3]`. Averaging all rows gives `[4, 1]`. Even forcing the last vector to zero before taking the ordinary three-row average would give `[4/3, 2]`. A correct mean must also use the correct denominator.",
+            "question": "Append two more padding positions with arbitrary outputs. Keeping the same two real vectors and applying a correct masked mean, what is the second coordinate of the pooled result?",
+            "hint": "Sum only the valid second coordinates. The denominator counts contributing tokens.",
+            "answer": "3",
+            "reason": ". The two valid values are 1 and 5. Neither the additional states nor their count enters the mean."
+          },
+          "walkthrough": {
+            "title": "Inspect the two-head encoder’s contract",
+            "text": "The program sets a model width of eight and two attention heads. Each head therefore compares four-coordinate projected vectors. After concatenation and output projection the width is eight again. The feed-forward sublayer expands to sixteen hidden coordinates, applies its activation and projects back to eight for the residual connection.\n\n`batch_first=True` gives input shape `[1, 3, 8]`. The Boolean `src_key_padding_mask` has shape `[1, 3]` and marks the final key with true to exclude it. This convention differs from the allowed-position mask used in the preceding manual attention example. Name masks by their meaning and invert them explicitly at API boundaries.\n\nThe test adds 50 to the padded input and compares only the first two output rows. It checks the isolation of valid queries from a padded key. It places no requirement on the last output. The printed average slices out the two valid rows, an approach that works for this one fixed length."
+          },
+          "experiment": {
+            "title": "Add a padding-invariance test",
+            "text": "Compare a sequence processed on its own with the same sequence followed by two large, irrelevant vectors. Use a mask in the encoder and a second application of that mask when forming the summary.",
+            "after": "The masked and unpadded summaries agree to floating-point tolerance. The ordinary mean includes two extra states. A useful regression test repeats this experiment at several lengths with different padding values. Define a separate policy for entirely empty descriptions before attempting a division by the valid count.",
+            "code": "import torch\n\ntorch.manual_seed(31)\nlayer = torch.nn.TransformerEncoderLayer(4, 2, 8, dropout=0., batch_first=True).eval()\nreal = torch.randn(1, 2, 4)\nextra = 20 * torch.randn(1, 2, 4)\npadded = torch.cat([real, extra], dim=1)\npad = torch.tensor([[False, False, True, True]])\nexpected = layer(real).mean(1)\nstates = layer(padded, src_key_padding_mask=pad)\nsummary = states.masked_fill(pad[..., None], 0).sum(1) / (~pad).sum(1, keepdim=True)\nprint((summary - expected).abs().max().item())\ntorch.testing.assert_close(summary, expected, atol=1e-5, rtol=1e-5)\nassert not torch.allclose(states.mean(1), expected)"
+          },
+          "challenge": {
+            "title": "Audit a bidirectional encoder used for prediction",
+            "text": "A colleague trains this encoder to predict the next token at every position in a complete sequence. They supply only a key padding mask. Explain how the model could see a target during training and design a test that detects the problem even when every sequence has equal length.",
+            "hint": "Decide which future keys a real query may access. Perturb the suffix while keeping the prefix unchanged.",
+            "solution": "A padding mask excludes artificial positions but permits later real words. With shifted targets, position `t + 1` can supply the very token position `t` must predict. Add a causal restriction along with the padding policy for autoregressive use. In evaluation mode compare two sequences with an identical prefix and different suffixes. The output logits anywhere in the shared prefix must agree within tolerance. A bidirectional encoder is appropriate when the full input is genuinely available, such as classifying a completed issue report."
+          }
+        }
       },
       {
         "id": "tiny_bert",
@@ -1896,10 +1986,40 @@
         "why": "Constructing from configuration initializes fresh parameters. Loading weights is a separate operation.",
         "code": "import torch\nfrom transformers import BertConfig, BertForSequenceClassification\n\ntorch.manual_seed(7)\ncfg = BertConfig(\n    vocab_size=24,\n    hidden_size=16,\n    num_hidden_layers=1,\n    num_attention_heads=2,\n    intermediate_size=32,\n    num_labels=2,\n)\nmodel = BertForSequenceClassification(cfg)\nmodel.bert.requires_grad_(False).eval()\nids = torch.tensor([[2, 5, 3, 0], [2, 9, 7, 3]])\nopt = torch.optim.AdamW(model.classifier.parameters(), lr=0.01)\nfor _ in range(4):\n    out = model(\n        input_ids=ids, attention_mask=ids.ne(0).long(), labels=torch.tensor([0, 1])\n    )\n    opt.zero_grad()\n    out.loss.backward()\n    opt.step()\ntrainable = sum(p.numel() for p in model.parameters() if p.requires_grad)\nprint(out.logits.detach(), trainable)\nassert trainable == 34 and torch.isfinite(out.logits).all()",
         "ref": "https://huggingface.co/docs/transformers/model_doc/bert",
-        "minutes": 40,
+        "minutes": 55,
         "req": "transformers>=4.48,<5",
         "predict": "For the two input rows, how many tokens in each row should the keep mask mark active? What shape should the classification logits have?",
-        "resolution": "The first row has three nonzero IDs and the second has four. Each sequence gets two class logits, giving shape [2, 2]. The attention mask passes one for a real token and zero for padding."
+        "resolution": "The first row has three nonzero IDs and the second has four. Each sequence gets two class logits, giving shape [2, 2]. The attention mask passes one for a real token and zero for padding.",
+        "chapter": {
+          "idea": {
+            "title": "What is actually learned when only a classifier changes?",
+            "text": "A team wants to classify bug reports into two categories. One approach starts with a language encoder and trains a small classifier over the vector representing each report. If the encoder already encodes useful distinctions, a small labeled collection might suffice. How can you verify the training machinery before downloading weights or collecting a large corpus?\n\nBuild a tiny architecture from configuration and pass synthetic token IDs through it. This checks the tensor shapes, label convention, masking and which parameters receive updates. The resulting encoder begins with random weights. Constructing a BERT-shaped model supplies the computation graph. Linguistic knowledge associated with pretrained BERT requires separately learned weights and a compatible tokenizer.\n\nBERT uses bidirectional context, so real tokens in a completed report may attend to tokens on both sides. In the sequence-classification model, the pooled representation derived from the first token passes through dropout and a linear classifier. A conventional tokenizer supplies a special classification token at the start. In this small program we assign token roles manually to isolate the plumbing."
+          },
+          "worked": {
+            "title": "Convert a pooled vector into two logits",
+            "text": "Consider a frozen representation `h = [2, −1, 3]`. The classification head has two weight rows, one per class. An affine transformation produces two scores. Only their difference affects the two-class softmax.\n\n| Class | Weight row | Bias | Dot product | Logit |\n| --- | --- | --- | --- | --- |\n| 0 | 1, 0, 0 | −1 | 2 | 1 |\n| 1 | 0, 1, 1 | 1 | 2 | 3 |\n\nClass 1 leads by two. Its probability is `1 / (1 + exp(−2))`, about 0.881. If the label is 1, cross-entropy is about 0.127. If the label is 0, the same scores incur about 2.127. The head can move the decision boundary in this three-dimensional representation. If two different reports land on exactly the same vector, a deterministic head cannot assign them different scores.",
+            "question": "If the pooled vector grows to width 12 and you introduce three output classes, how many trainable scalars are in a linear head with bias?",
+            "hint": "Each output owns an entire weight row plus one bias.",
+            "answer": "39",
+            "reason": ". The weight matrix uses 36 values and the bias vector adds three. The frozen encoder contributes no trainable scalars under this policy."
+          },
+          "walkthrough": {
+            "title": "Locate the trainable part of the tiny model",
+            "text": "The configuration uses a 24-entry vocabulary and one encoder layer with hidden width 16. Its two heads each work with eight coordinates. The intermediate projection expands to 32. Constructing `BertForSequenceClassification(cfg)` initializes these layers locally. `model.bert.requires_grad_(False).eval()` freezes the encoder and disables its training-mode behavior. The outer classifier’s dropout can remain active during fitting.\n\nThe two rows contain three and four nonpadding IDs. `ids.ne(0).long()` produces a keep mask with one for those real entries. The class labels are a length-two integer vector, one per sequence. The output logits have shape `[2, 2]`. Four AdamW updates change the classifier, whose sixteen inputs and two biases per pair of outputs give `16 × 2 + 2 = 34` trainable scalars.\n\nThe recorded logits are near zero. The finite-value check verifies that the synthetic path runs. Two examples and four iterations cannot establish generalization. For evaluation call `model.eval()` on the complete model to disable dropout in the head as well."
+          },
+          "experiment": {
+            "title": "Construct two reports that a head cannot separate",
+            "text": "Give the same fixed vector to two rows with opposite labels. Initialize a linear classifier so its class probabilities are equal. Inspect both the batch loss and the gradient at this point using plain PyTorch.",
+            "after": "Each example alone requests a nonzero update. Their feature vectors match and their opposite requests cancel. The mean loss is about 0.693. Predicting higher probability for either class improves one example while hurting the other. Inspect duplicate inputs, token truncation and pooled representations before increasing the number of training epochs.",
+            "code": "import math\nimport torch\nfrom torch.nn.functional import cross_entropy\n\nfeatures = torch.tensor([[2., -1., 3.], [2., -1., 3.]])\nweight = torch.zeros(2, 3, requires_grad=True)\ntarget = torch.tensor([0, 1])\nlogits = features @ weight.T\nloss = cross_entropy(logits, target)\nloss.backward()\nprint(loss.item(), weight.grad.tolist())\nassert abs(loss.item() - math.log(2)) < 1e-6\ntorch.testing.assert_close(weight.grad, torch.zeros_like(weight))"
+          },
+          "challenge": {
+            "title": "Separate pretraining from architectural effects",
+            "text": "You now have labeled bug reports from several repositories. Design an experiment to determine whether pretrained features help on a new repository. Include a random-encoder control and one check against leakage.",
+            "hint": "Keep the head, tokenizer, evaluation rows and tuning budget comparable. Decide what counts as a repeated report.",
+            "solution": "Hold out complete repositories and group near-duplicate issue templates so copies cannot cross the split unnoticed. Compare a frozen pretrained encoder and a randomly initialized encoder of the same architecture using the same tokenization, pooling rule and head-training procedure. Include a majority-class or simple text baseline. Estimate variation across several seeds and report per-class recall as well as an aggregate metric. A third condition can unfreeze the last encoder layer to measure adaptation separately. Document any overlap you can establish between evaluation reports and the pretraining corpus."
+          }
+        }
       }
     ],
     "demo": "attention"
@@ -1935,10 +2055,40 @@
         "why": "Metal Performance Shaders is a GPU path. Core ML provides a separate route to eligible Neural Engine inference.",
         "code": "import os\n\nimport torch\n\ntorch.manual_seed(3)\nauto = (\n    \"cuda\"\n    if torch.cuda.is_available()\n    else \"mps\"\n    if torch.backends.mps.is_available()\n    else \"cpu\"\n)\ndevice = torch.device(os.getenv(\"ATLAS_DEVICE\", auto))\nx = torch.randn(16, 4)\nmodel = torch.nn.Linear(4, 2).eval()\nwith torch.inference_mode():\n    reference = model(x)\n    out = model.to(device)(x.to(device))\n    print(torch.__version__, out.device, out.shape)\n    torch.testing.assert_close(out.cpu(), reference, atol=1e-3, rtol=1e-3)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/mps.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "predict": "Will changing the device alter the number of output features? Predict the output shape from the input batch and layer definition.",
-        "resolution": "A batch of 16 rows with four features goes through a layer with two outputs. The result has shape [16, 2] on CPU, CUDA or MPS. The example moves the result back to CPU before comparing values within a tolerance."
+        "resolution": "A batch of 16 rows with four features goes through a layer with two outputs. The result has shape [16, 2] on CPU, CUDA or MPS. The example moves the result back to CPU before comparing values within a tolerance.",
+        "chapter": {
+          "idea": {
+            "title": "Which part of the computation actually moved?",
+            "text": "A student moves an image classifier to a GPU and gets a device mismatch on the first batch. A second student runs the same program successfully and sees little speedup. These problems have a common starting point. Draw the location of the model, its buffers, each input and any intermediate tensors created manually inside the forward pass.\n\nThe CPU executes general-purpose host code and often handles file access, decoding and batch assembly. A GPU can apply many arithmetic operations concurrently. PyTorch exposes CUDA devices for compatible NVIDIA systems and the MPS backend for supported Apple GPU operations. Calling `to(\"mps\")` selects GPU execution through that backend. Apple Neural Engine eligibility is a separate deployment question explored in the Core ML lesson.\n\nA tensor has a device, a numeric dtype and a shape. Changing its device preserves its logical dimensions. Moving it may allocate storage and transfer or reorganize data. Even on hardware with shared physical memory the software must obey placement, synchronization and layout requirements. Treat device placement as part of the program’s data flow."
+          },
+          "worked": {
+            "title": "Draw a boundary around a training step",
+            "text": "A batch contains 32 grayscale images, each 64 by 64, represented as float32. Each image has one int64 label. The classifier produces ten float32 scores per image. Count the bytes crossing a hypothetical host-to-accelerator boundary if you send inputs and labels in and copy all scores out.\n\n| Tensor | Shape | Bytes per value | Total bytes |\n| --- | --- | --- | --- |\n| Images | 32 × 1 × 64 × 64 | 4 | 524288 |\n| Labels | 32 | 8 | 256 |\n| Scores | 32 × 10 | 4 | 1280 |\n\nInputs dominate this example. Returning only one int64 predicted class per image uses 256 bytes. During training you could also accumulate a count of correct examples on the device and return a single total less frequently. These are logical payload sizes. Actual transfer time depends on layout, the hardware path, queueing and synchronization. A tiny scalar read can be expensive when it forces the host to wait for earlier work.",
+            "question": "Keep the image resolution, batch size and precision but switch to three color channels. How many bytes does the image tensor alone contain?",
+            "hint": "The number of scalar values triples. The size of each value stays at four bytes.",
+            "answer": "1572864",
+            "reason": " bytes. That is 1.5 MiB, where one MiB is 1,048,576 bytes."
+          },
+          "walkthrough": {
+            "title": "Trace both copies of the input in the lab",
+            "text": "The program prefers an available CUDA device, then MPS, then the CPU. The environment variable `ATLAS_DEVICE` lets you override that choice. Availability means the runtime can use that backend. Individual operations, dtypes and model sizes still need testing.\n\nThe reference is evaluated before moving the module. `model.to(device)` moves its registered parameters and buffers in place. `x.to(device)` returns the tensor to use for the forward pass, leaving the original variable available. The output remains `[16, 2]` because the layer maps four features to two for each of sixteen examples.\n\nReturning the result to the CPU makes the comparison straightforward. Different arithmetic orders can cause small discrepancies. Define tolerances against a reference and examine whether the differences change a downstream decision. A passing comparison on one random batch is an initial check of the path."
+          },
+          "experiment": {
+            "title": "Keep a constant beside the model",
+            "text": "A custom layer stores a calibration offset. Register it as a buffer so it travels with the module and appears in checkpoints without becoming an optimizer parameter. Use a dtype conversion on CPU to make this behavior visible on any machine.",
+            "after": "The output is `[3, 4]`. The registered offset follows the conversion. The ordinary attribute keeps its original dtype. The same distinction matters for device moves. For a temporary tensor needed only inside a call, use a factory such as `x.new_zeros(...)` or `torch.zeros_like(x)` so it inherits the relevant placement.",
+            "code": "import torch\n\nclass Correct(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.register_buffer(\"offset\", torch.tensor([1., 2.]))\n        self.plain = torch.tensor([1., 2.])\n\n    def forward(self, x):\n        return x - self.offset\n\nlayer = Correct().to(dtype=torch.float64)\nx = torch.tensor([[4., 6.]], dtype=torch.float64)\nprint(layer(x).tolist(), list(layer.state_dict()))\nassert layer.offset.dtype == x.dtype and layer.plain.dtype == torch.float32\nassert list(layer.state_dict()) == [\"offset\"] and not list(layer.parameters())"
+          },
+          "challenge": {
+            "title": "Choose a measurement for a deployment decision",
+            "text": "An accelerator completes a batch’s arithmetic in 2 ms, input preparation takes 7 ms and device coordination takes 3 ms. A CPU implementation needs the same preparation and 6 ms of arithmetic with no device coordination. Compare sequential request latencies. What would you measure next for sustained throughput?",
+            "hint": "Draw the serial stages on one timeline. Then consider which stages can overlap between successive requests.",
+            "solution": "The accelerator path takes `7 + 3 + 2 = 12` ms per isolated request and the CPU path takes 13 ms. The arithmetic alone shows a threefold improvement, but the request saves only one millisecond. For sustained work measure completed examples per second over a warmed pipeline with realistic batching and input workers. Record request latency percentiles separately. Preparation may overlap with the previous batch’s device work, while queueing can increase individual latency."
+          }
+        }
       },
       {
         "id": "timing",
@@ -1957,10 +2107,40 @@
         "why": "Without the synchronization a host stopwatch can miss queued work.",
         "code": "import os\nimport statistics\nimport time\n\nimport torch\n\nauto = (\n    \"cuda\"\n    if torch.cuda.is_available()\n    else \"mps\"\n    if torch.backends.mps.is_available()\n    else \"cpu\"\n)\ndevice = torch.device(os.getenv(\"ATLAS_DEVICE\", auto))\n\n\ndef sync():\n    if device.type == \"cuda\":\n        torch.cuda.synchronize(device)\n    elif device.type == \"mps\":\n        torch.mps.synchronize()\n\n\nx = torch.randn(256, 256, device=device)\nfor _ in range(5):\n    out = x @ x\ntimes = []\nfor _ in range(7):\n    sync()\n    start = time.perf_counter()\n    for _ in range(20):\n        out = x @ x\n    sync()\n    times.append((time.perf_counter() - start) * 1000 / 20)\nprint(device, \"ms per product\", statistics.median(times), min(times), max(times))",
         "ref": "https://docs.pytorch.org/docs/stable/notes/cuda.html",
-        "minutes": 40,
+        "minutes": 55,
         "req": null,
         "predict": "How many matrix products contribute to the seven timing samples? Why place synchronization before the first clock reading?",
-        "resolution": "Each timed interval contains 20 products, so 140 products contribute. The five warm-up products are excluded. Synchronizing before the clock prevents earlier queued work from being charged to the measured interval. Synchronizing afterward waits for completion."
+        "resolution": "Each timed interval contains 20 products, so 140 products contribute. The five warm-up products are excluded. Synchronizing before the clock prevents earlier queued work from being charged to the measured interval. Synchronizing afterward waits for completion.",
+        "chapter": {
+          "idea": {
+            "title": "When did the matrix multiplication finish?",
+            "text": "You place a timer around a GPU matrix multiplication. It reports a few microseconds. A later line that prints one result takes several milliseconds. A plausible explanation is that the first line submitted work to an accelerator queue and the second needed the result on the host. The waiting time appeared beside the operation that required completion.\n\nThree quantities often get conflated. Submission time measures how long the host takes to issue a request. Completed latency measures elapsed time until the requested result is ready. Throughput measures completed units per time over a stream of work. Choose which one matters before writing the benchmark.\n\nFor a host-clock measurement of completed accelerator work, wait for pending work before starting and wait again after submitting the measured region. The first wait keeps an earlier operation out of the interval. The second ensures the work you care about has finished. A synchronization point can alter overlap, so place it at the boundary of the workload whose performance you want to report."
+          },
+          "worked": {
+            "title": "Reconstruct an asynchronous timeline",
+            "text": "Assume the device can process one job at a time. A previous job occupies it through 4 ms. At host time zero the program submits two new jobs of 3 ms each. Submission takes 0.2 ms per job and can overlap the previous work.\n\n| Event | Time in ms | What has completed |\n| --- | --- | --- |\n| Host starts measuring | 0 | Previous work still running |\n| Host finishes submissions | 0.4 | New work queued |\n| Previous job ends | 4 | Device can begin job one |\n| First new job ends | 7 | One result ready |\n| Second new job ends | 10 | Both results ready |\n\nStopping at submission gives 0.4 ms. Waiting at the end without clearing earlier work gives 10 ms. The two new jobs occupy the device for 6 ms. If you first drain the queue, the first new operation starts after its own submission. In this idealized schedule, the timed region then takes about 6.2 ms. The second submission fits behind the first operation.",
+            "question": "A synchronized measurement takes 48 ms for 16 completed products. What is the average time in milliseconds per product over that block?",
+            "hint": "The timer covers all 16 products together. Divide the elapsed time by the completed count.",
+            "answer": "3",
+            "reason": " milliseconds. This amortized time need not equal the latency of a single isolated call because the block can overlap submission with execution."
+          },
+          "walkthrough": {
+            "title": "Locate each boundary in the timing loop",
+            "text": "The lab allocates the matrix on the selected device once. Five unmeasured products exercise initialization paths. The first `sync()` inside the measurement loop finishes any remaining warm-up work. The CUDA and MPS branches use their respective synchronization functions. On the CPU this helper returns immediately.\n\nEach of seven samples covers twenty products on the same input matrix, for 140 measured products. The final synchronization occurs before the second clock read. Multiplying the elapsed seconds by 1,000 and dividing by 20 gives milliseconds per product. The median summarizes seven block averages. The reported minimum and maximum reveal some variation, but seven averages are insufficient for estimating a request-level tail percentile.\n\nThe input never leaves the selected device in the measured region. If your service fetches its inputs over a network or converts results to Python objects, time that longer path separately. Report the matrix size, dtype, hardware, software versions and warm-up policy with each result."
+          },
+          "experiment": {
+            "title": "Compare two ways of averaging rates",
+            "text": "A benchmark submits differently sized batches. A quick report averages their throughputs and gives a different answer from counting all completed examples. Use recorded durations here so the calculation is reproducible on any CPU.",
+            "after": "The two rates are 2,000 and 4,000 examples per second. The long block dominates elapsed time. Across the full 20 ms the system actually finishes 72 examples, giving 3,600 per second. The reciprocal gives about 0.278 ms per example in aggregate. An individual example in the large batch can still wait for the whole batch to finish.",
+            "code": "from statistics import mean\nfrom math import isclose\n\nbatches = [8, 64]\ndurations_ms = [4, 16]\nrates = [1000 * n / t for n, t in zip(batches, durations_ms)]\noverall = 1000 * sum(batches) / sum(durations_ms)\nper_item_ms = sum(durations_ms) / sum(batches)\nprint(mean(rates), overall, per_item_ms)\nassert mean(rates) == 3000 and overall == 3600\nassert isclose(per_item_ms * overall, 1000)"
+          },
+          "challenge": {
+            "title": "Find the cause of a suspicious speedup",
+            "text": "A revised training loop removes `loss.item()` from each iteration and reports a 40 percent reduction in host loop time. Loss values are copied only at epoch end. How would you decide whether useful computation became faster or the wait moved?",
+            "hint": "Include the final consumption of the results and make the beginning and end conditions identical.",
+            "solution": "Warm both versions, feed the same batches and start with an empty device queue. Time through the last required metric copy and completed optimizer update. Compare examples per second and verify the same parameters or losses within tolerance. If the reduction disappears, the old timer was measuring a displaced wait. If completed throughput improves, removing frequent synchronization may have allowed useful overlap. A host and device timeline can distinguish idle gaps from shorter kernels."
+          }
+        }
       },
       {
         "id": "precision",
@@ -1979,10 +2159,40 @@
         "why": "A throughput improvement matters only if the output remains useful.",
         "code": "import torch\n\ntorch.manual_seed(11)\ndevice = \"cuda\" if torch.cuda.is_available() else \"cpu\"\ndtype = torch.float16 if device == \"cuda\" else torch.bfloat16\nx = torch.randn(64, 64, device=device)\nref = x @ x.T\nwith torch.autocast(device_type=device, dtype=dtype):\n    out = x @ x.T\nerr = (out.float() - ref).abs()\nprint(device, out.dtype, err.max().item(), err.mean().item())\nassert torch.isfinite(out).all()",
         "ref": "https://docs.pytorch.org/docs/stable/amp.html",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "predict": "How many scalar errors are being compared? Must the largest absolute error be at least as large as the mean absolute error?",
-        "resolution": "The 64 × 64 product contains 4,096 entries. Each absolute difference is nonnegative, so their mean cannot exceed the maximum. Casting the result to float32 for comparison does not restore precision lost earlier."
+        "resolution": "The 64 × 64 product contains 4,096 entries. Each absolute difference is nonnegative, so their mean cannot exceed the maximum. Casting the result to float32 for comparison does not restore precision lost earlier.",
+        "chapter": {
+          "idea": {
+            "title": "How small a change can a number store?",
+            "text": "A training run uses less memory after switching part of the computation to a lower-precision format. The loss remains finite and most predictions barely change. Then two nearly tied classes swap places. To understand why, separate the range of magnitudes a format can represent from the spacing between neighboring values.\n\nA floating-point format uses a sign, an exponent controlling scale and significant bits describing the value within that scale. Float16 uses five exponent bits and ten stored fraction bits. Bfloat16 uses eight exponent bits and seven stored fraction bits. Bfloat16 covers a broad range of magnitudes, while float16 has finer spacing around one. Neither preserves every float32 distinction.\n\nMixed precision allows selected operations to use a lower-precision dtype while keeping other work at higher precision. PyTorch autocast chooses eligible operations according to the device and its rules. Inspect the actual output dtype. A comparison between formats should include numerical error, end-task behavior and resource use for the same workload."
+          },
+          "worked": {
+            "title": "Work out the spacing near one",
+            "text": "Between 1 and 2, a normalized binary value has a leading one and a fixed number of fraction positions. With `p` stored fraction bits, the step there is `2⁻ᵖ`. Compare the distance from one to its next larger representable neighbor.\n\n| Format | Fraction bits | Step above 1 | Next value, approximately |\n| --- | --- | --- | --- |\n| Float32 | 23 | 1 / 8388608 | 1.000000119 |\n| Float16 | 10 | 1 / 1024 | 1.000976563 |\n| Bfloat16 | 7 | 1 / 128 | 1.0078125 |\n\nA value of 1.002 is nearer to 1 than to 1.0078125, so rounding to the nearest bfloat16 value removes the difference. Float16 retains a nearby value about 1.00195. As the exponent increases, spacing grows too. Around 1,024 the step immediately above that power of two is 1 in float16 and 8 in bfloat16.",
+            "question": "For bfloat16 values between 2 and 4, by what factor does the spacing grow compared with the interval from 1 to 2?",
+            "hint": "The number of fraction choices stays fixed while the scale doubles.",
+            "answer": "2",
+            "reason": ". The step becomes 2 divided by 128, or 0.015625. Relative spacing stays comparable across normal exponent ranges."
+          },
+          "walkthrough": {
+            "title": "Explain what the matrix test measures",
+            "text": "The baseline constructs a 64-by-64 input and compares `x @ x.T` inside and outside autocast. This product contains all row dot products, including squared row norms on the diagonal. A diagonal entry can be much larger than an off-diagonal entry. One absolute-error threshold may therefore have a different meaning across the matrix.\n\nThe CUDA branch requests float16 and the CPU branch requests bfloat16. Casting the result back to float32 makes subtraction convenient but cannot recover lost bits. The recorded CPU example reports a maximum absolute error around 0.28 and a mean around 0.019 across 4,096 outputs. The finiteness assertion detects infinities and NaNs. It would accept a finite result with a large error, so add an application-level check.\n\nIf every input is multiplied by 100, each exact dot product grows by 10,000. Absolute error can rise dramatically even when relative accuracy stays similar. For relative errors, stabilize the denominator near zero or report an absolute threshold for those entries."
+          },
+          "experiment": {
+            "title": "Collapse two distinct logits into one tie",
+            "text": "Build a high-confidence numerical comparison between formats with two values near one. Use a CPU round trip so a particular accelerator is unnecessary. Predict the winner before and after conversion.",
+            "after": "The second score wins in float32 and float16. Both become one in bfloat16. The first maximum wins the tie. The error is below 0.003, yet the class changes. Count decision flips near the operating threshold or top-ranked boundary separately from the mean numerical error.",
+            "code": "import torch\n\nlogits = torch.tensor([[1., 1.002]])\nhalf = logits.to(torch.float16).float()\nbrain = logits.to(torch.bfloat16).float()\nprint(half.tolist(), brain.tolist())\nassert logits.argmax(1).item() == half.argmax(1).item() == 1\nassert brain[0, 0] == brain[0, 1]\nassert brain.argmax(1).item() == 0\nassert (brain - logits).abs().max() < .003"
+          },
+          "challenge": {
+            "title": "Guarantee a stable winner",
+            "text": "Suppose every approximate logit differs from its reference by at most 0.02. The two largest reference scores are 3.10 and 3.07. Can you guarantee the winning class remains unchanged? Derive a sufficient margin and identify the borderline case.",
+            "hint": "Give the winner the most damaging negative error and its closest competitor the most favorable positive error.",
+            "solution": "The winner can drop to 3.08 and the runner-up can rise to 3.09, so the order can reverse. A gap strictly greater than twice the error bound, here 0.04, guarantees a unique unchanged winner. Equality permits a tie. This reasoning assumes a bound for every score, stronger than a small average or a maximum observed on a limited sample. Validate realistic input ranges before relying on it."
+          }
+        }
       },
       {
         "id": "coreml",
@@ -2001,10 +2211,40 @@
         "why": "The selected compute units constrain Core ML scheduling. Unsupported operations may still use CPU.",
         "code": "import platform\n\nimport torch\n\nif platform.system() != \"Darwin\" or platform.machine() != \"arm64\":\n    raise SystemExit(\"Optional lab requires an Apple silicon Mac and coremltools\")\nimport coremltools as ct\n\ntorch.manual_seed(2)\nx = torch.randn(1, 16)\nnet = torch.nn.Sequential(\n    torch.nn.Linear(16, 32), torch.nn.ReLU(), torch.nn.Linear(32, 4)\n).eval()\nprogram = torch.export.export(net, (x,)).run_decompositions()\nconverted = ct.convert(\n    program,\n    inputs=[ct.TensorType(name=\"features\", shape=x.shape)],\n    convert_to=\"mlprogram\",\n    compute_units=ct.ComputeUnit.CPU_AND_NE,\n)\npred = next(iter(converted.predict({\"features\": x.numpy()}).values()))\nprint(pred)\ntorch.testing.assert_close(torch.tensor(pred).float(), net(x), atol=0.005, rtol=0.005)",
         "ref": "https://apple.github.io/coremltools/docs-guides/source/convert-pytorch-workflow.html",
-        "minutes": 40,
+        "minutes": 55,
         "req": "coremltools==9.0",
         "predict": "What shape should the Core ML prediction have? If it agrees with PyTorch, does that identify which processor executed each layer?",
-        "resolution": "One row of 16 features passes through 32 hidden units and a four-output layer, giving shape [1, 4]. The comparison checks the numbers. CPU_AND_NE permits two kinds of compute unit, and placement needs an independent device trace."
+        "resolution": "One row of 16 features passes through 32 hidden units and a four-output layer, giving shape [1, 4]. The comparison checks the numbers. CPU_AND_NE permits two kinds of compute unit, and placement needs an independent device trace.",
+        "chapter": {
+          "idea": {
+            "title": "What would prove that a Neural Engine ran your model?",
+            "text": "A converted classifier returns nearly the same four scores as its PyTorch reference. The engineer has evidence that conversion preserved the tested calculation. The product team has two additional questions. How fast will prediction be on a particular device? Which processors execute the operations? Each question requires a different measurement.\n\nCore ML accepts a model representation and a policy specifying which compute units may participate. A policy allowing the CPU and Neural Engine gives the runtime placement choices. Some operations may execute on different units within a single prediction. Eligibility, planned placement and measured execution are distinct pieces of evidence. Keep the model, machine, operating system and input shapes fixed when making a comparison.\n\nThe optional main program requires a compatible Apple silicon Mac and Core ML Tools. You can still work through the shape calculation and run the portable experiment below on a CPU. The portable experiment checks agreement criteria that you can reuse during a real conversion."
+          },
+          "worked": {
+            "title": "Build an evidence table before benchmarking",
+            "text": "Suppose an illustrative timing study compares two policies for the same exported model. Times below are invented for arithmetic practice. Load cost is paid once per process and prediction cost is the steady per-request value in this simplified model.\n\n| Policy | Initial load | Each prediction | Total for 10 |\n| --- | --- | --- | --- |\n| CPU only | 20 ms | 3 ms | 50 ms |\n| CPU and Neural Engine permitted | 80 ms | 1 ms | 90 ms |\n\nThe second policy saves two milliseconds per prediction and costs sixty extra milliseconds to load. Set `20 + 3n = 80 + n`. The break-even count is 30. A service that keeps the model alive for thousands of requests values steady performance. A short command that launches a process for one request can show the reverse preference.\n\nEven a consistent timing difference cannot identify the processor used for each layer. Inspect the model’s performance report in Xcode and collect a trace on the target hardware. Record what the tool actually reports, distinguishing supported devices or planned assignments from activity observed during prediction.",
+            "question": "With the illustrative times above, how many milliseconds does the second policy save over the full lifetime of 100 predictions in one process?",
+            "hint": "Add load cost once to each total before subtracting. Use CPU-only time minus the alternative time.",
+            "answer": "140",
+            "reason": " milliseconds. The totals are 320 ms and 180 ms. Ignoring model load would overstate the saving by 60 ms."
+          },
+          "walkthrough": {
+            "title": "Follow the exported graph to its output",
+            "text": "The lab uses a batch containing one row of sixteen features. A linear layer maps to 32 coordinates, ReLU clips negative activations and the last layer returns four scores. Evaluation mode fixes the intended inference behavior. `torch.export.export` captures the tensor calculation for the example input contract, and the decomposition step rewrites operations before conversion.\n\nThe converter receives a named input, `features`, and a fixed shape. The program requests an ML Program representation with `CPU_AND_NE`. The prediction call supplies a NumPy array under the same name. Since the model has one output, the example takes the first returned value. With multiple outputs, validate names and shapes individually.\n\nThe last check converts scores to float32 and applies absolute and relative tolerances. Repeat it on representative and extreme valid inputs, including observations near a class boundary. Exclude export and model loading from steady-state prediction timings, then report their costs separately."
+          },
+          "experiment": {
+            "title": "Turn output parity into a decision test",
+            "text": "Use two simulated outputs to test the acceptance procedure without Core ML. Their values are close enough for a chosen numerical tolerance. Predict whether both labels still match.",
+            "after": "The first example changes its winning class. The second preserves it. These numbers illustrate a test design and contain no measurements of Apple hardware. In an actual deployment record the input distribution, maximum and percentile errors, decision disagreements and task metrics. Review the mismatches before setting a final tolerance.",
+            "code": "import torch\n\nreference = torch.tensor([[.30, .301], [.9, .1]])\ncandidate = torch.tensor([[.302, .299], [.899, .101]])\ntorch.testing.assert_close(candidate, reference, atol=.005, rtol=0)\ndelta = (candidate - reference).abs().amax(1)\nflipped = candidate.argmax(1) != reference.argmax(1)\nprint(delta.tolist(), flipped.tolist())\nassert flipped.tolist() == [True, False]\nassert torch.isfinite(candidate).all()"
+          },
+          "challenge": {
+            "title": "Design a defensible device comparison",
+            "text": "You are given a speedup chart labeled “Neural Engine, 3×” with no source trace. Specify a minimal repeatable comparison and explain how you would describe a timing result if placement evidence were unavailable.",
+            "hint": "Vary one policy at a time. Decide which measurements correspond to load, prediction and the complete application request.",
+            "solution": "Use the same converted artifact, target device, OS version, input sequence and preprocessing. Compare CPU-only and CPU-plus-Neural-Engine eligibility. Warm each path, alternate measurement blocks, record completed prediction distributions and check thermal conditions. Compare task outputs against the same reference. Save the device performance report and an execution trace if available. Without placement evidence, attribute the observed difference to the tested compute-unit policies on that configuration. Leave any claim about which processor executed a specific layer open."
+          }
+        }
       }
     ],
     "demo": "memory"
