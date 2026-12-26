@@ -1,0 +1,258 @@
+{
+  "seed": 13,
+  "steps": 400,
+  "parameters": 53310,
+  "training": 180,
+  "validation": 36,
+  "bigram": 1.40298,
+  "history": [
+    {
+      "step": 0,
+      "train": 3.50908,
+      "validation": 3.51125,
+      "sample": " cvlnthmmmey rvlnn…"
+    },
+    {
+      "step": 40,
+      "train": 0.8313,
+      "validation": 0.84697,
+      "sample": "hoow ck ck."
+    },
+    {
+      "step": 80,
+      "train": 0.2775,
+      "validation": 0.3076,
+      "sample": "hoot hoot."
+    },
+    {
+      "step": 120,
+      "train": 0.15821,
+      "validation": 0.19872,
+      "sample": "hoot hoot."
+    },
+    {
+      "step": 160,
+      "train": 0.14107,
+      "validation": 0.18157,
+      "sample": "hoot hoot."
+    },
+    {
+      "step": 200,
+      "train": 0.13695,
+      "validation": 0.18278,
+      "sample": "hoot hoot."
+    },
+    {
+      "step": 240,
+      "train": 0.13465,
+      "validation": 0.18289,
+      "sample": "hoot hoot."
+    },
+    {
+      "step": 280,
+      "train": 0.13154,
+      "validation": 0.17494,
+      "sample": "hoot hoot."
+    },
+    {
+      "step": 320,
+      "train": 0.13184,
+      "validation": 0.17909,
+      "sample": "hoot hoot."
+    },
+    {
+      "step": 360,
+      "train": 0.12876,
+      "validation": 0.18343,
+      "sample": "hoot hoot."
+    },
+    {
+      "step": 400,
+      "train": 0.12773,
+      "validation": 0.18537,
+      "sample": "hoot hoot."
+    }
+  ],
+  "completions": [
+    {
+      "prompt": "by the bridge, a red owl calls ",
+      "target": "hoot hoot.",
+      "generated": "hoot hoot."
+    },
+    {
+      "prompt": "by the river, a red owl calls ",
+      "target": "hoot hoot.",
+      "generated": "hoot hoot."
+    },
+    {
+      "prompt": "by the tower, a red owl calls ",
+      "target": "hoot hoot.",
+      "generated": "hoot hoot."
+    },
+    {
+      "prompt": "by the oak, a red owl calls ",
+      "target": "hoot hoot.",
+      "generated": "meow meow."
+    },
+    {
+      "prompt": "by the lake, a red owl calls ",
+      "target": "hoot hoot.",
+      "generated": "hoot hoot."
+    },
+    {
+      "prompt": "by the gate, a red owl calls ",
+      "target": "hoot hoot.",
+      "generated": "hoot hoot."
+    },
+    {
+      "prompt": "by the bridge, a gold cat calls ",
+      "target": "meow meow.",
+      "generated": "meow meow."
+    },
+    {
+      "prompt": "by the river, a gold cat calls ",
+      "target": "meow meow.",
+      "generated": "meow meow."
+    },
+    {
+      "prompt": "by the tower, a gold cat calls ",
+      "target": "meow meow.",
+      "generated": "meow meow."
+    },
+    {
+      "prompt": "by the oak, a gold cat calls ",
+      "target": "meow meow.",
+      "generated": "meow meow."
+    },
+    {
+      "prompt": "by the lake, a gold cat calls ",
+      "target": "meow meow.",
+      "generated": "meow meow."
+    },
+    {
+      "prompt": "by the gate, a gold cat calls ",
+      "target": "meow meow.",
+      "generated": "meow meow."
+    },
+    {
+      "prompt": "by the bridge, a blue frog calls ",
+      "target": "croak croak.",
+      "generated": "croak croak."
+    },
+    {
+      "prompt": "by the river, a blue frog calls ",
+      "target": "croak croak.",
+      "generated": "croak croak."
+    },
+    {
+      "prompt": "by the tower, a blue frog calls ",
+      "target": "croak croak.",
+      "generated": "croak croak."
+    },
+    {
+      "prompt": "by the oak, a blue frog calls ",
+      "target": "croak croak.",
+      "generated": "croak ck ck."
+    },
+    {
+      "prompt": "by the lake, a blue frog calls ",
+      "target": "croak croak.",
+      "generated": "croak croak."
+    },
+    {
+      "prompt": "by the gate, a blue frog calls ",
+      "target": "croak croak.",
+      "generated": "croak croak."
+    },
+    {
+      "prompt": "by the bridge, a green bee calls ",
+      "target": "buzz buzz.",
+      "generated": "buzz buzz."
+    },
+    {
+      "prompt": "by the river, a green bee calls ",
+      "target": "buzz buzz.",
+      "generated": "buzz buzz."
+    },
+    {
+      "prompt": "by the tower, a green bee calls ",
+      "target": "buzz buzz.",
+      "generated": "buzz buzz."
+    },
+    {
+      "prompt": "by the oak, a green bee calls ",
+      "target": "buzz buzz.",
+      "generated": "buzz buzz."
+    },
+    {
+      "prompt": "by the lake, a green bee calls ",
+      "target": "buzz buzz.",
+      "generated": "buzz buzz."
+    },
+    {
+      "prompt": "by the gate, a green bee calls ",
+      "target": "buzz buzz.",
+      "generated": "buzz buzz."
+    },
+    {
+      "prompt": "by the bridge, a pink dog calls ",
+      "target": "woof woof.",
+      "generated": "woof woof."
+    },
+    {
+      "prompt": "by the river, a pink dog calls ",
+      "target": "woof woof.",
+      "generated": "woof woof."
+    },
+    {
+      "prompt": "by the tower, a pink dog calls ",
+      "target": "woof woof.",
+      "generated": "woof woof."
+    },
+    {
+      "prompt": "by the oak, a pink dog calls ",
+      "target": "woof woof.",
+      "generated": "woof woof."
+    },
+    {
+      "prompt": "by the lake, a pink dog calls ",
+      "target": "woof woof.",
+      "generated": "woof woof."
+    },
+    {
+      "prompt": "by the gate, a pink dog calls ",
+      "target": "woof woof.",
+      "generated": "woof woof."
+    },
+    {
+      "prompt": "by the bridge, a black duck calls ",
+      "target": "quack quack.",
+      "generated": "quack quack."
+    },
+    {
+      "prompt": "by the river, a black duck calls ",
+      "target": "quack quack.",
+      "generated": "quack quack."
+    },
+    {
+      "prompt": "by the tower, a black duck calls ",
+      "target": "quack quack.",
+      "generated": "quack quack."
+    },
+    {
+      "prompt": "by the oak, a black duck calls ",
+      "target": "quack quack.",
+      "generated": "quack quack."
+    },
+    {
+      "prompt": "by the lake, a black duck calls ",
+      "target": "quack quack.",
+      "generated": "quack quack."
+    },
+    {
+      "prompt": "by the gate, a black duck calls ",
+      "target": "quack quack.",
+      "generated": "quack quack."
+    }
+  ]
+}

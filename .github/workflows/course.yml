@@ -25,7 +25,7 @@ jobs:
       - run: npm test
   python:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -44,3 +44,7 @@ jobs:
         run: python examples/next_symbol.py && python examples/distributed_fit.py
       - if: matrix.suite == 'labs'
         run: torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples/distributed_fit.py
+      - if: matrix.suite == 'labs'
+        run: |
+          python examples/character_gpt.py --steps 40 --report runs/sample.json
+          python examples/digit_robustness.py --report runs/digits.json
