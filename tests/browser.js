@@ -228,6 +228,10 @@ try {
   assert.match(await page.innerText(".runExperiment"), /PyTorch/);
   await page.click('.lessonMap a[href$="/debug"]');
   await page.waitForSelector("#chapter-debug:focus");
+  await page.click("header .brand");
+  await page.waitForSelector('.intro .primary[href="#lesson/shapes/debug"]');
+  await page.click(".intro .primary");
+  await page.waitForSelector("#chapter-debug:focus");
   await page.click('[data-patch="1"]');
   assert.match(await page.innerText(".repairFeedback"), /Still different/);
   assert(await page.isHidden("#repairPassed"));

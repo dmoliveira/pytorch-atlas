@@ -3,6 +3,7 @@ import {
   wireCheck,
   wireOutline,
   jumpToSection,
+  isLessonSection,
   listeningGuide,
 } from "./chapters.js";
 import { renderRepair, wireRepair } from "./repairs.js";
@@ -61,6 +62,7 @@ const defaults = () => ({
   calculated: [],
   repaired: [],
   last: "",
+  lastSection: "",
 });
 let state = defaults(),
   storage = true,
@@ -104,6 +106,9 @@ function validate(s) {
     Object.entries(s.notes).some(
       ([k, v]) => !keys.includes(k) || typeof v !== "string",
     ) ||
+    (s.lastSection !== undefined &&
+      s.lastSection !== "" &&
+      !isLessonSection(s.lastSection)) ||
     (!keys.includes(s.last) && s.last !== "")
   )
     throw Error("Wrong file format");
@@ -120,6 +125,7 @@ function validate(s) {
     calculated: [...new Set(s.calculated || [])],
     repaired: [...new Set(s.repaired || [])],
     last: s.last,
+    lastSection: s.lastSection || "",
   };
 }
 try {
@@ -154,7 +160,8 @@ const nextIn = (i) =>
   modules[i].lessons.find((l) => !done(l.id)) || modules[i].lessons[0];
 function resume() {
   if (!state.last) return keys.find((id) => !done(id)) || keys[0];
-  if (!done(state.last)) return state.last;
+  if (!done(state.last))
+    return state.last + (state.lastSection ? "/" + state.lastSection : "");
   const index = keys.indexOf(state.last);
   return (
     keys.slice(index + 1).find((id) => !done(id)) ||
@@ -325,6 +332,7 @@ function lesson(l) {
     prev = keys[n - 1],
     next = keys[n + 1];
   state.last = id;
+  state.lastSection = "";
   save();
   const isMac = id === "coreml";
   const page = renderChapter(l, { esc, syntax, icon });
@@ -370,7 +378,11 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
  <div class="reading">${external(l.ref, l.credit ? "Read the original" : "Further reading")} <a class="reviewLink" href="#practice/${num(i)}">Review this module →</a> ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
  <div class="row finish">${prev ? `<a href="#lesson/${prev}">${icon("arrow-left")} Previous</a>` : ""}<button class="outline" id="done">${icon("check")} ${done(id) ? "Completed" : "Mark complete"}</button><a class="primary" href="${next ? "#lesson/" + next : "#projects"}">${next ? "Next lesson" : "Projects"} ${icon("arrow-right")}</a></div></article></div>`;
   renderFigure($("#lessonFigure"), l, { esc, icon, repo, toast });
-  wireOutline(id);
+  wireOutline(id, (part) => {
+    if (!part || state.lastSection === part) return;
+    state.lastSection = part;
+    save();
+  });
   if (direct) mount(m.demo, $(".inline-demo"), null, true);
   const loadResult =
     (path, baseline = false) =>

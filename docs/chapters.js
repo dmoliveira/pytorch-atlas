@@ -11,8 +11,11 @@ const sections = {
   challenge: "Practice",
 };
 
+export const isLessonSection = (part) =>
+  typeof part === "string" && Object.hasOwn(sections, part);
+
 export function jumpToSection(part) {
-  if (!Object.hasOwn(sections, part)) return false;
+  if (!isLessonSection(part)) return false;
   const target = document.getElementById("chapter-" + part);
   if (!target) return false;
   target.focus({ preventScroll: true });
@@ -40,9 +43,15 @@ function markSection() {
   previous?.removeAttribute("aria-current");
   current?.setAttribute("aria-current", "location");
   picker.value = current?.dataset.section ?? "";
+  outline.dispatchEvent(
+    new CustomEvent("sectionchange", { detail: picker.value }),
+  );
 }
 
-export function wireOutline(id) {
+export function wireOutline(id, remember) {
+  document
+    .querySelector(".lessonMap")
+    .addEventListener("sectionchange", (e) => remember(e.detail));
   const picker = document.querySelector(".sectionPicker select");
   picker.onchange = () => {
     const path = `#lesson/${id}/${picker.value}`;
@@ -60,7 +69,6 @@ export function wireOutline(id) {
   };
   window.addEventListener("scroll", markSection, { passive: true });
   window.addEventListener("resize", markSection);
-  markSection();
 }
 
 function tableRows(block) {
