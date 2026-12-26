@@ -54,6 +54,8 @@ Retraining through `python examples/export_models.py runs/browser` reproduced bo
 
 [Review tests](tests/review.js) cover calendar day boundaries, early answers, the seven intervals, misses, bookmark expansion, due order and invalid backup entries. The browser test answers a question incorrectly, retries it, reviews a four-lesson module and moves the schedule through an exported backup. It also verifies that practicing all four questions leaves just the original lesson marked complete.
 
+The [narration test](tests/narration.js) uses real film playback and simulated browser speech events. It exercises slow and fast speech relative to scene boundaries, transcript seeking, stopping, navigating away, voice errors and reduced motion. Caption text and timestamps are compared to all 28 spoken cues. This test supplies event timing without producing voice audio.
+
 FFprobe verified 24 seconds at 1280 × 720 for each film in H.264 and VP9. The four new film diagrams were also checked visually after separating the timeline from the plotting surface. The files have no audio stream. Narration uses web speech synthesis and depends on device voices. The checks do not certify speech quality, physical phones or hosted Colab execution. The Python notebook checks used local Jupyter kernels.
 
 [See GitHub Actions](https://github.com/dmoliveira/pytorch-atlas/actions) for the current Linux checks and Pages deployment.

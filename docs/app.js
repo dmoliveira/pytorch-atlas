@@ -1,3 +1,4 @@
+import { speak, stopSpeech, wireNarration } from "./narration.js";
 import { exerciseList, exercise } from "./coding.js";
 import { review, validReviews, queue } from "./review.js";
 import { live } from "./live.js";
@@ -52,8 +53,7 @@ let state = defaults(),
   storage = true,
   filter = "All modules",
   view = "grid",
-  timeout,
-  voiceToken = 0;
+  timeout;
 function validate(s) {
   if (
     s?.version !== 1 ||
@@ -292,9 +292,11 @@ function listen(label = "Listen") {
 }
 function film(id) {
   const [title, cues] = films[id];
-  return `<section class="film"><h3>${title}</h3><video preload="metadata" controls playsinline><source src="media/${id}.mp4" type='video/mp4; codecs="avc1.64001F"'><source src="media/${id}.webm" type='video/webm; codecs="vp9"'><track default src="media/${id}.vtt" kind="captions" srclang="en" label="English"></video>
- <div class="row">${listen("Narrated replay")}<a href="media/${id}.mp4" download>${icon("download", 16)} MP4</a></div>
- <details><summary>Transcript · 24 seconds</summary>${cues.map((c, i) => `<p><b>0:${String(i * 6).padStart(2, "0")}</b> ${c}</p>`).join("")}</details></section>`;
+  return `<section class="film"><h3>${title}</h3><video aria-label="${esc(title)}" preload="metadata" controls playsinline><source src="media/${id}.mp4" type='video/mp4; codecs="avc1.64001F"'><source src="media/${id}.webm" type='video/webm; codecs="vp9"'><track default src="media/${id}.vtt" kind="captions" srclang="en" label="English"></video>
+ <div class="row filmActions">${listen("Narrated replay")}<label>Voice speed<select class="voiceSpeed"><option value="0.8">0.8×</option><option selected value="1">1×</option><option value="1.2">1.2×</option><option value="1.5">1.5×</option></select></label><a href="media/${id}.mp4" download>${icon("download", 16)} MP4</a></div>
+ <p class="nowReading" hidden></p>
+ <details><summary>Transcript · 24 seconds</summary>${cues.map((c, i) => `<p><button class="cueTime" data-cue="${i}" aria-label="Jump to ${i * 6} seconds">0:${String(i * 6).padStart(2, "0")}</button> ${esc(c)}</p>`).join("")}
+ <p class="voiceNote">Select a time to inspect that scene. Narration uses your browser’s voice. With reduced motion, you’ll see a still from each scene. The downloadable film is silent.</p></details></section>`;
 }
 function lesson(l) {
   const { i, id } = l,
@@ -418,64 +420,23 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
       }),
   );
   $(".reader .listen").onclick = (e) =>
-    speak(e.currentTarget, [
-      l.title,
-      l.lead,
-      l.detail,
-      ...(l.predict ? ["Before you run.", l.predict] : []),
-      "Try it yourself.",
-      l.exercise,
-      l.question,
-    ]);
+    speak(
+      e.currentTarget,
+      [
+        l.title,
+        l.lead,
+        l.detail,
+        ...(l.predict ? ["Before you run.", l.predict] : []),
+        "Try it yourself.",
+        l.exercise,
+        l.question,
+      ],
+      toast,
+    );
   wireFilm(id);
 }
-function stopSpeech() {
-  voiceToken++;
-  window.speechSynthesis?.cancel();
-  document.querySelectorAll('.listen[aria-pressed="true"]').forEach((b) => {
-    b.innerHTML = b.dataset.label;
-    b.setAttribute("aria-pressed", "false");
-  });
-}
-function speak(button, lines, video) {
-  const playing = button.getAttribute("aria-pressed") === "true";
-  stopSpeech();
-  if (playing) return;
-  if (!window.speechSynthesis)
-    return toast("Speech is unavailable here. Use the transcript.");
-  const token = voiceToken;
-  button.dataset.label = button.innerHTML;
-  button.textContent = "Stop narration";
-  button.setAttribute("aria-pressed", "true");
-  const read = (i) => {
-    if (token !== voiceToken) return;
-    if (i >= lines.length) {
-      stopSpeech();
-      return;
-    }
-    if (video) {
-      video.pause();
-      video.currentTime = i * 6 + 3;
-    }
-    const u = new SpeechSynthesisUtterance(lines[i]);
-    u.lang = "en-US";
-    u.onend = () => read(i + 1);
-    u.onerror = () => {
-      if (token === voiceToken) {
-        stopSpeech();
-        toast("No voice available. Use the written text.");
-      }
-    };
-    speechSynthesis.speak(u);
-  };
-  read(0);
-}
 function wireFilm(id) {
-  if (!films[id]) return;
-  const v = $("video");
-  v.onplay = stopSpeech;
-  $(".film .listen").onclick = (evt) =>
-    speak(evt.currentTarget, films[id][1], v);
+  if (films[id]) wireNarration($(".film"), films[id][1], toast);
 }
 const filmMap = {
   merges: "byte_pairs",

@@ -1,3 +1,4 @@
+import { checkNarration } from "./narration.js";
 import assert from "node:assert/strict";
 import { preview } from "../scripts/serve.js";
 import { readFile, mkdir } from "node:fs/promises";
@@ -439,10 +440,22 @@ try {
         ];
       }
     });
+    const captions = await page.evaluate(() =>
+      Array.from(
+        document.querySelector("video").textTracks[0]?.cues || [],
+        (c) => [c.startTime, c.endTime, c.text],
+      ),
+    );
+    assert.deepEqual(
+      captions,
+      films[id][1].map((text, i) => [6 * i, 6 * (i + 1), text]),
+      "Speech and WebVTT differ for " + id,
+    );
     console.log(id, media);
     if (Math.abs(media[0] - 24) > 0.1 || !(media[1] > 0) || media[2] !== 4)
       errors.push([id, media]);
   }
+  await checkNarration(page, go, snaps);
   await go("projects", ".project");
   await audit();
   assert.equal(await page.locator(".studyLinks a").count(), 2);
