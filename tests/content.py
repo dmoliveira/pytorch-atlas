@@ -18,6 +18,10 @@ for i, m in enumerate(course, 1):
     for lab in m["lessons"]:
         slug = lab["id"]
         assert lab["code"] in source, slug
+        if slug in {"streams", "parallel", "faiss_search"}:
+            assert f"%%writefile atlas_{slug}.py" in source
+            assert f"sys.executable, 'atlas_{slug}.py'" in source
+            assert "result.check_returncode()" in source
         assert len(set(lab["choices"])) == 3
         assert lab["ref"].startswith("https://")
         assert outputs[slug].strip() and not re.search(

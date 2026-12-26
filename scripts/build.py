@@ -188,12 +188,19 @@ def build():
                         f"{info}Extra package for this example, install with `%pip install '{req}'`",
                     )
                 )
-            if slug in {"streams", "parallel"}:
+            if slug == "faiss_search":
+                cells.append(
+                    cell(
+                        "markdown",
+                        "The PyTorch and FAISS wheels can bundle different OpenMP runtimes on macOS. Run this search in a fresh interpreter to isolate them. Edit the code below and rerun both cells to repeat the experiment.",
+                    )
+                )
+            if slug in {"streams", "parallel", "faiss_search"}:
                 cells.append(cell("code", f"%%writefile atlas_{slug}.py\n{code}"))
                 cells.append(
                     cell(
                         "code",
-                        f"import subprocess, sys\nsubprocess.run([sys.executable, 'atlas_{slug}.py'], check=True)",
+                        f"import subprocess, sys\nresult = subprocess.run([sys.executable, 'atlas_{slug}.py'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)\nprint(result.stdout)\nresult.check_returncode()",
                     )
                 )
             else:
