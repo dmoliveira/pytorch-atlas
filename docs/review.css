@@ -1,0 +1,207 @@
+/* Short sessions reuse the course questions and explanations. */
+.practice {
+  padding: 46px 0 78px;
+}
+.practice .kicker {
+  margin: 30px 0 17px;
+}
+.practice h1 {
+  margin: 0 0 20px;
+  outline: none;
+}
+.practice em {
+  font-family: News, Georgia, serif;
+  color: var(--link);
+  font-weight: 500;
+}
+.practice h1.reviewQuestion {
+  font-size: clamp(31px, 3.4vw, 45px);
+}
+.practice h2 {
+  margin-top: 40px;
+}
+.practice p {
+  color: #424442;
+  font-size: 17px;
+}
+.practice .lead {
+  font-size: 19px;
+  max-width: 66ch;
+}
+.practice a,
+.reviewLink {
+  color: var(--link);
+}
+.practice a:hover,
+.reviewLink:hover {
+  text-decoration: underline;
+}
+.reviewPicker {
+  margin: 26px 0;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #f2f2ec;
+}
+.reviewPicker label {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+  margin-bottom: 20px;
+}
+.reviewPicker select {
+  display: block;
+  margin-top: 9px;
+  padding: 12px 14px;
+  width: 100%;
+  font-weight: 480;
+  font-size: 16px;
+  border: 1px solid #bdbeb8;
+  border-radius: 8px;
+  background: white;
+}
+.reviewPicker #dueCount,
+.practice .reviewHelp {
+  font-size: 15px;
+}
+.intervals {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-block: 24px;
+}
+.intervals span {
+  display: grid;
+  justify-items: center;
+  color: #164594;
+  font-size: clamp(18px, 2.4vw, 30px);
+  background: #eaf0fa;
+  padding: 13px 0;
+  border-radius: 8px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.intervals small {
+  font-size: 11px;
+  color: #395070;
+}
+.reviewStripe,
+.reviewNext,
+.reviewSchedule > div {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.reviewStripe button {
+  font-size: 15px;
+}
+.practice progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 12px;
+}
+.practice .reviewChoices {
+  padding: 0;
+  background: transparent;
+  border: none;
+  margin: 24px 0;
+}
+.practice .reviewChoices button {
+  background: white;
+}
+.practice .reviewChoices button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.practice .reviewChoices .right {
+  background: #e0f5df;
+  border-color: #8ab39d;
+}
+.practice .reviewChoices .wrong {
+  background: #ffe3d9;
+  border-color: #df8c74;
+}
+.practice .reviewChoices .wrong small,
+.practice .reviewChoices .right small {
+  color: inherit;
+}
+.reviewContext pre {
+  white-space: pre;
+  max-width: 100%;
+  overflow: auto;
+  background: #162339;
+  padding: 18px;
+  color: #fffefa;
+  font: 14px/1.6 var(--mono);
+  border-radius: 9px;
+}
+.reviewContext code {
+  background: none;
+  color: inherit;
+  padding: 0;
+}
+.practice #rationale p {
+  margin: 6px 0 10px;
+}
+.reviewNext,
+.reviewSchedule {
+  margin-block: 28px;
+}
+.practice [hidden] {
+  display: none;
+}
+.reviewSchedule > div {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+}
+.reviewSchedule > div:last-child {
+  border-bottom: 0;
+}
+.reviewSchedule b {
+  font-weight: 570;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+.reviewHelp a {
+  display: inline;
+}
+@media (max-width: 620px) {
+  .practice {
+    padding: 25px 0 56px;
+  }
+  .practice p,
+  .practice .lead {
+    font-size: 16px;
+  }
+  .reviewPicker {
+    padding: 15px;
+  }
+  .intervals {
+    gap: 3px;
+  }
+  .intervals span {
+    padding: 8px 0;
+  }
+  .intervals small {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .reviewNext {
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+  .reviewNext button.primary {
+    font-size: 14px;
+    padding-inline: 12px;
+  }
+  .reviewSchedule a,
+  .reviewSchedule b {
+    font-size: 13px;
+  }
+  .practice .reviewChoices button {
+    padding: 12px;
+    gap: 11px;
+  }
+}

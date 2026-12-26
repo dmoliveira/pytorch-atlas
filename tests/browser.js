@@ -141,6 +141,69 @@ try {
     document.querySelector("#toast").innerText.includes("valid"),
   );
   assert.equal(await page.innerText(".note"), "Run <one> & compare");
+  // Recover a missed answer, keep lesson progress separate and round-trip the review date.
+  await page.click('a[href="#practice"]');
+  await page.waitForSelector("#deck");
+  assert.equal(await page.inputValue("#deck"), "due");
+  await snaps("review");
+  await audit();
+  await page.click("#startReview");
+  await page.click(".reviewContext summary");
+  await page.waitForSelector(".reviewContext pre");
+  await fits();
+  await page.click(".reviewContext summary");
+  await page.click('[data-choice="1"]');
+  assert.match(await page.innerText("#rationale"), /Review this one/);
+  await snaps("review-answer");
+  await audit();
+  await page.click("#nextReview");
+  await page.click("#retryReview");
+  await page.click('[data-choice="0"]');
+  await page.click("#nextReview");
+  assert.match(await page.innerText("#reviewTitle"), /1 of 1 correct/);
+  await page.click("#chooseAgain");
+  assert.match(
+    await page.innerText("#dueCount"),
+    /0 ready now · 1 scheduled later/,
+  );
+  await page.selectOption("#deck", "saved");
+  assert.match(await page.innerText("#startReview"), /5 questions/);
+  await page.click("#startReview");
+  await page.click("#stopReview");
+  await go("practice/01", '#deck option[value="01"][selected] >> xpath=..');
+  assert.equal(await page.inputValue("#deck"), "01");
+  await page.click("#startReview");
+  for (let n = 1; n <= 4; n++) {
+    assert.match(
+      await page.innerText(".reviewStripe"),
+      new RegExp("Question " + n + " of 4", "i"),
+    );
+    await page.click('[data-choice="0"]');
+    await page.click("#nextReview");
+  }
+  assert.match(await page.innerText("#reviewTitle"), /4 of 4 correct/);
+  await go("progress", "#export");
+  const reviewFile = page.waitForEvent("download");
+  await page.click("#export");
+  const scheduledFile = await (await reviewFile).path();
+  const restored = JSON.parse(await readFile(scheduledFile, "utf8"));
+  assert.equal(restored.reviews.shapes.stage, 1);
+  assert.equal(Object.keys(restored.reviews).length, 4);
+  assert.deepEqual(restored.done, ["shapes"]);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForSelector("#import");
+  page.once("dialog", (dlg) => dlg.accept());
+  await page.setInputFiles("input[type=file]", scheduledFile);
+  await page.waitForSelector(".note");
+  await page.click('a[href="#practice"]');
+  await page.waitForSelector(".reviewSchedule");
+  assert.match(
+    await page.innerText("#dueCount"),
+    /0 ready now · 4 scheduled later/,
+  );
+  await page.click(".reviewSchedule summary");
+  assert.match(await page.innerText(".reviewSchedule"), /Tomorrow/);
   await go("classics/language", ".guide-head");
   await page.waitForSelector(
     '.studios [aria-current][href="#classics/language"]',
@@ -291,6 +354,7 @@ try {
       await page.click(".calc button");
       assert.match(await page.innerText("#feedback"), /Correct/);
       await audit();
+      await page.locator("canvas").scrollIntoViewIfNeeded();
       const canvas = await page.locator("canvas").boundingBox();
       await page.mouse.move(canvas.x + 100, canvas.y + 100);
       await page.mouse.down();
@@ -570,6 +634,17 @@ try {
       }
       await fits();
     }
+    await go("practice/13", "#deck");
+    assert.equal(await page.inputValue("#deck"), "13");
+    await fits();
+    if (width === 390) await snaps("review-phone");
+    await page.click("#startReview");
+    await page.click(".reviewContext summary");
+    await page.waitForSelector(".reviewContext pre");
+    await fits();
+    await page.click(".reviewContext summary");
+    await page.click('[data-choice="0"]');
+    await fits();
     await go("classics/vision", ".guide-head");
     await fits();
     await go("lesson/scalar_graph", '[data-mark="scalar_graph"]');
@@ -603,7 +678,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    `${lessons.length} lessons, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, quizzes, backups, 5 widths and axe checks passed`,
+    `${lessons.length} lessons, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, quizzes, spaced review, backups, 5 widths and axe checks passed`,
   );
 } finally {
   await browser.close();

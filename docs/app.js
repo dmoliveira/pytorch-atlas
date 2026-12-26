@@ -1,3 +1,4 @@
+import { review, validReviews, queue } from "./review.js";
 import { live } from "./live.js";
 import { study, studyLinks, studyFrom, boostingCurve } from "./studies.js";
 import { challenges } from "./experiments.js";
@@ -41,6 +42,7 @@ const defaults = () => ({
   passed: [],
   notes: {},
   predictions: {},
+  reviews: {},
   solved: [],
   last: "",
 });
@@ -53,6 +55,7 @@ let state = defaults(),
 function validate(s) {
   if (
     s?.version !== 1 ||
+    !validReviews(s.reviews, keys) ||
     !s.notes ||
     typeof s.notes !== "object" ||
     Array.isArray(s.notes) ||
@@ -88,6 +91,7 @@ function validate(s) {
     ),
     notes: s.notes,
     predictions: s.predictions || {},
+    reviews: s.reviews || {},
     solved: [...new Set(s.solved || [])],
     last: s.last,
   };
@@ -263,7 +267,7 @@ function outline(i) {
   return `<aside><a href="${modules[i].guide ? "#classics/" + modules[i].guide.art : "#home"}" class="back">${icon("arrow-left", 16)} ${modules[i].guide ? modules[i].level : "Curriculum"}</a>
  <small>MODULE ${num(i)} / ${modules.length}</small><h3>${modules[i].title}</h3><progress aria-label="Module progress" value="${count(i)}" max="4"></progress>
  ${modules[i].lessons.map((l) => lessonRow(l.id)).join("")}<div class="other"><label>Jump to module<select id="jump">${modules.map((m, n) => `<option value="${nextIn(n).id}" ${n === i ? "selected" : ""}>${num(n)} · ${m.title}</option>`).join("")}</select></label>
- <a href="notebooks/${num(i)}.ipynb" download>${icon("download")} Module notebook</a>${external(forum + "/categories/q-a", "Get help")}</div></aside>`;
+ <a href="#practice/${num(i)}">${icon("circle-check")} Review this module</a><a href="notebooks/${num(i)}.ipynb" download>${icon("download")} Module notebook</a>${external(forum + "/categories/q-a", "Get help")}</div></aside>`;
 }
 function syntax(src) {
   const re =
@@ -329,7 +333,7 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
  ${order.map((k, j) => `<button data-answer="${k}"><small>${"ABC"[j]}</small>${esc(l.choices[k])}</button>`).join("")}<div role="status" id="feedback"></div></section>
  <label class="notes">My notes<textarea placeholder="What did you predict? What changed?" rows="4"></textarea></label>
  <small>Saved in this browser · <a href="#progress">Export progress</a></small>
- <div class="reading">${external(l.ref, l.credit ? "Read the original" : "Further reading")} ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
+ <div class="reading">${external(l.ref, l.credit ? "Read the original" : "Further reading")} <a class="reviewLink" href="#practice/${num(i)}">Review this module →</a> ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
  <div class="row finish">${prev ? `<a href="#lesson/${prev}">${icon("arrow-left")} Previous</a>` : ""}<button class="outline" id="done">${icon("check")} ${done(id) ? "Completed" : "Mark complete"}</button><a class="primary" href="${next ? "#lesson/" + next : "#projects"}">${next ? "Next lesson" : "Projects"} ${icon("arrow-right")}</a></div></article></div>`;
   if (direct) mount(m.demo, $(".inline-demo"), null, true);
   $("#example").ontoggle = async (event) => {
@@ -590,9 +594,10 @@ function saved() {
  ${state.saved.length ? "" : '<a class="primary" href="#home">Browse curriculum →</a>'}</div>`;
 }
 function progress() {
-  main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, bookmarks, predictions and notes are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
+  const ready = queue(state, lessons).length;
+  main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, review dates, bookmarks, predictions and notes are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
  <div class="summary"><h2>${pct()}% complete</h2><progress aria-label="Course progress" value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of ${keys.length} lessons · ${state.passed.length} checks passed · ${state.solved.length} / ${Object.keys(challenges).length} calculations · ${state.saved.length} bookmarks</p>
- <div class="row"><a class="primary" href="#lesson/${resume()}">Continue ${icon("arrow-right")}</a><button class="outline" id="export">${icon("download")} Export</button><button class="outline" id="import">${icon("upload")} Import</button><input type="file" accept=".json" hidden></div></div>
+ <div class="row"><a class="primary" href="#lesson/${resume()}">Continue ${icon("arrow-right")}</a><a class="outline" href="#practice">Quick review${ready ? " · " + ready + " ready" : ""}</a><button class="outline" id="export">${icon("download")} Export</button><button class="outline" id="import">${icon("upload")} Import</button><input type="file" accept=".json" hidden></div></div>
  <div class="path-progress">${[["Core curriculum", core, "#home"], ...studios.map((s) => [s.title, classicModules.filter((m) => m.level === s.title), "#classics/" + s.art])].map(([title, group, url]) => `<a href="${url}"><span>${title}</span><b>${completedIn(group)} / ${lessonsOf(group).length}</b><progress aria-label="${title}" value="${completedIn(group)}" max="${lessonsOf(group).length}"></progress></a>`).join("")}</div>
  <details class="progress-questions"><summary>Playground calculations <small>${state.solved.length}/${Object.keys(challenges).length}</small></summary><div class="pills">${Object.keys(
    challenges,
@@ -639,7 +644,7 @@ function progress() {
       const s = validate(JSON.parse(await f.text()));
       if (
         !confirm(
-          "Replace your current progress, notes and bookmarks with this backup?",
+          "Replace your progress, reviews, predictions, notes and bookmarks with this backup?",
         )
       )
         return;
@@ -769,6 +774,8 @@ function render() {
     live: (id) => live(main, id, esc, repo),
     play,
     progress,
+    practice: (id) =>
+      review(main, id, { state, modules, lessons, esc, syntax, save }),
     saved,
     projects: projectPage,
   };

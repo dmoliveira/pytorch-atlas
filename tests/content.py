@@ -102,6 +102,8 @@ routes = {
     "classics",
     "play",
     "progress",
+    "practice",
+    *(f"practice/{i + 1:02}" for i in range(len(course))),
     "projects",
     "study/digits",
     "live/digits",
