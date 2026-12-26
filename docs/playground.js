@@ -1,3 +1,4 @@
+import { experiments, drawExperiment } from "./experiments.js";
 // All labels, numeric readouts and film frames use these same calculations.
 export const demos = {
   descent: [
@@ -93,6 +94,7 @@ export const demos = {
       ["Bytes per parameter", 2, 4, 2, 4],
     ],
   ],
+  ...experiments,
 };
 const tau = 2 * Math.PI,
   orange = "#e7431c",
@@ -382,6 +384,18 @@ export function draw(c, id, args) {
       txt(n + " MB", 568, y);
     });
     result = `Estimated storage ${(total / 1000).toFixed(3)} GB · ${2 * b + 8} bytes per parameter`;
+  } else {
+    result = drawExperiment(id, args, {
+      c,
+      path,
+      dot,
+      txt,
+      rect,
+      grid,
+      series,
+      orange,
+      blue,
+    });
   }
   c.restore();
   return result;
@@ -451,13 +465,36 @@ function compareSignals(root, sliders) {
       `First ${80 * f} Hz · Then ${restored ? Math.abs(80 * restored) + " Hz" : "silence"}`;
   };
 }
-export function mount(id, root) {
+export function mount(id, root, preset, inline = false) {
   const [name, lesson, caption, fields] = demos[id];
-  root.innerHTML = `<div class="simulation"><div><canvas aria-label="${name} diagram" role="img" width="1320" height="720"></canvas><output aria-live="polite"></output></div>
- <div class="controls"><h3>${name}</h3><p>${caption}</p>${fields.map(([label, min, max, step, value]) => `<label>${label} <b></b><input type="range" min="${min}" max="${max}" step="${step}" value="${value}"></label>`).join("")}
- <div class="row"><button class="outline" id="reset">Reset</button><a href="#lesson/${lesson}">Python lab →</a></div></div></div>`;
+  root.innerHTML = `<div class="simulation"><div><div class="drawing"><canvas aria-label="${name} diagram" role="img" width="1320" height="720"></canvas></div><button type="button" class="magnify" aria-pressed="false">Enlarge diagram</button><output aria-live="polite"></output></div>
+ <div class="controls"><h3>${name}</h3><p>${caption}${["descent", "tensors"].includes(id) ? " Drag the plot to rotate." : ""}</p>${fields.map(([label, min, max, step, value]) => `<label>${label} <b></b><input type="range" aria-label="${label}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`).join("")}
+ <div class="row"><button class="outline" id="reset">Reset</button>${inline ? `<a href="#play/${id}">Open playground →</a>` : `<a href="#lesson/${lesson}">Python lab →</a>`}</div></div></div>`;
   const canvas = root.querySelector("canvas"),
     sliders = [...root.querySelectorAll("input")];
+  if (
+    preset?.length === sliders.length &&
+    preset.every(
+      (v, i) => Number.isFinite(v) && v >= fields[i][1] && v <= fields[i][2],
+    )
+  ) {
+    sliders.forEach((s, i) => (s.value = preset[i]));
+  }
+  const zoom = root.querySelector(".magnify"),
+    drawing = root.querySelector(".drawing");
+  zoom.onclick = () => {
+    const on = drawing.classList.toggle("magnified");
+    zoom.setAttribute("aria-pressed", on);
+    zoom.textContent = on ? "Fit diagram" : "Enlarge diagram";
+    if (on) {
+      drawing.tabIndex = 0;
+      drawing.scrollLeft = (drawing.scrollWidth - drawing.clientWidth) / 2;
+      drawing.focus({ preventScroll: true });
+    } else {
+      drawing.removeAttribute("tabindex");
+      drawing.scrollLeft = 0;
+    }
+  };
   const audioUpdate = id === "signals" ? compareSignals(root, sliders) : null;
   const update = () => {
     audioUpdate?.();
@@ -467,17 +504,25 @@ export function mount(id, root) {
       sliders.map((s) => +s.value),
     );
     sliders.forEach((s) => (s.previousElementSibling.textContent = s.value));
+    if (inline)
+      root.querySelector(".controls a").href =
+        "#play/" + id + "/" + sliders.map((s) => s.value).join(",");
   };
   sliders.forEach((s) => (s.oninput = update));
   root.querySelector("#reset").onclick = () => {
     sliders.forEach((s, i) => (s.value = fields[i][4]));
     update();
   };
-  if (["descent", "tensors"].includes(id)) {
+  if (["descent", "tensors", "margin", "lowrank"].includes(id)) {
     canvas.style.cursor = "grab";
     canvas.style.touchAction = "pan-y";
     let start;
     canvas.onpointerdown = (evt) => {
+      if (
+        drawing.classList.contains("magnified") &&
+        evt.pointerType !== "mouse"
+      )
+        return;
       canvas.setPointerCapture(evt.pointerId);
       start = evt.clientX - Number(sliders.at(-1).value);
     };
