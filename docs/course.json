@@ -3198,11 +3198,41 @@
         "why": "The rules determine which spans are combined first and fix their integer IDs. The original bytes cover any remaining text.",
         "code": "from collections import Counter\n\n\ndef merge(ids, pair, token):\n    out, i = [], 0\n    while i < len(ids):\n        if tuple(ids[i : i + 2]) == pair:\n            out.append(token)\n            i += 2\n        else:\n            out.append(ids[i])\n            i += 1\n    return out\n\n\nspell = {i: bytes([i]) for i in range(256)}\ntraining = \"orbit orbits orbiting coral orbits\"\nbudget = 7\nids = list(training.encode())\nrules = []\nfor token in range(256, 256 + budget):\n    pair, count = Counter(zip(ids, ids[1:])).most_common(1)[0]\n    if count < 2:\n        break\n    spell[token] = spell[pair[0]] + spell[pair[1]]\n    rules.append((pair, token))\n    before = len(ids)\n    ids = merge(ids, pair, token)\n    print(token, spell[token], \"count\", count, \"replacements\", before - len(ids))\n\nmessage = \"orbit 🍊\"\nencoded = list(message.encode())\nfor pair, token in rules:\n    encoded = merge(encoded, pair, token)\ndecoded = b\"\".join(spell[i] for i in encoded).decode()\nprint(encoded, decoded)\nassert message == decoded and len(encoded) <= len(message.encode())",
         "ref": "https://github.com/karpathy/minbpe",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Andrej Karpathy · minbpe",
         "predict": "Can this vocabulary round-trip an unseen orange emoji without learning a special token for it?",
-        "resolution": "Yes. The four UTF-8 bytes of the orange are 240, 159, 141 and 138. The initial vocabulary already represents each of them. Decode after concatenating them."
+        "resolution": "Yes. The four UTF-8 bytes of the orange are 240, 159, 141 and 138. The initial vocabulary already represents each of them. Decode after concatenating them.",
+        "chapter": {
+          "idea": {
+            "title": "How can a tokenizer learn a word without losing unfamiliar text?",
+            "text": "A language model needs a finite collection of input symbols. Storing every possible word would make rare names, code and new spellings difficult to handle. Starting with individual bytes provides a small universal base for UTF-8 text. Frequent runs of bytes can then acquire shorter representations without taking away the ability to spell unusual inputs.\n\nByte-pair encoding, BPE, builds that vocabulary by repeatedly replacing a frequent adjacent pair with one new token. Initially each token ID from 0 through 255 denotes its own byte. A newly learned ID stores the concatenation of its two component byte strings. Training discovers ordered merge rules. Encoding a later message reuses the learned rules in their prescribed order.\n\nKarpathy’s minbpe makes the distinction between training, encoding and decoding easy to study. Here we use one unsegmented sequence. Larger tokenizers may also divide text into chunks before merging, treat some tokens specially or use a different normalization policy. Those choices belong to the model’s input contract."
+          },
+          "worked": {
+            "title": "Perform three merges on a paper strip",
+            "text": "Use the ASCII string `banana`. Write learned IDs as X, Y and Z for readability. In the first round both `an` and `na` occur twice. Break the tie by selecting the pair that appears first. Recount after each round because a replacement changes neighboring pairs.\n\n| Round | Pair chosen | New spelling | Remaining sequence |\n| --- | --- | --- | --- |\n| Start | None | None | b a n a n a |\n| 1 | a, n | X = an | b X X a |\n| 2 | b, X | Y = ban | Y X a |\n| 3 | Y, X | Z = banan | Z a |\n\nAfter round one, every remaining pair occurs once. The later rounds illustrate what would happen if the budget allowed singleton merges. The baseline program stops earlier when a pair occurs fewer than twice. Learning a token used only once can shorten the training sequence but give little benefit elsewhere.\n\nDecoding `Z a` concatenates the bytes for `banan` and `a`. No guess about a word boundary is necessary. A learned byte token can end partway through a multibyte character, so join the bytes first and decode the complete string once.",
+            "question": "Encode `ananan` using only the first rule `an → X`. How many tokens remain?",
+            "hint": "Scan left to right and advance two positions whenever the pair matches.",
+            "answer": "3",
+            "reason": ". All three pairs are disjoint and each becomes X. Decoding concatenates their spellings to recover the six original bytes."
+          },
+          "walkthrough": {
+            "title": "Follow the vocabulary through the orbit example",
+            "text": "The training loop counts adjacent pairs with `zip(ids, ids[1:])`. This counts overlapping candidates. The separate `merge` function advances by two on a match, ensuring a source token participates in at most one replacement during a pass. Its return value becomes the input to the next count.\n\nThe first learned ID, 256, spells `or`. Three more rounds grow it to `orbit` at ID 259. Later rules include a leading space. The message begins directly with the word, so the encoding starts with 259, followed by the space byte and four bytes of the orange emoji. The byte fallback handles that symbol despite its absence from training. The round-trip assertion checks the whole message."
+          },
+          "experiment": {
+            "title": "Make a merge cross a character boundary",
+            "text": "Use the two-letter string `éa`. Create a token that begins at the second byte of the first character and extends into the following character. Test whether decoding each token independently preserves the original string.",
+            "after": "The first token ends with an incomplete UTF-8 sequence. The next starts with a continuation byte. Independent decoding inserts replacement characters. The concatenated bytes reconstruct the accent exactly. This matters for streaming output as well. A decoder may need to retain an incomplete byte prefix until the next generated token arrives.",
+            "code": "text = \"éa\"\nraw = text.encode(\"utf-8\")\nspell = {i: bytes([i]) for i in range(256)}\nspell[256] = raw[1:]\nids = [raw[0], 256]\nseparate = \"\".join(spell[i].decode(\"utf-8\", errors=\"replace\") for i in ids)\njoined = b\"\".join(spell[i] for i in ids).decode(\"utf-8\")\nprint(list(raw), separate, joined)\nassert list(raw) == [195, 169, 97]\nassert separate != text and joined == text"
+          },
+          "challenge": {
+            "title": "Compare token budgets fairly",
+            "text": "Two tokenizers encode the same 1,200-byte document in 400 and 600 tokens. Their models report mean negative log likelihoods of 2.1 and 1.6 nats per token. Which assigns a smaller total coding cost to the given token sequences? Express both costs per input byte and state a comparison condition.",
+            "hint": "Multiply the average cost by the number of scored tokens before dividing by a common raw length.",
+            "solution": "The first costs 840 nats, or 0.70 per byte. The second costs 960 nats, or 0.80 per byte. The lower per-token number belonged to the longer sequence. Compare exactly the same raw text with a consistent policy for start markers, end markers and context resets. These calculations score the particular deterministic tokenizations. Other segmentations of the same bytes could have different probabilities."
+          }
+        }
       },
       {
         "id": "split_heads",
@@ -3221,11 +3251,41 @@
         "why": "Every query token compares its feature vector with every key vector. The dot product contracts the per-head feature dimension.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(11)\nbatch, time, width, heads = 2, 5, 12, 3\ndepth = width // heads\nproject = nn.Linear(width, 3 * width, bias=False)\nmix = nn.Linear(width, width, bias=False)\n\n\ndef attend(x):\n    blocks = project(x).chunk(3, dim=-1)\n    q, k, v = [t.reshape(batch, time, heads, depth).transpose(1, 2) for t in blocks]\n    scores = q @ k.transpose(-1, -2) / depth**0.5\n    mask = torch.ones(time, time, dtype=torch.bool).tril()\n    p = scores.masked_fill(~mask, -torch.inf).softmax(-1)\n    z = p @ v\n    torch.testing.assert_close(\n        z, F.scaled_dot_product_attention(q, k, v, is_causal=True)\n    )\n    return mix(z.transpose(1, 2).reshape(batch, time, width))\n\n\nx = torch.randn(batch, time, width)\ny = attend(x)\nx[:, -1] += 10\ndelta = (attend(x) - y).abs()\nprint(\"per-token changes\", delta.detach().amax(dim=(0, 2)))\nassert delta[:, :-1].max() < 1e-5 and delta[:, -1].max() > 0.01",
         "ref": "https://arxiv.org/abs/1706.03762",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Vaswani et al. · Attention Is All You Need (2017)",
         "predict": "With embedding width 12 and three heads, what number divides each head's raw scores?",
-        "resolution": "Each head has four channels, so divide by √4 = 2. Using the full embedding width would reduce score differences too much."
+        "resolution": "Each head has four channels, so divide by √4 = 2. Using the full embedding width would reduce score differences too much.",
+        "chapter": {
+          "idea": {
+            "title": "How can two heads read the same sequence differently?",
+            "text": "A transformer position might benefit from a nearby delimiter and a distant subject at the same time. A single attention distribution mixes the values using one set of weights. Multiple heads let different projected coordinates use different distributions. An output projection then recombines the resulting features.\n\nStart with a tensor of shape `[B, T, C]` for batch, time and model width. A single linear projection produces `3C` coordinates per token. Split those coordinates into queries, keys and values. For `H` equally sized heads, each block needs `D = C / H` coordinates per head. Divisibility is a design choice in this implementation.\n\nReshaping from `[B, T, C]` to `[B, T, H, D]` gives a name to the head coordinate. Transposing to `[B, H, T, D]` makes the last two axes suitable for a matrix product over tokens. The batch and head axes remain independent. A reshape alone cannot generally exchange time and head axes without moving values into the wrong groups."
+          },
+          "worked": {
+            "title": "Recombine two heads at one position",
+            "text": "Suppose two heads read three permitted tokens. Give each value one coordinate so each weighted sum is a single number. Use fixed probabilities to isolate the mixing calculation.\n\n| Head | Weights over tokens | Values | Head output |\n| --- | --- | --- | --- |\n| 0 | 0.5, 0.25, 0.25 | 2, 4, 8 | 4 |\n| 1 | 0.1, 0.2, 0.7 | 10, 0, 5 | 4.5 |\n\nThe first head computes `1 + 1 + 2 = 4`. The second computes `1 + 0 + 3.5 = 4.5`. Concatenation produces `[4, 4.5]`. An output projection with rows `[1, 1]` and `[1, −1]` returns `[8.5, −0.5]`. A head output lies within the range of its own scalar values here. The subsequent projection can move beyond those bounds.",
+            "question": "Keep both distributions fixed and increase the final value of head 1 from 5 to 7. By how much does the first projected coordinate increase?",
+            "hint": "The changed value has weight 0.7 in its head. The first projection row adds that head with coefficient one.",
+            "answer": "1.4",
+            "reason": ". The head output rises by `0.7 × 2`, and the first projected coordinate rises by the same amount."
+          },
+          "walkthrough": {
+            "title": "Trace the shape transformations in the lab",
+            "text": "The projection maps width twelve to thirty-six. After splitting and transposing, each query, key and value block has shape `[2, 3, 5, 4]`. The score matrix is `[2, 3, 5, 5]` and the divisor is the square root of four. A single five-by-five causal mask broadcasts across all six batch-head combinations.\n\nThe program checks the per-head weighted sums against `scaled_dot_product_attention` before applying the output projection. It transposes the heads back beside the coordinates of each token and reshapes to the original width. Finally it changes the last input and compares all outputs. Earlier positions remain unchanged because no earlier query can read that last key or value. The final position does change, which also shows the test perturbation reached the network."
+          },
+          "experiment": {
+            "title": "Write an incorrect reshape that passes a shape test",
+            "text": "Label every coordinate with a distinct integer. Compare a proper time-head exchange with a direct reshape that produces the same dimensions. Inspect which tokens the first head actually receives.",
+            "after": "The wrong version gives the first head `[0, 1]`, `[2, 3]` and `[4, 5]`. The first two pairs belong to the same token. Such a bug can mix future information into an earlier position before the causal mask is applied. A numbered tensor is often more informative than a random tensor for checking index semantics.",
+            "code": "import torch\n\nx = torch.arange(12).reshape(1, 3, 4)\ncorrect = x.reshape(1, 3, 2, 2).transpose(1, 2)\nwrong = x.reshape(1, 2, 3, 2)\nprint(correct[0, 0].tolist(), wrong[0, 0].tolist())\nassert correct.shape == wrong.shape\nassert correct[0, 0].tolist() == [[0, 1], [4, 5], [8, 9]]\nassert not torch.equal(correct, wrong)\ntorch.testing.assert_close(correct.transpose(1, 2).reshape_as(x), x)"
+          },
+          "challenge": {
+            "title": "Estimate the memory cost of adding heads",
+            "text": "A direct implementation materializes scores for batch size two, sequence length 512, model width 256 and eight heads in float32. How many MiB does the score tensor alone require? What changes if you double the head count while holding model width fixed?",
+            "hint": "The score tensor has one square matrix per batch element and head. Each float32 value uses four bytes.",
+            "solution": "The tensor holds `2 × 8 × 512² = 4194304` values, requiring 16 MiB. Sixteen heads double that allocation to 32 MiB while head width falls from 32 to 16. The total query, key and value widths stay fixed. The arithmetic per dot product shrinks while the number of score matrices grows. Fused attention kernels can avoid storing the complete score tensor, so the calculation describes the explicit implementation and provides a reference for profiling."
+          }
+        }
       },
       {
         "id": "tiny_gpt",
@@ -3244,11 +3304,41 @@
         "why": "Three fair bits cost 3 log(2) nats. Spread across four predictions this contributes about 0.5199 even with no final error.",
         "code": "import itertools\n\nimport torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\n\nclass Decoder(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.token = nn.Embedding(2, 16)\n        self.position = nn.Embedding(4, 16)\n        self.norm1, self.norm2 = nn.LayerNorm(16), nn.LayerNorm(16)\n        self.attn = nn.MultiheadAttention(16, 2, batch_first=True)\n        self.ff = nn.Sequential(nn.Linear(16, 32), nn.GELU(), nn.Linear(32, 16))\n        self.out = nn.Sequential(nn.LayerNorm(16), nn.Linear(16, 2))\n\n    def forward(self, ids):\n        t = ids.shape[1]\n        x = self.token(ids) + self.position(torch.arange(t, device=ids.device))\n        h = self.norm1(x)\n        forbidden = torch.ones(t, t, dtype=torch.bool, device=x.device).triu(1)\n        x = x + self.attn(h, h, h, attn_mask=forbidden, need_weights=False)[0]\n        return self.out(x + self.ff(self.norm2(x)))\n\n\ntorch.manual_seed(12)\ntorch.set_num_threads(1)\nx = torch.tensor(list(itertools.product(range(2), repeat=4)))\ntarget = torch.cat([x[:, 1:], x[:, :1]], dim=1)\nmodel = Decoder()\nopt = torch.optim.AdamW(model.parameters(), lr=0.008)\nfor step in range(201):\n    logits = model(x)\n    loss = F.cross_entropy(logits.transpose(1, 2), target, reduction=\"none\")\n    if step in (0, 50, 200):\n        print(step, \"nats per position\", [round(v, 3) for v in loss.mean(0).tolist()])\n    if step == 200:\n        break\n    opt.zero_grad()\n    loss.mean().backward()\n    opt.step()\ncorrect = (logits[:, -1].argmax(-1) == x[:, 0]).sum().item()\nprint(\"copied\", correct, \"/ 16\")\nassert correct == 16 and 0.51 < loss.mean().item() < 0.54",
         "ref": "https://github.com/karpathy/nanoGPT",
-        "minutes": 45,
+        "minutes": 60,
         "req": null,
         "credit": "Andrej Karpathy · nanoGPT",
         "predict": "Predict the best possible mean loss over four positions if the last prediction is perfect and the first three remain fair coins.",
-        "resolution": "Each fair bit contributes log(2) nats. The mean approaches 3 log(2) / 4, about 0.5199. The final prediction contributes zero in this limit."
+        "resolution": "Each fair bit contributes log(2) nats. The mean approaches 3 log(2) / 4, about 0.5199. The final prediction contributes zero in this limit.",
+        "chapter": {
+          "idea": {
+            "title": "How can a perfect solution still have a loss near 0.52?",
+            "text": "In a language model, some next tokens are predictable from earlier context and others remain uncertain. A declining average loss can hide which positions the model has solved. A miniature decoder trained on all four-bit strings gives us a way to calculate exactly how much information each prediction can use.\n\nWrite a sequence as `[a, b, c, d]`. At each position the model sees the prefix ending there. Its targets are `[b, c, d, a]`. The first three predictions ask for an independent future bit. The final target asks for a bit already seen at the very beginning. A model has to carry or retrieve that information across positions.\n\nThis is a small experiment in the style of a GPT decoder. It isolates causal attention, residual paths, position information and token prediction from the complexities of a natural-language dataset. Enumerating every input lets us prove when an unexpectedly low loss is evidence of a bug."
+          },
+          "worked": {
+            "title": "Derive the best possible per-position loss",
+            "text": "All sixteen inputs occur once with equal weight. For any fixed prefix shorter than four bits, the remaining possibilities are balanced between zero and one at the next position. Assigning probability `p` to one gives expected loss `−0.5 log p − 0.5 log(1 − p)`. The minimum occurs at `p = 0.5`, yielding `log(2)` nats.\n\n| Position | Visible bits | Target | Best possible loss |\n| --- | --- | --- | --- |\n| 0 | a | b | log 2 |\n| 1 | a, b | c | log 2 |\n| 2 | a, b, c | d | log 2 |\n| 3 | a, b, c, d | a | Approaches zero |\n\nA decoder can approach zero loss on the last bit by making the correct logit much larger than the other. The mean across all positions approaches `3 log(2) / 4 ≈ 0.51986`. A deterministic classifier can be correct on half of each of the first three targets and all of the last ones. Its best joint token accuracy over these equally weighted positions is 62.5 percent.",
+            "question": "Use eight independent bits, shift the next-bit targets in the same way and copy the first bit at the end. How many positions remain inherently unpredictable?",
+            "hint": "Count positions whose target is still outside their visible prefix.",
+            "answer": "7",
+            "reason": ". Only the final target comes from known history. The mean loss floor becomes seven eighths of log two."
+          },
+          "walkthrough": {
+            "title": "Read the decoder one residual at a time",
+            "text": "The program lists all binary tuples with `itertools.product`. It creates targets by shifting the last three columns left and appending the first. The input combines trainable token and position tables. Position information makes the first token distinguishable from a later token with the same bit.\n\nThe first normalization feeds two attention heads. The upper triangular Boolean mask passed to `MultiheadAttention` marks future keys as forbidden. The module returns a tuple, so element zero supplies the attention output for the residual addition. A second normalization and feed-forward transformation update each position before the final classifier.\n\nCross-entropy receives the class dimension in slot one after transposition. Setting `reduction=\"none\"` preserves the loss for every example and position. The recorded final vector is about `[0.693, 0.693, 0.693, 0]`. Reporting only the scalar mean would obscure the one position where learning is visible."
+          },
+          "experiment": {
+            "title": "Certify the information limit by counting prefixes",
+            "text": "Compute the best achievable log loss for every position directly from the empirical target distribution within each visible prefix. This experiment needs no trained model or optimization.",
+            "after": "Each prefix group contributes its count times its empirical entropy. Extending the visible slice by one extra token would reveal the answer for the first three positions. Try that change and predict which assertion breaks. This test gives a way to detect an impossible training result before inspecting every network weight.",
+            "code": "from collections import Counter, defaultdict\nfrom itertools import product\nfrom math import isclose, log\n\nrows = list(product((0, 1), repeat=4))\nfloors = []\nfor t in range(4):\n    groups = defaultdict(Counter)\n    for row in rows:\n        groups[row[:t+1]][row[(t+1) % 4]] += 1\n    cost = sum(-n * log(n / sum(group.values()))\n               for group in groups.values() for n in group.values())\n    floors.append(cost / len(rows))\nprint(floors)\nassert all(isclose(v, log(2)) for v in floors[:3])\nassert floors[3] == 0"
+          },
+          "challenge": {
+            "title": "Decide whether copying proves algorithmic generalization",
+            "text": "The decoder gets all sixteen final bits correct. A teammate claims it has learned to copy at arbitrary lengths. Identify two limitations and propose a more demanding experiment.",
+            "hint": "Inspect which lengths the position embedding accepts and which sequences were held out.",
+            "solution": "The training set exhausts the four-bit domain and the position table supports only four slots. Perfect performance establishes the learned behavior on that finite task. Build a model that accepts longer contexts, train on a defined range of lengths and reserve unseen lengths and prefixes for evaluation. Randomize the intervening bits and compare with a model that sees only the latest token. Report final-bit accuracy by length along with suffix-invariance tests to detect information leaks."
+          }
+        }
       },
       {
         "id": "decode",
@@ -3267,11 +3357,41 @@
         "why": "Positive scaling preserves logit order. No excluded symbol is available to the sampler.",
         "code": "import torch\n\nalphabet = \"abcd\"\ntable = torch.tensor(\n    [\n        [0.0, 3.0, 2.0, 1.0],\n        [1.0, 0.0, 2.0, 4.0],\n        [2.0, 1.0, 0.0, 3.0],\n        [4.0, 2.0, 1.0, 0.0],\n    ]\n)\n\n\ndef generate(temp, k):\n    scores, ids = (table / temp).topk(k, dim=1)\n    probs = scores.softmax(1)\n    entropy = -(probs[0] * probs[0].log2()).sum()\n    rng = torch.Generator().manual_seed(8)\n    token, text = 0, \"a\"\n    for _ in range(24):\n        j = torch.multinomial(probs[token], 1, generator=rng).item()\n        token = ids[token, j].item()\n        text += alphabet[token]\n    return entropy.item(), text\n\n\nfor k, temperature in [(1, 1.0), (4, 0.3), (4, 2.0), (2, 2.0)]:\n    bits, text = generate(temperature, k)\n    print(f\"k {k}  T {temperature}  {bits:.2f} bits  {text}\")\nassert generate(0.5, 1) == generate(3, 1)",
         "ref": "https://karpathy.github.io/2015/05/21/rnn-effectiveness/",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Andrej Karpathy · The Unreasonable Effectiveness of Recurrent Neural Networks (2015)",
         "predict": "If k is one and every row has a unique maximum, can raising the temperature introduce a different character?",
-        "resolution": "No. A positive finite temperature preserves logit order in exact arithmetic. With one candidate, all probability goes to that same symbol."
+        "resolution": "No. A positive finite temperature preserves logit order in exact arithmetic. With one candidate, all probability goes to that same symbol.",
+        "chapter": {
+          "idea": {
+            "title": "When does sampling change a model’s answer?",
+            "text": "A language model supplies one logit per possible next token. The decoder turns those logits into an actual choice, appends the token and repeats. A single changed decision can alter every later input. Comparing two completed strings alone makes it difficult to see whether the model changed or only the sampling procedure changed.\n\nSeparate the decisions. Temperature divides logits by a positive scalar before softmax. A smaller temperature magnifies existing differences. A larger one shrinks them. For any two tokens with scores `sᵢ` and `sⱼ`, the probability ratio becomes `exp((sᵢ − sⱼ) / T)`. The ordering of distinct logits stays fixed for every positive finite temperature in exact arithmetic.\n\nTop-k sampling keeps only the k highest scores and normalizes their probabilities over that subset. A token outside the subset has zero chance at that step. Temperature changes how probability is distributed among survivors. These choices describe a generation policy and can be changed without training new weights."
+          },
+          "worked": {
+            "title": "Convert a pair of score gaps into odds",
+            "text": "Choose three scores `[log 4, log 2, 0]`. Exponentiating at unit temperature gives weights 4, 2 and 1. At half temperature the scores double, which squares those weights. At double temperature the weights become their square roots.\n\n| Setting | Relative weights | Probability of first token |\n| --- | --- | --- |\n| T = 1, k = 3 | 4, 2, 1 | 4/7 |\n| T = 0.5, k = 3 | 16, 4, 1 | 16/21 |\n| T = 1, k = 2 | 4, 2, 0 | 2/3 |\n| T = 2, k = 1 | 2, 0, 0 | 1 |\n\nLower temperature and a smaller k can both concentrate mass. Only the truncation in this example forbids an otherwise possible continuation outright. When one token remains, no finite positive temperature can introduce a second choice. A temperature of zero requires an explicit greedy branch to avoid division by zero.",
+            "question": "At temperature 0.5, keep only the top two tokens from the worked example. What is the probability of choosing the first token?",
+            "hint": "Use the squared weights from the second row and remove the final candidate before normalizing.",
+            "answer": "0.8",
+            "reason": ". The surviving weights are 16 and 4, so the first token receives 16 out of 20."
+          },
+          "walkthrough": {
+            "title": "Follow one random draw back to its vocabulary ID",
+            "text": "The lab uses four letters and a fixed table of next-token scores. The current letter selects a row. `topk` returns both the selected scores and the original vocabulary IDs. After softmax, `multinomial` returns an index within this shorter candidate list. The lookup `ids[token, j]` converts that index back to the correct letter.\n\nFor the starting letter a, the largest score belongs to b. With `k = 1` the path continues to d, then a, repeating the same cycle. At higher temperature with all four choices available, the recorded first-step entropy rises to about 1.80 bits. The expression uses base-two logarithms and summarizes only that first row. Later steps can have different uncertainty because they use other rows."
+          },
+          "experiment": {
+            "title": "Prove a decoding bug with a two-token shortlist",
+            "text": "Use a vocabulary where the two favorites have IDs far from zero. Compare the selected local indices with their original IDs and compute the entropy limit for the retained candidates.",
+            "after": "Interpreting local positions as vocabulary IDs would emit 0 and 1, both explicitly excluded. With an extremely large temperature the two surviving probabilities approach one half and their entropy approaches one bit. The other three tokens remain unavailable. Testing this mapping directly is more reliable than hoping a sampled string looks plausible.",
+            "code": "import math\nimport torch\n\nscores = torch.tensor([-4., -1., 0., 4., 2.])\nvalues, ids = scores.topk(2)\np = (values / 1e6).softmax(0)\nentropy = -(p * p.log2()).sum()\nchoices = torch.tensor([0, 1, 0])\ntokens = ids[choices]\nprint(ids.tolist(), tokens.tolist(), entropy.item())\nassert tokens.tolist() == [3, 4, 3]\nassert math.isclose(entropy.item(), 1., abs_tol=1e-5)"
+          },
+          "challenge": {
+            "title": "Compare decoders without confusing chance with quality",
+            "text": "A colleague shows one fluent paragraph generated at low temperature and one repetitive paragraph at high temperature. Design a comparison that can support a statement about repetition, diversity and task performance.",
+            "hint": "Keep the prompt set and model fixed. Decide what should be measured across multiple samples and what should be scored under the original model.",
+            "solution": "Preselect prompts, maximum lengths, stop conditions and a grid of temperature and k values. Generate several completions per prompt and setting with recorded random seeds. Compare the fraction of repeated phrases, distinct continuations and an independent task measure such as pass rate on a fixed set of unit tests for programming prompts. Summarize paired differences by prompt and inspect failure examples. Score teacher-forced likelihood under the same original model separately. Changing the sampler can change the distribution of generated text while leaving the original logits for a fixed prefix identical."
+          }
+        }
       }
     ],
     "demo": "merges",
@@ -3312,11 +3432,41 @@
         "why": "The check can expose broken optimization. It also happily memorizes a consistent but mislabeled batch.",
         "code": "import torch\nfrom torch import nn\n\ntorch.set_num_threads(1)\nfor conflict in (False, True):\n    torch.manual_seed(8)\n    x = torch.eye(8)\n    y = torch.arange(8) % 2\n    if conflict:\n        x[-1] = x[0]\n    model = nn.Sequential(nn.Linear(8, 16), nn.Tanh(), nn.Linear(16, 2))\n    opt = torch.optim.Adam(model.parameters(), lr=0.03)\n    for _ in range(160):\n        loss = nn.functional.cross_entropy(model(x), y)\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\n    with torch.no_grad():\n        hits = (model(x).argmax(1) == y).sum().item()\n        print(\"conflict\", conflict, \"hits\", hits, \"loss\", round(loss.item(), 4))\n        assert hits == (7 if conflict else 8)",
         "ref": "https://karpathy.github.io/2019/04/25/recipe/",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Andrej Karpathy · A Recipe for Training Neural Networks (2019)",
         "predict": "In the contradictory batch, how many of the eight labels can a deterministic model get right at most?",
-        "resolution": "Seven. Identical inputs lead to identical predictions, so at least one member of the contradictory pair must be wrong."
+        "resolution": "Seven. Identical inputs lead to identical predictions, so at least one member of the contradictory pair must be wrong.",
+        "chapter": {
+          "idea": {
+            "title": "What should a network be able to memorize?",
+            "text": "Before starting a long training run, isolate a tiny fixed set of examples and ask the model to fit it repeatedly. This diagnostic from Andrej Karpathy’s training recipe removes much of the variation caused by changing data. It gives you a short path from a suspicious output to the exact examples and parameter updates responsible for it.\n\nStart with clean labels, fixed preprocessing and a model with enough capacity for the tiny task. Turn off random augmentation and unnecessary regularization for this test. Capture the batch after all normal input transformations, then inspect every row and target. A raw photograph can be distinct while its model input becomes identical to another after an aggressive crop or rounding operation.\n\nBefore setting a stopping criterion, work out the best performance possible from the supplied features. Identical inputs with conflicting labels force a deterministic classifier to return the same logits for those rows. Zero training loss may be mathematically impossible. That is information about the dataset and representation."
+          },
+          "worked": {
+            "title": "Count label conflicts after preprocessing",
+            "text": "A four-bit sensor code is rounded to one of three visible patterns. Six labeled rows remain. Group the rows by what the model actually sees, then count the labels within each pattern.\n\n| Pattern | Class 0 | Class 1 | Most correct | Best probability of class 1 |\n| --- | --- | --- | --- | --- |\n| A | 2 | 1 | 2 | 1/3 |\n| B | 0 | 2 | 2 | 1 |\n| C | 1 | 0 | 1 | 0 |\n\nAt most five of six rows can be correct. Cross-entropy asks a more detailed question than accuracy. For pattern A, a predicted class-one probability `p` incurs total loss `−2 log(1 − p) − log p`. Its minimum occurs at one third. The pure patterns can approach zero loss. The best mean across the six rows approaches `(−2 log(2/3) − log(1/3)) / 6`, about 0.318 nats.",
+            "question": "Add one more example of pattern A labeled class 1. How many of the seven examples can a deterministic classifier now get right at most?",
+            "hint": "Recount the majority size within each pattern. The new observation creates a tie in A.",
+            "answer": "5",
+            "reason": " examples. Either label wins two of the four A rows, while B and C still contribute three correct between them."
+          },
+          "walkthrough": {
+            "title": "Explain the two runs in the lab",
+            "text": "`torch.eye(8)` gives eight distinct one-hot inputs. Alternating the labels makes four examples of each class. In the clean run every example has its own active feature. A model with sufficient capacity can fit the batch, and the recorded loss rounds to zero after 160 updates.\n\nIn the conflicting run the last input is replaced by the first while its original label remains one. The first input has label zero. The same observed vector must now support both answers. The best balanced probability on this pair is one half. The pair contributes `2 log(2) / 8`, about 0.1733, to the batch mean. The reported seven correct and remaining loss are precisely the behavior the conflict predicts."
+          },
+          "experiment": {
+            "title": "Detect collisions introduced by a transform",
+            "text": "Compare a tiny table before and after rounding. Compute an accuracy ceiling by summing majority counts over groups of identical feature rows. This procedure can expose a preprocessing problem without running an optimizer.",
+            "after": "The first pair collapses to zero with opposite labels. The next pair also collides but agrees on class one. A duplicate count alone cannot distinguish harmless repetition from a contradiction. This ceiling assumes a deterministic predictor that depends only on the supplied value. A small model might fall below the bound because it cannot express every mapping.",
+            "code": "from collections import Counter, defaultdict\n\nraw = [.12, .18, .71, .82, 1.9]\nlabels = [0, 1, 1, 1, 0]\n\ndef limit(features):\n    counts = defaultdict(Counter)\n    for value, label in zip(features, labels):\n        counts[value][label] += 1\n    return sum(max(row.values()) for row in counts.values())\n\nrounded = [round(x) for x in raw]\nprint(rounded, limit(raw), limit(rounded))\nassert limit(raw) == 5 and limit(rounded) == 4"
+          },
+          "challenge": {
+            "title": "Investigate a clean batch that still fails",
+            "text": "A model predicts the same score on eight distinct examples for 100 steps. The labels are consistent and all parameters have finite values. Design three measurements to distinguish an input problem, a disconnected gradient path and an optimizer that never updates the intended parameters.",
+            "hint": "Observe the input entering the first layer, the gradient after backward and the parameter change after the step.",
+            "solution": "Record the first-layer inputs and verify distinct rows and sensible feature ranges. After a single backward pass inspect gradient presence and magnitude in the head and body. A missing gradient can signal an accidental detach or an unused branch. Clone representative parameters immediately before the optimizer step and measure their change afterward. Nonzero gradients with zero changes suggest a zero learning rate, an incorrect parameter group or an update too small for the stored dtype. Restore regularization and new data gradually once the fixed batch behaves as predicted."
+          }
+        }
       },
       {
         "id": "init_depth",
@@ -3335,11 +3485,41 @@
         "why": "Matched random draws let us compare scales on the same directions. Try several seeds to study variability across directions.",
         "code": "import torch\n\ntorch.manual_seed(18)\ntorch.set_num_threads(1)\nwidth = 128\ninputs = torch.randn(256, width)\nweights = torch.randn(20, width, width) / width**0.5\nfinal = []\nfor gain in (1.0, 2**0.5):\n    x = inputs\n    for depth, w in enumerate(weights, 1):\n        x = (x @ (gain * w)).relu()\n        if depth in (1, 5, 10, 20):\n            print(\n                f\"gain {gain:.2f}   depth {depth:2d}   moment {x.square().mean():.3g}\"\n            )\n    final.append(x.square().mean())\ntorch.testing.assert_close(final[1] / final[0], torch.tensor(2.0**20))",
         "ref": "https://arxiv.org/abs/1502.01852",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "credit": "He et al. · Delving Deep into Rectifiers (2015)",
         "predict": "If the second moment halves at every layer, what fraction remains after twenty layers?",
-        "resolution": "The multiplier is (1/2)²⁰, about 9.54 × 10⁻⁷. The measured ratio can vary with finite-width random layers."
+        "resolution": "The multiplier is (1/2)²⁰, about 9.54 × 10⁻⁷. The measured ratio can vary with finite-width random layers.",
+        "chapter": {
+          "idea": {
+            "title": "Why can a signal fade before training begins?",
+            "text": "Stack twenty linear transformations with ReLU activations. Even before any training, the scale of the initial weights decides whether useful variation survives to the output. A small mismatch repeated at every layer can become enormous. To reason about this propagation, track the second moment, the average of squared activations.\n\nThe second moment differs from variance when a distribution has a nonzero mean. ReLU turns negative inputs into zero and leaves positive inputs untouched. A symmetric preactivation distribution therefore loses half its squared mass on average and acquires a positive mean. Directly measuring the mean square makes the propagation calculation simpler.\n\nFor a linear unit with `n` inputs, independent zero-mean weights of variance `s²` and input second moment `q`, the expected preactivation square is `n s² q` under the usual independence assumptions and zero bias. Cross terms average away. Under symmetry, ReLU then leaves approximately `n s² q / 2`. Choosing `s² = 2 / n` balances that factor in expectation. This is the motivation for the rectifier-aware scaling developed by He and colleagues."
+          },
+          "worked": {
+            "title": "Predict a four-layer signal budget",
+            "text": "Suppose the input second moment is one, every layer has the same width and the idealized symmetry calculation applies at each layer. Compare two choices of weight variance, `1 / n` and `2 / n`.\n\n| ReLU layers | Variance 1/n | Variance 2/n |\n| --- | --- | --- |\n| 0 | 1 | 1 |\n| 1 | 0.5 | 1 |\n| 2 | 0.25 | 1 |\n| 4 | 0.0625 | 1 |\n| 10 | 0.0009765625 | 1 |\n\nThe first initialization loses a factor of sixteen after just four layers. The second aims to preserve the expected scale. A single network instance can deviate substantially from this ideal. Channels are finite, activations become correlated and the same weights are shared across a batch. Use the calculation to choose an initial experiment and measure the actual network.",
+            "question": "For a ReLU layer with 128 inputs and zero bias, what weight standard deviation corresponds to a variance of `2 / 128`?",
+            "hint": "Take the square root after computing the variance. Standard deviation is the scale applied to a unit normal draw.",
+            "answer": "0.125",
+            "reason": ". The variance is one sixty-fourth, giving a standard deviation of one eighth."
+          },
+          "walkthrough": {
+            "title": "Separate two claims hidden in the printed ratio",
+            "text": "The lab samples one stack of twenty weight matrices and reuses it for both gains. The matrices initially have the `1 / √width` scale. The second pass multiplies each by √2. Input values and directions of the random weights are identical across runs. The recorded final second moments are about `1.83 × 10⁻⁶` and 1.92.\n\nWhy does the final assertion expect a ratio of `2²⁰` even though the second run drifts away from one? ReLU is positively homogeneous. For positive `a`, `ReLU(ax) = a ReLU(x)`. Scaling every weight by √2 multiplies the final activations by `(√2)²⁰` along this same bias-free path. Squaring gives the stated ratio. This deterministic comparison and the expectation over random networks answer different questions."
+          },
+          "experiment": {
+            "title": "Break the scaling law with a bias",
+            "text": "Use fixed small matrices to compare two depth-three networks that share all weights apart from a gain. Then give every layer the same additive bias and see which identity fails.",
+            "after": "Doubling every weight makes the bias-free output eight times larger. With a fixed added offset the last layer receives contributions with different numbers of gain factors. A single common multiplier can no longer be extracted. Residual paths also combine signals that have passed through different numbers of transformations.",
+            "code": "import torch\n\nw = torch.tensor([[1., -.1], [.2, .8]])\ndef forward(gain, bias):\n    x = torch.tensor([[1., 2.]])\n    for _ in range(3):\n        x = (x @ (w * gain) + bias).relu()\n    return x\n\nplain = forward(1., 0.)\nscaled = forward(2., 0.)\nprint(plain.tolist(), scaled.tolist(), forward(2., 1.).tolist())\ntorch.testing.assert_close(scaled, 8 * plain)\nassert not torch.allclose(forward(2., 1.), 8 * forward(1., 1.))"
+          },
+          "challenge": {
+            "title": "Generalize the calculation to a leaky rectifier",
+            "text": "A leaky ReLU returns its input for positive values and one tenth of its input for negative values. Under the same symmetric preactivation assumptions, derive the fraction of the second moment retained and the variance needed to preserve scale.",
+            "hint": "Square the negative-side slope before combining the two halves of the distribution.",
+            "solution": "The positive half contributes 0.5 of the original second moment. The negative half contributes `0.5 × 0.1² = 0.005`. The retained fraction is 0.505. Solve `0.505 n s² = 1` to get `s² = 2 / (1.01n)`. Setting the negative slope to zero recovers the ordinary ReLU result, while a slope of one recovers the linear variance `1 / n`. These endpoint checks can catch a missing square in the derivation."
+          }
+        }
       },
       {
         "id": "norm_axes",
@@ -3358,11 +3538,41 @@
         "why": "The normalized shape specifies the trailing dimensions of each independent normalization group.",
         "code": "import torch\nfrom torch import nn\n\nx = torch.tensor([[1.0, 2.0, 5.0], [4.0, 2.0, 1.0], [3.0, 7.0, 3.0]])\naltered = x.clone()\naltered[-1] += 100\nbn = nn.BatchNorm1d(3, affine=False)\nln = nn.LayerNorm(3, elementwise_affine=False)\nfor axis, layer in [(0, bn), (1, ln)]:\n    centered = x - x.mean(axis, keepdim=True)\n    manual = centered / (x.var(axis, correction=0, keepdim=True) + layer.eps).sqrt()\n    torch.testing.assert_close(layer(x), manual)\n    change = (layer(altered)[0] - layer(x)[0]).abs().max().item()\n    print(type(layer).__name__, \"first-row shift\", round(change, 4))\n    assert (change > 0.01) == (axis == 0)\nbn.eval()\ntorch.testing.assert_close(bn(altered)[0], bn(x)[0])\nprint(\"frozen statistics pass\")",
         "ref": "https://arxiv.org/abs/1502.03167",
-        "minutes": 35,
+        "minutes": 50,
         "req": null,
         "credit": "Ioffe & Szegedy · Batch Normalization (2015)",
         "predict": "Change only the last row by a large amount. Which normalization can alter the first row in training mode?",
-        "resolution": "Training-mode BatchNorm pools across examples. LayerNorm over the feature width touches only values within each row."
+        "resolution": "Training-mode BatchNorm pools across examples. LayerNorm over the feature width touches only values within each row.",
+        "chapter": {
+          "idea": {
+            "title": "Can another example change my prediction?",
+            "text": "A service processes the same request alone and beside several unrelated requests. The returned vector changes. A common place to investigate is normalization. To predict the effect of changing one input value, identify every output that shares its mean and variance.\n\nFor a group of numbers, subtract the group mean and divide by the square root of its variance plus a small constant `ε`. The constant keeps the divisor positive even for a group of identical entries. Learned scale and shift parameters can then adapt the normalized coordinates. In this lesson we disable those learned adjustments to isolate which values share statistics.\n\nFor a matrix of examples by features, training-mode batch normalization computes separate statistics for each feature over examples. Layer normalization over the final feature dimension computes a separate set of statistics for each example. With higher-dimensional arrays, always inspect the exact dimensions being reduced. A different input layout changes the meaning of a normalization call."
+          },
+          "worked": {
+            "title": "Normalize the same four values in two directions",
+            "text": "Take two examples, `[1, 3]` and `[5, 3]`. Use the population variance for the forward normalization and ignore the tiny epsilon correction when the variance is positive. For an all-equal group, keep epsilon so its centered zeros remain zero.\n\n| Group | Entries | Mean | Variance | Normalized values |\n| --- | --- | --- | --- | --- |\n| Feature 0 | 1, 5 | 3 | 4 | −1, 1 |\n| Feature 1 | 3, 3 | 3 | 0 | 0, 0 |\n| Example 0 | 1, 3 | 2 | 1 | −1, 1 |\n| Example 1 | 5, 3 | 4 | 1 | 1, −1 |\n\nReassemble the first two rows by columns to get batch-normalized examples `[−1, 0]` and `[1, 0]`. The last two rows already describe the layer-normalized examples. The same input value 3 can become zero, positive one or negative one depending on its comparison group. A constant feature carries no contrast across this batch, yet it can be above or below its own example’s mean.",
+            "question": "Add 10 to every coordinate of example 1 only. What is the new batch mean of feature 0?",
+            "hint": "The first column contains the original 1 and the updated 15.",
+            "answer": "8",
+            "reason": ". Example 0 stayed unchanged as input, but one of the statistics used to transform it moved from 3 to 8. With only two rows, the normalized signs can still look nearly unchanged."
+          },
+          "walkthrough": {
+            "title": "Check the reduction dimensions in the program",
+            "text": "The lab uses three rows and three features to make changes in the other examples visible. The manual calculation uses `axis=0` for batch normalization and `axis=1` for layer normalization. Keeping the reduced axis as a singleton aligns the mean and variance with their correct groups during subtraction and division.\n\n`correction=0` divides by the group size. This matches the variance used to normalize the current batch in the forward calculation. Running statistics kept for later evaluation have their own update rules. The script perturbs the last example by 100 and compares the first output row. Its largest change under training batch normalization is about 1.889. The layer normalization change is zero.\n\nCalling `bn.eval()` switches this configured batch normalization layer to its stored statistics. Both test inputs now share a fixed reference, so changing a companion row leaves the first output unchanged. Always check whether tracking of running statistics was enabled in a model you receive."
+          },
+          "experiment": {
+            "title": "Test whether a future token leaks through normalization",
+            "text": "A causal model carries an array with shape `[batch, time, channel]`. Compare normalization over channels at each position with normalization over the complete time-by-channel block. Perturb only the final token.",
+            "after": "Both calls use layer normalization. Only the wider reduction lets the final token change the first one. A triangular attention mask cannot repair information already mixed by a previous operation. Apply a prefix-invariance test to the complete model, including preprocessing and normalization.",
+            "code": "import torch\nfrom torch.nn.functional import layer_norm\n\nx = torch.tensor([[[1., 2.], [3., 4.], [5., 6.]]])\naltered = x.clone()\naltered[:, -1] += 100\nlocal = layer_norm(x, (2,))\nwide = layer_norm(x, (3, 2))\nprint(local[0, 0].tolist(), wide[0, 0].tolist())\ntorch.testing.assert_close(local[:, 0], layer_norm(altered, (2,))[:, 0])\nassert not torch.allclose(wide[:, 0], layer_norm(altered, (3, 2))[:, 0])"
+          },
+          "challenge": {
+            "title": "Design a test for a frozen image encoder",
+            "text": "A team freezes all encoder weights and trains a classifier on images grouped by camera. At evaluation, accuracy depends on which camera supplied the most recent training batch. Identify a stateful mechanism that could explain this, and propose a test that separates it from changes in the classifier.",
+            "hint": "Inspect the state dictionary beyond named parameters. Keep the exact same probe image and classifier weights.",
+            "solution": "Training-mode batch normalization can update running means and variances using the most recent camera’s distribution. Save two identical model copies, pass different camera batches through their frozen bodies in training mode without an optimizer step, then evaluate the same probe in evaluation mode. Compare stored buffers, body representations and head outputs. Repeat with both bodies kept in evaluation mode throughout. A difference only in the first experiment implicates changing normalization state."
+          }
+        }
       },
       {
         "id": "adam_decay",
@@ -3381,11 +3591,41 @@
         "why": "The decoupled update subtracts learning rate times decay times the current value, which is 0.1 × 0.2 × 10.",
         "code": "import torch\n\nfor optimizer in (torch.optim.Adam, torch.optim.AdamW):\n    p = torch.nn.Parameter(torch.tensor([1.0, 10.0]))\n    before = p.detach().clone()\n    opt = optimizer([p], lr=0.1, weight_decay=0.2)\n    p.grad = torch.zeros_like(p)\n    opt.step()\n    drop = before - p.detach()\n    print(optimizer.__name__, \"absolute\", drop, \"relative\", drop / before)\n    expected = (\n        before * 0.02 if optimizer is torch.optim.AdamW else torch.full_like(p, 0.1)\n    )\n    torch.testing.assert_close(drop, expected)",
         "ref": "https://arxiv.org/abs/1711.05101",
-        "minutes": 30,
+        "minutes": 45,
         "req": null,
         "credit": "Loshchilov & Hutter · Decoupled Weight Decay Regularization (2017)",
         "predict": "Which optimizer will subtract nearly the same absolute amount from both starting values?",
-        "resolution": "Adam with coupled regularization subtracts approximately 0.1 from each positive weight in this first step. AdamW subtracts 0.02 from the first weight and 0.2 from the second."
+        "resolution": "Adam with coupled regularization subtracts approximately 0.1 from each positive weight in this first step. AdamW subtracts 0.02 from the first weight and 0.2 from the second.",
+        "chapter": {
+          "idea": {
+            "title": "Why does the same decay setting move two weights differently?",
+            "text": "A model contains parameters with very different magnitudes. You want a regularizer that shrinks each by the same fraction at each update. Adding a squared-norm penalty to the objective gives a gradient proportional to each parameter. Under ordinary SGD that creates proportional shrinkage. Under an adaptive optimizer the processing applied to that gradient changes the result.\n\nAdam keeps estimates of the first and second moments of gradients. It divides a bias-corrected first moment by the square root of a bias-corrected second moment plus a small epsilon. With coupled weight decay, the term `λw` is added to the data gradient before these estimates are updated. The regularizer therefore also influences the optimizer’s memory.\n\nAdamW separates weight decay from that moment calculation. An update includes a direct parameter factor `1 − ηλ`, where `η` is learning rate and `λ` the decay coefficient, plus the Adam update formed from the data gradient. The distinction is easiest to isolate on a first step when the data gradient is explicitly zero."
+          },
+          "worked": {
+            "title": "Solve the first update exactly enough to see the difference",
+            "text": "Start fresh optimizers with learning rate 0.05 and decay coefficient 0.4. Use two positive weights, 2 and 8. In the coupled version the effective gradients are 0.8 and 3.2. After first-step bias correction the moments equal the gradient and its square. Ignoring epsilon for these nonzero values, their quotient is one.\n\n| Initial weight | Coupled gradient | Adam decrease | AdamW decrease |\n| --- | --- | --- | --- |\n| 2 | 0.8 | 0.05 | 0.04 |\n| 8 | 3.2 | 0.05 | 0.16 |\n\nThe coupled first step reduces both positive weights by about 0.05. That is a much larger fraction of 2 than of 8. AdamW multiplies by 0.98, removing two percent from each. Later Adam steps also depend on earlier gradients, so this first-step simplification cannot be applied uncritically throughout training.",
+            "question": "With the same settings and an explicit zero data gradient, how much does AdamW subtract from a positive weight of 15 on the first step?",
+            "hint": "Multiply the weight by the product of learning rate and decay coefficient.",
+            "answer": "0.3",
+            "reason": ". The shrinkage fraction is 0.02. The new weight is 14.7."
+          },
+          "walkthrough": {
+            "title": "Read the absolute and relative columns together",
+            "text": "The baseline uses initial weights 1 and 10, rate 0.1 and decay 0.2. Its Adam configuration uses the coupled default. The first row of reported absolute changes is approximately `[0.1, 0.1]`. Dividing by the initial weights gives relative changes 0.1 and 0.01.\n\nAdamW instead gives absolute changes 0.02 and 0.2, with the same 0.02 relative change for each. `before = p.detach().clone()` preserves the original values even though the optimizer modifies the parameter in place. The explicit zero gradient tells the optimizer that this parameter participates in the step. A missing gradient can cause the optimizer to skip the parameter altogether."
+          },
+          "experiment": {
+            "title": "Measure decay over an entire schedule",
+            "text": "Three steps with different learning rates compound their shrinkage multiplicatively. Compute an independent prediction for the final value and compare it with a fresh AdamW optimizer whose data gradients remain zero throughout.",
+            "after": "The final parameter is about 9.683. The three factors are 0.98, 0.99 and 0.998. Even with a fixed decay coefficient, changing the learning-rate schedule changes cumulative shrinkage. If the optimizer already had nonzero moment estimates, an explicit zero gradient could still leave a nonzero adaptive contribution.",
+            "code": "from math import prod\nimport torch\n\np = torch.nn.Parameter(torch.tensor(10., dtype=torch.float64))\nrates = [.1, .05, .01]\ndecay = .2\nopt = torch.optim.AdamW([p], lr=rates[0], weight_decay=decay)\nfor rate in rates:\n    opt.param_groups[0][\"lr\"] = rate\n    p.grad = torch.zeros_like(p)\n    opt.step()\nexpected = 10 * prod(1 - rate * decay for rate in rates)\nprint(p.item(), expected)\nassert abs(p.item() - expected) < 1e-10"
+          },
+          "challenge": {
+            "title": "Compare runs with different batch sizes",
+            "text": "An epoch contains 100 optimizer updates in a small-batch run and 25 in a larger-batch run. Both use AdamW at a fixed learning rate and the same decay coefficient. Under a zero data gradient and zero initial moments, derive the per-step factor the larger-batch run needs to match the original epoch’s shrinkage.",
+            "hint": "Write both epoch multipliers as powers. Solve for the factor raised to the twenty-fifth power.",
+            "solution": "Let the original factor be `f = 1 − ηλ` with `0 < f < 1`. The original epoch multiplies by `f¹⁰⁰`. Matching it over 25 steps requires `g²⁵ = f¹⁰⁰`, so `g = f⁴`. At unchanged learning rate the matching coefficient is `(1 − f⁴) / η`. This matches only the isolated decay component. Gradient noise, moment estimates and the number of data-driven updates also change with batch size."
+          }
+        }
       }
     ],
     "demo": "activation",
