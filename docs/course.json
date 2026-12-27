@@ -4651,7 +4651,7 @@
         "why": "Differentiating the sum of squared deviations gives zero at the arithmetic mean.",
         "code": "import numpy as np\nfrom sklearn.dummy import DummyRegressor\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\nfrom sklearn.model_selection import train_test_split\n\nrng = np.random.default_rng(5)\nx = rng.uniform(1, 20, (200, 1))\ny = 4 + 2 * x[:, 0] + rng.normal(size=200)\na, b, c, d = train_test_split(x, y, test_size=0.25, random_state=1)\nfor model in (DummyRegressor(strategy=\"median\"), LinearRegression()):\n    pred = model.fit(a, c).predict(b)\n    print(type(model).__name__, \"validation MAE\", mean_absolute_error(d, pred))",
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.dummy.DummyRegressor.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "scikit-learn · Constant regression strategies",
         "predict": "How many examples are available for fitting and validation? What signal does a median-only predictor ignore?",
@@ -4965,6 +4965,26 @@
             64.92,
             77.03
           ]
+        },
+        "application": {
+          "title": "Check a demand forecast against a seasonal baseline",
+          "text": "A shop predicts the number of visits on four weekdays. The measured counts are `[20, 36, 24, 40]`. The fitted model predicts `[24, 34, 30, 36]`. A weekday baseline simply copies the count from the corresponding day of the previous week, `[18, 32, 23, 41]`.\n\nThe shop evaluates both forecasts on these same four days. Its report claims that the fitted model improves on a constant forecast of thirty visits. The relevant comparison for deployment is the weekday baseline the shop already uses.",
+          "steps": [
+            {
+              "label": "Baseline MAE",
+              "question": "Calculate the mean absolute error of the previous-week forecast. Use one absolute error per day and give each day equal weight.",
+              "hint": "The absolute errors are two, four, one and one. Their sum must be divided by four days.",
+              "answer": "2"
+            },
+            {
+              "label": "Model skill relative to baseline",
+              "question": "Compute `1 − model MAE / baseline MAE`. A positive value means an improvement. A negative value means the model makes larger errors than the baseline.",
+              "hint": "The fitted model misses by four, two, six and four visits. Compare their average with the first answer.",
+              "answer": "-1"
+            }
+          ],
+          "solution": "**2** visits is the weekday baseline’s MAE. Its total absolute error is eight. The constant forecast of thirty would incur errors of ten, six, six and ten, for an MAE of eight.\n\n**-1** is the model’s skill. Its MAE is `16/4 = 4`. It halves the error of the constant forecast but doubles the error of the deployed baseline. The original comparison was numerically correct and still missed the decision that mattered.\n\nBefore replacing a forecasting system, run both policies on the same series of held-out dates. The next useful question is whether the weekday baseline still helps around holidays, when the previous week may be a poor reference.",
+          "code": "actual = [20, 36, 24, 40]\ndef mae(pred):\n    return sum(abs(a - b) for a, b in zip(actual, pred)) / len(actual)\n\nfirst = mae([18, 32, 23, 41])\nsecond = 1 - mae([24, 34, 30, 36]) / first\n\nprint('Baseline MAE', first)\nprint('Model skill relative to baseline', second)"
         }
       },
       {
@@ -4984,7 +5004,7 @@
         "why": "A comparison loses meaning if one system sees an easier set of examples.",
         "code": "import torch\nfrom sklearn.metrics import mean_absolute_error\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom torch import nn\nfrom xgboost import XGBRegressor\n\ntorch.manual_seed(8)\nx = torch.randn(600, 4)\ny = (x[:, 0] > 0).float() * 3 + x[:, 1].square()\na, b, c, d = train_test_split(x.numpy(), y.numpy(), random_state=8)\nscale = StandardScaler().fit(a)\na, b = scale.transform(a), scale.transform(b)\ntree = XGBRegressor(\n    booster=\"gbtree\", max_depth=3, n_estimators=60, n_jobs=1, random_state=8\n)\nprint(\"tree\", mean_absolute_error(d, tree.fit(a, c).predict(b)))\nnet = nn.Sequential(nn.Linear(4, 24), nn.ReLU(), nn.Linear(24, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.03)\nfor _ in range(120):\n    loss = (net(torch.from_numpy(a)).flatten() - torch.from_numpy(c)).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.inference_mode():\n    print(\"net\", mean_absolute_error(d, net(torch.from_numpy(b)).flatten().numpy()))",
         "ref": "https://xgboost.readthedocs.io/en/stable/python/sklearn_estimator.html",
-        "minutes": 75,
+        "minutes": 90,
         "req": "xgboost",
         "credit": "XGBoost · Training with the scikit-learn API",
         "predict": "Hold the last three inputs fixed. How much does the target change when the first coordinate goes from −0.001 to +0.001?",
@@ -5271,6 +5291,26 @@
             0.6024,
             5
           ]
+        },
+        "application": {
+          "title": "Read a boosted prediction near a split",
+          "text": "A regression system starts with a base prediction of ten. It adds the outputs of two trees, each multiplied by learning rate 0.25. Both trees use the same sensor reading x. The first returns −4 for `x ≤ 5` and eight otherwise. The second returns six for `x ≤ 7` and −2 otherwise.\n\nA technician reports a reading of exactly five. The instrument may round to the nearest unit, so a true reading of 5.1 is plausible. Determine the change in prediction caused by crossing the first split.",
+          "steps": [
+            {
+              "label": "Prediction at five",
+              "question": "What does the ensemble predict for `x = 5`? Include the base prediction and apply the learning rate to each tree output.",
+              "hint": "Equality goes to the left branch of both trees. Only the correction terms are scaled.",
+              "answer": "10.5"
+            },
+            {
+              "label": "Jump across the split",
+              "question": "How much larger is the prediction at `x = 5.1` than at five? Identify which tree changes its vote and which one stays fixed.",
+              "hint": "The first tree changes by twelve units. The second still returns six. Scale the difference by 0.25.",
+              "answer": "3"
+            }
+          ],
+          "solution": "**10.5** is the prediction at five. The two leaves contribute `0.25 × (−4 + 6) = 0.5` on top of ten.\n\n**3** is the jump. At 5.1 the leaves are eight and six, so the prediction is `10 + 0.25 × 14 = 13.5`. Only the first split changes. A change in the input of just 0.1 produces a three-unit change in the output.\n\nA useful test probes the exact threshold and a value on either side. If a runtime uses a strict comparison where training used an inclusive comparison, the prediction at exactly five can be wrong while the neighboring test cases still pass.",
+          "code": "def predict(x):\n    leaf_a = -4 if x <= 5 else 8\n    leaf_b = 6 if x <= 7 else -2\n    return 10 + .25 * (leaf_a + leaf_b)\n\nfirst = predict(5)\nsecond = predict(5.1) - first\n\nprint('Prediction at five', first)\nprint('Jump across the split', second)"
         }
       },
       {
@@ -5290,7 +5330,7 @@
         "why": "A lower cutoff includes more cases and cannot reduce recall on a fixed scored sample.",
         "code": "import numpy as np\nfrom sklearn.metrics import confusion_matrix\n\nscores = np.array([0.1, 0.31, 0.4, 0.6, 0.7, 0.9])\ntruth = [0, 1, 0, 0, 1, 1]\nfor t in (0.3, 0.5, 0.8):\n    tn, fp, fn, tp = confusion_matrix(truth, scores >= t, labels=[0, 1]).ravel()\n    print(t, \"cost\", fp + 5 * fn, \"precision\", tp / (tp + fp), \"recall\", tp / (tp + fn))",
         "ref": "https://scikit-learn.org/stable/modules/classification_threshold.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "scikit-learn · Tuning the decision threshold",
         "predict": "At threshold 0.5, count false alarms and missed defects. What is the cost if a miss costs five times as much?",
@@ -5491,6 +5531,26 @@
             0,
             27
           ]
+        },
+        "application": {
+          "title": "Allocate a limited inspection budget",
+          "text": "An alert model gives four calibrated failure probabilities `[0.8, 0.55, 0.2, 0.1]`. A missed failure costs twenty units. Inspecting a part costs five units and catches any failure. At most two parts can be inspected before shipping.\n\nChoose the queue that minimizes expected cost. The inspection cost is paid for every selected part, including those that turn out to be healthy. The expected cost of leaving a part alone is its failure probability multiplied by twenty.",
+          "steps": [
+            {
+              "label": "Break-even probability",
+              "question": "At what probability would inspecting one part and leaving it alone have equal expected costs? Ignore the capacity limit for this first calculation.",
+              "hint": "Equate the fixed inspection cost with twenty times the probability of failure.",
+              "answer": "0.25"
+            },
+            {
+              "label": "Minimum expected cost",
+              "question": "What is the expected total cost for all four parts under the best permitted inspection policy? Include the inspection costs and the remaining expected failure costs.",
+              "hint": "Compare every probability with the break-even value. The two highest scores are the only ones above it.",
+              "answer": "16"
+            }
+          ],
+          "solution": "**0.25** is the break-even probability. With probability one quarter, leaving the part uninspected costs `20 × 0.25 = 5` in expectation. Above that point an inspection is cheaper under the stated assumptions.\n\n**16** units is the minimum expected cost. Inspecting the first two parts costs ten. The remaining expected failures cost `20 × (0.2 + 0.1) = 6`. Using no inspections would cost thirty-three units.\n\nIf capacity falls to one part, prioritize the first. Its expected saving is `20 × 0.8 − 5 = 11`. The second saves six. The policy uses probabilities because the objective is expected cost, and it assumes the inspection catches every failure.",
+          "code": "from itertools import combinations\n\np = [.8, .55, .2, .1]\nfirst = 5 / 20\nsecond = min(5 * len(queue) + sum(20 * risk for i, risk in enumerate(p) if i not in queue)\n             for n in range(3) for queue in combinations(range(len(p)), n))\n\nprint('Break-even probability', first)\nprint('Minimum expected cost', second)"
         }
       },
       {
@@ -5510,7 +5570,7 @@
         "why": "Even robust statistics can drift when many unusual readings enter the reference.",
         "code": "import numpy as np\nfrom scipy.stats import median_abs_deviation\n\nreference = np.array([8, 9, 9, 10, 11, 11, 12])\nincoming = np.array([10, 12, 35])\nscale = median_abs_deviation(reference, scale=\"normal\")\nif scale == 0:\n    raise ValueError(\"Review the sensor noise floor\")\nz = abs(incoming - np.median(reference)) / scale\nprint(z, incoming[z > 3])\nassert (z > 3).tolist() == [False, False, True]",
         "ref": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "SciPy · Median absolute deviation",
         "predict": "Find the reference median and the median absolute deviation before scaling. Which incoming value is most suspicious?",
@@ -5737,6 +5797,26 @@
             0.548,
             4.497
           ]
+        },
+        "application": {
+          "title": "Separate an unusual reading from an unusual operating mode",
+          "text": "A machine has two operating modes. Confirmed healthy idle readings are `[9, 10, 11]`. Healthy loaded readings are `[29, 30, 31]`. A monitoring system receives the value thirteen while the machine is idle.\n\nUse the absolute deviation from the reference median divided by the median absolute deviation, with no additional scaling. The alarm rule triggers when the score is strictly greater than two. Compare a reference matched to the recorded mode with one that pools both modes.",
+          "steps": [
+            {
+              "label": "Idle score",
+              "question": "What score does thirteen receive under the idle reference? Compute the median and median absolute deviation using the three idle observations.",
+              "hint": "Their median is ten. The deviations are one, zero and one.",
+              "answer": "3"
+            },
+            {
+              "label": "Pooled score",
+              "question": "What score does thirteen receive when all six reference readings are combined? For an even count, average the two middle entries to find the median.",
+              "hint": "The combined median is twenty. The six absolute distances are eleven, ten, nine, nine, ten and eleven.",
+              "answer": "0.7"
+            }
+          ],
+          "solution": "**3** is the idle score. The median is ten and the median absolute deviation is one. The new value lies three scale units from the center, so the monitor triggers.\n\n**0.7** is the pooled score. The pooled median is twenty and the median absolute deviation is ten. The deviation of seven is less than one pooled scale unit. The alarm remains silent.\n\nThe wide pooled reference largely measures the separation between operating modes. Before choosing the reference, check whether the mode is known when the reading arrives. An unavailable mode label may require a detector that estimates the operating regime from other features.",
+          "code": "from statistics import median\n\nidle = [9, 10, 11]\ndef score(reference):\n    center = median(reference)\n    scale = median(abs(x - center) for x in reference)\n    return abs(13 - center) / scale\n\nfirst = score(idle)\nsecond = score(idle + [29, 30, 31])\n\nprint('Idle score', first)\nprint('Pooled score', second)"
         }
       }
     ],
@@ -5774,7 +5854,7 @@
         "why": "Each border adds one pixel, leaving 7 − 3 + 1 windows.",
         "code": "import torch\nfrom torch.nn.functional import conv2d\n\nx = torch.zeros(1, 1, 5, 5)\nx[:, :, :, 2:] = 1\nk = torch.tensor([[-1.0, 0.0, 1.0]]).repeat(3, 1)[None, None]\nedges = conv2d(x, k)\nprint(edges[0, 0])\nassert edges.shape == (1, 1, 3, 3) and edges.max() == 3",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "PyTorch · 2D convolution and cross-correlation",
         "predict": "The step starts at zero-based column 2. What are the three responses in the first output row?",
@@ -6203,6 +6283,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Locate a response in a strided feature map",
+          "text": "A grayscale image has four rows and five columns. A PyTorch convolution with no padding uses a two-by-two filter and stride two in both directions. The kernel is `[[1, −1], [1, −1]]`, with no bias.\n\n| Row | Column 0 | Column 1 | Column 2 | Column 3 | Column 4 |\n| --- | --- | --- | --- | --- | --- |\n| 0 | 2 | 2 | 6 | 1 | 9 |\n| 1 | 1 | 1 | 8 | 2 | 9 |\n| 2 | 5 | 0 | 3 | 3 | 9 |\n| 3 | 2 | 2 | 4 | 4 | 9 |\n\nThe operator uses the kernel in the displayed order. It sums the left column of each patch and subtracts the right column. Work in zero-based coordinates and keep track of which pixels the stride skips.",
+          "steps": [
+            {
+              "label": "Upper-right response",
+              "question": "What value appears at output position `[0, 1]`? Identify the four contributing pixels before multiplying by the filter.",
+              "hint": "Move two input columns to the right from the first window. The selected patch is `[[6, 1], [8, 2]]`.",
+              "answer": "11"
+            },
+            {
+              "label": "Unused pixels",
+              "question": "How many input pixels have no influence on any output? Count pixels outside every selected patch, regardless of their values.",
+              "hint": "The two horizontal windows cover columns zero through three. The two vertical windows cover all four rows.",
+              "answer": "4"
+            }
+          ],
+          "solution": "**11** is the response. The window begins at input coordinate `[0, 2]`. The left sum is fourteen and the right sum is three. The filter therefore returns eleven. The positive response measures the contrast across those two columns.\n\n**4** pixels are unused. The two-by-two output grid covers four nonoverlapping patches with sixteen pixels in total. Column four lies outside every patch.\n\nIf the image width were six, the same stride would admit one more window per row of the output. Padding changes the grid too. Draw the window starts before attributing a missed object to the learned filter weights.",
+          "code": "image = [[2, 2, 6, 1, 9], [1, 1, 8, 2, 9], [5, 0, 3, 3, 9], [2, 2, 4, 4, 9]]\nstarts = [(r, c) for r in range(0, 3, 2) for c in range(0, 4, 2)]\nresponses = [sum(image[i][c] - image[i][c+1] for i in (r, r+1)) for r, c in starts]\nfirst = responses[1]\nsecond = 20 - 4 * len(starts)\n\nprint('Upper-right response', first)\nprint('Unused pixels', second)"
         }
       },
       {
@@ -6222,7 +6322,7 @@
         "why": "By default Conv2d interprets a batch as NCHW, with the channel before height and width.",
         "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.metrics import confusion_matrix\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(2)\ndata = load_digits()\nx = torch.tensor(data.images, dtype=torch.float32)[:, None] / 16\ny = torch.tensor(data.target, dtype=torch.long)\na, b = train_test_split(range(len(y)), stratify=y, random_state=2)\nnet = nn.Sequential(\n    nn.Conv2d(1, 8, 3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(128, 10),\n)\nopt = torch.optim.Adam(net.parameters(), lr=0.01)\nfor epoch in range(5):\n    for ids in torch.tensor(a)[torch.randperm(len(a))].split(64):\n        loss = nn.functional.cross_entropy(net(x[ids]), y[ids])\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\nwith torch.inference_mode():\n    pred = net.eval()(x[b]).argmax(1)\n    print(\"accuracy\", (pred == y[b]).float().mean().item())\n    print(confusion_matrix(y[b], pred))",
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html",
-        "minutes": 75,
+        "minutes": 90,
         "req": null,
         "credit": "scikit-learn · Handwritten digits dataset",
         "predict": "How many values reach the classifier after the first convolution and pooling? Include channels in your count.",
@@ -6603,6 +6703,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Compare common and rare handwriting classes",
+          "text": "A digit detector classifies a special handwritten symbol against all other digits. In a test set of 100 images, ten contain the special symbol. The model detects six of those ten and correctly rejects 86 of the other ninety.\n\nA second model always predicts the common class. It has ninety percent accuracy on this test set. Compare the trained detector with that policy using both ordinary accuracy and balanced accuracy.",
+          "steps": [
+            {
+              "label": "Ordinary accuracy (%)",
+              "question": "What percentage of the 100 images does the trained model classify correctly? Use both the true positives and true negatives.",
+              "hint": "Six correct detections and 86 correct rejections contribute to the total.",
+              "answer": "92"
+            },
+            {
+              "label": "Balanced accuracy (%)",
+              "question": "Average the detection rate and the correct rejection rate, then express the result as a percentage to two decimal places.",
+              "hint": "Use `6/10` and `86/90` as the two class-specific rates. Give them equal weight.",
+              "answer": "77.78"
+            }
+          ],
+          "solution": "**92** percent of the images are classified correctly. There are six true positives, four false negatives, 86 true negatives and four false positives. The trained detector improves ordinary accuracy by two percentage points over always predicting the common class.\n\n**77.78** percent is the balanced accuracy. The class rates are 60 percent and about 95.56 percent. Their equal-weight mean is about 77.78 percent. The common-class-only policy scores fifty percent under this metric.\n\nA production team should still ask whether missing four of ten rare symbols is acceptable. Examine those four images, look for shared stroke patterns and test an adjusted threshold on a separate validation set.",
+          "code": "tp, fn, tn, fp = 6, 4, 86, 4\nfirst = 100 * (tp + tn) / (tp + fn + tn + fp)\nsecond = 50 * (tp / (tp + fn) + tn / (tn + fp))\n\nprint('Ordinary accuracy (%)', first)\nprint('Balanced accuracy (%)', second)"
         }
       },
       {
@@ -6622,7 +6742,7 @@
         "why": "The union counts all locations claimed by the reference, prediction or both, once each.",
         "code": "import torch\n\ntarget = torch.zeros(8, 8, dtype=torch.bool)\ntarget[2:4, 2:4] = True\nfor p in (target.roll(1, 1), torch.zeros_like(target)):\n    union = (target | p).sum()\n    iou = (target & p).sum() / union if union else torch.tensor(1.0)\n    print((p == target).float().mean().item(), iou.item())",
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "scikit-learn · Jaccard overlap score",
         "predict": "The square contains four foreground pixels. Shift it one column. What are the intersection, union and number of correct pixels?",
@@ -7085,6 +7205,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Recover the size of a missed region from mask counts",
+          "text": "A segmentation model marks thirty pixels as foreground. The reference mask contains forty foreground pixels. Twenty-four pixels belong to both masks. The two measurements come from the same image and use the same coordinate grid.\n\nThe image may have thousands of background pixels. Focus on the foreground sets. Compute the number of missed object pixels, then determine how much of the combined region was correctly identified.",
+          "steps": [
+            {
+              "label": "Missed foreground pixels",
+              "question": "How many reference foreground pixels did the model leave unmarked? Subtract the intersection from the reference area.",
+              "hint": "The reference area is forty and the two masks share twenty-four pixels.",
+              "answer": "16"
+            },
+            {
+              "label": "Intersection over union",
+              "question": "What is the intersection over union, rounded to four decimal places? Count shared pixels only once in the union.",
+              "hint": "Add the two areas and subtract their intersection. Use twenty-four as the numerator.",
+              "answer": "0.5217"
+            }
+          ],
+          "solution": "**16** pixels were missed. The reference has forty pixels and twenty-four were recovered. The prediction also contains `30 − 24 = 6` extra pixels outside the object.\n\n**0.5217** is the IoU. The union has `24 + 16 + 6 = 46` pixels. The overlap fraction is `24/46 = 12/23`. The corresponding Dice score is `48/70 ≈ 0.6857` because it divides by the sum of both areas.\n\nThe model’s main source of error here is the missing region. Examine its location before lowering the threshold. A lower threshold can recover more of the object and admit extra background pixels at the same time.",
+          "code": "predicted, reference, shared = 30, 40, 24\nfirst = reference - shared\nunion = predicted + first\nsecond = shared / union\n\nprint('Missed foreground pixels', first)\nprint('Intersection over union', second)"
         }
       },
       {
@@ -7104,7 +7244,7 @@
         "why": "The optimizer holds only head parameters and the backbone stays in eval mode.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(1)\nbody = nn.Sequential(nn.Linear(4, 8), nn.BatchNorm1d(8), nn.ReLU())\nbody.requires_grad_(False).eval()\nbefore = {k: v.clone() for k, v in body.state_dict().items()}\nhead = nn.Linear(8, 2)\nopt = torch.optim.SGD(head.parameters(), lr=0.1)\nx = torch.randn(16, 4)\nloss = nn.functional.cross_entropy(head(body(x)), (x[:, 0] > 0).long())\nloss.backward()\nopt.step()\nprint(loss.item())\nfor key, value in body.state_dict().items():\n    torch.testing.assert_close(value, before[key])",
         "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "PyTorch · Transfer learning for computer vision",
         "predict": "How many parameters does the new classification head train? What other state could drift if the feature extractor stayed in training mode?",
@@ -7323,6 +7463,26 @@
             98,
             90
           ]
+        },
+        "application": {
+          "title": "Account for a head after switching to a new task",
+          "text": "A vision encoder produces a `[64, 4, 4]` feature tensor per image. You need a three-class linear head with one bias per class. One proposal flattens the tensor. The other averages the sixteen spatial positions within each channel first.\n\nThe encoder remains frozen in both cases. The head must be trained from scratch. Compare the number of trainable parameters and identify the information that the smaller head discards.",
+          "steps": [
+            {
+              "label": "Flattened head parameters",
+              "question": "How many weights and biases does the head need if it receives the entire flattened tensor?",
+              "hint": "Each of the three class scores uses `64 × 4 × 4` input weights plus one bias.",
+              "answer": "3075"
+            },
+            {
+              "label": "Parameters saved",
+              "question": "How many fewer trainable scalars are required when the head receives only the 64 channel averages?",
+              "hint": "The pooled head needs `3 × (64 + 1)` parameters. Subtract this count from the first result.",
+              "answer": "2880"
+            }
+          ],
+          "solution": "**3075** parameters are needed by the flattened head. It receives 1,024 values per image and learns three weight vectors of that length plus three biases.\n\n**2880** parameters are saved with pooling. The pooled head uses `3 × 65 = 195` scalars. The new head has the same number of output classes but can assign only one coefficient to each channel average.\n\nAn object whose location matters can be harder to recognize with the pooled representation. Compare two images with the same average activation and different spatial arrangements. If the task requires different labels for them, the pooled features alone cannot distinguish them.",
+          "code": "channels, side, classes = 64, 4, 3\nfirst = classes * (channels * side**2 + 1)\npooled = classes * (channels + 1)\nsecond = first - pooled\n\nprint('Flattened head parameters', first)\nprint('Parameters saved', second)"
         }
       }
     ],
@@ -7360,7 +7520,7 @@
         "why": "The Nyquist frequency is half the sampling rate. Frequencies above it alias without appropriate filtering.",
         "code": "import numpy as np\nimport torch\nfrom scipy.fft import rfft, rfftfreq\nfrom scipy.signal.windows import hann\n\nt = np.arange(256) / 256\nx = np.sin(2 * np.pi * 20 * t) + 0.5 * np.sin(2 * np.pi * 60 * t)\nf = rfftfreq(len(t), d=1 / 256)\nfor window in (np.ones(256), hann(256, sym=False)):\n    amp = abs(rfft(x * window))\n    print(f[amp.argsort()[-5:][::-1]])\n    np.testing.assert_allclose(\n        amp, torch.fft.rfft(torch.from_numpy(x * window)).abs().numpy(), atol=1e-10\n    )",
         "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "SciPy · Fourier transforms",
         "predict": "At 256 samples per second for one second, what is the spacing between DFT bins? Which two bins should contain the tones?",
@@ -7671,6 +7831,26 @@
             48,
             0.5
           ]
+        },
+        "application": {
+          "title": "Identify a machine tone below the sampling limit",
+          "text": "A microphone records a steady vibration at 1,200 samples per second. An engineer analyzes 300 consecutive samples without padding. The largest positive-frequency peak occurs at discrete Fourier index 75, with index zero representing the constant component.\n\nAssume the vibration is a single real sinusoid. A second acquisition at a higher sample rate suggests a tone above the first recording’s Nyquist frequency. Check whether a tone of 900 Hz could explain the original peak.",
+          "steps": [
+            {
+              "label": "Bin spacing (Hz)",
+              "question": "How many hertz separate neighboring Fourier bins in this recording? Use the sampling rate and the number of measured samples.",
+              "hint": "The record spans `300/1200` seconds. A single cycle in that interval corresponds to the first nonzero bin.",
+              "answer": "4"
+            },
+            {
+              "label": "Apparent frequency (Hz)",
+              "question": "What positive frequency appears at bin 75? Compare it with the alias of a 900 Hz tone sampled at 1,200 Hz.",
+              "hint": "Multiply the bin number by the spacing. A real sinusoid above half the sample rate can fold back to `1200 − 900` Hz.",
+              "answer": "300"
+            }
+          ],
+          "solution": "**4** hertz separates adjacent bins. The record lasts one quarter of a second. A signal completing one cycle in that time has frequency four hertz.\n\n**300** hertz is the peak location. Bin 75 represents `75 × 4`. A 900 Hz tone sampled at 1,200 Hz also appears at `1200 − 900 = 300` Hz. With a suitable phase, both tones can produce the same sampled waveform.\n\nDoubling the record length would improve the spacing to two hertz but leave the alias ambiguity. Increasing the sampling rate above 1,800 Hz and using an appropriate anti-aliasing filter would allow the system to distinguish these candidate frequencies.",
+          "code": "fs, count, index = 1200, 300, 75\nfirst = fs / count\nsecond = first * index\nassert second == fs - 900\n\nprint('Bin spacing (Hz)', first)\nprint('Apparent frequency (Hz)', second)"
         }
       },
       {
@@ -7690,7 +7870,7 @@
         "why": "Adjacent windows often share almost all readings and a later training window can contain an earlier test target.",
         "code": "import torch\n\ntorch.manual_seed(6)\nseries = torch.sin(torch.arange(160) * 0.22) + 0.05 * torch.randn(160)\nwindows = series.unfold(0, 9, 1)\nx, y = windows[:, :8], windows[:, 8]\ntrain = torch.arange(8, len(series)) < 120\nw = torch.linalg.lstsq(x[train], y[train]).solution\nfor p in (x[~train, -1], x[~train] @ w):\n    print(\"MAE\", (p - y[~train]).abs().mean().item())",
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "scikit-learn · Time series splits and gaps",
         "predict": "A 160-point series uses eight past values to predict the ninth. How many targets are available before and after the split at time 120?",
@@ -7970,6 +8150,26 @@
             3.0,
             10
           ]
+        },
+        "application": {
+          "title": "Compare recursive and updated forecasts on the same horizon",
+          "text": "A plant reports a flow rate of ten at the end of day zero. A simple forecasting rule predicts tomorrow’s rate as 80 percent of today’s value. The actual measurements over the next three days are `[9, 6, 5]`.\n\nThe planning team needs all three predictions at the end of day zero. A monitoring team can refresh its one-step prediction after every new observation. These teams can use the same update rule and still face different forecasting problems.",
+          "steps": [
+            {
+              "label": "Third-day plan",
+              "question": "What rate does the planner predict for day three? Feed the previous predicted rate back into the rule for each future step.",
+              "hint": "The planner knows only the initial rate of ten. Multiply by 0.8 three times.",
+              "answer": "5.12"
+            },
+            {
+              "label": "Third-day monitoring error",
+              "question": "What is the absolute error of the monitor’s prediction for day three? Use the measured value from day two to issue that prediction.",
+              "hint": "The rate observed on day two was six. Compare the one-step forecast from six with the actual rate of five.",
+              "answer": "0.2"
+            }
+          ],
+          "solution": "**5.12** is the planned third-day rate. The three predictions are `[8, 6.4, 5.12]`. Its day-three absolute error is 0.12.\n\n**0.2** is the monitor’s error. Its third prediction is `0.8 × 6 = 4.8`, giving absolute error `|5 − 4.8| = 0.2`. The monitor used data unavailable at planning time. On this particular path the updated prediction happens to be less accurate.\n\nCompare both procedures over several forecast origins. A rolling one-step backtest evaluates the monitoring job. For a plan committed in advance, issue the whole path using only the information available at its origin.",
+          "code": "observed = [10, 9, 6, 5]\nfirst = observed[0] * .8**3\nsecond = abs(.8 * observed[-2] - observed[-1])\n\nprint('Third-day plan', first)\nprint('Third-day monitoring error', second)"
         }
       },
       {
@@ -7989,7 +8189,7 @@
         "why": "The batch-first input has dimensions [2, 10, 3]. The hidden state has shape [1, 2, 5].",
         "code": "import torch\n\ntorch.manual_seed(2)\ngru = torch.nn.GRU(3, 5, batch_first=True)\nx = torch.randn(2, 10, 3)\nfull, _ = gru(x)\nleft, h = gru(x[:, :4])\nright, _ = gru(x[:, 4:], h)\nprint(h.shape, (full[:, 4:] - right).abs().max())\ntorch.testing.assert_close(full, torch.cat((left, right), dim=1))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "PyTorch · Gated recurrent units",
         "predict": "After four time steps, what is the shape of the hidden state? How many outputs from each sequence remain to be computed?",
@@ -8164,6 +8364,26 @@
             0.0,
             0.05
           ]
+        },
+        "application": {
+          "title": "Preserve memory across records on an interleaved stream",
+          "text": "A service receives one new reading from each of two machines at every tick. It stores a separate state for each machine and updates it with `h ← 0.5h + x`. The initial states are zero.\n\nThe first batch lists machines A and B with readings `[4, 2]`. The second reverses the order to B and A with readings `[6, 0]`. A programmer carries the states by batch row without checking the machine IDs.",
+          "steps": [
+            {
+              "label": "Correct state for B",
+              "question": "What state should machine B have after the second update when state is looked up by machine ID?",
+              "hint": "Its first reading was two. The second batch gives it six, even though its row changed.",
+              "answer": "7"
+            },
+            {
+              "label": "Error from carrying by row",
+              "question": "How much larger is the incorrect state assigned to B when the programmer reuses the first row’s old state? Subtract the correct state from the incorrect one.",
+              "hint": "At the first tick, row zero held machine A. Its state was four.",
+              "answer": "1"
+            }
+          ],
+          "solution": "**7** is the correct state. Machine B’s previous value is two, so the update gives `0.5 × 2 + 6 = 7`. A’s new state is `0.5 × 4 + 0 = 2`.\n\n**1** is the error for B. The row-based code uses the previous state four, giving `0.5 × 4 + 6 = 8`. It assigns the other machine a state of one. The sum of both states is nine either way, so a batch-level total would miss the mix-up.\n\nKeep state keyed by stream identity, or explicitly permute state rows when the batch order changes. A useful test reorders the second batch and checks that each machine’s output follows its identity.",
+          "code": "states = dict(zip([\"A\", \"B\"], [4, 2]))\nincoming = [(\"B\", 6), (\"A\", 0)]\nupdated = {name: .5 * states[name] + x for name, x in incoming}\nfirst = updated[\"B\"]\nsecond = .5 * states[\"A\"] + incoming[0][1] - first\n\nprint('Correct state for B', first)\nprint('Error from carrying by row', second)"
         }
       },
       {
@@ -8183,7 +8403,7 @@
         "why": "The network is optimized to return clean readings from corrupted observations.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(7)\nclean = torch.randn(320, 2) @ torch.randn(2, 8)\nnoisy = clean + 0.3 * torch.randn_like(clean)\nnet = nn.Sequential(nn.Linear(8, 2), nn.Linear(2, 8))\nopt = torch.optim.Adam(net.parameters(), lr=0.04)\nfor _ in range(250):\n    loss = (net(noisy[:256]) - clean[:256]).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nfor pred in (noisy[256:], net(noisy[256:])):\n    print(\"validation MSE\", (pred - clean[256:]).square().mean().item())",
         "ref": "https://www.jmlr.org/papers/v11/vincent10a.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "Vincent et al. · Stacked denoising autoencoders",
         "predict": "How many independent directions can the clean eight-dimensional signal occupy? Why might two bottleneck coordinates be enough?",
@@ -8478,6 +8698,26 @@
             0.0625,
             0.25
           ]
+        },
+        "application": {
+          "title": "Choose a filter when a sharp edge matters",
+          "text": "A clean sensor trace jumps from zero to four. The four clean values are `[0, 0, 4, 4]`. The recorded values are `[0, 1, 3, 4]`. You can apply a three-point moving average to the two interior samples. Leave both endpoints unchanged.\n\nEvaluate the new trace against the known clean signal. A smoother output may look more natural, yet the signal contains an actual discontinuity. The metric should charge for moving the jump away from its reference values.",
+          "steps": [
+            {
+              "label": "Raw MSE",
+              "question": "What is the mean squared error of the recorded trace before filtering? Include all four positions.",
+              "hint": "The two interior errors are one and minus one. The endpoints have zero error.",
+              "answer": "0.5"
+            },
+            {
+              "label": "Filtered MSE",
+              "question": "What is the MSE after averaging the two interior samples, rounded to four decimal places? Use the original noisy samples for both averages.",
+              "hint": "The new interior values are `(0 + 1 + 3)/3` and `(1 + 3 + 4)/3`. Compare them with zero and four.",
+              "answer": "0.8889"
+            }
+          ],
+          "solution": "**0.5** is the raw MSE. The squared errors are `[0, 1, 1, 0]`, giving a sum of two across four samples.\n\n**0.8889** is the filtered MSE. The new interior values are `4/3` and `8/3`. Their errors have magnitudes `4/3`, so the MSE is `2 × (4/3)² / 4 = 8/9`. The filter has spread the step across neighboring samples.\n\nIf the important feature is a sudden change, also measure the predicted jump height and the time at which it occurs. A model can perform well on long smooth sections and still distort a short event.",
+          "code": "clean, noisy = [0, 0, 4, 4], [0, 1, 3, 4]\nsmoothed = [noisy[0], sum(noisy[:3])/3, sum(noisy[1:])/3, noisy[-1]]\ndef error(x):\n    return sum((a-b)**2 for a, b in zip(x, clean)) / len(clean)\n\nfirst = error(noisy)\nsecond = error(smoothed)\n\nprint('Raw MSE', first)\nprint('Filtered MSE', second)"
         }
       }
     ],
@@ -8515,7 +8755,7 @@
         "why": "Storage scales with the sum of the two table sizes times the embedding width.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(4)\nusers, items = nn.Embedding(3, 2), nn.Embedding(4, 2)\nu = torch.tensor([0, 0, 1, 1, 2, 2])\ni = torch.tensor([0, 1, 1, 2, 2, 3])\nr = torch.tensor([5.0, 2.0, 4.0, 1.0, 5.0, 3.0])\nopt = torch.optim.Adam([users.weight, items.weight], lr=0.05)\nfor _ in range(150):\n    pred = (users(u) * items(i)).sum(1)\n    loss = (pred - r).square().mean() + 0.01 * (\n        users.weight.square().mean() + items.weight.square().mean()\n    )\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(\"Estimated scores\", (users.weight @ items.weight.T).detach())",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Embedding.html",
-        "minutes": 75,
+        "minutes": 90,
         "req": null,
         "credit": "PyTorch · Embedding lookup tables",
         "predict": "How many user–item pairs appear in the loss? How many entries will the full score matrix show?",
@@ -8772,6 +9012,26 @@
             1.2944,
             1.4
           ]
+        },
+        "application": {
+          "title": "Infer a missing rating from two known preferences",
+          "text": "An item recommender uses two-dimensional vectors. A user rates item A, represented by `[1, 0]`, at four. They rate item B, represented by `[1, 1]`, at six. Assume an exact dot-product model with no intercept and no regularization.\n\nThe two observed ratings give two equations for the user vector. A third item C has the vector `[0.5, 1.5]`. Predict how the model would score it before seeing a rating.",
+          "steps": [
+            {
+              "label": "Second user coordinate",
+              "question": "What is the second coordinate of the user vector? Recover the first coordinate from item A, then use the observation for item B.",
+              "hint": "The dot product with B is the sum of the two coordinates. The first coordinate is four.",
+              "answer": "2"
+            },
+            {
+              "label": "Predicted rating for C",
+              "question": "What value does the model predict for item C? Use the user vector you recovered and both coordinates of C.",
+              "hint": "Multiply four by one half and the second user coordinate by one and a half, then add.",
+              "answer": "5"
+            }
+          ],
+          "solution": "**2** is the second user coordinate. Item A identifies the first coordinate as four. Item B requires their sum to be six, giving user vector `[4, 2]`.\n\n**5** is the predicted rating. The two contributions are `4 × 0.5 = 2` and `2 × 1.5 = 3`. This is an extrapolation from the two observed preferences.\n\nIf item B had vector `[2, 0]`, the two observations would constrain only the first coordinate. The second would be unidentifiable, and the inconsistent scores could not both be matched exactly. The geometry of the rated items matters along with their count.",
+          "code": "a, b = 4, 6\nuser = [a, b - a]\nfirst = user[1]\nsecond = sum(u * v for u, v in zip(user, [.5, 1.5]))\n\nprint('Second user coordinate', first)\nprint('Predicted rating for C', second)"
         }
       },
       {
@@ -8791,7 +9051,7 @@
         "why": "When both norms are one, dividing by their product leaves the dot product unchanged.",
         "code": "import torch\nfrom torch.nn.functional import normalize\n\nq = torch.tensor([[1.0, 0.0]])\nx = torch.tensor([[1.0, 0.0], [2.0, 3.0], [-1.0, 0.0]])\nprint(\"dot\", (q @ x.T).argsort(descending=True))\nu, v = normalize(q), normalize(x)\ns = u @ v.T\nprint(\"cosine\", s.argsort(descending=True))\ntorch.testing.assert_close(torch.cdist(u, v).square(), 2 - 2 * s)",
         "ref": "https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "FAISS · Inner product, cosine and L2 distance",
         "predict": "The query is [1, 0]. Which wins by dot product, [1, 0] or [2, 3]? Does normalization change the winner?",
@@ -9019,6 +9279,26 @@
             4.25,
             1
           ]
+        },
+        "application": {
+          "title": "Decide whether a short vector is a closer match",
+          "text": "A user vector is `[3, 4]`. Item A has vector `[6, 8]` and item B has vector `[4, 0]`. An engineer stores normalized item vectors but forgets to normalize the user vector before scoring. The service uses a fixed similarity cutoff of 0.75.\n\nWith unit item vectors, the raw dot product equals the cosine similarity multiplied by the user norm. Ranking the items for one user can still work. A threshold intended for cosines can now admit candidates that should have been filtered out.",
+          "steps": [
+            {
+              "label": "Cosine for B",
+              "question": "What cosine similarity does item B have with the user? Compute the dot product and both vector lengths.",
+              "hint": "The user has length five and item B has length four. Their dot product is twelve.",
+              "answer": "0.6"
+            },
+            {
+              "label": "Erroneous score for B",
+              "question": "What score does the service report when it normalizes only item B? Determine whether this changes the decision at the cutoff of 0.75.",
+              "hint": "The normalized item is `[1, 0]`. Take its dot product with the original user vector.",
+              "answer": "3"
+            }
+          ],
+          "solution": "**0.6** is the cosine similarity. The dot product is twelve and the product of the lengths is twenty. Item A points exactly along the user vector and has cosine one.\n\n**3** is the erroneous score for B. After normalizing only the item, the dot product is `3 × 1 + 4 × 0`. The service admits the item because three exceeds 0.75. Correct cosine scoring would exclude it.\n\nItem A still outranks B because both scores are multiplied by the same positive user norm. A ranking test alone could miss the threshold bug. Add a test that scales the query by ten and checks that the returned scores stay fixed.",
+          "code": "from math import hypot\n\nuser = [3, 4]\nitem = [4, 0]\ndot = sum(x*y for x,y in zip(user,item))\nfirst = dot / (hypot(*user) * hypot(*item))\nsecond = dot / hypot(*item)\n\nprint('Cosine for B', first)\nprint('Erroneous score for B', second)"
         }
       },
       {
@@ -9038,7 +9318,7 @@
         "why": "IndexFlatIP computes inner products, so unit vectors give cosine scores.",
         "code": "import faiss\nimport numpy as np\n\nrng = np.random.default_rng(9)\nx = rng.normal(size=(1000, 16)).astype(\"float32\")\nq = rng.normal(size=(2, 16)).astype(\"float32\")\nfaiss.normalize_L2(x)\nfaiss.normalize_L2(q)\nindex = faiss.IndexFlatIP(16)\nindex.add(x)\nscores, ids = index.search(q, 3)\nprint(ids, scores)\nnp.testing.assert_allclose(scores, np.sort(q @ x.T)[:, -3:][:, ::-1], atol=1e-5)",
         "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
-        "minutes": 70,
+        "minutes": 85,
         "req": "faiss-cpu",
         "credit": "FAISS · Build and search a vector index",
         "predict": "Two queries each ask for three neighbors. What shapes do the ID and score arrays have, and which score should come first?",
@@ -9297,6 +9577,26 @@
             3,
             1.0
           ]
+        },
+        "application": {
+          "title": "Compute a recall budget across an imbalanced query set",
+          "text": "An approximate nearest-neighbor service returns five items per query. For three queries, an exact flat index and the approximate index agree on five, four and two of those five requested neighbors. All item IDs are unique within each list.\n\nA deployment target requires mean recall at five of at least eighty percent. The team can afford a second search pass on one query. Assume the wider search can recover any missing exact neighbors for that query without losing an existing match.",
+          "steps": [
+            {
+              "label": "Mean recall at five",
+              "question": "What is the current mean recall expressed as a fraction between zero and one? Give the answer to four decimal places.",
+              "hint": "The three queries have fifteen exact neighbors in total. Add the three overlap counts and divide by fifteen.",
+              "answer": "0.7333"
+            },
+            {
+              "label": "Additional matches required",
+              "question": "How many more exact neighbors must be recovered to reach at least eighty percent recall? Identify a query where this improvement is possible.",
+              "hint": "The target is at least `0.8 × 15` matching items. Subtract the current total.",
+              "answer": "1"
+            }
+          ],
+          "solution": "**0.7333** is the mean recall, from `(5 + 4 + 2)/15 = 11/15`. The same result comes from averaging the per-query recalls of one, 0.8 and 0.4 because the lists have equal length.\n\n**1** more match reaches the target. Twelve matches out of fifteen give 0.8. The second query can recover one additional neighbor, while the third can recover up to three.\n\nThe third query still has much lower recall than the others. A policy chosen only to meet the average can leave it behind. Inspect the distribution of per-query recall when deciding where wider searches justify the extra work.",
+          "code": "from math import ceil\n\nhits, k = [5, 4, 2], 5\ntotal = len(hits) * k\nfirst = sum(hits) / total\nsecond = ceil(.8 * total) - sum(hits)\n\nprint('Mean recall at five', first)\nprint('Additional matches required', second)"
         }
       },
       {
@@ -9316,7 +9616,7 @@
         "why": "Eligibility must reflect the product objective. Repeat-consumption products may need a different evaluation.",
         "code": "ranked = [1, 3, 5, 4, 2, 6]\nseen = {1}\nrelevant = {5, 4, 6}\nk = 3\ntop = [i for i in ranked if i not in seen][:k]\nhits = [j for j, i in enumerate(top, 1) if i in relevant]\nprint(\"precision\", len(hits) / k, \"recall\", len(hits) / len(relevant))\nprint(\"reciprocal rank\", 1 / hits[0] if hits else 0)\nassert top == [3, 5, 4]",
         "ref": "https://lightning.ai/docs/torchmetrics/stable/retrieval/precision.html",
-        "minutes": 70,
+        "minutes": 85,
         "req": null,
         "credit": "TorchMetrics · Retrieval precision at k",
         "predict": "Remove the previously seen item before taking three results. Which IDs remain and at what rank does the first relevant item appear?",
@@ -9481,6 +9781,26 @@
             0.6885,
             0.9639
           ]
+        },
+        "application": {
+          "title": "Evaluate a list after removing items already seen",
+          "text": "A user has already read articles B and D. The recommender returns `[B, C, A, D, E, F]` in descending order of score. In the held-out future interactions, the relevant articles are A and E.\n\nThe product displays the first three unseen articles. A developer instead truncates the list to three and then removes seen articles. Compare the two choices using recall at three and the number of displayed results.",
+          "steps": [
+            {
+              "label": "Recall after filtering first",
+              "question": "What recall at three does the intended policy achieve? Remove the two seen articles, then take the first three of the remaining list.",
+              "hint": "Filtering leaves `[C, A, E, F]`. Compare the displayed articles with the two future interactions.",
+              "answer": "1"
+            },
+            {
+              "label": "Recall after truncating first",
+              "question": "What recall does the buggy policy achieve? Only articles in the original top three are available after the filter.",
+              "hint": "The truncated list contains B, C and A. Removing B leaves two displayed articles.",
+              "answer": "0.5"
+            }
+          ],
+          "solution": "**1** is the intended recall. The displayed list is `[C, A, E]`, which includes both future articles. The number of displayed items reaches the limit of three.\n\n**0.5** is the buggy recall. The list becomes `[C, A]`, so the system recovers only one of the two relevant articles and leaves one display slot empty.\n\nThe ranking scores are identical in both policies. The difference comes from when eligibility is enforced. A practical serving test should check the displayed list after all filters, including whether it is long enough and contains unique items.",
+          "code": "ranked = [\"B\", \"C\", \"A\", \"D\", \"E\", \"F\"]\nseen, relevant = {\"B\", \"D\"}, {\"A\", \"E\"}\neligible = [x for x in ranked if x not in seen]\nfirst = len(relevant.intersection(eligible[:3])) / len(relevant)\nsecond = len(relevant.intersection(set(ranked[:3]) - seen)) / len(relevant)\n\nprint('Recall after filtering first', first)\nprint('Recall after truncating first', second)"
         }
       }
     ],
