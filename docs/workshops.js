@@ -41,6 +41,35 @@ function table(workshop, esc) {
   </div>`;
 }
 
+function imagePanels(views, esc) {
+  if (!views) return "";
+  const grids = Object.entries(views);
+  const values = grids.flatMap(([, rows]) => rows.flat());
+  const low = Math.min(0, ...values);
+  const high = Math.max(0, ...values);
+  const limit = Math.max(Math.abs(low), high) || 1;
+  const describe = (x) => String(Number(x.toPrecision(5)));
+  const tile = (v, r, c) => {
+    const hue = low < 0 ? (v < 0 ? "187 64 26" : "24 86 154") : "21 40 62";
+    return `<i title="Row ${r}, column ${c} · ${describe(v)}" style="background:rgb(${hue} / ${Math.abs(v) / limit})"></i>`;
+  };
+  const panels = grids
+    .map(
+      ([name, rows]) => `<figure>
+    <figcaption>${esc(name)}</figcaption>
+    <div class="pixelGrid" aria-hidden="true" style="grid-template-columns:repeat(${rows[0].length},1fr)">
+      ${rows.map((row, r) => row.map((v, c) => tile(v, r, c)).join("")).join("")}
+    </div>
+    <details><summary>Pixel values</summary><pre tabindex="0" aria-label="${esc(name)} values">${rows.map((row) => row.map(describe).join("  ")).join("\n")}</pre></details>
+  </figure>`,
+    )
+    .join("");
+  return `<div class="workshopImages">
+    <div class="pixelPanels">${panels}</div>
+    <small>Shared scale · ${low < 0 ? "Orange for negative values, blue for positive values. " : ""}White is zero. Darkest intensity represents magnitude ${describe(limit)}.</small>
+  </div>`;
+}
+
 export function renderWorkshop(lesson, module, { esc, syntax, icon }) {
   const { workshop: w, id, j } = lesson;
   if (!w) return "";
@@ -67,6 +96,7 @@ export function renderWorkshop(lesson, module, { esc, syntax, icon }) {
         <a download="${name}" aria-label="Download workshop program" href="data:text/plain;charset=utf-8,${encodeURIComponent(w.code + "\n")}">${icon("download", 15)} Download</a></div>
         <pre tabindex="0"><code>${syntax(w.code)}</code></pre></div>
     </details>
+    ${imagePanels(w.views, esc)}
     ${table(w, esc)}
     ${part(w.interpretation)}
     <section class="workshopTask">

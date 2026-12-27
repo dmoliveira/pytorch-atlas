@@ -23,10 +23,22 @@ def measure(slug, workshop):
         )
     assert len({row[0] for row in [*rows, trial]}) == len(rows) + 1, slug
     assert len({tuple(row[1:]) for row in rows}) > 1, slug
-    return dict(rows=rows, probe=trial)
+    result = dict(rows=rows, probe=trial)
+    if "views" in namespace:
+        views = namespace["views"]
+        assert 1 <= len(views) <= 5, slug
+        for title, grid in views.items():
+            assert title and 2 <= len(grid) <= 16 and 2 <= len(grid[0]) <= 16, slug
+            assert all(len(row) == len(grid[0]) for row in grid), slug
+            assert all(
+                isinstance(v, (int, float)) and isfinite(v) for row in grid for v in row
+            ), slug
+        result["views"] = views
+    return result
 
 
 def compare(slug, actual, saved):
+    assert actual.get("views") == saved.get("views"), slug
     for field in ("rows", "probe"):
         left = actual[field] if field == "rows" else [actual[field]]
         right = saved[field] if field == "rows" else [saved[field]]

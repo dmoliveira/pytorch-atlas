@@ -5454,7 +5454,7 @@
         "why": "Each border adds one pixel, leaving 7 − 3 + 1 windows.",
         "code": "import torch\nfrom torch.nn.functional import conv2d\n\nx = torch.zeros(1, 1, 5, 5)\nx[:, :, :, 2:] = 1\nk = torch.tensor([[-1.0, 0.0, 1.0]]).repeat(3, 1)[None, None]\nedges = conv2d(x, k)\nprint(edges[0, 0])\nassert edges.shape == (1, 1, 3, 3) and edges.max() == 3",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "PyTorch · 2D convolution and cross-correlation",
         "predict": "The step starts at zero-based column 2. What are the three responses in the first output row?",
@@ -5627,6 +5627,262 @@
               "reason": "Adding the pair produces a local sum. A constant bright patch will also give a large response. A difference filter should return zero on a constant patch."
             }
           ]
+        },
+        "workshop": {
+          "title": "Trace an edge through a convolution",
+          "text": "A scanner records a vertical ink boundary at different contrasts. Compute the response of a horizontal difference filter and test how padding changes the answer at the edge of the image.\n\nA convolutional layer can learn a filter that responds to contrast. Before training, it helps to inspect a known filter on an input where every output can be calculated by hand. A vertical boundary changes brightness as we move left to right. A filter that measures that horizontal change will respond even though the boundary itself is vertical.\n\nUse a 6 × 8 image with zero intensity in the first four columns and constant intensity `a` in the last four. A one-row filter `[−1, 0, 1]` subtracts the value on the left from the value on the right. The sign tells us which direction brightness changes. A detector using only the absolute response loses that distinction.",
+          "code": "import torch\nfrom torch.nn import functional as F\n\nkernel = torch.tensor([[[[-1., 0., 1.]]]])\n\ndef edges(a):\n    image = torch.zeros(1, 1, 6, 8)\n    image[..., 4:] = a\n    zero = F.conv2d(image, kernel, padding=(0, 1))\n    extended = F.pad(image, (1, 1, 0, 0), mode=\"replicate\")\n    replicated = F.conv2d(extended, kernel)\n    assert replicated.shape == image.shape\n    return image[0, 0], zero[0, 0], replicated[0, 0]\n\ndef measure(a):\n    image, zero, rep = edges(a)\n    torch.testing.assert_close(rep[:, 3:5], torch.full((6, 2), float(a)))\n    assert (rep[:, -1] == 0).all()\n    return a, int((rep > .5).sum()), float(rep.abs().sum()), float((zero - rep).abs().sum())\n\nrows = [measure(a) for a in (0., 0.25, 0.5, 0.75, 1.)]\nprobe = measure(0.625)\nviews = dict(zip([\"Input\", \"Zero padding\", \"Replicated\"], (t.tolist() for t in edges(.75))))\n\nprint(*['Contrast', 'Detections', 'Interior strength', 'Padding error'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Contrast",
+            "Detections",
+            "Interior strength",
+            "Padding error"
+          ],
+          "target": 3,
+          "hint": "The padding difference appears in one column of height six. Flipping the image exchanges the left and right neighbors of each interior position.",
+          "solution": "The padding error is `6 × 0.625 = 3.75`. Twelve entries exceed 0.5. The reversed image produces a negative interior response of −0.625 on both central columns, so a detector that accepts only positive responses now misses the edge.\n\nUse `image.flip(-1)`, keep the kernel fixed and compare `rep_flipped` with `−rep.flip(-1)`. A filter symmetric around its center would have a different reflection property. This is a useful test when a data augmentation changes orientation.",
+          "theory": {
+            "title": "Compute the two responses at the boundary",
+            "text": "At column three the filter sees a zero on the left and `a` on the right. The response is `a`. At column four the two neighbors are again zero and `a`. This creates two columns of positive response, each containing six entries. Everywhere else in the interior the filter sees equal values.\n\nWith zero padding at the right edge, the last column sees `a` on the left and zero outside the image. This produces a negative response of `−a`. The detector has invented a second boundary because of the padding convention. Replicating the boundary pixel gives a zero response there.\n\nFor an image that genuinely ends at a black border, zero padding may be justified. For a crop cut from a larger bright region, replication is often a closer assumption. An image model that relies on edge features can behave differently when deployment changes how the crop is made."
+          },
+          "plan": {
+            "title": "Measure edge strength and the padding artifact",
+            "text": "Apply the same weight to each contrast. Compare zero padding with replicated padding. Count entries above a strict threshold of 0.5 on the replicated output and sum the absolute error introduced by zero padding. The program also leaves three matrices in `views` for inspection at contrast 0.75."
+          },
+          "interpretation": {
+            "title": "Examine the threshold discontinuity",
+            "text": "At contrast 0.5, the total interior strength is six and the detector counts zero entries. At 0.75 it counts twelve. That sharp change belongs to the thresholding operation. The convolutional response itself scales linearly with contrast.\n\nTo see whether the model depends on boundary artifacts, compare a crop with a larger frame containing the same central patch. Extract corresponding features at the crop edges. If the difference changes a downstream classification, evaluate a consistent padding policy before retraining the detector."
+          },
+          "task": {
+            "title": "Audit a faint boundary",
+            "text": "For contrast 0.625, what is the total padding error? Predict how many entries exceed 0.5 under replication. Then reverse the image left to right and predict the sign of the interior response."
+          },
+          "rows": [
+            [
+              0.0,
+              0,
+              0.0,
+              0.0
+            ],
+            [
+              0.25,
+              0,
+              3.0,
+              1.5
+            ],
+            [
+              0.5,
+              0,
+              6.0,
+              3.0
+            ],
+            [
+              0.75,
+              12,
+              9.0,
+              4.5
+            ],
+            [
+              1.0,
+              12,
+              12.0,
+              6.0
+            ]
+          ],
+          "probe": [
+            0.625,
+            12,
+            7.5,
+            3.75
+          ],
+          "views": {
+            "Input": [
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.75,
+                0.75
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.75,
+                0.75
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.75,
+                0.75
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.75,
+                0.75
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.75,
+                0.75
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.75,
+                0.75
+              ]
+            ],
+            "Zero padding": [
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                -0.75
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                -0.75
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                -0.75
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                -0.75
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                -0.75
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                -0.75
+              ]
+            ],
+            "Replicated": [
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.75,
+                0.75,
+                0.0,
+                0.0,
+                0.0
+              ]
+            ]
+          }
         }
       },
       {
@@ -5646,7 +5902,7 @@
         "why": "By default Conv2d interprets a batch as NCHW, with the channel before height and width.",
         "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.metrics import confusion_matrix\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(2)\ndata = load_digits()\nx = torch.tensor(data.images, dtype=torch.float32)[:, None] / 16\ny = torch.tensor(data.target, dtype=torch.long)\na, b = train_test_split(range(len(y)), stratify=y, random_state=2)\nnet = nn.Sequential(\n    nn.Conv2d(1, 8, 3, padding=1),\n    nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Flatten(),\n    nn.Linear(128, 10),\n)\nopt = torch.optim.Adam(net.parameters(), lr=0.01)\nfor epoch in range(5):\n    for ids in torch.tensor(a)[torch.randperm(len(a))].split(64):\n        loss = nn.functional.cross_entropy(net(x[ids]), y[ids])\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\nwith torch.inference_mode():\n    pred = net.eval()(x[b]).argmax(1)\n    print(\"accuracy\", (pred == y[b]).float().mean().item())\n    print(confusion_matrix(y[b], pred))",
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "scikit-learn · Handwritten digits dataset",
         "predict": "How many values reach the classifier after the first convolution and pooling? Include channels in your count.",
@@ -5799,6 +6055,234 @@
               "reason": "This normalization compares different images for each class. The third image can change label when its batch companions change, even with frozen weights."
             }
           ]
+        },
+        "workshop": {
+          "title": "Diagnose errors by class and by image",
+          "text": "Handwritten digits can be classified with a very small network. Compare how feature width changes the error rate and inspect the images behind one confusion pair.\n\nA classifier can achieve high overall accuracy while confusing two visually similar digits. One common ambiguity comes from a stroke that crosses an open space and changes a loop. A confusion matrix counts which actual labels become which predictions. It locates systematic mistakes, but it cannot explain them without the original images.\n\nThe digits dataset contains 1,797 grayscale images. The intensity range is zero through sixteen. Use a stratified split and convert pixels to the range zero through one. Fit a network with one hidden layer and inspect errors on the same held-out images at several widths.",
+          "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ndata = load_digits()\nx = torch.tensor(data.data, dtype=torch.float32) / 16\ny = torch.tensor(data.target, dtype=torch.long)\ntrain, valid = train_test_split(list(range(len(y))), stratify=y, random_state=21)\nviews = {}\n\ndef measure(width):\n    torch.manual_seed(17)\n    model = nn.Sequential(nn.Linear(64, width), nn.ReLU(), nn.Linear(width, 10))\n    optimizer = torch.optim.Adam(model.parameters(), lr=.025)\n    for _ in range(120):\n        loss = nn.functional.cross_entropy(model(x[train]), y[train])\n        optimizer.zero_grad()\n        loss.backward()\n        optimizer.step()\n    with torch.inference_mode():\n        pred = model(x[valid]).argmax(1)\n    truth = y[valid]\n    cm = torch.bincount(10 * truth + pred, minlength=100).view(10, 10)\n    assert cm.sum() == len(valid)\n    count = sum(p.numel() for p in model.parameters())\n    assert count == 75 * width + 10\n    if width == 16:\n        pair = cm.clone()\n        pair.fill_diagonal_(0)\n        actual, wrong = divmod(int(pair.argmax()), 10)\n        for guess in (actual, wrong):\n            choice = torch.where((truth == actual) & (pred == guess))[0]\n            if len(choice):\n                image = x[valid[int(choice[0])]].view(8, 8)\n                views[f\"{actual} read as {guess}\"] = image.tolist()\n        print(\"Most frequent confusion\", actual, \"read as\", wrong, int(pair.max()))\n    return width, count, int((pred != truth).sum()), int(cm[8].sum() - cm[8, 8])\n\nrows = [measure(w) for w in (4, 8, 16, 32)]\nprobe = measure(12)\n\nprint(*['Hidden units', 'Parameters', 'Validation errors', 'Missed eights'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Hidden units",
+            "Parameters",
+            "Validation errors",
+            "Missed eights"
+          ],
+          "target": 1,
+          "hint": "Subtract the ten output biases from the budget. Divide the remaining capacity by the number of parameters added by each hidden unit.",
+          "solution": "Width twelve uses `75 × 12 + 10 = 910` parameters, or 3,640 bytes in float32 before any optimizer state or intermediate activations. Width thirteen would use 985 parameters and width fourteen would use 1060, so thirteen is the largest permitted width. The model at width twelve made 21 errors, compared with 31 at width eight. This is one outcome of the initialization and split.\n\nFor a stronger comparison, repeat both widths with the same set of split seeds and a defined initialization policy. Compare the difference in error count per split. On a fixed set of images, count cases where just one of the two models is correct. The shared mistakes do not distinguish the models, even though they affect both overall scores.",
+          "theory": {
+            "title": "Derive the parameter budget",
+            "text": "Flattening an image gives 64 input features. A hidden layer of width `h` carries `64h` weights and `h` biases. The output layer has ten classes and uses `10h` weights and ten biases. The total is `75h + 10` parameters.\n\nWith eight hidden units the count is 610. A ten-class linear classifier without a hidden layer uses 650. A small nonlinear model can have fewer parameters than a linear baseline. Its hidden units must compress the input into eight learned features, allowing some variation to be lost before the final classification.\n\nA width comparison tests the effect of adding parameters under a particular training budget. It also changes the optimization geometry and the initialization. Use the same examples and optimizer schedule, then repeat over seeds if you want to generalize the result."
+          },
+          "plan": {
+            "title": "Train and inspect each model",
+            "text": "Use a fixed random seed for each initialization and 120 full-batch Adam updates. Measure the validation error count and the number of true eights assigned another label. For the width-16 model, identify the most frequent off-diagonal entry and show its first example beside a correctly classified digit of the same class. All 450 images in this split contribute to each model’s score."
+          },
+          "interpretation": {
+            "title": "Read the confusion matrix correctly",
+            "text": "In this run, three true eights were classified as ones by the width-16 network. Each row of `cm` corresponds to a true class. The diagonal is the count of correct predictions for that class. Off-diagonal cells give the destinations of its errors. The column for eight answers a different question. It contains the images the model called eight, including any false positives.\n\nA useful next diagnostic normalizes each row by its own count. In a larger imbalanced dataset, an error pair with a modest raw count may be disastrous for a rare class. If the images are genuinely ambiguous even to a human reader, consider whether the task needs a rejection option or better labels."
+          },
+          "task": {
+            "title": "Choose a model under a storage constraint",
+            "text": "A processor can store at most 1,000 trainable scalar values in this model. What is the parameter count at width twelve? Determine the largest hidden width that fits and compare the width-twelve validation errors with width eight. Explain how you would check whether a difference is reliable."
+          },
+          "rows": [
+            [
+              4,
+              310,
+              150,
+              24
+            ],
+            [
+              8,
+              610,
+              31,
+              3
+            ],
+            [
+              16,
+              1210,
+              20,
+              4
+            ],
+            [
+              32,
+              2410,
+              16,
+              4
+            ]
+          ],
+          "probe": [
+            12,
+            910,
+            21,
+            3
+          ],
+          "views": {
+            "8 read as 8": [
+              [
+                0.0,
+                0.0,
+                0.0625,
+                0.6875,
+                0.9375,
+                0.0625,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.8125,
+                1.0,
+                0.5,
+                0.125,
+                0.0625,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.9375,
+                0.625,
+                1.0,
+                0.3125,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.5,
+                1.0,
+                1.0,
+                0.4375,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.5625,
+                1.0,
+                1.0,
+                0.25,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.875,
+                1.0,
+                0.9375,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.9375,
+                0.9375,
+                0.9375,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.125,
+                0.5625,
+                0.8125,
+                0.375,
+                0.0,
+                0.0
+              ]
+            ],
+            "8 read as 1": [
+              [
+                0.0,
+                0.0,
+                0.9375,
+                0.75,
+                0.1875,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.9375,
+                0.5625,
+                0.875,
+                0.0625,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.75,
+                0.625,
+                0.9375,
+                0.0625,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.3125,
+                1.0,
+                0.25,
+                0.625,
+                0.4375,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.6875,
+                0.875,
+                0.6875,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0625,
+                0.75,
+                0.8125,
+                0.6875,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.75,
+                0.375,
+                0.0,
+                0.5625,
+                0.25,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.9375,
+                0.25,
+                0.3125,
+                0.8125,
+                0.375,
+                0.0
+              ]
+            ]
+          }
         }
       },
       {
@@ -5818,7 +6302,7 @@
         "why": "The union counts all locations claimed by the reference, prediction or both, once each.",
         "code": "import torch\n\ntarget = torch.zeros(8, 8, dtype=torch.bool)\ntarget[2:4, 2:4] = True\nfor p in (target.roll(1, 1), torch.zeros_like(target)):\n    union = (target | p).sum()\n    iou = (target & p).sum() / union if union else torch.tensor(1.0)\n    print((p == target).float().mean().item(), iou.item())",
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "scikit-learn · Jaccard overlap score",
         "predict": "The square contains four foreground pixels. Shift it one column. What are the intersection, union and number of correct pixels?",
@@ -5958,6 +6442,329 @@
               "reason": "Dividing by the number of foreground pixels in the reference mask measures recall. This ignores the false positive at index two, allowing a large predicted region to escape penalty."
             }
           ]
+        },
+        "workshop": {
+          "title": "Evaluate a soft mask before and after thresholding",
+          "text": "A segmentation model predicts a probability for each pixel. Decide when a predicted region deserves a good score, and measure the effect of a single uncertain boundary.\n\nImagine an inspection camera locating a small defect. The true defect occupies a square of four pixels in an 8 × 8 image. A model finds its center reliably but assigns intermediate probabilities to pixels near its edges. A threshold converts those probabilities into a binary mask. We want to know whether raising the threshold improves the location of the defect.\n\nPixel accuracy can look excellent even if the model returns an empty image. With only four positive pixels, predicting background everywhere gives 60 correct positions out of 64. The intersection over union, or IoU, focuses on the pixels that either mask marks as positive. It answers how much of that combined region both masks agree on.",
+          "code": "import torch\n\ntarget = torch.zeros(8, 8, dtype=torch.bool)\ntarget[3:5, 3:5] = True\np = torch.full((8, 8), .05)\np[3:5, 3:5] = torch.tensor([[.9, .8], [.6, .35]])\np[3, 5], p[4, 5] = .7, .4\n\ndef measure(threshold):\n    pred = p >= threshold\n    intersection = int((target & pred).sum())\n    union = int((target | pred).sum())\n    count = int(pred.sum())\n    iou = intersection / union\n    dice = 2 * intersection / (count + int(target.sum()))\n    assert abs(dice - 2 * iou / (1 + iou)) < 1e-12\n    return threshold, count, intersection, round(iou, 4), round(dice, 4)\n\nrows = [measure(t) for t in (.1, .4, .5, .8, .95)]\nassert rows[0][3] == round(4/6, 4) and rows[-1][3] == 0\nprobe = measure(.7)\nviews = {\"Reference\": target.int().tolist(), \"Probability\": [[round(v, 2) for v in row] for row in p.tolist()],\n         \"At 0.5\": (p >= .5).int().tolist()}\n\nprint(*['Threshold', 'Predicted pixels', 'Intersection', 'IoU', 'Dice'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Threshold",
+            "Predicted pixels",
+            "Intersection",
+            "IoU",
+            "Dice"
+          ],
+          "target": 3,
+          "hint": "The two highest probabilities belong to the reference. The pixel at exactly 0.7 is a false positive. An empty pair produces a zero denominator.",
+          "solution": "The prediction contains two true positives and one false positive. The union has the four reference pixels and the extra pixel, so IoU is `2/5 = 0.4`. At 0.8 the extra pixel vanishes and IoU becomes `2/4 = 0.5`. The Dice score at 0.7 is `4/7 ≈ 0.5714`.\n\nAn empty pair needs a declared policy. One option counts it as perfect agreement. Another reports foreground IoU only on images containing an object and separately measures false positive detections on empty images. When most images are empty, these choices can strongly affect a reported mean. Include the counts behind the chosen convention.",
+          "theory": {
+            "title": "Count the overlapping pixels",
+            "text": "With a mask of six predicted positives containing all four reference positives, intersection is four and union is six. IoU equals `4/6`. The Dice score doubles the intersection and divides by the sum of both foreground counts, giving `8/10`. These two scores rank individual nonempty pairs in the same order because `Dice = 2 IoU / (1 + IoU)`.\n\nThe conversion has a consequence for averaging. Suppose two images have IoUs of zero and one. Their mean is 0.5. Converting that mean gives a Dice score of two thirds. The actual mean of the two Dice scores is one half. The relationship holds before aggregation, and a report should say which reduction was applied.\n\nFor our example the four foreground pixels have probabilities 0.9, 0.8, 0.6 and 0.35. Two neighboring false positives have probabilities 0.7 and 0.4. Every background pixel beyond those two has probability 0.05. A threshold can remove errors while also discarding real foreground."
+          },
+          "plan": {
+            "title": "Sweep the threshold on the same probability map",
+            "text": "Compute both scores from boolean masks. Verify their relationship and keep the predicted foreground count. The recorded images show the reference, the probability map and the prediction at threshold 0.5. Compare the error positions with the count in the table."
+          },
+          "interpretation": {
+            "title": "Compare two masks with equal overlap",
+            "text": "At 0.4, three reference pixels survive and two background pixels enter the prediction. At 0.5, the same three survive and only one background pixel enters. IoU improves from 0.5 to 0.6. At 0.8 the prediction contains two correct pixels and no incorrect pixels. The union still contains the two missed reference positions.\n\nA high overlap score can tolerate changes that matter for a particular task. A thin connector between two regions could disappear with only a small change in IoU. In an application that measures connectivity, count connected components or verify the path explicitly. Select the metric to fit the decision the mask supports."
+          },
+          "task": {
+            "title": "Check the threshold at 0.7",
+            "text": "Compute the IoU at threshold 0.7, including points that equal the threshold. Compare it with the score at 0.8. How should a validation report treat an image where both the reference and the prediction are empty?"
+          },
+          "rows": [
+            [
+              0.1,
+              6,
+              4,
+              0.6667,
+              0.8
+            ],
+            [
+              0.4,
+              5,
+              3,
+              0.5,
+              0.6667
+            ],
+            [
+              0.5,
+              4,
+              3,
+              0.6,
+              0.75
+            ],
+            [
+              0.8,
+              2,
+              2,
+              0.5,
+              0.6667
+            ],
+            [
+              0.95,
+              0,
+              0,
+              0.0,
+              0.0
+            ]
+          ],
+          "probe": [
+            0.7,
+            3,
+            2,
+            0.4,
+            0.5714
+          ],
+          "views": {
+            "Reference": [
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1,
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1,
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ],
+            "Probability": [
+              [
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05
+              ],
+              [
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05
+              ],
+              [
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05
+              ],
+              [
+                0.05,
+                0.05,
+                0.05,
+                0.9,
+                0.8,
+                0.7,
+                0.05,
+                0.05
+              ],
+              [
+                0.05,
+                0.05,
+                0.05,
+                0.6,
+                0.35,
+                0.4,
+                0.05,
+                0.05
+              ],
+              [
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05
+              ],
+              [
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05
+              ],
+              [
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05,
+                0.05
+              ]
+            ],
+            "At 0.5": [
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ]
+          }
         }
       },
       {
@@ -5977,7 +6784,7 @@
         "why": "The optimizer holds only head parameters and the backbone stays in eval mode.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(1)\nbody = nn.Sequential(nn.Linear(4, 8), nn.BatchNorm1d(8), nn.ReLU())\nbody.requires_grad_(False).eval()\nbefore = {k: v.clone() for k, v in body.state_dict().items()}\nhead = nn.Linear(8, 2)\nopt = torch.optim.SGD(head.parameters(), lr=0.1)\nx = torch.randn(16, 4)\nloss = nn.functional.cross_entropy(head(body(x)), (x[:, 0] > 0).long())\nloss.backward()\nopt.step()\nprint(loss.item())\nfor key, value in body.state_dict().items():\n    torch.testing.assert_close(value, before[key])",
         "ref": "https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "PyTorch · Transfer learning for computer vision",
         "predict": "How many parameters does the new classification head train? What other state could drift if the feature extractor stayed in training mode?",
@@ -6128,10 +6935,73 @@
               "reason": "Parameter gradients and buffer updates have separate controls. Training mode still copies the batch mean of four into the buffer even inside the gradient-free context."
             }
           ]
+        },
+        "workshop": {
+          "title": "Reuse a digit encoder for a new classification task",
+          "text": "A model trained to identify digits already extracts features from an image. Reuse those features to predict whether a digit is even and test how much labeled target data the new head needs.\n\nA network trained on one task can provide a useful representation for another. Here the source task predicts ten labels. The target task predicts parity. The source classes already contain the information needed for parity, so this is a controlled test of representation reuse. A more demanding transfer study would change the image domain or the target concept.\n\nWe will split the dataset into a source set, a separate pool for training the target head and a final evaluation set. The same image must never appear in the source training and final evaluation. Otherwise the encoder may have seen information about the evaluation examples before the target experiment begins.",
+          "code": "import copy\nimport torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(11)\ndata = load_digits()\nx = torch.tensor(data.data, dtype=torch.float32) / 16\ny = torch.tensor(data.target, dtype=torch.long)\npool, test = train_test_split(list(range(len(y))), test_size=300, stratify=y, random_state=6)\nsource, target = train_test_split(pool, test_size=400, stratify=y[pool], random_state=4)\nassert len(set(source + target + test)) == len(y)\n\nencoder = nn.Sequential(nn.Linear(64, 24), nn.ReLU())\nrandom_encoder = copy.deepcopy(encoder).eval()\nnetwork = nn.Sequential(encoder, nn.Linear(24, 10))\nopt = torch.optim.Adam(network.parameters(), lr=.02)\nfor _ in range(130):\n    loss = nn.functional.cross_entropy(network(x[source]), y[source])\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nencoder.eval().requires_grad_(False)\nwith torch.no_grad():\n    features = [m(x).numpy() for m in (encoder, random_encoder)]\nparity = (y % 2 == 0).numpy()\n\ndef measure(n):\n    subset = target[:n]\n    predictions = []\n    for z in features:\n        clf = LogisticRegression(max_iter=500).fit(z[subset], parity[subset])\n        predictions.append(clf.predict(z[test]))\n    learned, random = predictions\n    assert learned.shape == random.shape == (300,)\n    return n, int((learned == parity[test]).sum()), int((random == parity[test]).sum()), int((learned != random).sum())\n\nrows = [measure(n) for n in (20, 50, 100, 200)]\nprobe = measure(80)\n\nprint(*['Target labels', 'Learned correct', 'Random correct', 'Disagreements'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Target labels",
+            "Learned correct",
+            "Random correct",
+            "Disagreements"
+          ],
+          "target": 1,
+          "hint": "Use the first 80 training indices in the target pool. Divide each correct count by 300. The disagreement count can exceed the difference in correct counts because the models can trade mistakes.",
+          "solution": "The learned encoder gets 277 of 300 correct, or 92.33%. The random encoder gets 195 correct, or 65%. They disagree on 98 images, a rate of 32.67%. The net gain is 82 correct predictions. Every disagreement on this binary task gives exactly one correct prediction. Thus, if `D` predictions differ and the learned model has `G` more correct predictions, `(D + G)/2` cases favor the learned version and `(D − G)/2` favor the random version.\n\nHere `(98 + 82)/2 = 90` images favor the learned features and eight favor the random ones. For a multiclass task the two models could disagree and both be wrong, so the arithmetic would need an additional count. Preserve the individual predictions for that analysis.",
+          "theory": {
+            "title": "Separate the cost of feature learning from the new head",
+            "text": "An encoder maps 64 pixels to 24 hidden activations. Its first layer has `64 × 24 + 24 = 1560` trainable parameters. The original ten-class head uses `24 × 10 + 10 = 250` parameters. Replacing it with a binary head that outputs two scores gives `24 × 2 + 2 = 50` parameters.\n\nFreezing the encoder reduces how many parameters are updated. It does not remove the cost of computing its features. When preprocessing is deterministic and the encoder remains fixed, extract all features once and cache them. A downstream classifier can then fit on feature rows directly without rerunning the image model every epoch.\n\nOne useful reference is to train exactly the same parity head on a randomly initialized frozen encoder. That checks whether the learned features matter beyond the existence of a random projection and a nonlinearity."
+          },
+          "plan": {
+            "title": "Compare frozen features with a random baseline",
+            "text": "Use independent source and target pools. Preserve the initial randomly chosen encoder, train the ten-class model and extract features from both versions. Fit the same logistic classifier on paired subsets of 20, 50, 100 and 200 target examples. Inspect the test counts and the fraction of inputs where the two versions disagree."
+          },
+          "interpretation": {
+            "title": "Identify what transferred",
+            "text": "Compare the results for the two frozen encoders at the same target label count. An advantage for the trained encoder is evidence that the source task learned useful features for this particular target. It does not tell us which pixel patterns the new classifier uses. Inspect mistakes and compare the feature locations for a few strongly activated hidden units.\n\nThe random encoder has the same shape and initialization as the learned version before source training. That makes it a meaningful control. A raw-pixel classifier would give another baseline. Try fitting that model with the same target subset and compare its test count to the two feature-based models."
+          },
+          "task": {
+            "title": "Evaluate an intermediate label budget",
+            "text": "With 80 target labels, how many of the 300 evaluation images does the learned encoder classify correctly in this run? Compute the accuracy for both encoders and determine how many predictions change between them."
+          },
+          "rows": [
+            [
+              20,
+              258,
+              153,
+              129
+            ],
+            [
+              50,
+              267,
+              196,
+              93
+            ],
+            [
+              100,
+              277,
+              207,
+              90
+            ],
+            [
+              200,
+              275,
+              203,
+              90
+            ]
+          ],
+          "probe": [
+            80,
+            277,
+            195,
+            98
+          ]
         }
       }
     ],
-    "demo": "kernels"
+    "demo": "kernels",
+    "project": "Inspect a digit recognition pipeline"
   },
   {
     "title": "Signals & sequences",

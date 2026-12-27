@@ -95,6 +95,13 @@ for i, m in enumerate(course, 1):
                 for row in [*case["rows"], case["probe"]]
             )
             assert 0 < case["target"] < len(case["labels"])
+            if "views" in case:
+                assert "axis.imshow(grid" in source
+                assert "views" in case["code"]
+                assert all(
+                    len(grid) >= 2 and all(len(row) == len(grid[0]) for row in grid)
+                    for grid in case["views"].values()
+                ), slug
         figure = lab["figure"]
         assert f"#lesson/{slug}/figure)" in workbook, slug
         assert figure["prompt"] in workbook and figure["title"] in workbook

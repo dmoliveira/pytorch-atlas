@@ -238,3 +238,62 @@
     overflow-wrap: anywhere;
   }
 }
+
+.workshopImages {
+  margin: 8px 0 22px;
+}
+.pixelPanels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 16px;
+  margin-bottom: 10px;
+}
+.pixelPanels figure {
+  margin: 0;
+  min-width: 0;
+}
+.pixelPanels figcaption {
+  font-size: 15px;
+  font-weight: 640;
+  margin-bottom: 9px;
+}
+.pixelGrid {
+  display: grid;
+  border: 1px solid #c6cacf;
+  border-radius: 8px;
+  background: white;
+  overflow: hidden;
+}
+.pixelGrid i {
+  aspect-ratio: 1;
+  outline: 1px solid #949ca51e;
+}
+.pixelGrid i:hover {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+}
+.reader .pixelPanels details {
+  padding: 9px 0 0;
+  border: 0;
+}
+.pixelPanels summary {
+  font-size: 14px;
+  color: var(--link);
+}
+.pixelPanels pre {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.workshopImages small {
+  color: var(--muted);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: inherit;
+}
+@media (max-width: 560px) {
+  .pixelPanels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}

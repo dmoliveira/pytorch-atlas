@@ -1029,6 +1029,24 @@ try {
     }
     if (l.workshop) {
       const caseData = l.workshop;
+      if (caseData.views) {
+        const images = await page
+          .locator(".pixelPanels figure")
+          .evaluateAll((figures) =>
+            figures.map((f) => [
+              f.querySelector("figcaption").textContent,
+              f.querySelectorAll(".pixelGrid i").length,
+            ]),
+          );
+        assert.deepEqual(
+          images,
+          Object.entries(caseData.views).map(([name, grid]) => [
+            name,
+            grid.flat().length,
+          ]),
+          l.id,
+        );
+      }
       const outcomes = await page
         .locator(".workshopData tbody tr")
         .evaluateAll((trs) =>

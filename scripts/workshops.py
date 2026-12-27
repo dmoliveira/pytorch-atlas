@@ -95,6 +95,25 @@ def workshop_cells(workshop, cell):
         part = workshop[key]
         return f"#### {part['title']}\n\n{part['text']}"
 
+    images = []
+    if "views" in workshop:
+        images = [
+            cell(
+                "code",
+                """from matplotlib import pyplot as plt
+limit = max(abs(value) for grid in views.values() for row in grid for value in row) or 1
+signed = any(value < 0 for grid in views.values() for row in grid for value in row)
+fig, axes = plt.subplots(1, len(views), figsize=(3 * len(views), 3), squeeze=False)
+for axis, (name, grid) in zip(axes[0], views.items()):
+    axis.imshow(grid, cmap="RdBu" if signed else "Greys",
+                vmin=-limit if signed else 0, vmax=limit, interpolation="nearest")
+    axis.set_title(name)
+    axis.set_axis_off()
+plt.tight_layout()
+plt.show()
+plt.close(fig)""",
+            )
+        ]
     return [
         cell(
             "markdown",
@@ -104,6 +123,7 @@ def workshop_cells(workshop, cell):
             + section("plan"),
         ),
         cell("code", workshop["code"]),
+        *images,
         cell(
             "markdown",
             section("interpretation")
