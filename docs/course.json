@@ -24654,7 +24654,7 @@
         "why": "A translation with a blank boundary discards pixels leaving the frame. A circular shift creates nonphysical wraparound strokes.",
         "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(17)\ntorch.set_num_threads(1)\ndigits = load_digits()\nx = torch.tensor(digits.images, dtype=torch.float32).unsqueeze(1) / 16\ny = torch.tensor(digits.target, dtype=torch.long)\ntrain, test = train_test_split(torch.arange(len(y)), random_state=5, stratify=y)\nmodel = nn.Sequential(\n    nn.Conv2d(1, 6, 3, padding=1),\n    nn.Tanh(),\n    nn.AvgPool2d(2),\n    nn.Conv2d(6, 16, 3, padding=1),\n    nn.Tanh(),\n    nn.AvgPool2d(2),\n    nn.Flatten(),\n    nn.Linear(16 * 2 * 2, 32),\n    nn.Tanh(),\n    nn.Linear(32, 10),\n)\nopt = torch.optim.Adam(model.parameters(), lr=0.01)\nfor _ in range(10):\n    for batch in train[torch.randperm(len(train))].split(64):\n        loss = nn.functional.cross_entropy(model(x[batch]), y[batch])\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\nclean = x[test]\nshifted = nn.functional.pad(clean[..., :-1], (1, 0))\nwith torch.inference_mode():\n    model.eval()\n    for label, images in [(\"original\", clean), (\"one right\", shifted)]:\n        pred = model(images).argmax(1)\n        print(label, round((pred == y[test]).float().mean().item(), 3))\n        assert pred.shape == y[test].shape\n    assert not shifted[..., 0].any()",
         "ref": "https://bottou.org/papers/lecun-98h",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "LeCun et al. · Gradient-Based Learning Applied to Document Recognition (1998)",
         "predict": "After two 2 by 2 pooling steps, how many features reach the first dense layer if the second convolution has 16 channels?",
@@ -25421,6 +25421,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Budget a convolution and pooling block",
+          "text": "A digit reader takes a grayscale image of shape `[1, 28, 28]`. Its first convolution produces six feature maps using five-by-five filters, stride one and no padding. Each output channel has one bias. A two-by-two average pool then reduces each spatial dimension by half.\n\nYou want to estimate the size of the tensor that reaches the next block and the number of learned coefficients that produced it. Ignore the batch axis and count the pooling layer as a fixed operation.",
+          "steps": [
+            {
+              "label": "Pooled feature count",
+              "question": "How many scalar activations remain after pooling? Compute the spatial width of the convolution output before halving it.",
+              "hint": "A five-pixel kernel can start at positions zero through 23 on each axis. Pooling pairs neighboring positions.",
+              "answer": "864"
+            },
+            {
+              "label": "Learned coefficients",
+              "question": "How many parameters are learned in this convolution and pooling block, including the convolution biases?",
+              "hint": "Each of the six filters contains twenty-five weights and one bias. Spatial reuse does not add parameters.",
+              "answer": "156"
+            }
+          ],
+          "solution": "**864** activations remain. The convolution produces `[6, 24, 24]`. Pooling changes that shape to `[6, 12, 12]`, giving `6 × 12² = 864`.\n\n**156** parameters are learned. The six filters require `6 × (5 × 5 + 1)` coefficients. The averaging operation has no trainable weights.\n\nThis distinction is useful when a model runs out of memory during training. A small parameter count can coexist with large intermediate activations. Estimate both storage costs for the actual input size and batch size.",
+          "code": "side, kernel, channels = 28, 5, 6\npooled = (side - kernel + 1) // 2\nfirst = channels * pooled**2\nsecond = channels * (kernel**2 + 1)\n\nprint('Pooled feature count', first)\nprint('Learned coefficients', second)"
         }
       },
       {
@@ -25440,7 +25460,7 @@
         "why": "A learned projection can change width or stride. The shortcut then carries its own Jacobian instead of an exact identity.",
         "code": "import torch\n\ndepth = 8\ncoefficient = -0.1\nfor skip in (False, True):\n    x = torch.ones(4, requires_grad=True, dtype=torch.float64)\n    h = x\n    for _ in range(depth):\n        branch = coefficient * h\n        h = h + branch if skip else branch\n    (gradient,) = torch.autograd.grad(h.sum(), x)\n    predicted = (coefficient + int(skip)) ** depth\n    print(\"skip\", skip, f\"gradient per coordinate {gradient[0]:.8g}\")\n    torch.testing.assert_close(\n        gradient, torch.full_like(x, predicted), atol=1e-14, rtol=1e-10\n    )",
         "ref": "https://arxiv.org/abs/1512.03385",
-        "minutes": 75,
+        "minutes": 90,
         "req": null,
         "credit": "He et al. · Deep Residual Learning for Image Recognition (2015)",
         "predict": "What is the input derivative of the sum of the final coordinates after eight residual blocks?",
@@ -25754,6 +25774,26 @@
             -0.25,
             3.6814
           ]
+        },
+        "application": {
+          "title": "Align a skip connection across two resolutions",
+          "text": "A feature tensor has shape `[32, 16, 16]`. The residual branch returns `[64, 8, 8]`. To add the two results, the shortcut uses a one-by-one convolution with stride two and no bias.\n\nA teammate proposes a shortcut that only downsamples spatially. It would return `[32, 8, 8]` and leave the channel dimension unresolved. Determine the cost of a learned projection that matches all three dimensions.",
+          "steps": [
+            {
+              "label": "Shortcut parameters",
+              "question": "How many learned weights does the projection need? Each of the 64 outputs receives contributions from all 32 input channels.",
+              "hint": "A one-by-one convolution stores a single weight for each input-output channel pair.",
+              "answer": "2048"
+            },
+            {
+              "label": "Products per image",
+              "question": "How many scalar multiplications does the shortcut perform per image? Count the products in every output location before summing over channels.",
+              "hint": "There are sixty-four output channels and sixty-four spatial locations. Each output requires thirty-two products.",
+              "answer": "131072"
+            }
+          ],
+          "solution": "**2048** weights are needed. The kernel tensor has shape `[64, 32, 1, 1]`, giving `64 × 32` learned scalars.\n\n**131072** multiplications are needed. Each weight participates in one product at each of the `8 × 8 = 64` locations, so the total is `2048 × 64`.\n\nThe projection can mix information across channels before the addition. A cheaper downsampling shortcut with zero-padded channels would have different behavior. Compare the resulting representation and actual runtime under the same input dimensions.",
+          "code": "inputs, outputs, width = 32, 64, 16\nfirst = inputs * outputs\nsecond = first * (width // 2)**2\n\nprint('Shortcut parameters', first)\nprint('Products per image', second)"
         }
       },
       {
@@ -25773,7 +25813,7 @@
         "why": "A differentiable class score carries local sensitivity back to the convolutional maps. A discrete class index stays constant over most small perturbations.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(7)\ntorch.set_num_threads(1)\nx = torch.zeros(12, 1, 8, 8)\nfor i in range(6):\n    x[i, 0, :, i + 1] = 1\n    x[i + 6, 0, i + 1, :] = 1\ny = torch.arange(12) // 6\nfeatures = nn.Sequential(nn.Conv2d(1, 8, 3, padding=1), nn.ReLU())\nhead = nn.Linear(8, 2)\nopt = torch.optim.Adam([*features.parameters(), *head.parameters()], lr=0.04)\nfor _ in range(100):\n    logits = head(features(x).mean((2, 3)))\n    loss = nn.functional.cross_entropy(logits, y)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nmaps = features(x[2:3])\nvertical = head(maps.mean((2, 3)))[0, 0]\n(gradient,) = torch.autograd.grad(vertical, maps)\nweights = gradient.mean((2, 3), keepdim=True)\ntorch.testing.assert_close(weights.flatten(), head.weight[0] / 64)\nheat = (weights * maps).sum(1).relu()[0].detach()\nprint(\"training hits\", (logits.argmax(1) == y).sum().item(), \"/ 12\")\nprint(\"heat over columns\", (heat.mean(0) * 1000).round().int().tolist())\nassert heat.max() > 0",
         "ref": "https://arxiv.org/abs/1610.02391",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Selvaraju et al. · Grad-CAM (2017)",
         "predict": "For 8 by 8 maps and a linear head after global averaging, what constant divides each classifier weight in the gradient?",
@@ -26211,6 +26251,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Check whether the chosen class changes the explanation",
+          "text": "A model uses two feature maps, each containing two spatial positions. The first map is `[4, 1]` and the second is `[1, 3]`. Global average pooling feeds a linear head with two logits. The weight rows are `[2, −1]` for class A and `[−1, 2]` for class B.\n\nFor this architecture, the signed Grad-CAM map equals the weighted sum of the activations divided by the number of spatial locations. The displayed heatmap clips negative contributions to zero.",
+          "steps": [
+            {
+              "label": "Class A heat at the first position",
+              "question": "What positive heat is displayed at the first position when the target class is A?",
+              "hint": "Use weights two and minus one with the values four and one. Divide the result by two.",
+              "answer": "3.5"
+            },
+            {
+              "label": "Class B heat at the second position",
+              "question": "What positive heat is displayed at the second position when the target class is B?",
+              "hint": "Use the other weight row with the values one and three. The divisor is still two.",
+              "answer": "2.5"
+            }
+          ],
+          "solution": "**3.5** is the first heat value for A. The signed contributions are `[(8 − 1)/2, (2 − 3)/2] = [3.5, −0.5]`. The displayed heatmap becomes `[3.5, 0]`.\n\n**2.5** is the second heat value for B. The signed contributions are `[(−4 + 2)/2, (−1 + 6)/2] = [−1, 2.5]`. The displayed heatmap becomes `[0, 2.5]`.\n\nThe maps highlight different positions on the same input. Without bias the logits are the sums of the signed contributions, three and 1.5. Clipping changes those sums, so use the signed map when checking the exact logit.",
+          "code": "features = [(4, 1), (1, 3)]\ndef heat(weights):\n    return [max(0, sum(w*v for w,v in zip(weights, position)) / 2) for position in features]\n\nfirst = heat([2, -1])[0]\nsecond = heat([-1, 2])[1]\n\nprint('Class A heat at the first position', first)\nprint('Class B heat at the second position', second)"
         }
       },
       {
@@ -26230,7 +26290,7 @@
         "why": "For a divisible image with zero padding disabled, equal stride and kernel width visit each pixel exactly once.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(23)\nx = torch.randn(2, 3, 8, 8)\nsize, width = 4, 12\nconv = nn.Conv2d(3, width, kernel_size=size, stride=size)\ntokens = conv(x).flatten(2).transpose(1, 2)\nflat = F.unfold(x, kernel_size=size, stride=size).transpose(1, 2)\ndirect = F.linear(flat, conv.weight.flatten(1), conv.bias)\ntorch.testing.assert_close(tokens, direct)\ncls = nn.Parameter(torch.zeros(1, 1, width))\npos = nn.Parameter(torch.randn(1, tokens.size(1) + 1, width) * 0.02)\nseq = torch.cat((cls.expand(len(x), -1, -1), tokens), dim=1) + pos\nencoder = nn.TransformerEncoderLayer(\n    width, nhead=3, dim_feedforward=24, batch_first=True, dropout=0.0\n)\nrepresentation = encoder(seq)[:, 0]\nprint(\n    \"patches\",\n    list(flat.shape),\n    \"sequence\",\n    list(seq.shape),\n    \"class\",\n    list(representation.shape),\n)\nassert seq.shape == (2, (8 // size) ** 2 + 1, width)",
         "ref": "https://arxiv.org/abs/2010.11929",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Dosovitskiy et al. · An Image Is Worth 16x16 Words (2020)",
         "predict": "How many input coefficients does a single 4 by 4 RGB patch contain? What shape reaches the encoder at width 12 and batch size two?",
@@ -26586,6 +26646,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Count the cost of adding a class token to a rectangular image",
+          "text": "A vision transformer receives an image with height 48 and width 80. It uses nonoverlapping sixteen-by-sixteen patches and adds one learned class token at the start. There is no padding.\n\nThe encoder has four attention heads. For full attention each head forms a square score matrix over the entire sequence, including the class token. Count the score entries for one image and one layer.",
+          "steps": [
+            {
+              "label": "Sequence length",
+              "question": "How many tokens enter the encoder, including the class token?",
+              "hint": "The grid has three patch rows and five patch columns. Add one token to the patch count.",
+              "answer": "16"
+            },
+            {
+              "label": "Total attention scores",
+              "question": "How many scalar score entries are computed across the four heads for a full attention layer?",
+              "hint": "Square the sequence length and multiply by the number of heads.",
+              "answer": "1024"
+            }
+          ],
+          "solution": "**16** tokens enter the encoder. The patch grid has `3 × 5 = 15` image tokens. The extra class token makes sixteen.\n\n**1024** score entries are computed. A head uses `16 × 16 = 256` entries, and four heads use `4 × 256`. Without the class token the corresponding count would be `4 × 15² = 900`.\n\nThe extra token adds 124 scores in total. It contributes a query row and a key column per head, sharing one diagonal entry. A fused attention kernel may avoid materializing the entire matrix, so this count describes mathematical interactions.",
+          "code": "height, width, patch, heads = 48, 80, 16, 4\nfirst = (height // patch) * (width // patch) + 1\nsecond = heads * first**2\n\nprint('Sequence length', first)\nprint('Total attention scores', second)"
         }
       }
     ],
@@ -26628,7 +26708,7 @@
         "why": "A norm cap rescales a gradient only above the chosen maximum. It cannot restore information already lost through a chain of small derivatives.",
         "code": "import torch\n\nfor w, start in [(0.8, 0.0), (1.2, 0.0), (1.2, 0.5)]:\n    initial = torch.tensor(start, dtype=torch.float64, requires_grad=True)\n    state, slope = initial, torch.ones_like(initial)\n    for _ in range(30):\n        state = (w * state).tanh()\n        slope *= w * (1 - state.detach().square())\n    (automatic,) = torch.autograd.grad(state, initial)\n    torch.testing.assert_close(automatic, slope)\n    print(f\"w={w}   start={start}   end={state.item():.5g}   derivative={slope:.5g}\")",
         "ref": "https://proceedings.mlr.press/v28/pascanu13.html",
-        "minutes": 75,
+        "minutes": 90,
         "req": null,
         "credit": "Pascanu, Mikolov & Bengio · On the difficulty of training recurrent neural networks (2013)",
         "predict": "With w = 1.2, h₀ = 0 and 30 steps, does a zero final state imply a zero gradient?",
@@ -26871,6 +26951,26 @@
             1.75,
             1.736328
           ]
+        },
+        "application": {
+          "title": "Check the effect of an auxiliary loss on early gradients",
+          "text": "A recurrent state evolves according to `hₜ = 2hₜ₋₁`. The initial state is one. A training objective compares the final state at time three with zero using half squared error. A second objective adds half squared error at time one.\n\nBoth losses depend on the same initial state. Compute the gradient at the start of the sequence. Then compare the contribution of the shorter path with the contribution of the full three-step path.",
+          "steps": [
+            {
+              "label": "Final-only gradient",
+              "question": "What derivative with respect to the initial state comes from the time-three loss alone?",
+              "hint": "The final state is eight. Its derivative with respect to the starting state is also eight. Multiply these two quantities.",
+              "answer": "64"
+            },
+            {
+              "label": "Combined gradient",
+              "question": "What is the derivative after also including the time-one loss with weight one?",
+              "hint": "The time-one state is two, with derivative two. Add its contribution to the first result.",
+              "answer": "68"
+            }
+          ],
+          "solution": "**64** is the final-only gradient. The recurrence gives `h₃ = 8h₀`, so the derivative of `h₃²/2` is `8h₃ = 64` at the chosen start.\n\n**68** is the combined gradient. The earlier loss adds `2 × 2 = 4`. Its path is shorter, but its smaller prediction error and smaller local amplification give it less influence here.\n\nFor a contracting recurrence the early term can dominate. Replacing the multiplier two by one half would yield a time-three gradient of `1/64` and a time-one gradient of `1/4`. Inspect these contributions before choosing auxiliary loss weights.",
+          "code": "initial, factor = 1, 2\ndef contribution(t):\n    return initial * factor**(2*t)\n\nfirst = contribution(3)\nsecond = first + contribution(1)\n\nprint('Final-only gradient', first)\nprint('Combined gradient', second)"
         }
       },
       {
@@ -26890,7 +26990,7 @@
         "why": "The recurrence contains a term f times c from the previous step. The candidate contributes to a different, input-gated term.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn.functional import linear\n\ntorch.manual_seed(7)\ncell = nn.LSTMCell(3, 4)\nx, h, c = torch.randn(2, 3), torch.randn(2, 4), torch.randn(2, 4)\ngates = linear(x, cell.weight_ih, cell.bias_ih) + linear(\n    h, cell.weight_hh, cell.bias_hh\n)\ni, f, g, o = gates.chunk(4, dim=-1)\nmemory = f.sigmoid() * c + i.sigmoid() * g.tanh()\nexposed = o.sigmoid() * memory.tanh()\nactual_h, actual_c = cell(x, (h, c))\ntorch.testing.assert_close(actual_c, memory)\ntorch.testing.assert_close(actual_h, exposed)\nprint(\"mean forget gate\", round(f.sigmoid().mean().item(), 3))\nfor factor in (0.5, 0.9, 0.99):\n    print(f\"constant {factor}   retained after ten steps {factor**10:.4f}\")",
         "ref": "https://pubmed.ncbi.nlm.nih.gov/9377276/",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Hochreiter & Schmidhuber · Long Short-Term Memory (1997)",
         "predict": "With input gates shut and a constant forget factor of 0.9, what fraction of a stored value remains after ten steps?",
@@ -27061,6 +27161,26 @@
             2.44140625,
             0.0625
           ]
+        },
+        "application": {
+          "title": "Track a brief write that survives several quiet steps",
+          "text": "An LSTM memory coordinate starts at zero. The forget factor is 0.5 on each of four steps. The gated candidate writes, meaning input gate times candidate, are `[0.8, 0, −0.2, 0]`. The memory update is `cₜ = 0.5cₜ₋₁ + writeₜ`.\n\nThe first write is positive. A later negative write can cancel some of that information. The output gate is one on the final step, so the final visible value equals the hyperbolic tangent of the memory.",
+          "steps": [
+            {
+              "label": "Memory after two steps",
+              "question": "What is the cell state immediately after the second step?",
+              "hint": "The first write sets the memory to 0.8. The second step retains half of it and writes zero.",
+              "answer": "0.4"
+            },
+            {
+              "label": "Final visible state",
+              "question": "What is the visible hidden value at step four? Apply the third and fourth updates before using the output gate.",
+              "hint": "At the third step the retained value is `0.5 × 0.4`. Combine it with the negative write.",
+              "answer": "0"
+            }
+          ],
+          "solution": "**0.4** is the memory after step two. The first write contributes 0.8, then decays to 0.4. An output gate at either step would affect the visible state, leaving the given memory recurrence intact.\n\n**0** is the final visible state. The third update gives `0.5 × 0.4 − 0.2 = 0`. The fourth keeps the memory at zero, and `tanh(0) = 0`.\n\nLooking only at the final state could suggest that no useful value ever entered the memory. The intermediate trace shows two writes whose surviving contributions cancel. Check both gates and the cell state when investigating what the network remembers.",
+          "code": "from math import tanh\n\nmemory = [0.]\nfor write in [.8, 0., -.2, 0.]:\n    memory.append(.5 * memory[-1] + write)\nfirst = memory[2]\nsecond = tanh(memory[4])\n\nprint('Memory after two steps', first)\nprint('Final visible state', second)"
         }
       },
       {
@@ -27080,7 +27200,7 @@
         "why": "Shifting the target by one position lets each prediction use only earlier symbols. The start token supplies the first input.",
         "code": "import itertools\n\nimport torch\nfrom torch import nn\n\ntorch.set_num_threads(1)\ntorch.manual_seed(4)\nall_x = torch.tensor(list(itertools.product([1, 2, 3], repeat=3)))\nheld = torch.arange(len(all_x)) % 5 == 0\nx = all_x[~held]\ntarget = x.flip(1)\nembed = nn.Embedding(4, 8)\nencoder, decoder = nn.GRU(8, 24, batch_first=True), nn.GRU(8, 24, batch_first=True)\nread = nn.Linear(24, 4)\nmodel = nn.ModuleList([embed, encoder, decoder, read])\nopt = torch.optim.Adam(model.parameters(), lr=0.02)\nteacher = torch.cat([torch.zeros_like(x[:, :1]), target[:, :-1]], dim=1)\nfor _ in range(180):\n    _, state = encoder(embed(x))\n    out, _ = decoder(embed(teacher), state)\n    loss = nn.functional.cross_entropy(read(out).transpose(1, 2), target)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n\n\n@torch.no_grad()\ndef reverse(src):\n    _, state = encoder(embed(src))\n    token = torch.zeros_like(src[:, :1])\n    sequence = []\n    for _ in range(src.shape[1]):\n        out, state = decoder(embed(token), state)\n        token = read(out).argmax(-1)\n        sequence.append(token)\n    return torch.cat(sequence, dim=1)\n\n\nfor subset in (x, all_x[held]):\n    result = reverse(subset)\n    hits = (result == subset.flip(1)).all(1).sum().item()\n    print(\n        \"exact\",\n        hits,\n        \"/\",\n        len(subset),\n        \"example\",\n        subset[0].tolist(),\n        \"→\",\n        result[0].tolist(),\n    )\n    correct = subset.flip(1)\n    shifted = torch.cat([torch.zeros_like(subset[:, :1]), correct[:, :-1]], dim=1)\n    with torch.no_grad():\n        _, state = encoder(embed(subset))\n        out, _ = decoder(embed(shifted), state)\n        forced = read(out).argmax(-1)\n    assert torch.equal((result == correct).all(1), (forced == correct).all(1))\n    print(\n        \"token hits, generated and teacher-forced\",\n        (result == correct).sum().item(),\n        (forced == correct).sum().item(),\n    )",
         "ref": "https://arxiv.org/abs/1409.3215",
-        "minutes": 90,
+        "minutes": 105,
         "req": null,
         "credit": "Sutskever, Vinyals & Le · Sequence to Sequence Learning with Neural Networks (2014)",
         "predict": "For an input [1, 2, 3], what should the three teacher-forced decoder inputs be if zero is the start symbol?",
@@ -27246,6 +27366,26 @@
             21,
             1
           ]
+        },
+        "application": {
+          "title": "Compare token accuracy with exact sequence accuracy",
+          "text": "A decoder reverses three strings. It produces the correct output length for every string, so alignment is by position. The reference and decoded outputs are shown below. Count only the displayed characters.\n\n| Example | Reference | Output |\n| --- | --- | --- |\n| 1 | CAB | CAB |\n| 2 | BC | BB |\n| 3 | ADCB | ADAB |\n\nA report averages correct characters over all character positions. Another report counts a string as correct only if every character matches its reference.",
+          "steps": [
+            {
+              "label": "Token accuracy",
+              "question": "What fraction of all nine target positions are predicted correctly? Give the result to four decimal places.",
+              "hint": "Count three correct characters in the first row, one in the second and three in the third.",
+              "answer": "0.7778"
+            },
+            {
+              "label": "Exact sequence accuracy",
+              "question": "What fraction of the three strings match perfectly? Give the answer to four decimal places.",
+              "hint": "The second and third strings each have a single incorrect character. Exact matching treats each of those strings as a failure.",
+              "answer": "0.3333"
+            }
+          ],
+          "solution": "**0.7778** is the token accuracy. Seven of the nine characters match, giving `7/9`. The two errors occur in different sequences.\n\n**0.3333** is the exact sequence accuracy. Only the first string matches completely. A task such as generating an executable command may care about the whole output even when most of the characters are correct.\n\nIf the decoder produces extra characters or stops too early, simple positional comparison requires an explicit convention. For variable lengths, also record the length error and consider a metric that can align insertions and deletions.",
+          "code": "pairs = [(\"CAB\", \"CAB\"), (\"BC\", \"BB\"), (\"ADCB\", \"ADAB\")]\nfirst = sum(a == b for ref, out in pairs for a,b in zip(ref, out)) / sum(len(ref) for ref, _ in pairs)\nsecond = sum(ref == out for ref, out in pairs) / len(pairs)\n\nprint('Token accuracy', first)\nprint('Exact sequence accuracy', second)"
         }
       },
       {
@@ -27265,7 +27405,7 @@
         "why": "Zeroing the probabilities after normalization would leave a row sum below one unless you renormalized the remaining entries.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(2)\nsource = torch.randn(2, 4, 5)\ndecoder = torch.randn(2, 3, 7)\nlengths = torch.tensor([4, 2])\nkey, query, energy = nn.Linear(5, 8), nn.Linear(7, 8), nn.Linear(8, 1, bias=False)\nvalid = torch.arange(4)[None, :] < lengths[:, None]\nassert valid.any(dim=1).all()\n\n\ndef align(src):\n    hidden = (query(decoder)[:, :, None, :] + key(src)[:, None, :, :]).tanh()\n    scores = energy(hidden).squeeze(-1)\n    weights = scores.masked_fill(~valid[:, None, :], -torch.inf).softmax(-1)\n    return weights, weights @ src\n\n\np, context = align(source)\naltered = source.clone()\naltered[~valid] = 10000\ntorch.testing.assert_close(align(altered)[1], context)\ntorch.testing.assert_close(p.sum(-1), torch.ones(2, 3))\nprint(\"short source\", p[1].detach())\nprint(\"contexts\", list(context.shape))",
         "ref": "https://arxiv.org/abs/1409.0473",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Bahdanau, Cho & Bengio · Neural Machine Translation by Jointly Learning to Align and Translate (2014)",
         "predict": "Two examples have four and two real source tokens. How many nonzero probabilities should each query row have for each example?",
@@ -27574,6 +27714,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Check whether a decoder repeatedly reads the same source word",
+          "text": "A translation model has three source words and three decoder steps. The attention distributions are given in the table. Each row is normalized across source words.\n\n| Step | Word A | Word B | Word C |\n| --- | --- | --- | --- |\n| 1 | 0.8 | 0.1 | 0.1 |\n| 2 | 0.6 | 0.3 | 0.1 |\n| 3 | 0.2 | 0.6 | 0.2 |\n\nDefine coverage of a source word as the sum of its attention weights across decoder steps. A diagnostic raises a flag when coverage falls below 0.5. Calculate the coverage of A and the amount by which the least-covered word misses the flag threshold.",
+          "steps": [
+            {
+              "label": "Coverage of A",
+              "question": "How much total attention mass goes to word A over the three steps?",
+              "hint": "Add the three entries in A’s column. Coverage can exceed one because it sums over steps.",
+              "answer": "1.6"
+            },
+            {
+              "label": "Shortfall below threshold",
+              "question": "By how much does the least-covered word’s total fall below 0.5?",
+              "hint": "Word C gets `0.1 + 0.1 + 0.2`. Compare this sum with the threshold.",
+              "answer": "0.1"
+            }
+          ],
+          "solution": "**1.6** is the coverage of A. Its contributions are 0.8, 0.6 and 0.2. Word B receives one unit of coverage. All three column totals must sum to three because each decoder step distributes one unit of mass.\n\n**0.1** is the shortfall for word C. Its coverage is 0.4, so the diagnostic flags it. A low total can suggest a word was overlooked, but it cannot establish a translation error on its own.\n\nCheck the generated translation and the source meaning. Some source words legitimately have no direct counterpart, and one word can contribute to several output tokens. Use coverage as a prompt for investigation.",
+          "code": "weights = [[.8, .1, .1], [.6, .3, .1], [.2, .6, .2]]\ncoverage = [sum(column) for column in zip(*weights)]\nfirst = coverage[0]\nsecond = max(.5 - min(coverage), 0)\n\nprint('Coverage of A', first)\nprint('Shortfall below threshold', second)"
         }
       }
     ],
@@ -27616,7 +27776,7 @@
         "why": "One table supplies queries and the other supplies candidates. Their dot product models a directional co-occurrence score.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn.functional import logsigmoid\n\ntorch.manual_seed(6)\ntorch.set_num_threads(1)\ncenters = [\"drum\", \"bass\", \"moon\", \"star\"]\ncontexts = [\"beat\", \"sound\", \"orbit\", \"sky\"]\npairs = torch.tensor([[0, 0], [0, 1], [1, 0], [2, 2], [2, 3], [3, 3]])\nu, v = pairs.T\nsrc, dst = nn.Embedding(4, 3), nn.Embedding(4, 3)\nopt = torch.optim.Adam([src.weight, dst.weight], lr=0.05)\nfor _ in range(120):\n    neg = (1 - v // 2) * 2 + torch.randint(2, v.shape)\n    positive = (src(u) * dst(v)).sum(1)\n    negative = (src(u) * dst(neg)).sum(1)\n    loss = -(logsigmoid(positive) + logsigmoid(-negative)).mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nscores = (src.weight @ dst.weight.T).detach()\nprint(\"context columns\", contexts)\nfor word, row in zip(centers, scores):\n    print(word, [round(a, 1) for a in row.tolist()])\nassert scores[0, 0] > 0 > scores[0, 2]",
         "ref": "https://arxiv.org/abs/1310.4546",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Mikolov et al. · Distributed Representations of Words and Phrases (2013)",
         "predict": "What signs should the dot products have for “drum beat” and “drum orbit” after training?",
@@ -27817,6 +27977,26 @@
             0.40547,
             0.6
           ]
+        },
+        "application": {
+          "title": "Count the training pairs contributed by a short sentence",
+          "text": "A skip-gram trainer reads a five-word sentence. Each position acts once as a center word. Its contexts are all other positions within distance two, clipped to the sentence boundaries. There are no start or end tokens in this exercise.\n\nThe trainer draws three negatives for every observed center–context pair. Count the positive pairs and the number of binary comparisons that the optimizer processes, including positives and negatives.",
+          "steps": [
+            {
+              "label": "Positive pair count",
+              "question": "How many ordered center–context pairs does this sentence produce? A pair and its reverse have different center positions.",
+              "hint": "The numbers of context positions for the five centers are two, three, four, three and two.",
+              "answer": "14"
+            },
+            {
+              "label": "Binary comparisons",
+              "question": "How many positive and negative comparison terms enter the loss together?",
+              "hint": "Each positive pair contributes one positive term and three negative terms.",
+              "answer": "56"
+            }
+          ],
+          "solution": "**14** ordered pairs are generated. The count is `2 + 3 + 4 + 3 + 2`. The two ends of the sentence have fewer available contexts than its middle.\n\n**56** terms enter the loss. The fourteen positives generate forty-two negatives, giving `14 + 42 = 56` comparisons.\n\nAn implementation using a symmetric window can still lose one direction if it records only pairs with the center before the context. Check the counts for sentences shorter than the requested window and confirm that a single-word sentence produces zero pairs.",
+          "code": "positions = range(5)\npairs = [(i, j) for i in positions for j in positions if 0 < abs(i-j) <= 2]\nfirst = len(pairs)\nsecond = first * (1 + 3)\n\nprint('Positive pair count', first)\nprint('Binary comparisons', second)"
         }
       },
       {
@@ -27836,7 +28016,7 @@
         "why": "Passage vectors store previous encoder outputs. A changed document tower can make the cache inconsistent with the space used for training.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(6)\ntorch.set_num_threads(1)\nqueries = [\"wheel pedal\", \"orbit planet\", \"bread dough\", \"lens light\"]\ndocs = [\"ride bicycle\", \"watch moon\", \"bake loaf\", \"focus camera\"]\n\n\ndef bags(strings):\n    vocab = sorted(set(\" \".join(strings).split()))\n    return torch.tensor(\n        [[s.split().count(w) for w in vocab] for s in strings], dtype=torch.float32\n    )\n\n\nq, d = bags(queries), bags(docs)\nquery, document = nn.Linear(q.size(1), 4), nn.Linear(d.size(1), 4)\nopt = torch.optim.Adam([*query.parameters(), *document.parameters()], lr=0.04)\nfor _ in range(100):\n    scores = query(q) @ document(d).T\n    loss = nn.functional.cross_entropy(scores, torch.arange(len(d)))\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\norder = torch.tensor([2, 0, 3, 1])\nwith torch.no_grad():\n    cache = document(d[order])\n    row = (query(q) @ cache.T).argmax(1)\n    for i, j in enumerate(order[row].tolist()):\n        print(queries[i], \"→\", docs[j])\n    assert torch.equal(order[row], torch.arange(4))",
         "ref": "https://arxiv.org/abs/2004.04906",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Karpukhin et al. · Dense Passage Retrieval (2020)",
         "predict": "After reordering the passage vectors, is the correct index still the same as the query row?",
@@ -28103,6 +28283,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Test compatibility when a retrieval index changes coordinates",
+          "text": "A search system has query vector `[1, 0]` and matching document vector `[1, 0]`. A new pair of encoders rotates every vector counterclockwise by ninety degrees. A query and document encoded by the new models both become `[0, 1]`.\n\nDuring a staged rollout the new query encoder may be paired with the old document index. All vectors still have the same width and unit length. The service compares candidates by dot product.",
+          "steps": [
+            {
+              "label": "Matched new score",
+              "question": "What score does the new query receive against the newly encoded matching document?",
+              "hint": "The two new vectors are identical and each has length one.",
+              "answer": "1"
+            },
+            {
+              "label": "Mixed-version score",
+              "question": "What score results if the new query is compared with the old document vector?",
+              "hint": "Multiply the corresponding coordinates of `[0, 1]` and `[1, 0]` and add.",
+              "answer": "0"
+            }
+          ],
+          "solution": "**1** is the matched score. The coordinate change preserves the inner product when both vectors are transformed together. The original matching score was also one.\n\n**0** is the mixed score. The new query and old document point in perpendicular directions. A candidate unrelated to the query but aligned with its new coordinates could now outrank the correct document.\n\nCheck compatibility using known query–document pairs before switching either tower. Keeping the query encoder and document index under the same version identifier makes it possible to revert both as a unit.",
+          "code": "def rotate(x):\n    return [-x[1], x[0]]\n\ndef dot(x, y):\n    return sum(a*b for a,b in zip(x, y))\n\nold = [1, 0]\nfirst = dot(rotate(old), rotate(old))\nsecond = dot(rotate(old), old)\n\nprint('Matched new score', first)\nprint('Mixed-version score', second)"
         }
       },
       {
@@ -28122,7 +28322,7 @@
         "why": "The offset cancels in each difference. Scaling a difference changes the strength of the modeled preference.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(21)\ntorch.set_num_threads(1)\nu, pos, neg = torch.tensor([[0, 0, 2], [0, 1, 3], [1, 2, 0], [1, 3, 1]]).T\nuser, item = nn.Embedding(2, 3), nn.Embedding(4, 3)\nopt = torch.optim.Adam([user.weight, item.weight], lr=0.05)\nfor step in range(101):\n    scores = user.weight @ item.weight.T\n    gap = scores[u, pos] - scores[u, neg]\n    penalty = 0.01 * (user.weight.square().mean() + item.weight.square().mean())\n    loss = F.softplus(-gap).mean() + penalty\n    if step in (0, 20, 100):\n        print(step, \"margins\", [round(a, 2) for a in gap.tolist()])\n    if step == 100:\n        break\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nassert (gap > 0).all()",
         "ref": "https://arxiv.org/abs/1205.2618",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Rendle et al. · BPR, Bayesian Personalized Ranking from Implicit Feedback (2009)",
         "predict": "Add five to all scores for one user. Should that user’s pairwise data loss move?",
@@ -28429,6 +28629,26 @@
             0.3,
             0.04594
           ]
+        },
+        "application": {
+          "title": "Decide how two preferences update a shared item",
+          "text": "A user has saved item A. The model compares A with two unsaved candidates B and C. Their scores are `[0, log(3), −log(3)]` in A, B, C order. Each pair uses the loss `−log σ(s_A − s_negative)`.\n\nTake the mean of the two pairwise losses. The assistant that generated the training triples gives the same positive item to both comparisons. Its score receives gradient contributions from both terms.",
+          "steps": [
+            {
+              "label": "Gradient for A",
+              "question": "What is the derivative of the mean loss with respect to the saved item’s score?",
+              "hint": "The two negative candidates contribute `−3/4` and `−1/4` to the derivative before averaging.",
+              "answer": "-0.5"
+            },
+            {
+              "label": "New score for B",
+              "question": "What is B’s score after one gradient descent step at learning rate 0.2, rounded to four decimal places? Treat the three scores as independent trainable variables.",
+              "hint": "B’s derivative in its pair is `3/4`. Divide by two for the mean loss and subtract the update from `log(3)`.",
+              "answer": "1.0236"
+            }
+          ],
+          "solution": "**-0.5** is the gradient for A. Both comparisons favor raising A’s score, giving `(−0.75 − 0.25)/2 = −0.5`. Its score rises to 0.1.\n\n**1.0236** is the new score for B. Its derivative is 0.375 and the update subtracts `0.2 × 0.375 = 0.075`. The result is `log(3) − 0.075`.\n\nThe derivative for C is 0.125. The three derivatives add to zero because a common score shift does not affect any pairwise difference. An embedding model may couple the scores through shared parameters, so the same per-score changes need not occur after training its vectors.",
+          "code": "from math import exp, log\n\nnegative = [log(3), -log(3)]\nslopes = [1 / (1 + exp(-s)) for s in negative]\nfirst = -sum(slopes) / len(slopes)\nsecond = negative[0] - .2 * slopes[0] / len(slopes)\n\nprint('Gradient for A', first)\nprint('New score for B', second)"
         }
       },
       {
@@ -28448,7 +28668,7 @@
         "why": "The task is to match a separate view. Treating the anchor as a competitor spends probability on a vacuous match.",
         "code": "import math\n\nimport torch\nfrom torch.nn import functional as F\n\ntorch.manual_seed(5)\nn = 4\nbase = torch.eye(n)\nviews = torch.cat([base + 0.1 * torch.randn_like(base) for _ in range(2)])\npartner = (torch.arange(2 * n) + n) % (2 * n)\n\n\ndef loss(x, temp):\n    z = F.normalize(x, dim=1)\n    raw = z @ z.T / temp\n    score = raw.masked_fill(torch.eye(2 * n, dtype=torch.bool), -torch.inf)\n    return F.cross_entropy(score, partner)\n\n\nfor temp in (0.1, 0.5, 1.0):\n    print(\"temperature\", temp, \"loss\", round(loss(views, temp).item(), 4))\ncollapsed = loss(torch.ones_like(views), 0.1)\nprint(\"collapsed\", round(collapsed.item(), 4))\ntorch.testing.assert_close(collapsed, torch.tensor(math.log(2 * n - 1)))",
         "ref": "https://arxiv.org/abs/2002.05709",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Chen et al. · A Simple Framework for Contrastive Learning of Visual Representations (2020)",
         "predict": "What is the loss per anchor if all eight embeddings collapse to the same nonzero vector?",
@@ -28689,6 +28909,26 @@
             -0.05357,
             0.13353
           ]
+        },
+        "application": {
+          "title": "Measure the effect of leaving the anchor in the denominator",
+          "text": "A contrastive learner compares one anchor with its positive partner and two distractors. The positive has unnormalized softmax weight four. The distractors each have weight one. The anchor’s self-similarity would have weight eight if included.\n\nTraining should exclude the anchor from its own candidate list. A masking error leaves it in the denominator, though the partner remains the only target. Compare the normalized probability assigned to that partner.",
+          "steps": [
+            {
+              "label": "Correct partner probability",
+              "question": "What probability does the partner receive after removing the anchor? Give the result to four decimal places.",
+              "hint": "The valid weights sum to `4 + 1 + 1`. Divide the partner weight by that sum.",
+              "answer": "0.6667"
+            },
+            {
+              "label": "Probability with self included",
+              "question": "What probability does the partner receive when the anchor incorrectly remains in the denominator?",
+              "hint": "Add the self weight of eight to the valid denominator. The partner’s weight stays at four.",
+              "answer": "0.2857"
+            }
+          ],
+          "solution": "**0.6667** is the correct probability, `4/6 = 2/3`. The partner takes two thirds of the mass and the two distractors share the remainder.\n\n**0.2857** is the faulty probability, `4/14 = 2/7`. The added self entry takes more than half of all the mass.\n\nThe loss rises by `log(14/6) ≈ 0.8473` nats even though the pair similarities are unchanged. Inspect the diagonal of the probability matrix after masking. Every diagonal entry should be zero when self-comparisons are excluded.",
+          "code": "weights = [4, 1, 1]\nfirst = weights[0] / sum(weights)\nsecond = weights[0] / (sum(weights) + 8)\n\nprint('Correct partner probability', first)\nprint('Probability with self included', second)"
         }
       }
     ],
@@ -28731,7 +28971,7 @@
         "why": "An off-diagonal entry is zero for non-neighbors. Multiplying the matrix three times includes walks of length three.",
         "code": "import torch\n\na = torch.diag(torch.ones(3), diagonal=1)\nself_loops = True\na = a + a.T\nif self_loops:\n    a += torch.eye(4)\nscale = a.sum(1).rsqrt()\nmix = scale[:, None] * a * scale[None, :]\ntorch.testing.assert_close(mix, mix.T)\nx = torch.tensor([1.0, 0.0, 0.0, 0.0])\nfor step in range(5):\n    print(step, [round(t, 4) for t in x.tolist()])\n    reachable = step >= 3 and (self_loops or step % 2 == 1)\n    assert (x[-1].item() > 0) == reachable\n    x = mix @ x",
         "ref": "https://arxiv.org/abs/1609.02907",
-        "minutes": 75,
+        "minutes": 90,
         "req": null,
         "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)",
         "predict": "How many rounds are required before a signal at the first sensor can change the fourth?",
@@ -29026,6 +29266,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Compare the two directions of a normalized edge",
+          "text": "A network contains a central vertex and three leaves. Each leaf connects only to the center. Add a self-loop to every vertex. The resulting degrees are four at the center and two at each leaf.\n\nCompare mean aggregation with symmetric normalization. Mean aggregation gives every incoming edge weight equal to the reciprocal of the receiver’s degree. Symmetric normalization uses the reciprocal square root of the product of the two endpoint degrees.",
+          "steps": [
+            {
+              "label": "Leaf-to-center mean weight",
+              "question": "What weight does a leaf’s message receive when the center averages all of its incoming messages?",
+              "hint": "The center receives three neighbor messages plus its own self-loop.",
+              "answer": "0.25"
+            },
+            {
+              "label": "Symmetric edge weight",
+              "question": "What weight does the same edge receive under symmetric normalization? Give four decimal places.",
+              "hint": "Multiply the two degrees, take the square root and invert the result.",
+              "answer": "0.3536"
+            }
+          ],
+          "solution": "**0.25** is the mean-aggregation weight. The center has four incoming entries. In the reverse direction the leaf would assign the central message a weight of one half.\n\n**0.3536** is the symmetric weight. The exact value is `1/√(4 × 2) = 1/√8`. Both directions of the edge now carry the same coefficient.\n\nSymmetric normalization does not generally preserve a constant feature vector. The center receives `1/4 + 3/√8` on a constant input of one. Check which normalization a library applies before comparing message values.",
+          "code": "center, leaf = 4, 2\nfirst = 1 / center\nsecond = 1 / (center * leaf)**.5\n\nprint('Leaf-to-center mean weight', first)\nprint('Symmetric edge weight', second)"
         }
       },
       {
@@ -29045,7 +29305,7 @@
         "why": "Permutations preserve the multiset of rows. Their sum is invariant up to numerical roundoff.",
         "code": "import torch\n\ntorch.manual_seed(12)\na = torch.tensor(\n    [\n        [1.0, 1.0, 0.0, 1.0],\n        [1.0, 1.0, 1.0, 0.0],\n        [0.0, 1.0, 1.0, 0.0],\n        [1.0, 0.0, 0.0, 1.0],\n    ]\n)\nx, w = torch.randn(4, 3), torch.randn(3, 2)\n\n\ndef layer(edges, features):\n    return (edges @ features @ w).tanh()\n\n\np = torch.tensor([2, 0, 3, 1])\noriginal = layer(a, x)\npermuted = layer(a[p][:, p], x[p])\ntorch.testing.assert_close(permuted, original[p])\ntorch.testing.assert_close(permuted.sum(0), original.sum(0))\nwrong = layer(a, x[p])\nprint(\"consistent error\", (permuted - original[p]).abs().max().item())\nprint(\"features only\", round((wrong - original[p]).abs().max().item(), 3))\nassert not torch.allclose(wrong, original[p])",
         "ref": "https://arxiv.org/abs/2104.13478",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Bronstein et al. · Geometric Deep Learning (2021)",
         "predict": "After a permutation, should the first output row equal the original first row or the row selected by the first permutation index?",
@@ -29749,6 +30009,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Repair a graph after sorting its feature rows",
+          "text": "A directed graph has edges from A to B and from C to B. The features in the original file order A, B, C are `[2, 5, 11]`. Each receiver adds incoming features and does not include its own value.\n\nA data loader reorders the file to C, A, B. The feature array becomes `[11, 2, 5]`. The edge list should be remapped to match the new vertex indices. A faulty loader leaves the old numeric endpoints untouched.",
+          "steps": [
+            {
+              "label": "Correct message at B",
+              "question": "What sum should B receive after the rows and edges are both reordered correctly?",
+              "hint": "B still receives messages from A and C. The original values of those two vertices are two and eleven.",
+              "answer": "13"
+            },
+            {
+              "label": "Faulty message at B",
+              "question": "What value appears at B’s new row if the loader keeps the original numeric edges? The old edges were `0 → 1` and `2 → 1`.",
+              "hint": "Under the new order, B is at index two. Check whether either unchanged edge points to that index.",
+              "answer": "0"
+            }
+          ],
+          "solution": "**13** is the correct message. The remapped edges are `1 → 2` and `0 → 2`, so B receives `2 + 11`. The other vertices have no incoming messages.\n\n**0** is the faulty message at B. Both unchanged edges terminate at index one, which now represents A. That row gets `11 + 5 = 16` instead.\n\nThe shape of the output and the number of edges are both preserved. Test the correspondence by applying a random permutation to the graph, restoring the original output order and comparing every node.",
+          "code": "before, after = [\"A\", \"B\", \"C\"], [\"C\", \"A\", \"B\"]\nx = [11, 2, 5]\nedges = [(0, 1), (2, 1)]\nremap = [after.index(name) for name in before]\nnew_edges = [(remap[s], remap[t]) for s, t in edges]\ndef received(links):\n    return sum(x[s] for s, t in links if t == after.index(\"B\"))\n\nfirst = received(new_edges)\nsecond = received(edges)\n\nprint('Correct message at B', first)\nprint('Faulty message at B', second)"
         }
       },
       {
@@ -29768,7 +30048,7 @@
         "why": "Each query is a receiver. Its context is a weighted mixture of messages arriving along its own edges.",
         "code": "import torch\nfrom torch.nn import functional as F\n\ntorch.manual_seed(9)\nx, w = torch.randn(4, 3), torch.randn(3, 2)\nleft, right = torch.randn(2, 2)\nids = torch.arange(4)\nedges = (ids[:, None] - ids[None, :]).abs() <= 1\n\n\ndef attend(x):\n    z = x @ w\n    scores = F.leaky_relu((z @ left)[:, None] + (z @ right)[None, :], 0.2)\n    p = scores.masked_fill(~edges, -torch.inf).softmax(1)\n    return p, p @ z\n\n\np, y = attend(x)\ntorch.testing.assert_close(p.sum(1), torch.ones(4))\nassert not p[~edges].any()\nx[3] += 10\n_, updated = attend(x)\ntorch.testing.assert_close(y[:2], updated[:2])\nprint(\"sender weights\", p)\nprint(\"change per receiver\", (updated - y).norm(dim=1))",
         "ref": "https://arxiv.org/abs/1710.10903",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Veličković et al. · Graph Attention Networks (2017)",
         "predict": "Node zero can hear itself and node one. If node three changes, which entries of node zero’s attention row can move in one layer?",
@@ -29944,6 +30224,26 @@
             2.0,
             0.015625
           ]
+        },
+        "application": {
+          "title": "Merge two attention heads that disagree about a neighbor",
+          "text": "A graph attention layer receives values two and ten from two senders. The first head assigns weights `[0.75, 0.25]` and the second assigns weights `[0.25, 0.75]`. Each head returns a scalar weighted mean.\n\nThe next layer can average the heads or compare them by taking the second output minus the first. The difference can expose disagreement about which source matters.",
+          "steps": [
+            {
+              "label": "First head output",
+              "question": "What value does the first head return? Multiply each message by its attention weight.",
+              "hint": "Three quarters of the weight goes to the message of value two.",
+              "answer": "4"
+            },
+            {
+              "label": "Difference between heads",
+              "question": "What is the second head’s output minus the first head’s output?",
+              "hint": "The second head gives three quarters of its weight to the message of value ten.",
+              "answer": "4"
+            }
+          ],
+          "solution": "**4** is the first output. The contribution of the first sender is `0.75 × 2 = 1.5` and the second contributes `0.25 × 10 = 2.5`.\n\n**4** is the difference. The second head returns `0.25 × 2 + 0.75 × 10 = 8`. Subtracting the first result gives four.\n\nAveraging would give six, identical to the output of a single head using equal weights. Keeping both heads lets a learned projection retain the difference. Compare outputs after swapping the head order and matching the corresponding projection coefficients.",
+          "code": "messages = [2, 10]\ndef aggregate(weights):\n    return sum(w*x for w,x in zip(weights, messages))\n\nfirst = aggregate([.75, .25])\nsecond = aggregate([.25, .75]) - first\n\nprint('First head output', first)\nprint('Difference between heads', second)"
         }
       },
       {
@@ -29963,7 +30263,7 @@
         "why": "Using the hidden labels to choose an epoch incorporates them into the fitting procedure. Reserve a separate validation mask for model selection.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(4)\ntorch.set_num_threads(1)\na = torch.block_diag(torch.ones(4, 4), torch.ones(4, 4))\na[3, 4] = a[4, 3] = 1\ns = a.sum(1).rsqrt()\nmix = s[:, None] * a * s[None, :]\nx = torch.tensor(\n    [\n        [-0.4, 1.0],\n        [0.1, 0.5],\n        [-1.0, 0.2],\n        [-0.6, 0.8],\n        [0.3, 0.5],\n        [1.0, -0.2],\n        [-0.1, -0.4],\n        [0.9, 0.3],\n    ]\n)\ntrain = torch.tensor([0, 7])\nknown = torch.tensor([0, 1])\nhidden = torch.arange(1, 7)\nfirst, last = nn.Linear(2, 8), nn.Linear(8, 2)\nmodel = nn.ModuleList([first, last])\nopt = torch.optim.Adam(model.parameters(), lr=0.03)\n\n\ndef predict():\n    return last(mix @ first(mix @ x).relu())\n\n\nfor _ in range(100):\n    loss = nn.functional.cross_entropy(predict()[train], known)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n\ntruth = torch.tensor([0, 0, 0, 1, 1, 1])\npred = predict()[hidden].argmax(1)\nprint(\n    \"unlabeled predictions\",\n    pred.tolist(),\n    \"correct\",\n    (pred == truth).sum().item(),\n    \"/ 6\",\n)\nassert not torch.isin(train, hidden).any()",
         "ref": "https://arxiv.org/abs/1609.02907",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)",
         "predict": "Can unlabeled nodes influence training even though their target labels are absent from the loss?",
@@ -30201,6 +30501,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Catch a hidden label leaking into a training loss",
+          "text": "A graph has four vertices. The labels are `[1, 0, 1, 0]`. The model assigns positive-class probabilities `[0.8, 0.1, 0.4, 0.9]`. Only vertices zero and one belong to the training set.\n\nThe message-passing layer can use every vertex’s features in this transductive setting. The loss should use only the two training labels. A faulty reduction uses all four labels, including the hidden evaluation targets.",
+          "steps": [
+            {
+              "label": "Training Brier score",
+              "question": "What mean squared probability error does the correct training mask produce?",
+              "hint": "The two training errors have magnitudes 0.2 and 0.1. Average their squares.",
+              "answer": "0.025"
+            },
+            {
+              "label": "Leaky score",
+              "question": "What mean squared probability error would the faulty reduction produce if it included all four vertices?",
+              "hint": "The hidden rows add squared errors of `0.6²` and `0.9²`. Divide the new total by four.",
+              "answer": "0.305"
+            }
+          ],
+          "solution": "**0.025** is the correct training loss. The first two squared errors sum to `0.04 + 0.01 = 0.05`, giving a mean of 0.025.\n\n**0.305** is the leaky loss. The four squared errors sum to `0.05 + 0.36 + 0.81 = 1.22`. Their mean is 0.305.\n\nChange the hidden labels while holding the features, model and training labels fixed. A correct training objective and its gradients should remain identical. The evaluation score can change, which is precisely why the two masks must be kept separate.",
+          "code": "p, labels = [.8, .1, .4, .9], [1, 0, 1, 0]\nsquares = [(a-b)**2 for a,b in zip(p, labels)]\nfirst = sum(squares[:2]) / 2\nsecond = sum(squares) / 4\n\nprint('Training Brier score', first)\nprint('Leaky score', second)"
         }
       }
     ],
