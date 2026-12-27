@@ -1,21 +1,37 @@
 # Eight semesters of project work
 
-The [project briefs](https://dmoliveira.github.io/pytorch-atlas/#projects) give starting data, a baseline and review criteria. This is a suggested sequence for a student club, independent study or a supervised course. The short lessons teach the tools. The projects supply the longer investigations. Each team should find its own additional readings and choose a question that has an uncertain answer.
+Start with one of the [interactive projects](https://dmoliveira.github.io/pytorch-atlas/#projects). Each has a compact dataset, a baseline, two alternatives and a numerical question. Compare the recorded results in the browser. Run the same experiment locally and change one assumption. Use the six milestones to guide the independent work.
 
-| Year | First semester | Second semester | Mathematical background to build |
-| --- | --- | --- | --- |
-| 1 | Sensor calibration | Reliable data ingestion | Vectors, calculus, sampling and complexity |
-| 2 | Visual inspection | Forecasts and alarms | Linear algebra, convolution and probability |
-| 3 | Retrieval and ranking | A miniature language model | Optimization, information theory and numerical stability |
-| 4 | Distributed scaling | Deployment defense | Concurrency, profiling and statistical inference |
+| Year | Semester | Investigation | Python | Notebook | Guide |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | [Calibrate a sensor](https://dmoliveira.github.io/pytorch-atlas/#project/calibration) | [Script](docs/projects/calibration.py) | [Notebook](docs/projects/calibration.ipynb) | [Notes](projects/calibration.md) |
+| 1 | 2 | [Build a reliable input pipeline](https://dmoliveira.github.io/pytorch-atlas/#project/pipeline) | [Script](docs/projects/pipeline.py) | [Notebook](docs/projects/pipeline.ipynb) | [Notes](projects/pipeline.md) |
+| 2 | 1 | [Design a visual inspector](https://dmoliveira.github.io/pytorch-atlas/#project/vision) | [Script](docs/projects/vision.py) | [Notebook](docs/projects/vision.ipynb) | [Notes](projects/vision.md) |
+| 2 | 2 | [Forecast a machine signal](https://dmoliveira.github.io/pytorch-atlas/#project/forecast) | [Script](docs/projects/forecast.py) | [Notebook](docs/projects/forecast.ipynb) | [Notes](projects/forecast.md) |
+| 3 | 1 | [Recommend a reading list](https://dmoliveira.github.io/pytorch-atlas/#project/reading) | [Script](docs/projects/reading.py) | [Notebook](docs/projects/reading.ipynb) | [Notes](projects/reading.md) |
+| 3 | 2 | [Train a miniature language model](https://dmoliveira.github.io/pytorch-atlas/#project/language) | [Script](docs/projects/language.py) | [Notebook](docs/projects/language.ipynb) | [Notes](projects/language.md) |
+| 4 | 1 | [Scale one training job](https://dmoliveira.github.io/pytorch-atlas/#project/scaling) | [Script](docs/projects/scaling.py) | [Notebook](docs/projects/scaling.ipynb) | [Notes](projects/scaling.md) |
+| 4 | 2 | [Defend a deployment decision](https://dmoliveira.github.io/pytorch-atlas/#project/deployment) | [Script](docs/projects/deployment.py) | [Notebook](docs/projects/deployment.ipynb) | [Notes](projects/deployment.md) |
 
-## A 12-week cycle for each brief
+Install the [course dependencies](requirements.txt) and run a script from the repository root. The projects generate their data locally or use the bundled scikit-learn digits. The data pipeline and scaling programs use worker processes. Their notebooks launch the script in a separate interpreter.
+
+```bash
+python docs/projects/vision.py
+python docs/projects/vision.py --reveal
+python scripts/projects.py vision
+```
+
+The first run prints the measurements. Predict the answer before adding `--reveal`. The third command checks the experiment against [the reference data](projects/results.json). Omit the project name to check all eight.
+
+The reference runs are small demonstrations. Your report should identify a question, split and acceptance rule of your own. The project pages store your notes in this browser. Download your report as Markdown and export your progress from [My progress](https://dmoliveira.github.io/pytorch-atlas/#progress) to move between devices.
+
+## A 12-week cycle for each project
 
 | Weeks | Work | Review checkpoint |
 | --- | --- | --- |
-| 1–2 | Run the linked labs. Explain a tensor shape, metric and failure case without notes. | A partner changes an input and asks for a prediction. |
-| 3–4 | Pick a dataset with permission to use it. Document the unit of observation, split boundary, missingness and failure costs. | Inspect five raw cases. Write one test for leakage. |
-| 5–6 | Build a simple baseline. Define a budget, primary metric and minimum useful improvement. | Freeze the test set. Share the baseline command and validation results. |
+| 1–2 | Run the baseline. Explain a tensor shape, metric and failure case without notes. | A partner changes an input and asks for a prediction. |
+| 3–4 | Document the unit of observation, split boundary, missingness and failure costs. Check permissions for any new data. | Inspect five raw cases. Write one test for leakage. |
+| 5–6 | Extend a baseline. Define a budget, primary metric and minimum useful improvement. | Freeze the test set. Share the baseline command and validation results. |
 | 7–8 | Change one variable per run. Repeat paired seeds and plot quality versus resource use. | Explain an unexpected result. Show one unsuccessful run. |
 | 9–10 | Evaluate a shift, rare group or broken input. Profile the slowest step. | Write a limitation and reproduce the main result on a second checkout. |
 | 11 | Freeze decisions and evaluate once on the reserved test set. | Ask a peer to verify one claim using the run log. |
@@ -23,7 +39,7 @@ The [project briefs](https://dmoliveira.github.io/pytorch-atlas/#projects) give 
 
 ## Experiment log
 
-Copy this table into your report. Use the same split and metric for competitors. Record cold and warm timings separately, including synchronization on accelerators.
+Copy this table into your report alongside the milestone notes. Use the same split and metric for competitors. Record cold and warm timings separately, including synchronization on accelerators.
 
 | Run | Revision | Data version and split | Model and configuration | Seed | Device and versions | Updates | Wall time | Metric | Error analysis |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

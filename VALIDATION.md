@@ -1,5 +1,22 @@
 # Validation record
 
+## Semester projects and review cases
+
+The [eight projects](PROJECTS.md) have 48 investigation milestones. The [lesson library](https://dmoliveira.github.io/pytorch-atlas/#library/quiz) has two knowledge checks per lesson. Local project runs used Python 3.12.16 and PyTorch 2.16.0 on Apple silicon with the [course dependencies](requirements.txt). The browser checks used Chromium through Playwright. The [Linux workflow](https://github.com/dmoliveira/pytorch-atlas/actions/runs/52073777283) passed the reader, notebook and lab jobs.
+
+| Check | Observed result |
+| --- | --- |
+| `python scripts/projects.py` | Reran all eight programs, checked 33 settings with three methods each and verified the numerical answers. The data pipeline emitted each of 23 IDs once after sharding, compared with twice each without sharding. The weighted two-rank Gloo run matched the single-process parameters and validation errors at every step. |
+| `python scripts/run_notebooks.py --projects` | Ran the eight workbooks in separate local Jupyter kernels. The two projects that launch workers used standalone files. The Linux workflow ran the eight projects and all 28 module notebooks. |
+| `python scripts/build.py --check` and `python tests/content.py` | Verified the generated material, 224 review questions, 448 distinct hints and the placement of the questions, choices and solutions in all 28 module notebooks. |
+| `npm test` | Tested grading, direct links, search, return to a filtered library, project comparisons, report downloads, progress restoration and the review schedule. The reader checks cover early practice, a miss followed by a retry and the alternating cases at the 120-day interval. |
+
+The [reference measurements](projects/results.json) use the local CPU results. The first Linux run differed by up to 0.0002 nats per token for the trained decoder. The check allows an absolute difference of 0.0003 for that column alone. The bigram, grammar and other published columns must match at the displayed precision. The language question uses three decimal places.
+
+The layout review exercised all 99 project comparisons at seven widths from 320 to 1,460 pixels and both quiz cases in all 112 lessons at six widths from 320 to 1,350 pixels. A missed alternate case returned after reload. On GitHub Pages, all eight project notebooks downloaded byte for byte, all 112 quiz links were present and eight sampled quizzes returned the expected hints and explanations. All 250 published files outside the video set matched the local build. Each of the 14 video files served a partial request.
+
+A matched browser check compared `cc29e57` with `ee1e11d`. It counted opening a page, selecting a filter, typing a search, choosing an answer, returning and scrolling as separate actions. The six paths covered the project list at two widths, returning to a filtered library and three lesson quizzes. The paths passed five of six checks before the change and six of six afterward, with 17 and 16 actions respectively. At 390 × 850 pixels, the first project title moved from 1,068 to 491 pixels below the page origin. Back navigation now restores the topic as well as the path.
+
 ## Workshops and application problems
 
 Each of the [112 lessons](LESSONS.md) now includes a workshop and a two-part application problem. The study times allow an estimated 25 minutes for a workshop and 15 minutes for the application. The reference runs used an Apple silicon Mac with Python 3.12.16, PyTorch 2.16.0, NumPy 2.5.5, SciPy 1.18.1, scikit-learn 1.10.0 and the [extended libraries](extended.txt). The [course workflow](https://github.com/dmoliveira/pytorch-atlas/actions/workflows/course.yml) also runs the portable programs on Linux.

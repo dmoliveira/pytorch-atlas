@@ -8,7 +8,7 @@ Ask for help in [Q&A](https://github.com/dmoliveira/pytorch-atlas/discussions/ca
 2. Edit the corresponding `docs/labs/*.py`. Each lab docstring starts with nine paragraphs. Use a title, motivating example, explanation, prediction prompt, prediction derivation, exercise, worked answer, a pipe-separated question with the correct option first and two distractors, and the explanation of the correct answer. The site changes the displayed answer order. Finish every lab with a tenth paragraph containing the named reading and its HTTPS URL separated by a pipe. See [the scalar engine](docs/labs/scalar_graph.py).
 3. Keep the lesson ID stable. Use the filename mapping in `scripts/build.py` if a name would shadow a third-party library. The `kernels` lesson uses `edge_filter.py` to avoid executing during a Transformers import. Bookmarks, notes and course links use that ID. Append new modules at the end to preserve existing numeric module bookmarks. The core modules live in `scripts/build.py`, and the reading paths live in `scripts/classics.py`. Run `python scripts/build.py` to rebuild `docs/course.json`, the notebooks, the coding starters and the lesson, exercise and reading indexes.
 4. Run the changed example. To capture candidate outputs, run `python scripts/run_labs.py --record candidate.json shapes` with the desired IDs. Inspect and copy the corresponding entries into `docs/results.json`. Remove machine paths, sensitive values and user data. Keep the displayed environment description accurate. Never publish a fabricated result.
-5. Check the knowledge question in Quick review. It should make sense away from the lesson, with the setup and code available on request. Keep the alternatives plausible and explain the answer in words.
+5. Pair the original knowledge check with an independent case in `reviews/NN.md`. Try both in the lesson and in Quick review. The questions should stand on their own with the supplied setup.
 6. Link exact documentation for any new library. Explain the expected shapes, data split, metrics and limits of the experiment. Add an explicit hardware fallback or label a device-only lesson.
 
 ## Teach one idea through a complete lesson
@@ -45,6 +45,23 @@ Add the four problems for a module to `applications/NN.md` using [the tensor exa
 4. Finish the case with a short Python block that computes `first` and `second` from the inputs. Use standard library tools so the checks run in the static reader job. Keep the calculation independent of previously executed notebook cells.
 5. Run `python scripts/applications.py 1` for a single module or `python scripts/applications.py` for the full collection. Rebuild and check the direct lesson link, search result and notebook. Test a partially correct answer and confirm the completion badge appears only after both answers are correct.
 
+## Write a review case
+
+Use the [tensor examples](reviews/01.md) and the [review parser](scripts/reviews.py). Keep the four entries in module order. Each entry has a heading `## slug`, a short setup for the original question and two blockquotes. The first addresses the second option in the lab docstring. The second addresses the third. Explain the reasoning error and give the learner a way to try again.
+
+Under a `###` heading, ask a new question that changes the inputs or assumptions. List three answers with the correct one first. Follow them with a worked explanation and two more blockquotes for the alternatives. The reader and workbook rotate the displayed order, so refer to the reasoning behind each choice.
+
+Check both questions on a narrow screen. Confirm that choosing either incorrect option gives its own hint and that retrying a missed case in Quick review brings back the same question.
+
+## Maintain a semester project
+
+The [project sources](projects/) combine an investigation, executable Python and a six-milestone plan. [Sensor calibration](projects/calibration.md) demonstrates the format. Keep the project ID stable so a student can reopen a saved report.
+
+1. Introduce the decision, design and comparison. In the Python block, define `study()` to return the measured rows and the quantity that answers the project question. Each row has a setting and three numerical results in the same units. Include an independent check of a key invariant.
+2. Follow the code with the metric and column labels. Explain how to interpret the comparison. Give a numerical question, a hint and a worked answer that starts with the value in bold. Describe the evidence to collect at each two-week milestone.
+3. Run `python scripts/projects.py calibration --record candidate.json` with a fresh file. Compare its results with the original run. Copy the reviewed rows into [the reference measurements](projects/results.json) and update any affected explanation. Run `python scripts/build.py` to regenerate the project page, script and notebook.
+4. Execute the downloaded file with and without `--reveal`. Check that changing the reference updates the signed differences. Record one milestone, export the report and restore the progress backup.
+
 ## Maintain a coding exercise
 
 The [reference directory](solutions/) contains one file per module. Its four opening paragraphs supply the title, problem, hint and explanation. Then come imports, the reference function with a one-line signature, a `check(fn)` function and the script entry point. Keep the problem self-contained. Test a normal input, a boundary case and a plausible error. State required shapes, conventions and tie rules.
@@ -64,12 +81,14 @@ python scripts/applications.py
 python scripts/run_experiments.py
 python scripts/check_repairs.py
 python scripts/run_workshops.py
+python scripts/projects.py
 python tests/exercises.py
 python scripts/run_labs.py --core
 python -m pip install -r extended.txt
 python scripts/run_labs.py
 python -m pip install nbclient ipykernel
 python scripts/run_notebooks.py
+python scripts/run_notebooks.py --projects
 python examples/character_gpt.py
 python examples/digit_robustness.py
 python examples/next_symbol.py

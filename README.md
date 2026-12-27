@@ -10,7 +10,7 @@
 [![Discussions](https://img.shields.io/badge/Community-Discussions-633f97?style=flat-square&logo=github)](https://github.com/dmoliveira/pytorch-atlas/discussions)
 [![Stripe](https://img.shields.io/badge/Support-Stripe-635BFF?style=flat-square&logo=stripe&logoColor=white)](https://buy.stripe.com/8x200i8bSgVe3Vl3g8bfO00)
 
-**[Start learning](https://dmoliveira.github.io/pytorch-atlas/#lesson/shapes) · [All lessons](https://dmoliveira.github.io/pytorch-atlas/#library) · [Workshops](https://dmoliveira.github.io/pytorch-atlas/#library/workshop) · [Apply](https://dmoliveira.github.io/pytorch-atlas/#library/apply) · [Study the classics](https://dmoliveira.github.io/pytorch-atlas/#classics) · [Open the playground](https://dmoliveira.github.io/pytorch-atlas/#play) · [Write Python](https://dmoliveira.github.io/pytorch-atlas/#exercises) · [Choose a project](https://dmoliveira.github.io/pytorch-atlas/#projects) · [Ask a question](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/q-a)**
+**[Start learning](https://dmoliveira.github.io/pytorch-atlas/#lesson/shapes) · [All lessons](https://dmoliveira.github.io/pytorch-atlas/#library) · [Workshops](https://dmoliveira.github.io/pytorch-atlas/#library/workshop) · [Apply](https://dmoliveira.github.io/pytorch-atlas/#library/apply) · [Quizzes](https://dmoliveira.github.io/pytorch-atlas/#library/quiz) · [Study the classics](https://dmoliveira.github.io/pytorch-atlas/#classics) · [Open the playground](https://dmoliveira.github.io/pytorch-atlas/#play) · [Write Python](https://dmoliveira.github.io/pytorch-atlas/#exercises) · [Choose a project](https://dmoliveira.github.io/pytorch-atlas/#projects) · [Ask a question](https://github.com/dmoliveira/pytorch-atlas/discussions/categories/q-a)**
 
 </div>
 
@@ -20,13 +20,13 @@
 
 The [**112 lessons**](LESSONS.md) start with basic Python and build toward a working GPT, distributed training and efficient inference. A laptop CPU is enough for the main path. The labs use locally generated data or datasets bundled with a library.
 
-Each lesson includes a worked calculation, an interactive figure and three runnable Python programs. Trace the main lab, test one assumption in a second experiment and repair a faulty line. In the workshop, change one condition across several runs, plot the results and predict what happens in a new case. Every lesson then gives you a two-part application problem with independent hints, a worked solution and a short Python check.
+Each lesson includes a worked calculation, an interactive figure and three runnable Python programs. Trace the main lab, test one assumption in a second experiment and repair a faulty line. In the workshop, change one condition across several runs, plot the results and predict what happens in a new case. Every lesson then gives you a two-part application problem with independent hints, a worked solution and a short Python check. Finish with two knowledge checks that give a different hint for each mistaken answer.
 
 | If you have… | Try this |
 | --- | --- |
 | 10 minutes | [Slide a convolution over an edge](https://dmoliveira.github.io/pytorch-atlas/#play/kernels), [hear aliasing](https://dmoliveira.github.io/pytorch-atlas/#play/signals) or [unmask attention](https://dmoliveira.github.io/pytorch-atlas/#play/attention). |
 | One afternoon | [Train a digit classifier](https://dmoliveira.github.io/pytorch-atlas/#lesson/digits), inspect the confusion matrix and build a linear baseline. |
-| One semester | Pick a [project brief](https://dmoliveira.github.io/pytorch-atlas/#projects), follow the [12-week schedule](PROJECTS.md) and ask a peer to reproduce a claim. |
+| One semester | Pick a [project](https://dmoliveira.github.io/pytorch-atlas/#projects), run the baseline, keep a record of your work and ask a peer to reproduce a claim. |
 | Several years | Work through the eight suggested semesters. Keep your reports, unsuccessful runs and peer reviews as a portfolio. |
 
 ## 🧪 Investigate a result
@@ -49,6 +49,23 @@ The [application library](https://dmoliveira.github.io/pytorch-atlas/#library/ap
 - [Audit gradient clipping](https://dmoliveira.github.io/pytorch-atlas/#lesson/accumulate/apply) by comparing a globally clipped gradient with two locally clipped ones.
 - [Review a converted classifier](https://dmoliveira.github.io/pytorch-atlas/#lesson/coreml/apply) by checking both its maximum logit error and the decisions that changed.
 - [Inspect a cache budget](https://dmoliveira.github.io/pytorch-atlas/#lesson/kv_cache/apply) by calculating the cost per token and the longest sequence that would fit.
+
+## 🎓 Take a project from baseline to peer review
+
+Each of the [eight semester projects](https://dmoliveira.github.io/pytorch-atlas/#projects) starts with a runnable experiment. Compare three methods across several conditions, choose a reference and calculate the differences. Each project includes a Python file, a notebook, a worked decision and six milestones covering twelve weeks.
+
+| Starting point | What the comparison reveals |
+| --- | --- |
+| [Calibrate a sensor](https://dmoliveira.github.io/pytorch-atlas/#project/calibration) | The neural network improves near the wall and loses ground farther away. Which error matters for stopping a robot? |
+| [Build a reliable input pipeline](https://dmoliveira.github.io/pytorch-atlas/#project/pipeline) | Two unsharded readers emit 46 rows for 23 event IDs. Partition the Parquet files and check every ID. |
+| [Design a visual inspector](https://dmoliveira.github.io/pytorch-atlas/#project/vision) | Vertical augmentation gains 34.31 percentage points on shifted digits and loses 14 correct predictions on clean inputs. |
+| [Forecast a machine signal](https://dmoliveira.github.io/pytorch-atlas/#project/forecast) | Compare a persistence rule, a linear model and a GRU over four horizons. |
+| [Recommend a reading list](https://dmoliveira.github.io/pytorch-atlas/#project/reading) | The best method at rank one can lose at rank ten. Check the result separately for new readers. |
+| [Train a miniature language model](https://dmoliveira.github.io/pytorch-atlas/#project/language) | Compare a trained decoder, a bigram table and a rule that infers the next symbol from two tokens. |
+| [Scale one training job](https://dmoliveira.github.io/pytorch-atlas/#project/scaling) | Compare single-process SGD with two Gloo workers. Recover the same trajectory by correcting unequal batch weights. |
+| [Defend a deployment decision](https://dmoliveira.github.io/pytorch-atlas/#project/deployment) | Count changed decisions under weight rounding and test a review rule when inputs drift. |
+
+Use **My evidence** to record your commands, results and decisions. **Download report** creates a Markdown draft with your notes and the reference measurements. Share the draft when you are ready. [Project files and peer review guide](PROJECTS.md)
 
 ## 🔎 Follow one question through a lesson
 
@@ -114,7 +131,7 @@ Explore the [full annotated reading guide](CLASSICS.md) for the 64 classics labs
 
 ## 📚 Curriculum
 
-Each notebook contains four lessons, twelve lab and workshop programs, four debugging tasks, four two-part problems with Python checks and a module coding exercise. Run the workshop comparison, write your prediction and execute the next cell to reveal the new case. Select a module to open its first lesson. GitHub can display the notebooks without a running Python kernel.
+Each notebook contains four lessons, twelve lab and workshop programs, four debugging tasks, four two-part problems with Python checks, eight review questions and a module coding exercise. Run the workshop comparison, write your prediction and execute the next cell to reveal the new case. Select a module to open its first lesson. GitHub can display the notebooks without a running Python kernel.
 
 | Module | What you will build or measure | Workbook |
 | --- | --- | --- |
@@ -211,16 +228,17 @@ torchrun --nproc-per-node=2 --master-addr=127.0.0.1 --master-port=29547 examples
 
 ## 🎧 Study tools
 
-Press **/** to find a concept, figure, author or Python file. Use the ten section links in the reader to jump between the explanation and your work. **Continue learning** reopens the last section of an unfinished lesson.
+Press **/** to find a concept, figure, author or Python file. Use the eleven section links in the reader to jump between the explanation and your work. **Continue learning** reopens the last section of an unfinished lesson.
 
 - [**Interactive figures**](https://dmoliveira.github.io/pytorch-atlas/#library/figure) let you compare 1,385 settings across the 112 lessons. Use **Copy figure link** to share the selected setting. The [playground](https://dmoliveira.github.io/pytorch-atlas/#play) includes 26 additional interactive diagrams with their own calculations.
 - [**Worked examples**](https://dmoliveira.github.io/pytorch-atlas/#library/worked) accept numerical answers and simple fractions such as `3/4`. Try a calculation before revealing the reasoning.
 - [**Debugging exercises**](https://dmoliveira.github.io/pytorch-atlas/#library/debug) compare the actual output of a faulty line with two potential replacements. The browser displays tested results. Download the current file to make further changes in Python.
-- [**My progress**](https://dmoliveira.github.io/pytorch-atlas/#progress) tracks numerical checks, workshop answers, application problems, repairs, module exercises and lesson completion. Filter the library by **Unfinished** or **Bookmarked lessons** to build a study session.
+- [**Knowledge checks**](https://dmoliveira.github.io/pytorch-atlas/#library/quiz) give feedback on the selected answer. Try the [regression quiz](https://dmoliveira.github.io/pytorch-atlas/#lesson/regression/quiz), then open **Try another case** to calculate the effect of a mismatched target shape.
+- [**My progress**](https://dmoliveira.github.io/pytorch-atlas/#progress) tracks numerical checks, workshop answers, application problems, repairs, coding exercises, project milestones and lesson completion. Filter the library by **Unfinished** or **Bookmarked lessons** to build a study session.
 
-[**Quick review**](https://dmoliveira.github.io/pytorch-atlas/#practice) offers up to five questions from your due list, bookmarks, a path or any module. Try [backpropagation by hand](https://dmoliveira.github.io/pytorch-atlas/#practice/13). Expand the setup if you need the code. Missed questions are ready for another attempt today. After a correct answer on a due question, the next interval is 1, 3, 7, 14, 30, 60 or 120 days. Passing a check and completing a lesson are separate actions.
+[**Quick review**](https://dmoliveira.github.io/pytorch-atlas/#practice) offers up to five questions from your due list, bookmarks, a path or any module. Try [backpropagation by hand](https://dmoliveira.github.io/pytorch-atlas/#practice/13). Expand the setup if you need the code. A missed question returns today, even after reloading. Answer a due question correctly to see the other case at the next interval. The intervals are 1, 3, 7, 14, 30, 60 and 120 days. Passing a check and completing a lesson are separate actions.
 
-Your review schedule, predictions, notes and other progress stay in this browser. **Export** a JSON backup in My progress before changing devices or clearing site data. **Import** replaces the current record after confirmation. Backups from the first 48 lessons still work. No account is required.
+Your review schedule, predictions, notes, project evidence and other progress stay in this browser. **Export** a JSON backup in My progress before changing devices or clearing site data. **Import** replaces the current record after confirmation. Backups from the first 48 lessons still work. No account is required.
 
 [Gradient descent](https://dmoliveira.github.io/pytorch-atlas/#lesson/descent), [convolution](https://dmoliveira.github.io/pytorch-atlas/#lesson/kernels), [attention](https://dmoliveira.github.io/pytorch-atlas/#lesson/attention), [tokenization](https://dmoliveira.github.io/pytorch-atlas/#lesson/byte_pairs), [lifting rings](https://dmoliveira.github.io/pytorch-atlas/#lesson/kernel_map), [graph messages](https://dmoliveira.github.io/pytorch-atlas/#lesson/gcn) and [denoising](https://dmoliveira.github.io/pytorch-atlas/#lesson/posterior) have short captioned films and transcripts. **Listen** reads the lesson and its tables. Pause, choose another section or adjust your pace. Resuming restarts the current sentence. **Narrated replay** speaks each caption alongside the corresponding animation. Choose a voice speed from 0.8× to 1.5×. Each scene waits for both the picture and the spoken line to finish. Select a transcript time to inspect an individual scene. With reduced motion enabled, the narration uses still frames.
 
