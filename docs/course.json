@@ -23054,7 +23054,7 @@
         "why": "A translation with a blank boundary discards pixels leaving the frame. A circular shift creates nonphysical wraparound strokes.",
         "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(17)\ntorch.set_num_threads(1)\ndigits = load_digits()\nx = torch.tensor(digits.images, dtype=torch.float32).unsqueeze(1) / 16\ny = torch.tensor(digits.target, dtype=torch.long)\ntrain, test = train_test_split(torch.arange(len(y)), random_state=5, stratify=y)\nmodel = nn.Sequential(\n    nn.Conv2d(1, 6, 3, padding=1),\n    nn.Tanh(),\n    nn.AvgPool2d(2),\n    nn.Conv2d(6, 16, 3, padding=1),\n    nn.Tanh(),\n    nn.AvgPool2d(2),\n    nn.Flatten(),\n    nn.Linear(16 * 2 * 2, 32),\n    nn.Tanh(),\n    nn.Linear(32, 10),\n)\nopt = torch.optim.Adam(model.parameters(), lr=0.01)\nfor _ in range(10):\n    for batch in train[torch.randperm(len(train))].split(64):\n        loss = nn.functional.cross_entropy(model(x[batch]), y[batch])\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\nclean = x[test]\nshifted = nn.functional.pad(clean[..., :-1], (1, 0))\nwith torch.inference_mode():\n    model.eval()\n    for label, images in [(\"original\", clean), (\"one right\", shifted)]:\n        pred = model(images).argmax(1)\n        print(label, round((pred == y[test]).float().mean().item(), 3))\n        assert pred.shape == y[test].shape\n    assert not shifted[..., 0].any()",
         "ref": "https://bottou.org/papers/lecun-98h",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "LeCun et al. · Gradient-Based Learning Applied to Document Recognition (1998)",
         "predict": "After two 2 by 2 pooling steps, how many features reach the first dense layer if the second convolution has 16 channels?",
@@ -23171,6 +23171,656 @@
               "reason": "This keeps channels as rows and mixes two images into each one. Here the number of channels equals the batch size, so a shape-only assertion would pass."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure which pixels can reach a pooled feature",
+          "text": "A feature map has shrunk from sixteen pixels per side to four. Does each output cell summarize just a four-by-four square of the original image? Follow one cell backward through two convolution and pooling stages to find out.\n\nA receptive field is the set of input locations that can influence an output. With a convolution, neighboring receptive fields overlap. Pooling combines them and increases the distance between the centers of successive output cells.\n\nTo isolate the geometry, use positive convolution weights and average pooling. A gradient from one output cell to a pixel will be positive whenever an active path connects them. A trained network with signed weights or saturating activations could have a smaller measured gradient support.",
+          "code": "import torch\nfrom torch.nn import functional as F\n\ntorch.set_num_threads(1)\n\ndef influence(k, index):\n    x = torch.ones(1, 1, 16, 16, dtype=torch.float64, requires_grad=True)\n    kernel = torch.full((1, 1, k, k), 1 / k**2, dtype=x.dtype)\n    h = x\n    for _ in range(2):\n        h = F.avg_pool2d(F.conv2d(h, kernel, padding=k//2), 2)\n    assert h.shape == (1, 1, 4, 4)\n    cell = h[0, 0, index, index]\n    grad, = torch.autograd.grad(cell, x)\n    torch.testing.assert_close(grad.sum(), cell)\n    return grad[0, 0]\n\ndef measure(k):\n    center = influence(k, 1)\n    corner = influence(k, 0)\n    nominal = 4 + 3 * (k - 1)\n    radius = (nominal - 4) // 2\n    assert int((corner > 0).sum()) == min(16, 4 + radius)**2\n    return k, nominal, int((center > 0).sum()), int((corner > 0).sum()), round(corner.sum().item(), 4)\n\nrows = [measure(k) for k in (1, 3, 7, 9)]\nprobe = measure(5)\nviews = {name: influence(3, i).round(decimals=6).tolist()\n         for name, i in [(\"Interior gradient\", 1), (\"Corner gradient\", 0)]}\n\nprint(*['Kernel width', 'Nominal side', 'Interior pixels', 'Corner pixels', 'Corner response'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Kernel width",
+            "Nominal side",
+            "Interior pixels",
+            "Corner pixels",
+            "Corner response"
+          ],
+          "target": 3,
+          "hint": "Before convolution, the first pooled output would cover input indices zero through three on each axis. The convolutions extend its reach by two plus four pixels on either side.",
+          "solution": "The nominal side length is `4 + 3 × 4 = 16`. The corner footprint runs from index −6 through index nine along each axis. Only indices zero through nine belong to the image, so there are `10 × 10 = 100` real pixels.\n\nThe interior cell starts four pixels farther in. Its interval runs from −2 through 13. Fourteen locations remain on each axis, giving `14² = 196` pixels. Even a footprint with the same nominal size as the input can miss some of that input when its center is displaced.",
+          "theory": {
+            "title": "Compute the footprint of two stages",
+            "text": "Keep track of the side length r of the receptive field and the jump j between adjacent output centers in input coordinates. Start at `r = 1` and `j = 1`. A layer with kernel width k and stride s increases r by `(k − 1)j` and multiplies j by s.\n\nA padded three-by-three convolution gives `r = 3` and `j = 1`. Two-by-two pooling gives `r = 4` and `j = 2`. The next convolution gives `r = 8`, and the final pooling gives `r = 10` with `j = 4`.\n\nThe nominal footprint is ten by ten. At the image edge, some positions refer to padded zeros. That reduces the number of actual input pixels. It can also reduce the total response to a uniformly bright image."
+          },
+          "plan": {
+            "title": "Differentiate one output cell at a time",
+            "text": "Use two convolution stages with the same odd kernel width. Normalize each kernel to sum to one. Measure the number of input pixels with nonzero gradients for output locations `[1,1]` and `[0,0]`. The two gradient maps show how their influence is distributed for a three-by-three kernel."
+          },
+          "interpretation": {
+            "title": "Inspect the boundary effect",
+            "text": "The gradients for the interior cell form a broad region with a stronger center. Multiple paths can connect a centrally located pixel to the output. The outer pixels have fewer paths. Two cells can therefore have the same nominal footprint and quite different distributions of influence.\n\nThe corner gradient extends only into the image. Padding contributes a fixed zero beyond the boundary, so those positions have no input gradient. Compare the corner response with one, the value a normalized filter would return on a constant image far away from every edge."
+          },
+          "task": {
+            "title": "Count real pixels under a larger kernel",
+            "text": "Use two five-by-five convolutions. How many input pixels can influence the top-left output cell? Compare the count with the nominal area. Explain why the interior cell at `[1,1]` also sees fewer pixels than the nominal area."
+          },
+          "rows": [
+            [
+              1,
+              4,
+              16,
+              16,
+              1.0
+            ],
+            [
+              3,
+              10,
+              100,
+              49,
+              0.6049
+            ],
+            [
+              7,
+              22,
+              256,
+              169,
+              0.3383
+            ],
+            [
+              9,
+              28,
+              256,
+              256,
+              0.3018
+            ]
+          ],
+          "probe": [
+            5,
+            16,
+            196,
+            100,
+            0.4096
+          ],
+          "views": {
+            "Interior gradient": [
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.000772,
+                0.001543,
+                0.003086,
+                0.003858,
+                0.00463,
+                0.00463,
+                0.003858,
+                0.003086,
+                0.001543,
+                0.000772,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.001543,
+                0.003086,
+                0.006173,
+                0.007716,
+                0.009259,
+                0.009259,
+                0.007716,
+                0.006173,
+                0.003086,
+                0.001543,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.003086,
+                0.006173,
+                0.012346,
+                0.015432,
+                0.018519,
+                0.018519,
+                0.015432,
+                0.012346,
+                0.006173,
+                0.003086,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.003858,
+                0.007716,
+                0.015432,
+                0.01929,
+                0.023148,
+                0.023148,
+                0.01929,
+                0.015432,
+                0.007716,
+                0.003858,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.00463,
+                0.009259,
+                0.018519,
+                0.023148,
+                0.027778,
+                0.027778,
+                0.023148,
+                0.018519,
+                0.009259,
+                0.00463,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.00463,
+                0.009259,
+                0.018519,
+                0.023148,
+                0.027778,
+                0.027778,
+                0.023148,
+                0.018519,
+                0.009259,
+                0.00463,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.003858,
+                0.007716,
+                0.015432,
+                0.01929,
+                0.023148,
+                0.023148,
+                0.01929,
+                0.015432,
+                0.007716,
+                0.003858,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.003086,
+                0.006173,
+                0.012346,
+                0.015432,
+                0.018519,
+                0.018519,
+                0.015432,
+                0.012346,
+                0.006173,
+                0.003086,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.001543,
+                0.003086,
+                0.006173,
+                0.007716,
+                0.009259,
+                0.009259,
+                0.007716,
+                0.006173,
+                0.003086,
+                0.001543,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.000772,
+                0.001543,
+                0.003086,
+                0.003858,
+                0.00463,
+                0.00463,
+                0.003858,
+                0.003086,
+                0.001543,
+                0.000772,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "Corner gradient": [
+              [
+                0.012346,
+                0.018519,
+                0.018519,
+                0.015432,
+                0.012346,
+                0.006173,
+                0.003086,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.018519,
+                0.027778,
+                0.027778,
+                0.023148,
+                0.018519,
+                0.009259,
+                0.00463,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.018519,
+                0.027778,
+                0.027778,
+                0.023148,
+                0.018519,
+                0.009259,
+                0.00463,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.015432,
+                0.023148,
+                0.023148,
+                0.01929,
+                0.015432,
+                0.007716,
+                0.003858,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.012346,
+                0.018519,
+                0.018519,
+                0.015432,
+                0.012346,
+                0.006173,
+                0.003086,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.006173,
+                0.009259,
+                0.009259,
+                0.007716,
+                0.006173,
+                0.003086,
+                0.001543,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.003086,
+                0.00463,
+                0.00463,
+                0.003858,
+                0.003086,
+                0.001543,
+                0.000772,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            ]
+          }
         }
       },
       {
@@ -23190,7 +23840,7 @@
         "why": "A learned projection can change width or stride. The shortcut then carries its own Jacobian instead of an exact identity.",
         "code": "import torch\n\ndepth = 8\ncoefficient = -0.1\nfor skip in (False, True):\n    x = torch.ones(4, requires_grad=True, dtype=torch.float64)\n    h = x\n    for _ in range(depth):\n        branch = coefficient * h\n        h = h + branch if skip else branch\n    (gradient,) = torch.autograd.grad(h.sum(), x)\n    predicted = (coefficient + int(skip)) ** depth\n    print(\"skip\", skip, f\"gradient per coordinate {gradient[0]:.8g}\")\n    torch.testing.assert_close(\n        gradient, torch.full_like(x, predicted), atol=1e-14, rtol=1e-10\n    )",
         "ref": "https://arxiv.org/abs/1512.03385",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "He et al. · Deep Residual Learning for Image Recognition (2015)",
         "predict": "What is the input derivative of the sum of the final coordinates after eight residual blocks?",
@@ -23429,6 +24079,81 @@
               "reason": "A post-addition activation clips the negative example. This can be a deliberate design, but it changes the identity property for both values and gradients on negative inputs."
             }
           ]
+        },
+        "workshop": {
+          "title": "Control the strength of a residual branch",
+          "text": "A residual block can start close to the identity even when its internal weights are random. A learnable scalar controls how much of the branch reaches the output. What can the optimizer learn on the first step if that scalar starts at zero?\n\nWrite the block as `h = x + gWx`. The matrix W produces a correction and g is its gate. At zero gate the output is the input for every W. It is tempting to assume that all learning stops when the branch is initially closed.\n\nThe derivative with respect to the gate depends on the correction that the branch would have produced. The derivative with respect to W contains the gate itself. This difference can make the first update behave very differently for the two parameter groups.",
+          "code": "import torch\n\ndef step(gate, weight=3.):\n    g = torch.tensor(gate, dtype=torch.float64, requires_grad=True)\n    w = torch.tensor(weight, dtype=torch.float64, requires_grad=True)\n    h = 2 + 2 * g * w\n    loss = (h - 4).square() / 2\n    dg, dw = torch.autograd.grad(loss, (g, w))\n    torch.testing.assert_close(dg, (h - 4) * 2 * w)\n    torch.testing.assert_close(dw, (h - 4) * 2 * g)\n    updated = 2 + 2 * (g - .01 * dg) * (w - .01 * dw)\n    return h.item(), dg.item(), dw.item(), updated.item()\n\ndef measure(gate):\n    return gate, *(round(v, 5) for v in step(gate))\n\nrows = [measure(g) for g in (0., .1, .2, .5, 1.)]\nassert step(0., 0.) == (2., 0., 0., 2.)\nprobe = measure(.25)\n\nprint(*['Initial gate', 'Output', 'Gate gradient', 'Weight gradient', 'New output'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Initial gate",
+            "Output",
+            "Gate gradient",
+            "Weight gradient",
+            "New output"
+          ],
+          "target": 3,
+          "hint": "First find `h = 2 + 6g`. Multiply its error by `2g` for the weight derivative and by six for the gate derivative.",
+          "solution": "The output is 3.5 and the error is −0.5. The weight gradient is `−0.5 × 0.5 = −0.25`. The gate gradient is `−0.5 × 6 = −3`. After the update the gate is 0.28 and the weight is 3.0025. The gate changes by 0.03, twelve times the change in the weight.\n\nThe new output is `2 + 2 × 0.28 × 3.0025 = 3.6814`. To preserve the simultaneous update, compute both derivatives at the original values before changing either parameter.",
+          "theory": {
+            "title": "Derive the first gradient",
+            "text": "Use the scalar version `h = x + gwx` with `x = 2`, `w = 3` and target four. The loss is `(h − 4)²/2`. Differentiation gives `∂L/∂g = (h − 4)wx` and `∂L/∂w = (h − 4)gx`.\n\nAt `g = 0` the error is −2. The gate gradient is −12 and the branch weight gradient is zero. A gradient descent step of size 0.01 moves the gate to 0.12. The output becomes 2.72 while the branch weight stays at three.\n\nAt the next step the weight gradient is `(2.72 − 4) × 0.12 × 2 = −0.3072`. A branch that was initially inactive can now learn. If both g and w start at zero, both gradients vanish and this particular block remains stuck."
+          },
+          "plan": {
+            "title": "Step both parameters together",
+            "text": "Run a fresh scalar block at several initial gate values. Record the original output, the two gradients and the output after one simultaneous update. Check that each derivative agrees with the calculation and verify the behavior of a doubly zero initialization."
+          },
+          "interpretation": {
+            "title": "Track what moves first",
+            "text": "A small gate makes the block’s initial output close to the input. The branch gradient is proportional to that gate, while the gate gradient can be substantial. Holding the branch weights fixed for one step is therefore a good approximation near zero initialization.\n\nA large gate can make both gradients large. The resulting training behavior depends on the scale of the initial branch and the learning rates of both parameters. Try rescaling w and inversely rescaling g so their product stays fixed. The initial prediction stays the same, but the gradient magnitudes change."
+          },
+          "task": {
+            "title": "Calculate a partially open gate",
+            "text": "Begin at `g = 0.25`. Compute the gradient of the loss with respect to the branch weight. Calculate the new gate and branch weight after one step. Which parameter changes more in absolute value?"
+          },
+          "rows": [
+            [
+              0.0,
+              2.0,
+              -12.0,
+              -0.0,
+              2.72
+            ],
+            [
+              0.1,
+              2.6,
+              -8.4,
+              -0.28,
+              3.10503
+            ],
+            [
+              0.2,
+              3.2,
+              -4.8,
+              -0.32,
+              3.48959
+            ],
+            [
+              0.5,
+              5.0,
+              6.0,
+              1.0,
+              4.6312
+            ],
+            [
+              1.0,
+              8.0,
+              24.0,
+              8.0,
+              6.4384
+            ]
+          ],
+          "probe": [
+            0.25,
+            3.5,
+            -3.0,
+            -0.25,
+            3.6814
+          ]
         }
       },
       {
@@ -23448,7 +24173,7 @@
         "why": "A differentiable class score carries local sensitivity back to the convolutional maps. A discrete class index stays constant over most small perturbations.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(7)\ntorch.set_num_threads(1)\nx = torch.zeros(12, 1, 8, 8)\nfor i in range(6):\n    x[i, 0, :, i + 1] = 1\n    x[i + 6, 0, i + 1, :] = 1\ny = torch.arange(12) // 6\nfeatures = nn.Sequential(nn.Conv2d(1, 8, 3, padding=1), nn.ReLU())\nhead = nn.Linear(8, 2)\nopt = torch.optim.Adam([*features.parameters(), *head.parameters()], lr=0.04)\nfor _ in range(100):\n    logits = head(features(x).mean((2, 3)))\n    loss = nn.functional.cross_entropy(logits, y)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nmaps = features(x[2:3])\nvertical = head(maps.mean((2, 3)))[0, 0]\n(gradient,) = torch.autograd.grad(vertical, maps)\nweights = gradient.mean((2, 3), keepdim=True)\ntorch.testing.assert_close(weights.flatten(), head.weight[0] / 64)\nheat = (weights * maps).sum(1).relu()[0].detach()\nprint(\"training hits\", (logits.argmax(1) == y).sum().item(), \"/ 12\")\nprint(\"heat over columns\", (heat.mean(0) * 1000).round().int().tolist())\nassert heat.max() > 0",
         "ref": "https://arxiv.org/abs/1610.02391",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Selvaraju et al. · Grad-CAM (2017)",
         "predict": "For 8 by 8 maps and a linear head after global averaging, what constant divides each classifier weight in the gradient?",
@@ -23556,6 +24281,336 @@
               "reason": "Clipping individual channels first discards counterevidence before it can cancel positive terms. The middle location now lights up despite its negative total."
             }
           ]
+        },
+        "workshop": {
+          "title": "Test a heatmap by removing its strongest evidence",
+          "text": "A digit classifier produces a bright region on a Grad-CAM map. If that region contributes to the prediction, removing its feature activations should reduce the target score. Can we predict the size of the change in advance?\n\nFor a convolutional network ending in global average pooling and a linear classifier, there is an exact answer. The signed Grad-CAM map gives the contribution of each spatial position to the class logit, apart from the bias. This architecture makes it possible to audit the explanation with a numerical check.\n\nWe will distinguish two interventions. One erases the selected positions in the feature maps. The other erases pixels at the same spatial coordinates in the input and recomputes the whole network. The first isolates a particular contribution. The second can affect many neighboring features.",
+          "code": "import torch\nfrom torch import nn\nfrom sklearn.datasets import load_digits\nfrom sklearn.model_selection import train_test_split\n\ntorch.set_num_threads(1)\ntorch.manual_seed(34)\ndigits = load_digits()\nx = torch.tensor(digits.images, dtype=torch.float64).unsqueeze(1) / 16\ny = torch.tensor(digits.target)\ntrain, test = train_test_split(torch.arange(len(y)), random_state=5, stratify=y)\nfeatures = nn.Sequential(nn.Conv2d(1, 12, 3, padding=1), nn.ReLU(),\n                         nn.Conv2d(12, 24, 3, padding=1), nn.ReLU()).double()\nhead = nn.Linear(24, 10).double()\nopt = torch.optim.Adam([*features.parameters(), *head.parameters()], lr=.01)\nfor _ in range(16):\n    for batch in train[torch.randperm(len(train))].split(64):\n        loss = nn.functional.cross_entropy(head(features(x[batch]).mean((2, 3))), y[batch])\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\n\nimage = x[test[0:1]]\nmaps = features(image)\nlogits = head(maps.mean((2, 3)))\ntarget = int(logits.argmax())\nscore = logits[0, target]\ngradient, = torch.autograd.grad(score, maps)\nsigned = (gradient.mean((2, 3), keepdim=True) * maps).sum(1).detach()\ntorch.testing.assert_close(signed.sum(), score - head.bias[target])\norder = signed.flatten().argsort(descending=True)\nprint(\"True digit\", int(y[test[0]]), \"explained class\", target)\n\n@torch.no_grad()\ndef measure(n):\n    def drop(ids, pixels=False):\n        keep = torch.ones(64, dtype=x.dtype)\n        keep[ids] = 0\n        keep = keep.reshape(1, 1, 8, 8)\n        changed = features(image * keep) if pixels else maps * keep\n        return score.item() - head(changed.mean((2, 3)))[0, target].item()\n\n    top = order[:n]\n    low = order.flip(0)[:n]\n    expected = signed.flatten()[top].sum().item()\n    assert abs(drop(top) - expected) < 1e-10\n    return n, *(round(v, 4) for v in (expected, drop(top), drop(low), drop(top, True)))\n\nrows = [measure(n) for n in (1, 2, 4, 8, 16, 32)]\nprobe = measure(6)\nviews = {\"Held-out digit\": image[0, 0].tolist(),\n         \"Signed evidence\": signed[0].round(decimals=4).tolist(),\n         \"Positive evidence\": signed[0].relu().round(decimals=4).tolist()}\n\nprint(*['Locations', 'Signed sum', 'Feature drop', 'Bottom drop', 'Pixel drop'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Locations",
+            "Signed sum",
+            "Feature drop",
+            "Bottom drop",
+            "Pixel drop"
+          ],
+          "target": 2,
+          "hint": "Add the six largest entries of the signed map before rounding. The output head acts linearly on the pooled feature maps. The pixel intervention also changes the convolutional responses around each removed pixel.",
+          "solution": "The sum of the six strongest signed contributions is 2.1057 to four decimal places. Erasing those features lowers the logit by 2.1057. Removing the pixels lowers it by 3.5691. The program verifies that the measured feature drop equals that sum before either value is rounded. In the pixel experiment, the network recomputes the feature maps, including locations outside the selected six.\n\nThe exact identity relies on the linear classification head after spatial averaging. Add a nonlinear layer after pooling and the gradient becomes a local approximation. Repeating the feature intervention then tests how well that approximation predicts a finite change.",
+          "theory": {
+            "title": "Relate the map to a score change",
+            "text": "Let `Aₖᵢ` be channel k at location i, and let `wₖ` be the target class weight. With N spatial locations, the class logit is the bias plus `Σᵢ Σₖ wₖ Aₖᵢ / N`. The gradient with respect to any activation in channel k is `wₖ/N`.\n\nAveraging those derivatives over the map leaves `wₖ/N`. Multiplying each channel by its weight and summing gives the signed contribution `Cᵢ = Σₖ wₖ Aₖᵢ/N`. Setting all activations at location i to zero subtracts exactly `Cᵢ` from the logit.\n\nFor a set of three locations with signed contributions 0.3, 0.2 and −0.1, the logit falls by 0.4. A positive-only heatmap would show a sum of 0.5. Use signed values when checking the exact change."
+          },
+          "plan": {
+            "title": "Train on digits and intervene",
+            "text": "Fit a two-layer convolutional network on the bundled digits dataset. Use one held-out image and target its strongest predicted class. Sort locations by signed contribution. Compare the first several locations with the same number from the bottom of the ranking, then repeat the top-location intervention on input pixels."
+          },
+          "interpretation": {
+            "title": "Compare what each intervention establishes",
+            "text": "The held-out digit is a two and the model predicts class two. The signed sum and the feature drop agree at every size. Removing a negative contribution can raise the target score, producing a negative drop. The bottom-ranked locations therefore provide an informative control for the top-ranked ones.\n\nThe input intervention changes the result of the convolutions themselves. A removed pixel can influence several features, and an empty background pixel can already be zero. Look at the input image alongside the signed map to see where these two operations might disagree."
+          },
+          "task": {
+            "title": "Remove the strongest six locations",
+            "text": "For six locations, what is the drop in the target logit after erasing the feature activations? Compare the result with the pixel intervention. Why should the signed map exactly predict one of these changes for this architecture?"
+          },
+          "rows": [
+            [
+              1,
+              0.4068,
+              0.4068,
+              -0.371,
+              0.5889
+            ],
+            [
+              2,
+              0.801,
+              0.801,
+              -0.6976,
+              1.0418
+            ],
+            [
+              4,
+              1.4823,
+              1.4823,
+              -1.2693,
+              2.8563
+            ],
+            [
+              8,
+              2.6736,
+              2.6736,
+              -2.1815,
+              3.9569
+            ],
+            [
+              16,
+              4.2859,
+              4.2859,
+              -3.2089,
+              5.3023
+            ],
+            [
+              32,
+              5.9173,
+              5.9173,
+              -2.8947,
+              2.6387
+            ]
+          ],
+          "probe": [
+            6,
+            2.1057,
+            2.1057,
+            -1.757,
+            3.5691
+          ],
+          "views": {
+            "Held-out digit": [
+              [
+                0.0,
+                0.0,
+                0.6875,
+                1.0,
+                0.9375,
+                0.3125,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.5,
+                1.0,
+                0.875,
+                1.0,
+                0.5,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.6875,
+                0.625,
+                0.0,
+                1.0,
+                0.5,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.1875,
+                0.0625,
+                0.375,
+                1.0,
+                0.125,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0625,
+                0.9375,
+                0.625,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.6875,
+                0.9375,
+                0.0625,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.875,
+                0.75,
+                0.75,
+                0.5,
+                0.0
+              ],
+              [
+                0.0,
+                0.0625,
+                0.9375,
+                1.0,
+                1.0,
+                0.875,
+                0.5,
+                0.0
+              ]
+            ],
+            "Signed evidence": [
+              [
+                0.0028,
+                0.0154,
+                0.0252,
+                0.0778,
+                0.083,
+                0.0495,
+                0.1151,
+                0.0445
+              ],
+              [
+                0.1142,
+                0.1983,
+                0.2171,
+                0.2034,
+                0.1423,
+                0.1339,
+                0.2732,
+                0.0997
+              ],
+              [
+                0.1229,
+                0.0763,
+                -0.2038,
+                -0.2289,
+                -0.2588,
+                -0.1603,
+                0.2081,
+                0.0729
+              ],
+              [
+                -0.1604,
+                -0.2692,
+                -0.3266,
+                -0.371,
+                -0.3026,
+                -0.2207,
+                0.0691,
+                -0.0084
+              ],
+              [
+                -0.1733,
+                -0.1254,
+                -0.1063,
+                -0.0893,
+                -0.0995,
+                -0.0263,
+                0.0409,
+                0.0447
+              ],
+              [
+                0.0275,
+                0.0679,
+                0.0057,
+                -0.0714,
+                -0.1129,
+                -0.0036,
+                0.0906,
+                0.0836
+              ],
+              [
+                0.0307,
+                0.0876,
+                0.1605,
+                0.0997,
+                0.2089,
+                0.3059,
+                0.3175,
+                0.1685
+              ],
+              [
+                0.0902,
+                0.2475,
+                0.3396,
+                0.3417,
+                0.4068,
+                0.3943,
+                0.2946,
+                0.1417
+              ]
+            ],
+            "Positive evidence": [
+              [
+                0.0028,
+                0.0154,
+                0.0252,
+                0.0778,
+                0.083,
+                0.0495,
+                0.1151,
+                0.0445
+              ],
+              [
+                0.1142,
+                0.1983,
+                0.2171,
+                0.2034,
+                0.1423,
+                0.1339,
+                0.2732,
+                0.0997
+              ],
+              [
+                0.1229,
+                0.0763,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.2081,
+                0.0729
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0691,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0409,
+                0.0447
+              ],
+              [
+                0.0275,
+                0.0679,
+                0.0057,
+                0.0,
+                0.0,
+                0.0,
+                0.0906,
+                0.0836
+              ],
+              [
+                0.0307,
+                0.0876,
+                0.1605,
+                0.0997,
+                0.2089,
+                0.3059,
+                0.3175,
+                0.1685
+              ],
+              [
+                0.0902,
+                0.2475,
+                0.3396,
+                0.3417,
+                0.4068,
+                0.3943,
+                0.2946,
+                0.1417
+              ]
+            ]
+          }
         }
       },
       {
@@ -23575,7 +24630,7 @@
         "why": "For a divisible image with zero padding disabled, equal stride and kernel width visit each pixel exactly once.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(23)\nx = torch.randn(2, 3, 8, 8)\nsize, width = 4, 12\nconv = nn.Conv2d(3, width, kernel_size=size, stride=size)\ntokens = conv(x).flatten(2).transpose(1, 2)\nflat = F.unfold(x, kernel_size=size, stride=size).transpose(1, 2)\ndirect = F.linear(flat, conv.weight.flatten(1), conv.bias)\ntorch.testing.assert_close(tokens, direct)\ncls = nn.Parameter(torch.zeros(1, 1, width))\npos = nn.Parameter(torch.randn(1, tokens.size(1) + 1, width) * 0.02)\nseq = torch.cat((cls.expand(len(x), -1, -1), tokens), dim=1) + pos\nencoder = nn.TransformerEncoderLayer(\n    width, nhead=3, dim_feedforward=24, batch_first=True, dropout=0.0\n)\nrepresentation = encoder(seq)[:, 0]\nprint(\n    \"patches\",\n    list(flat.shape),\n    \"sequence\",\n    list(seq.shape),\n    \"class\",\n    list(representation.shape),\n)\nassert seq.shape == (2, (8 // size) ** 2 + 1, width)",
         "ref": "https://arxiv.org/abs/2010.11929",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Dosovitskiy et al. · An Image Is Worth 16x16 Words (2020)",
         "predict": "How many input coefficients does a single 4 by 4 RGB patch contain? What shape reaches the encoder at width 12 and batch size two?",
@@ -23731,6 +24786,206 @@
               "reason": "This extracts the correct pixels but orders columns before rows within each patch. A projection trained on row-major vectors would apply its coefficients to the wrong pixel positions."
             }
           ]
+        },
+        "workshop": {
+          "title": "Reconstruct an image from overlapping transformer inputs",
+          "text": "A vision model extracts patches with a stride smaller than their width. Several patches now describe the same pixel. If we put them back into the image, why do some locations become much brighter than others?\n\nPyTorch’s `unfold` extracts a stack of patches. Its companion `fold` adds their entries back into the appropriate locations. Where patches overlap, it sums their contributions. A coverage map tells us how often each pixel was copied.\n\nThis is useful for patch-based denoising and tiled inference. If different patches predict different values for the same location, averaging them gives one simple reconstruction policy. A location missed by every patch needs a separate decision.",
+          "code": "import torch\nfrom torch.nn.functional import unfold, fold\n\nx = torch.arange(1., 50.).reshape(1, 1, 7, 7)\n\ndef rebuild(stride):\n    patches = unfold(x, kernel_size=3, stride=stride)\n    summed = fold(patches, (7, 7), kernel_size=3, stride=stride)\n    visits = fold(torch.ones_like(patches), (7, 7), kernel_size=3, stride=stride)\n    restored = summed / visits.clamp_min(1)\n    visible = visits > 0\n    torch.testing.assert_close(restored[visible], x[visible])\n    assert int(visits.sum()) == patches.numel()\n    return patches.shape[-1], visits, restored\n\ndef measure(stride):\n    n, visits, _ = rebuild(stride)\n    return stride, n, int(visits.sum()), int(visits.max()), int((visits == 0).sum())\n\nrows = [measure(s) for s in (1, 3, 4, 5)]\nprobe = measure(2)\nviews = {\"Stride 2 coverage\": rebuild(2)[1][0, 0].int().tolist(),\n         \"Stride 3 coverage\": rebuild(3)[1][0, 0].int().tolist()}\n\nprint(*['Stride', 'Patches', 'Entries', 'Max visits', 'Missed pixels'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Stride",
+            "Patches",
+            "Entries",
+            "Max visits",
+            "Missed pixels"
+          ],
+          "target": 2,
+          "hint": "Count three window starts on each axis. A patch contains nine pixels. Full attention on n tokens considers `n²` ordered pairs.",
+          "solution": "Three starts on each axis give nine patches. Each holds nine values, giving 81 entries. Nine tokens also give 81 query–key pairs per head. These two numbers happen to coincide because the number of tokens equals the number of pixels per patch.\n\nStride one gives five starts per axis, or 25 tokens. The patch tensor holds 225 entries, and attention considers 625 pairs. This is more than seven times the pair count for stride two even though the image itself has the same size.",
+          "theory": {
+            "title": "Count overlapping windows",
+            "text": "Consider a seven-pixel row and a window of width three. With stride two the windows start at zero, two and four. The coverage along the row is `[1, 1, 2, 1, 2, 1, 1]`. Every coordinate appears in at least one window.\n\nFor a seven-by-seven image, the horizontal and vertical counts multiply. Pixel `[2,2]` appears in four patches. The nine patches contain `9 × 9 = 81` scalar entries. There are only 49 original pixels, so 32 entries are repeated copies.\n\nWith stride three, the starts are zero and three. The last column and last row are missed completely. A stride equal to the patch width avoids overlaps but does not guarantee complete coverage when the image size is incompatible with the patch grid."
+          },
+          "plan": {
+            "title": "Rebuild a numbered image",
+            "text": "Use a numbered image so a coverage gap is easy to recognize. Extract patches with different strides, fold them back and divide by the number of visits wherever that count is positive. Check that every covered pixel is recovered exactly. Compare the two coverage maps before interpreting any reconstruction error."
+          },
+          "interpretation": {
+            "title": "Detect an invisible border",
+            "text": "An all-zero border in the coverage map is a property of the extraction grid. The reconstruction fills those uncovered pixels with zero because the summed image is zero there. Dividing by a clamped count prevents a numerical error but cannot recover missing information.\n\nWith stride one, there is more overlap and every pixel is visible. The extra entries translate to extra tokens if every patch becomes a token. For full self-attention, measure how the number of query–key comparisons grows as the patch count rises."
+          },
+          "task": {
+            "title": "Calculate overlap and attention cost",
+            "text": "At stride two, how many scalar entries appear in the extracted patch tensor? If every patch becomes one token, how many ordered query–key pairs are there per attention head? Compare that cost with stride one."
+          },
+          "rows": [
+            [
+              1,
+              25,
+              225,
+              9,
+              0
+            ],
+            [
+              3,
+              4,
+              36,
+              1,
+              13
+            ],
+            [
+              4,
+              4,
+              36,
+              1,
+              13
+            ],
+            [
+              5,
+              1,
+              9,
+              1,
+              40
+            ]
+          ],
+          "probe": [
+            2,
+            9,
+            81,
+            4,
+            0
+          ],
+          "views": {
+            "Stride 2 coverage": [
+              [
+                1,
+                1,
+                2,
+                1,
+                2,
+                1,
+                1
+              ],
+              [
+                1,
+                1,
+                2,
+                1,
+                2,
+                1,
+                1
+              ],
+              [
+                2,
+                2,
+                4,
+                2,
+                4,
+                2,
+                2
+              ],
+              [
+                1,
+                1,
+                2,
+                1,
+                2,
+                1,
+                1
+              ],
+              [
+                2,
+                2,
+                4,
+                2,
+                4,
+                2,
+                2
+              ],
+              [
+                1,
+                1,
+                2,
+                1,
+                2,
+                1,
+                1
+              ],
+              [
+                1,
+                1,
+                2,
+                1,
+                2,
+                1,
+                1
+              ]
+            ],
+            "Stride 3 coverage": [
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ]
+          }
         }
       }
     ],
@@ -23739,7 +24994,8 @@
       "summary": "Revisit the ideas behind image recognition, sequence translation, recommendations and graph networks. Test what each architecture preserves or forgets.",
       "art": "vision",
       "prerequisite": "nonlinear"
-    }
+    },
+    "project": "Trace the evidence behind an image prediction"
   },
   {
     "title": "Memory & alignment",
@@ -23772,7 +25028,7 @@
         "why": "A norm cap rescales a gradient only above the chosen maximum. It cannot restore information already lost through a chain of small derivatives.",
         "code": "import torch\n\nfor w, start in [(0.8, 0.0), (1.2, 0.0), (1.2, 0.5)]:\n    initial = torch.tensor(start, dtype=torch.float64, requires_grad=True)\n    state, slope = initial, torch.ones_like(initial)\n    for _ in range(30):\n        state = (w * state).tanh()\n        slope *= w * (1 - state.detach().square())\n    (automatic,) = torch.autograd.grad(state, initial)\n    torch.testing.assert_close(automatic, slope)\n    print(f\"w={w}   start={start}   end={state.item():.5g}   derivative={slope:.5g}\")",
         "ref": "https://proceedings.mlr.press/v28/pascanu13.html",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "Pascanu, Mikolov & Bengio · On the difficulty of training recurrent neural networks (2013)",
         "predict": "With w = 1.2, h₀ = 0 and 30 steps, does a zero final state imply a zero gradient?",
@@ -23947,6 +25203,74 @@
               "reason": "Copying the detached tensor preserves its value but never restores the original edge. A clone taken directly from h would retain the connection."
             }
           ]
+        },
+        "workshop": {
+          "title": "Find the gradient that truncation leaves behind",
+          "text": "A recurrent model processes a long stream in chunks. At each boundary it carries its final state into the next chunk and detaches that state from the computation graph. The forward predictions match those from an uninterrupted run. How much of the training signal survives?\n\nTruncated backpropagation through time limits the history through which the loss can assign credit. A detached state retains its numerical value. Future operations can use it, but the backward pass cannot follow its earlier history.\n\nTo measure the effect exactly, consider a linear recurrent cell with one shared trainable bias. A loss at the last time step has a path to each earlier use of that bias. Isolating these paths lets us distinguish a short gradient from a forgotten input.",
+          "code": "import torch\n\ndef forward(b, keep):\n    h = torch.zeros_like(b)\n    for t in range(8):\n        if t == 8 - keep:\n            h = h.detach()\n        h = .5 * h + b\n    return h\n\nb = torch.tensor(1., dtype=torch.float64, requires_grad=True)\ndelta = 1e-5\nreference = (forward(b + delta, 8) - forward(b - delta, 8)) / (2 * delta)\n\ndef measure(keep):\n    h = forward(b, keep)\n    grad, = torch.autograd.grad(h, b, retain_graph=True)\n    loss_grad, = torch.autograd.grad(.5 * (h - 1).square(), b)\n    torch.testing.assert_close(h, forward(b, 8))\n    assert grad.item() == 2 * (1 - .5**keep)\n    if keep == 8:\n        torch.testing.assert_close(grad, reference)\n    else:\n        assert grad < reference\n    return keep, round(h.item(), 6), round(grad.item(), 6), round(loss_grad.item(), 6)\n\nrows = [measure(m) for m in (1, 2, 4, 6, 8)]\nprobe = measure(3)\n\nprint(*['Steps kept', 'Final state', 'Output derivative', 'Loss derivative'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Steps kept",
+            "Final state",
+            "Output derivative",
+            "Loss derivative"
+          ],
+          "target": 2,
+          "hint": "Keep the three terms `1 + 1/2 + 1/4`. The prediction error is still `255/128 − 1` because the state itself was carried across the boundary.",
+          "solution": "The output derivative is `1.75`. The loss derivative is `(127/128) × 1.75 = 889/512 ≈ 1.73633`. The missing output sensitivity is `255/128 − 1.75 = 31/128 ≈ 0.24219`.\n\nA different experiment would detach and also reset the state to zero. The gradient from the final three steps would still sum to 1.75, but the output would now be 1.75 as well. Compare both the forward prediction and the backward signal when auditing a chunked model.",
+          "theory": {
+            "title": "Sum the contributions of a shared parameter",
+            "text": "Start at zero and apply `hₜ = 0.5 hₜ₋₁ + b` eight times. With `b = 1` the first two states are one and 1.5. The last state is `1 + 1/2 + … + 1/128 = 255/128`.\n\nThe final use of b contributes one to the derivative of the output. Its previous use contributes one half, and the one before that contributes one quarter. When the calculation includes all eight steps, the derivative is also `255/128`.\n\nIf the state is detached before the last m steps, only the last m uses contribute. The derivative becomes `2(1 − 0.5^m)`. The output still includes all eight terms. Because the derivative is a geometric sum, the error from discarding the oldest paths can be calculated exactly."
+          },
+          "plan": {
+            "title": "Compare autograd with a finite difference",
+            "text": "Compute the final output with an uninterrupted recurrence and estimate its derivative by perturbing the shared bias. Then detach at a single boundary and repeat the gradient calculation. Use a loss of half the squared error against a target of one to show how the gradient of a task depends on both sensitivity and prediction error."
+          },
+          "interpretation": {
+            "title": "Explain the finite-difference disagreement",
+            "text": "A finite difference reruns the entire forward computation with the perturbed parameter. Because the detached state is recomputed, the output still changes in response to every use of b. Autograd follows the graph after the detachment, so it measures only the contribution of the surviving paths.\n\nFor a short window, the missing contribution can be large. Here, doubling the window length brings the truncated result close to the full gradient. With a recurrence multiplier closer to one, early paths decay much more slowly. Try replacing 0.5 with 0.95 and updating the geometric-sum check."
+          },
+          "task": {
+            "title": "Quantify the effect of a three-step window",
+            "text": "Keep the final three steps in the graph. What derivative of the final output with respect to b does autograd return? Calculate the derivative of the squared-error loss and the amount of output sensitivity discarded by the truncation."
+          },
+          "rows": [
+            [
+              1,
+              1.992188,
+              1.0,
+              0.992188
+            ],
+            [
+              2,
+              1.992188,
+              1.5,
+              1.488281
+            ],
+            [
+              4,
+              1.992188,
+              1.875,
+              1.860352
+            ],
+            [
+              6,
+              1.992188,
+              1.96875,
+              1.953369
+            ],
+            [
+              8,
+              1.992188,
+              1.992188,
+              1.976624
+            ]
+          ],
+          "probe": [
+            3,
+            1.992188,
+            1.75,
+            1.736328
+          ]
         }
       },
       {
@@ -23966,7 +25290,7 @@
         "why": "The recurrence contains a term f times c from the previous step. The candidate contributes to a different, input-gated term.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn.functional import linear\n\ntorch.manual_seed(7)\ncell = nn.LSTMCell(3, 4)\nx, h, c = torch.randn(2, 3), torch.randn(2, 4), torch.randn(2, 4)\ngates = linear(x, cell.weight_ih, cell.bias_ih) + linear(\n    h, cell.weight_hh, cell.bias_hh\n)\ni, f, g, o = gates.chunk(4, dim=-1)\nmemory = f.sigmoid() * c + i.sigmoid() * g.tanh()\nexposed = o.sigmoid() * memory.tanh()\nactual_h, actual_c = cell(x, (h, c))\ntorch.testing.assert_close(actual_c, memory)\ntorch.testing.assert_close(actual_h, exposed)\nprint(\"mean forget gate\", round(f.sigmoid().mean().item(), 3))\nfor factor in (0.5, 0.9, 0.99):\n    print(f\"constant {factor}   retained after ten steps {factor**10:.4f}\")",
         "ref": "https://pubmed.ncbi.nlm.nih.gov/9377276/",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Hochreiter & Schmidhuber · Long Short-Term Memory (1997)",
         "predict": "With input gates shut and a constant forget factor of 0.9, what fraction of a stored value remains after ten steps?",
@@ -24069,6 +25393,74 @@
               "reason": "Multiplying both terms by the forget gate admits the new candidate despite the closed input gate. The hidden output stays zero, concealing a corrupted cell value."
             }
           ]
+        },
+        "workshop": {
+          "title": "Find the feedback path that bypasses the forget gate",
+          "text": "An LSTM has a forget gate fixed at one half. Does the sensitivity to its initial memory necessarily halve at each step? A single coordinate with a recurrent candidate update provides a counterexample.\n\nAn LSTM carries both a cell state and a visible hidden state. The next cell uses the previous memory directly. It can also receive information indirectly through the previous hidden state and the recurrent weights that generate a new candidate.\n\nWe can hold three gates fixed while varying just the recurrent connection into the candidate. This lets us calculate how the two routes combine and compare the result with the gradient of a real PyTorch LSTM cell.",
+          "code": "import torch\n\ntorch.set_num_threads(1)\n\ndef sensitivity(u, block_feedback):\n    cell = torch.nn.LSTMCell(1, 1).double()\n    with torch.no_grad():\n        for parameter in cell.parameters():\n            parameter.zero_()\n        cell.weight_hh[2, 0] = u\n    initial = torch.zeros(1, 1, dtype=torch.float64, requires_grad=True)\n    h, c = .5 * initial.tanh(), initial\n    for _ in range(4):\n        hidden = h.detach() if block_feedback else h\n        h, c = cell(torch.zeros_like(initial), (hidden, c))\n    assert c.item() == 0.\n    grad, = torch.autograd.grad(c.sum(), initial)\n    return grad.item()\n\ndef measure(u):\n    total = sensitivity(u, False)\n    direct = sensitivity(u, True)\n    assert total == (.5 + u / 4)**4 and direct == .5**4\n    return u, .5 + u / 4, total, direct\n\nrows = [measure(u) for u in (-2, 0, 1, 2, 4)]\nprobe = measure(3)\n\nprint(*['Recurrent u', 'Local factor', 'Full derivative', 'Direct path'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Recurrent u",
+            "Local factor",
+            "Full derivative",
+            "Direct path"
+          ],
+          "target": 2,
+          "hint": "The total local factor is `0.5 + 3/4`. Raise it to the fourth power. The direct path has four factors of one half.",
+          "solution": "The local factor is 1.25. The derivative is `1.25⁴ = 2.44140625`. The direct path contributes `0.5⁴ = 0.0625`, so the full derivative is larger by a factor of `(1.25/0.5)⁴ = 39.0625`.\n\nThis calculation uses the trajectory exactly at zero. Start the cell at a large positive value and inspect the tanh slopes. Saturation can reduce the feedback contribution, so the same weight need not produce the same gradient along a different trajectory.",
+          "theory": {
+            "title": "Differentiate the two memory paths",
+            "text": "Let the input, forget and output gates all equal 0.5. Set the candidate to `tanh(u hₜ₋₁)`. The previous hidden state is `hₜ₋₁ = 0.5 tanh(cₜ₋₁)`. The new memory becomes `cₜ = 0.5 cₜ₋₁ + 0.5 tanh(0.5u tanh(cₜ₋₁))`.\n\nAt zero memory, both tanh derivatives equal one. The direct path contributes 0.5 to the local derivative. The route through the hidden state contributes `0.5 × u × 0.5 = u/4`. The total factor is `0.5 + u/4`.\n\nThis trajectory stays at zero for every u. After four steps, its sensitivity to the initial cell is `(0.5 + u/4)⁴`. With `u = 2` the two paths add up to one, preserving the gradient even though the forget gate retains only half the memory directly."
+          },
+          "plan": {
+            "title": "Configure a real LSTM cell",
+            "text": "Set all weights and biases to zero, then write u into the recurrent candidate weight. Initialize the hidden state consistently with the initial cell. Compare the full gradient with a second run that detaches only the hidden feedback path at every step."
+          },
+          "interpretation": {
+            "title": "Compare the same forward state with two gradients",
+            "text": "At `u = −2` the indirect route cancels the direct one at zero. The full derivative vanishes. At `u = 4` the derivative grows by a factor of 1.5 per step. Both experiments produce an identical forward trajectory of zeros.\n\nThe detached run isolates the direct memory route. A derivative through the full cell can also depend on feedback through the gates themselves when their recurrent weights are nonzero. Inspect the complete computation before using the forget gate alone to estimate a learning horizon."
+          },
+          "task": {
+            "title": "Predict a four-step sensitivity",
+            "text": "Set the recurrent candidate weight to three. What is the derivative of the final cell state with respect to the initial one? Compare it with the direct path and calculate the ratio between the two derivatives."
+          },
+          "rows": [
+            [
+              -2,
+              0.0,
+              0.0,
+              0.0625
+            ],
+            [
+              0,
+              0.5,
+              0.0625,
+              0.0625
+            ],
+            [
+              1,
+              0.75,
+              0.31640625,
+              0.0625
+            ],
+            [
+              2,
+              1.0,
+              1.0,
+              0.0625
+            ],
+            [
+              4,
+              1.5,
+              5.0625,
+              0.0625
+            ]
+          ],
+          "probe": [
+            3,
+            1.25,
+            2.44140625,
+            0.0625
+          ]
         }
       },
       {
@@ -24088,7 +25480,7 @@
         "why": "Shifting the target by one position lets each prediction use only earlier symbols. The start token supplies the first input.",
         "code": "import itertools\n\nimport torch\nfrom torch import nn\n\ntorch.set_num_threads(1)\ntorch.manual_seed(4)\nall_x = torch.tensor(list(itertools.product([1, 2, 3], repeat=3)))\nheld = torch.arange(len(all_x)) % 5 == 0\nx = all_x[~held]\ntarget = x.flip(1)\nembed = nn.Embedding(4, 8)\nencoder, decoder = nn.GRU(8, 24, batch_first=True), nn.GRU(8, 24, batch_first=True)\nread = nn.Linear(24, 4)\nmodel = nn.ModuleList([embed, encoder, decoder, read])\nopt = torch.optim.Adam(model.parameters(), lr=0.02)\nteacher = torch.cat([torch.zeros_like(x[:, :1]), target[:, :-1]], dim=1)\nfor _ in range(180):\n    _, state = encoder(embed(x))\n    out, _ = decoder(embed(teacher), state)\n    loss = nn.functional.cross_entropy(read(out).transpose(1, 2), target)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n\n\n@torch.no_grad()\ndef reverse(src):\n    _, state = encoder(embed(src))\n    token = torch.zeros_like(src[:, :1])\n    sequence = []\n    for _ in range(src.shape[1]):\n        out, state = decoder(embed(token), state)\n        token = read(out).argmax(-1)\n        sequence.append(token)\n    return torch.cat(sequence, dim=1)\n\n\nfor subset in (x, all_x[held]):\n    result = reverse(subset)\n    hits = (result == subset.flip(1)).all(1).sum().item()\n    print(\n        \"exact\",\n        hits,\n        \"/\",\n        len(subset),\n        \"example\",\n        subset[0].tolist(),\n        \"→\",\n        result[0].tolist(),\n    )\n    correct = subset.flip(1)\n    shifted = torch.cat([torch.zeros_like(subset[:, :1]), correct[:, :-1]], dim=1)\n    with torch.no_grad():\n        _, state = encoder(embed(subset))\n        out, _ = decoder(embed(shifted), state)\n        forced = read(out).argmax(-1)\n    assert torch.equal((result == correct).all(1), (forced == correct).all(1))\n    print(\n        \"token hits, generated and teacher-forced\",\n        (result == correct).sum().item(),\n        (forced == correct).sum().item(),\n    )",
         "ref": "https://arxiv.org/abs/1409.3215",
-        "minutes": 65,
+        "minutes": 90,
         "req": null,
         "credit": "Sutskever, Vinyals & Le · Sequence to Sequence Learning with Neural Networks (2014)",
         "predict": "For an input [1, 2, 3], what should the three teacher-forced decoder inputs be if zero is the start symbol?",
@@ -24192,6 +25584,68 @@
               "reason": "This looks shifted and has the correct length, but the decoder was trained on the source prefix. At generation time its own previous outputs follow the reversed order."
             }
           ]
+        },
+        "workshop": {
+          "title": "Find a sequence that greedy decoding misses",
+          "text": "A decoder assigns the highest first-step probability to A. The most probable complete sequence nevertheless starts with C. How can a less likely opening lead to a better prediction?\n\nAn autoregressive decoder defines the probability of a sequence as a product of conditional probabilities. Greedy decoding picks the best next symbol at each step. Beam search keeps several candidate prefixes and compares their accumulated scores after each expansion.\n\nWith a vocabulary of three symbols and a fixed output length of three we can enumerate all 27 sequences. This makes it possible to compare the best sequence under each search strategy with the exact optimum of the same model.",
+          "code": "from itertools import product\nfrom math import exp, isclose, log\n\nsymbols = \"ABC\"\ntable = {\n    \"\": (.5, .3, .2), \"A\": (.4, .35, .25), \"B\": (.34, .33, .33),\n    \"C\": (.95, .03, .02), \"AA\": (.5, .3, .2), \"AB\": (.6, .2, .2),\n    \"CA\": (.9, .05, .05),\n}\n\ndef choices(prefix):\n    return dict(zip(symbols, table.get(prefix, (.4, .35, .25))))\n\ndef score(text):\n    return sum(log(choices(text[:i])[c]) for i, c in enumerate(text))\n\nall_text = [\"\".join(t) for t in product(symbols, repeat=3)]\nbest = max(all_text, key=score)\nassert isclose(sum(exp(score(t)) for t in all_text), 1.)\n\ndef measure(width):\n    beam = [(0., \"\")]\n    expanded = 0\n    for _ in range(3):\n        pool = [(s + log(p), prefix + c) for s, prefix in beam\n                for c, p in choices(prefix).items()]\n        expanded += len(pool)\n        beam = sorted(pool, key=lambda pair: (-pair[0], pair[1]))[:width]\n    value, text = beam[0]\n    assert isclose(value, score(text)) and value <= score(best) + 1e-12\n    print(\"Width\", width, \"selected\", text)\n    return width, round(exp(value), 5), expanded, int(text == best)\n\nrows = [measure(n) for n in (1, 2, 4, 9)]\nassert rows[-1][-1] == 1\nprobe = measure(3)\n\nprint(*['Beam width', 'Probability', 'Extensions', 'Optimal match'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Beam width",
+            "Probability",
+            "Extensions",
+            "Optimal match"
+          ],
+          "target": 1,
+          "hint": "Compare `AA`, `CA` and `AB` using their joint probabilities. After the first three extensions, each of the next two steps expands three prefixes into three alternatives each.",
+          "solution": "The three retained prefixes are AA at 0.2, CA at 0.19 and AB at 0.175. Their strongest extensions have probabilities 0.1, 0.171 and 0.105. The winner is CAA at `0.2 × 0.95 × 0.9 = 0.171`.\n\nThe search scores `3 + 9 + 9 = 21` extensions. Full enumeration by a width-nine beam scores `3 + 9 + 27 = 39` extensions. Width three finds the optimum here. A different probability table could hide the best completion under a prefix that falls outside this beam.",
+          "theory": {
+            "title": "Trace the competing prefixes",
+            "text": "The first probabilities for A, B and C are 0.5, 0.3 and 0.2. After A, the probabilities are `[0.4, 0.35, 0.25]`. After B, they are `[0.34, 0.33, 0.33]`. After C, they are `[0.95, 0.03, 0.02]`.\n\nGreedy decoding chooses A and then A again. The prefix AA has probability `0.5 × 0.4 = 0.2`. The prefix CA has probability `0.2 × 0.95 = 0.19`. It lies just below AA even though its last conditional probability is much larger.\n\nFor the final step, give AA a probability of 0.5 for A and CA a probability of 0.9 for A. Their best complete probabilities become 0.1 and 0.171. A search that discarded C at the first step cannot recover this better sequence later."
+          },
+          "plan": {
+            "title": "Enumerate every completion and try narrower beams",
+            "text": "Use log probabilities to score prefixes. Keep the best candidates at every step, breaking ties alphabetically. Print the selected string, its probability and the number of proposed extensions. Verify the exact optimum by comparing with a complete enumeration."
+          },
+          "interpretation": {
+            "title": "Inspect the point of no return",
+            "text": "Width one behaves like greedy decoding. Width two can keep A and B after the first step. It has room for another important prefix at the second step, but C has already disappeared. A wider beam at the first step changes which completions can ever be considered.\n\nThe extension count includes candidates that were immediately discarded. A wider beam requires more scoring work and more state to carry between steps. Here every sequence has the same length. With variable-length generation, define how to score completed sequences and when to stop before comparing the beams."
+          },
+          "task": {
+            "title": "Recover the best continuation",
+            "text": "Use width three. What probability does the best beam completion receive? Name the three prefixes retained after step two and calculate the total number of proposed extensions across the three steps."
+          },
+          "rows": [
+            [
+              1,
+              0.1,
+              9,
+              0
+            ],
+            [
+              2,
+              0.105,
+              15,
+              0
+            ],
+            [
+              4,
+              0.171,
+              24,
+              1
+            ],
+            [
+              9,
+              0.171,
+              39,
+              1
+            ]
+          ],
+          "probe": [
+            3,
+            0.171,
+            21,
+            1
+          ]
         }
       },
       {
@@ -24211,7 +25665,7 @@
         "why": "Zeroing the probabilities after normalization would leave a row sum below one unless you renormalized the remaining entries.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(2)\nsource = torch.randn(2, 4, 5)\ndecoder = torch.randn(2, 3, 7)\nlengths = torch.tensor([4, 2])\nkey, query, energy = nn.Linear(5, 8), nn.Linear(7, 8), nn.Linear(8, 1, bias=False)\nvalid = torch.arange(4)[None, :] < lengths[:, None]\nassert valid.any(dim=1).all()\n\n\ndef align(src):\n    hidden = (query(decoder)[:, :, None, :] + key(src)[:, None, :, :]).tanh()\n    scores = energy(hidden).squeeze(-1)\n    weights = scores.masked_fill(~valid[:, None, :], -torch.inf).softmax(-1)\n    return weights, weights @ src\n\n\np, context = align(source)\naltered = source.clone()\naltered[~valid] = 10000\ntorch.testing.assert_close(align(altered)[1], context)\ntorch.testing.assert_close(p.sum(-1), torch.ones(2, 3))\nprint(\"short source\", p[1].detach())\nprint(\"contexts\", list(context.shape))",
         "ref": "https://arxiv.org/abs/1409.0473",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Bahdanau, Cho & Bengio · Neural Machine Translation by Jointly Learning to Align and Translate (2014)",
         "predict": "Two examples have four and two real source tokens. How many nonzero probabilities should each query row have for each example?",
@@ -24434,6 +25888,92 @@
               "reason": "Flattening shares a single unit of mass across both steps. The rows each sum to one half. Adding a decoder step would alter weights at the existing steps."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure how repetition changes attention",
+          "text": "An encoder represents two distinct source terms. One term is repeated several times in the source. Every copy receives a lower score than the other term, yet together they can take most of the attention. How many copies are needed to change the context?\n\nA softmax assigns a share to every position. Positions with the same key and score each receive their own share. The total attention received by a repeated term can change even when the score of each individual copy stays constant.\n\nTo study this effect, hold the query fixed and duplicate both the key and value of one source position. This is a controlled change to the inputs of attention. In a trained encoder, positional information and surrounding words could also change the representations.",
+          "code": "from math import log\nimport torch\n\ndef attention(copies, preference):\n    scores = torch.tensor([log(preference)] + [0.] * copies, dtype=torch.float64)\n    weights = scores.softmax(0)\n    return weights\n\ndef measure(n):\n    p = attention(n, 4)\n    values = torch.tensor([10.] + [2.] * n, dtype=p.dtype)\n    context = p @ values\n    collapsed = torch.tensor([log(4), log(n)], dtype=p.dtype).softmax(0)\n    torch.testing.assert_close(context, collapsed @ values[:2])\n    assert abs(p[1:].sum().item() - n / (4 + n)) < 1e-12\n    return n, round(p[0].item(), 5), round(p[1].item(), 5), round(context.item(), 5)\n\nrows = [measure(n) for n in (1, 2, 4, 8, 12)]\nprobe = measure(6)\nviews = {\"Two queries, four copies\": [attention(4, r).round(decimals=4).tolist()\n                                      for r in (4, 1)]}\n\nprint(*['Copies', 'Unique mass', 'Each copy', 'Context'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Copies",
+            "Unique mass",
+            "Each copy",
+            "Context"
+          ],
+          "target": 3,
+          "hint": "The total unnormalized weight is `4 + 6`. The ten-valued position contributes forty to the numerator and each two-valued position contributes two.",
+          "solution": "The unique term receives 0.4 and each repeated position receives 0.1. The weighted context is `0.4 × 10 + 0.6 × 2 = 5.2`. Collapsing the duplicates without adjusting their score leaves relative weights four and one, returning the original context of 8.4.\n\nIf the copies have different values, use their weighted average as the compressed value and the logarithm of their summed unnormalized weights as the compressed score. This preserves the context for the chosen query. A different query can require a different compression.",
+          "theory": {
+            "title": "Combine repeated scores",
+            "text": "Give the unique position a score of `log(4)` and value ten. Give each repeated position score zero and value two. The unnormalized weights are four and one. With n copies, the unique term receives `4/(4 + n)`, and the duplicates together receive `n/(4 + n)`.\n\nWith one copy the context is `(4 × 10 + 2)/5 = 8.4`. With four copies each duplicate still receives only one eighth of the probability. Together they receive half, and the context becomes six.\n\nThe repeated term can be compressed into a single entry with score `log(n)` and the same value. Exponentiating this adjusted score produces exactly the combined weight of n identical positions."
+          },
+          "plan": {
+            "title": "Compare expanded and compressed attention",
+            "text": "Calculate the attention distribution over the unique term and the copies. Then compress the repeated term into a single position using its combined score. Verify that both produce the same context. Inspect the weight matrix for four copies with two different query preferences."
+          },
+          "interpretation": {
+            "title": "Read attention by position and by meaning",
+            "text": "The highest single weight continues to belong to the unique term. Its total share decreases as copies accumulate. With eight copies the repeated term receives twice the mass of the unique one. Summing by source term reveals an effect that selecting the highest-scoring position would miss.\n\nThe two rows of the map use different query preferences. In the second row the query treats every position equally. The four repeated positions receive four fifths of the total mass. Group the weights when investigating a source with repeated words or duplicated passages."
+          },
+          "task": {
+            "title": "Predict the result of six copies",
+            "text": "The source contains six copies of the repeated term. Calculate the context and give the mass received by each copy. What happens if the encoder instead collapses the duplicates into one entry without adjusting its score?"
+          },
+          "rows": [
+            [
+              1,
+              0.8,
+              0.2,
+              8.4
+            ],
+            [
+              2,
+              0.66667,
+              0.16667,
+              7.33333
+            ],
+            [
+              4,
+              0.5,
+              0.125,
+              6.0
+            ],
+            [
+              8,
+              0.33333,
+              0.08333,
+              4.66667
+            ],
+            [
+              12,
+              0.25,
+              0.0625,
+              4.0
+            ]
+          ],
+          "probe": [
+            6,
+            0.4,
+            0.1,
+            5.2
+          ],
+          "views": {
+            "Two queries, four copies": [
+              [
+                0.5,
+                0.125,
+                0.125,
+                0.125,
+                0.125
+              ],
+              [
+                0.2,
+                0.2,
+                0.2,
+                0.2,
+                0.2
+              ]
+            ]
+          }
         }
       }
     ],
@@ -24442,7 +25982,8 @@
       "summary": "Revisit the ideas behind image recognition, sequence translation, recommendations and graph networks. Test what each architecture preserves or forgets.",
       "art": "vision",
       "prerequisite": "nonlinear"
-    }
+    },
+    "project": "Follow memory, gradients and decisions through a sequence"
   },
   {
     "title": "Learning embeddings",
