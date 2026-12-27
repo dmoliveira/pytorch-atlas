@@ -26016,7 +26016,7 @@
         "why": "One table supplies queries and the other supplies candidates. Their dot product models a directional co-occurrence score.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn.functional import logsigmoid\n\ntorch.manual_seed(6)\ntorch.set_num_threads(1)\ncenters = [\"drum\", \"bass\", \"moon\", \"star\"]\ncontexts = [\"beat\", \"sound\", \"orbit\", \"sky\"]\npairs = torch.tensor([[0, 0], [0, 1], [1, 0], [2, 2], [2, 3], [3, 3]])\nu, v = pairs.T\nsrc, dst = nn.Embedding(4, 3), nn.Embedding(4, 3)\nopt = torch.optim.Adam([src.weight, dst.weight], lr=0.05)\nfor _ in range(120):\n    neg = (1 - v // 2) * 2 + torch.randint(2, v.shape)\n    positive = (src(u) * dst(v)).sum(1)\n    negative = (src(u) * dst(neg)).sum(1)\n    loss = -(logsigmoid(positive) + logsigmoid(-negative)).mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nscores = (src.weight @ dst.weight.T).detach()\nprint(\"context columns\", contexts)\nfor word, row in zip(centers, scores):\n    print(word, [round(a, 1) for a in row.tolist()])\nassert scores[0, 0] > 0 > scores[0, 2]",
         "ref": "https://arxiv.org/abs/1310.4546",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Mikolov et al. · Distributed Representations of Words and Phrases (2013)",
         "predict": "What signs should the dot products have for “drum beat” and “drum orbit” after training?",
@@ -26149,6 +26149,74 @@
               "reason": "Excluding a word type removes both occurrences. A corpus without any consecutive repeats would let this error slip through. Include repeated tokens when testing the sampler."
             }
           ]
+        },
+        "workshop": {
+          "title": "Predict a dot product from word counts",
+          "text": "The word “tide” occurs near “moon” more often than a random pairing would suggest. A skip-gram model with negative sampling can turn that pattern into a high dot product. How does the number of negative draws change the score?\n\nFor one center word, consider the model’s expected binary classification problem. A real context gives a positive training event. Each positive event also generates k independent candidates from a fixed noise distribution. A context can occur in both roles.\n\nStart by giving each context its own free score. This removes the restrictions imposed by a low-dimensional embedding. The result is a benchmark for interpreting a learned dot product when several pairs have to share parameters.",
+          "code": "import torch\nfrom torch.nn.functional import softplus\n\npositive = torch.tensor([12., 8., 20.], dtype=torch.float64)\nnoise = torch.tensor([.05, .15, .8], dtype=positive.dtype)\n\ndef measure(k):\n    negative = k * positive.sum() * noise\n    scores = torch.zeros_like(positive, requires_grad=True)\n    for _ in range(1500):\n        loss = (positive * softplus(-scores) + negative * softplus(scores)).sum()\n        grad, = torch.autograd.grad(loss, scores)\n        with torch.no_grad():\n            scores -= grad / (positive + negative)\n    exact = (positive / negative).log()\n    torch.testing.assert_close(scores, exact, atol=1e-7, rtol=1e-7)\n    return k, int(negative[0]), round(scores[0].item(), 5), round(scores[0].sigmoid().item(), 5)\n\nrows = [measure(n) for n in (1, 2, 3, 6, 12)]\nprobe = measure(4)\n\nprint(*['Negatives per pair', 'Expected moon negatives', 'Moon score', 'Moon probability'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Negatives per pair",
+            "Expected moon negatives",
+            "Moon score",
+            "Moon probability"
+          ],
+          "target": 3,
+          "hint": "The expected negative count is `4 × 40 × 0.05`. Divide the positive count by the sum of the positive and expected negative counts.",
+          "solution": "The expected negative count is eight. The fitted probability is `12/(12 + 8) = 0.6`. The odds are `12/8 = 1.5`, giving score `log(1.5) ≈ 0.40547`.\n\nDoubling the number of negatives doubles the denominator inside the logarithm. The score falls by `log(2)` to approximately −0.28768. The context has not changed. The binary classification problem has become more heavily weighted toward the noise examples.",
+          "theory": {
+            "title": "Balance the positive and negative counts",
+            "text": "Let c be the count of a particular context next to the center. Let n be the number of positive pairs for this center and q the probability of drawing that context from noise. There are `knq` expected negative occurrences.\n\nFor score s, the loss contributed by the pair is `−c log σ(s) − knq log σ(−s)`. The derivative is `(c + knq)σ(s) − c`. Setting it to zero gives the fitted probability `c/(c + knq)` and the optimal score `log(c/(knq))`.\n\nSuppose “moon” appears in twelve of forty positive pairs and has noise probability 0.05. With two negatives per pair the expected negative count is four. The fitted odds are three, so the score is `log(3)`. A high score describes evidence for the observed pair relative to the sampler."
+          },
+          "plan": {
+            "title": "Fit the free scores with PyTorch",
+            "text": "Use three contexts with positive counts twelve, eight and twenty. The noise probabilities are 0.05, 0.15 and 0.80. Optimize the expected objective using gradient descent, then compare all three scores with the formula. Record the value for “moon” at several negative sampling rates."
+          },
+          "interpretation": {
+            "title": "Interpret the fitted probability",
+            "text": "The positive context frequency stays at 0.3 throughout the experiment. The fitted probability changes because the model is estimating the chance that a training event came from the positive stream. Increasing the number of noise draws makes that event less likely.\n\nWhen the noise distribution equals the corpus-wide context frequency, the free optimum is the pointwise mutual information of the two words minus `log(k)`. Changing the sampler changes the reference distribution. The same observed co-occurrence counts can therefore yield different dot products."
+          },
+          "task": {
+            "title": "Predict the result for four negatives",
+            "text": "Draw four negatives per positive pair. What probability does the fitted binary classifier assign to a “tide” and “moon” event? Compute the corresponding optimal score. Then determine the effect of doubling the number of negatives on that score."
+          },
+          "rows": [
+            [
+              1,
+              2,
+              1.79176,
+              0.85714
+            ],
+            [
+              2,
+              4,
+              1.09861,
+              0.75
+            ],
+            [
+              3,
+              6,
+              0.69315,
+              0.66667
+            ],
+            [
+              6,
+              12,
+              0.0,
+              0.5
+            ],
+            [
+              12,
+              24,
+              -0.69315,
+              0.33333
+            ]
+          ],
+          "probe": [
+            4,
+            8,
+            0.40547,
+            0.6
+          ]
         }
       },
       {
@@ -26168,7 +26236,7 @@
         "why": "Passage vectors store previous encoder outputs. A changed document tower can make the cache inconsistent with the space used for training.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(6)\ntorch.set_num_threads(1)\nqueries = [\"wheel pedal\", \"orbit planet\", \"bread dough\", \"lens light\"]\ndocs = [\"ride bicycle\", \"watch moon\", \"bake loaf\", \"focus camera\"]\n\n\ndef bags(strings):\n    vocab = sorted(set(\" \".join(strings).split()))\n    return torch.tensor(\n        [[s.split().count(w) for w in vocab] for s in strings], dtype=torch.float32\n    )\n\n\nq, d = bags(queries), bags(docs)\nquery, document = nn.Linear(q.size(1), 4), nn.Linear(d.size(1), 4)\nopt = torch.optim.Adam([*query.parameters(), *document.parameters()], lr=0.04)\nfor _ in range(100):\n    scores = query(q) @ document(d).T\n    loss = nn.functional.cross_entropy(scores, torch.arange(len(d)))\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\norder = torch.tensor([2, 0, 3, 1])\nwith torch.no_grad():\n    cache = document(d[order])\n    row = (query(q) @ cache.T).argmax(1)\n    for i, j in enumerate(order[row].tolist()):\n        print(queries[i], \"→\", docs[j])\n    assert torch.equal(order[row], torch.arange(4))",
         "ref": "https://arxiv.org/abs/2004.04906",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Karpukhin et al. · Dense Passage Retrieval (2020)",
         "predict": "After reordering the passage vectors, is the correct index still the same as the query row?",
@@ -26335,6 +26403,106 @@
               "reason": "Transposing changes the owner of each row to a passage. Taking a minimum then returns the least similar query for every passage, giving a list of the wrong length."
             }
           ]
+        },
+        "workshop": {
+          "title": "Detect a retrieval model that rewards vector length",
+          "text": "A search query and its correct passage point in almost the same direction in embedding space. A longer vector from an unrelated passage nevertheless receives the higher dot product. How sensitive is the ranking to the norms of the stored vectors?\n\nA two-tower retriever computes a query vector and compares it with many previously encoded passage vectors. The serving index must use the same notion of similarity that the training objective expects. Dot product and cosine similarity can give different rankings on the same stored vectors.\n\nA controlled catalog lets us change a passage’s length while holding its direction fixed. If the ranking changes, we can identify the exact scale at which the new passage overtakes a correct answer.",
+          "code": "import numpy as np\n\nqueries = np.eye(4)\nother = np.array([.8, .5, .3, .1])\n\ndef ranks(scores):\n    order = np.argsort(-scores, axis=1, kind=\"stable\")\n    return 1 + (order == np.arange(4)[:, None]).argmax(axis=1)\n\ndef measure(scale):\n    catalog = np.vstack([queries, scale * other])\n    dot = queries @ catalog.T\n    unit = catalog / np.linalg.norm(catalog, axis=1, keepdims=True)\n    cosine = queries @ unit.T\n    rank = ranks(dot)\n    assert (ranks(cosine) == 1).all()\n    np.testing.assert_array_equal(rank, 1 + (scale * other > 1))\n    return scale, int((rank == 1).sum()), round(float((1 / rank).mean()), 4), int((ranks(cosine) == 1).sum())\n\nrows = [measure(s) for s in (.5, 1.5, 2., 4., 12.)]\nprobe = measure(3.)\nviews = {\"Dot scores at scale 3\": (queries @ np.vstack([queries, 3 * other]).T).round(3).tolist()}\n\nprint(*['Extra scale', 'Dot hits at 1', 'Dot MRR', 'Cosine hits at 1'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Extra scale",
+            "Dot hits at 1",
+            "Dot MRR",
+            "Cosine hits at 1"
+          ],
+          "target": 1,
+          "hint": "The fifth passage has scores `[2.4, 1.5, 0.9, 0.3]`. The matching passages score one, and all other original passages score zero.",
+          "solution": "The first two queries lose their top result because 2.4 and 1.5 exceed one. The last two still retrieve their matching passages at rank one. There are two top hits, and the ranks are `[2, 2, 1, 1]`. Mean reciprocal rank is `(1/2 + 1/2 + 1 + 1)/4 = 0.75`.\n\nAn item with a zero vector cannot be normalized by its length. An indexing pipeline should explicitly handle such items, for example by recording them for inspection and excluding them from cosine search until an embedding is available.",
+          "theory": {
+            "title": "Find the first displaced answer",
+            "text": "Use four unit query vectors pointing along the coordinate axes. Each has a matching unit passage in the same direction. Add a fifth passage whose direction is `[0.8, 0.5, 0.3, 0.1]`. Multiply it by a positive scale s.\n\nFor the first query the matching passage scores one. The extra passage scores `0.8s`. It wins when `s > 1.25`. The second query flips only when `s > 2`. The third and fourth require still higher scales.\n\nWith cosine similarity, the extra passage is divided by its length. Each query’s matching passage has cosine one. Since the extra vector has nonzero components in several directions, it cannot match any one of those four unit vectors exactly."
+          },
+          "plan": {
+            "title": "Audit a small index",
+            "text": "Build the score matrix for all queries and all passages. Count how often the correct item has rank one and calculate mean reciprocal rank. Verify that cosine retrieval is unchanged by scaling the extra passage. Break equal scores by preferring the earlier catalog entry."
+          },
+          "interpretation": {
+            "title": "Follow the rank change",
+            "text": "The extra item moves above different correct passages at different scales. A displaced answer falls only to rank two, so recall at two remains perfect. A system that displays one result behaves differently from a system that passes both candidates to a reranker.\n\nThe example does not establish that cosine similarity is always preferable. A learned model can use vector length to encode confidence or relevance. Measure the effect of changing the metric against labeled queries, then rebuild the index with the normalization scheme used in the comparison."
+          },
+          "task": {
+            "title": "Locate the two displaced answers",
+            "text": "Set the extra passage scale to three. How many queries retain the correct top result under dot-product retrieval? Calculate mean reciprocal rank and identify which queries have been displaced by the extra passage."
+          },
+          "rows": [
+            [
+              0.5,
+              4,
+              1.0,
+              4
+            ],
+            [
+              1.5,
+              3,
+              0.875,
+              4
+            ],
+            [
+              2.0,
+              3,
+              0.875,
+              4
+            ],
+            [
+              4.0,
+              1,
+              0.625,
+              4
+            ],
+            [
+              12.0,
+              0,
+              0.5,
+              4
+            ]
+          ],
+          "probe": [
+            3.0,
+            2,
+            0.75,
+            4
+          ],
+          "views": {
+            "Dot scores at scale 3": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                2.4
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                1.5
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.9
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.3
+              ]
+            ]
+          }
         }
       },
       {
@@ -26354,7 +26522,7 @@
         "why": "The offset cancels in each difference. Scaling a difference changes the strength of the modeled preference.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(21)\ntorch.set_num_threads(1)\nu, pos, neg = torch.tensor([[0, 0, 2], [0, 1, 3], [1, 2, 0], [1, 3, 1]]).T\nuser, item = nn.Embedding(2, 3), nn.Embedding(4, 3)\nopt = torch.optim.Adam([user.weight, item.weight], lr=0.05)\nfor step in range(101):\n    scores = user.weight @ item.weight.T\n    gap = scores[u, pos] - scores[u, neg]\n    penalty = 0.01 * (user.weight.square().mean() + item.weight.square().mean())\n    loss = F.softplus(-gap).mean() + penalty\n    if step in (0, 20, 100):\n        print(step, \"margins\", [round(a, 2) for a in gap.tolist()])\n    if step == 100:\n        break\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nassert (gap > 0).all()",
         "ref": "https://arxiv.org/abs/1205.2618",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Rendle et al. · BPR, Bayesian Personalized Ranking from Implicit Feedback (2009)",
         "predict": "Add five to all scores for one user. Should that user’s pairwise data loss move?",
@@ -26593,6 +26761,74 @@
               "reason": "Taking an absolute value rewards separation in either direction. The two examples receive identical losses even though only one has the desired order."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure how the negative sampler steers a ranking",
+          "text": "A recommendation model must rank a saved article above a comparison article. Most randomly chosen comparisons are easy. A sampler that selects difficult competitors more often changes how much each update moves the saved article.\n\nFor one training triple, the pairwise loss is `log(1 + exp(s₋ − s₊))`. The derivative with respect to the saved item’s score is `−σ(s₋ − s₊)`. A competitor already ranked far below the saved item gives a small update. A competitor ranked above it gives a much larger one.\n\nConsider a catalog with one difficult comparison and nine easy ones. Our target objective treats all ten as equally likely. We can sample the difficult article more often, then ask what correction would recover the gradient of the original objective.",
+          "code": "import math\nimport torch\n\nnegative = torch.tensor([math.log(3), -math.log(3)], dtype=torch.float64)\ntarget = torch.tensor([.1, .9], dtype=negative.dtype)\n\ndef measure(q):\n    p = torch.tensor([q, 1 - q], dtype=negative.dtype)\n    saved = torch.zeros((), dtype=negative.dtype, requires_grad=True)\n    losses = torch.nn.functional.softplus(negative - saved)\n    raw, = torch.autograd.grad(p @ losses, saved, retain_graph=True)\n    corrected, = torch.autograd.grad(p @ ((target / p) * losses), saved)\n    per_draw = (target / p) * negative.sigmoid()\n    variance = p @ per_draw.square() - corrected.square()\n    torch.testing.assert_close(corrected, saved.new_tensor(-.3))\n    assert variance.item() >= -1e-12\n    return q, round(-raw.item(), 5), round(-corrected.item(), 5), round(variance.item(), 5)\n\nrows = [measure(q) for q in (.05, .1, .25, .5, .9)]\nprobe = measure(.6)\n\nprint(*['Hard draw chance', 'Raw magnitude', 'Corrected magnitude', 'Corrected variance'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Hard draw chance",
+            "Raw magnitude",
+            "Corrected magnitude",
+            "Corrected variance"
+          ],
+          "target": 1,
+          "hint": "Multiply the two gradient magnitudes by their sampling probabilities. For the corrected mean, multiply each term again by the corresponding target-to-sampling ratio.",
+          "solution": "The unweighted magnitude is `0.6 × 0.75 + 0.4 × 0.25 = 0.55`. The two weights are `0.1/0.6 = 1/6` and `0.9/0.4 = 2.25`. The corrected result is `0.6 × 0.75/6 + 0.4 × 0.25 × 2.25 = 0.3`.\n\nThe corrected magnitudes on individual draws are 0.125 and 0.5625. Their weighted mean stays fixed, but they fluctuate more than the constant 0.3 obtained with q equal to 0.25. A training log that reports only the mean would hide this difference.",
+          "theory": {
+            "title": "Calculate the expected update",
+            "text": "Set the saved article’s score to zero. The difficult competitor scores `log(3)` and each easy one scores `−log(3)`. Their contributions to the magnitude of the saved item’s gradient are `3/4` and `1/4` respectively.\n\nUnder uniform catalog sampling, the expected magnitude is `0.1 × 0.75 + 0.9 × 0.25 = 0.30`. If the difficult item is sampled half the time, the unweighted magnitude becomes 0.5. The model now optimizes a different weighted average of comparisons.\n\nTo recover the original objective, weight each drawn example by its target probability divided by its sampling probability. For the two groups these factors are `0.1/q` and `0.9/(1 − q)`, where q is the chance of sampling the difficult group. This is importance weighting."
+          },
+          "plan": {
+            "title": "Compare the expected gradients",
+            "text": "Compute both objectives with PyTorch autograd. The corrected objective weights the two groups according to the desired catalog distribution. Measure the second moment of the corrected gradient to see how a sampler can increase noise even when it preserves the mean."
+          },
+          "interpretation": {
+            "title": "Separate bias from variability",
+            "text": "At a hard draw probability of 0.25 the corrected magnitudes match for both groups. Every draw then has magnitude 0.3 and the variance is zero in this simplified example. At 0.9, the rarely sampled easy group receives a large correction when it appears.\n\nReal recommendation systems often choose hard negatives deliberately because the ranking near the top matters. Decide which candidate distribution your objective represents before applying a correction. A candidate with positive target probability must also have positive sampling probability for this estimator to work."
+          },
+          "task": {
+            "title": "Correct an aggressive sampler",
+            "text": "Draw the difficult competitor with probability 0.6. What is the expected unweighted gradient magnitude for the saved item? Calculate the two importance weights and verify that the corrected mean is still 0.3."
+          },
+          "rows": [
+            [
+              0.05,
+              0.275,
+              0.3,
+              0.07579
+            ],
+            [
+              0.1,
+              0.3,
+              0.3,
+              0.0225
+            ],
+            [
+              0.25,
+              0.375,
+              0.3,
+              0.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.3,
+              0.0225
+            ],
+            [
+              0.9,
+              0.7,
+              0.3,
+              0.4225
+            ]
+          ],
+          "probe": [
+            0.6,
+            0.55,
+            0.3,
+            0.04594
+          ]
         }
       },
       {
@@ -26612,7 +26848,7 @@
         "why": "The task is to match a separate view. Treating the anchor as a competitor spends probability on a vacuous match.",
         "code": "import math\n\nimport torch\nfrom torch.nn import functional as F\n\ntorch.manual_seed(5)\nn = 4\nbase = torch.eye(n)\nviews = torch.cat([base + 0.1 * torch.randn_like(base) for _ in range(2)])\npartner = (torch.arange(2 * n) + n) % (2 * n)\n\n\ndef loss(x, temp):\n    z = F.normalize(x, dim=1)\n    raw = z @ z.T / temp\n    score = raw.masked_fill(torch.eye(2 * n, dtype=torch.bool), -torch.inf)\n    return F.cross_entropy(score, partner)\n\n\nfor temp in (0.1, 0.5, 1.0):\n    print(\"temperature\", temp, \"loss\", round(loss(views, temp).item(), 4))\ncollapsed = loss(torch.ones_like(views), 0.1)\nprint(\"collapsed\", round(collapsed.item(), 4))\ntorch.testing.assert_close(collapsed, torch.tensor(math.log(2 * n - 1)))",
         "ref": "https://arxiv.org/abs/2002.05709",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Chen et al. · A Simple Framework for Contrastive Learning of Visual Representations (2020)",
         "predict": "What is the loss per anchor if all eight embeddings collapse to the same nonzero vector?",
@@ -26785,6 +27021,74 @@
               "reason": "The rolled mask identifies the paired views. It removes every positive while preserving the trivial self-match. Inspecting the index mapping is more reliable than inspecting loss alone."
             }
           ]
+        },
+        "workshop": {
+          "title": "Find the gradient from a false negative",
+          "text": "Two photographs show the same object from different viewpoints. A third photograph in the batch shows that object again. If only the second photograph is marked as a positive match, what does the training objective ask the encoder to do with the third?\n\nA contrastive loss treats the candidates as a classification problem. When an actual match is labeled as a distractor, the loss can push its similarity down. The strength of the effect depends on how much probability the extra match receives.\n\nCompare a single-positive objective with a grouped objective that accepts either of two valid matches. The grouped loss is the negative logarithm of the sum of their probabilities. This is one possible treatment of multiple positives. Averaging the separate positive log losses would define a different objective.",
+          "code": "import torch\n\ndef measure(weight):\n    logits = torch.tensor([4., weight, 1.], dtype=torch.float64).log().requires_grad_()\n    normalizer = torch.logsumexp(logits, dim=0)\n    ordinary = normalizer - logits[0]\n    grouped = normalizer - torch.logsumexp(logits[:2], dim=0)\n    one, = torch.autograd.grad(ordinary, logits, retain_graph=True)\n    two, = torch.autograd.grad(grouped, logits)\n    p = logits.softmax(0)\n    torch.testing.assert_close(one[1], p[1])\n    torch.testing.assert_close(two[1], p[1] - p[1] / p[:2].sum())\n    assert one[1] > 0 and two[1] < 0\n    return weight, round(one[1].item(), 5), round(two[1].item(), 5), round(grouped.item(), 5)\n\nrows = [measure(w) for w in (.5, 1, 2, 4, 8)]\nprobe = measure(3)\n\nprint(*['Extra weight', 'Single gradient', 'Grouped gradient', 'Grouped loss'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Extra weight",
+            "Single gradient",
+            "Grouped gradient",
+            "Grouped loss"
+          ],
+          "target": 1,
+          "hint": "The second candidate owns `3/8` of the total probability and `3/7` of the positive probability. Subtract the second fraction from the first for the grouped objective.",
+          "solution": "The single-positive gradient is `3/8 = 0.375`, which lowers the logit during descent. The grouped derivative is `3/8 − 3/7 = −3/56 ≈ −0.05357`, which raises it.\n\nThe first match also receives a negative derivative under the grouped objective. Its magnitude is larger because it carries more of the positive mass. If the goal is to raise the scores of both matches equally, compare this loss with the average of their individual negative log probabilities.",
+          "theory": {
+            "title": "Differentiate the two losses",
+            "text": "Let the softmax probabilities of the three candidates be `p₁`, `p₂` and `p₃`. Suppose the first two are valid matches. With only the first marked positive, the derivative of `−log p₁` with respect to the second logit is `p₂`. Gradient descent lowers that logit.\n\nFor the grouped objective, write `−log(p₁ + p₂)` as the log of the sum of all exponential weights minus the log of the sum of the two positive weights. The derivative with respect to logit two is `p₂ − p₂/(p₁ + p₂)`. This is negative when there is any remaining distractor mass.\n\nUse unnormalized weights four, two and one. The ordinary derivative is `2/7`. The grouped derivative is `2/7 − 2/6 = −1/21`. The two objectives give opposite directions for the same candidate."
+          },
+          "plan": {
+            "title": "Sweep the extra match’s score",
+            "text": "Hold the first positive and the true distractor fixed. Change the unnormalized weight of the unmarked match. Compute both derivatives with autograd and check their values against the formulas. The candidate logits here already include any temperature scaling."
+          },
+          "interpretation": {
+            "title": "Read the sign before the magnitude",
+            "text": "The ordinary loss penalizes the extra match more strongly as its probability rises. In the grouped loss, the total positive probability approaches one and the loss approaches zero. The grouped gradient on that match eventually becomes small because the objective is nearly satisfied.\n\nThese derivatives apply to a score. Updating an encoder changes many scores at once because the representations share parameters. To test whether an actual batch contains false negatives, inspect the nearest candidate pairs and compare their identities or labels before changing the sampler."
+          },
+          "task": {
+            "title": "Predict the update direction",
+            "text": "The three exponential weights are four, three and one. What is the single-positive gradient for the second logit? Calculate its grouped counterpart to five decimal places and state which direction gradient descent would move the second logit in each case."
+          },
+          "rows": [
+            [
+              0.5,
+              0.09091,
+              -0.0202,
+              0.20067
+            ],
+            [
+              1,
+              0.16667,
+              -0.03333,
+              0.18232
+            ],
+            [
+              2,
+              0.28571,
+              -0.04762,
+              0.15415
+            ],
+            [
+              4,
+              0.44444,
+              -0.05556,
+              0.11778
+            ],
+            [
+              8,
+              0.61538,
+              -0.05128,
+              0.08004
+            ]
+          ],
+          "probe": [
+            3,
+            0.375,
+            -0.05357,
+            0.13353
+          ]
         }
       }
     ],
@@ -26793,7 +27097,8 @@
       "summary": "Revisit the ideas behind image recognition, sequence translation, recommendations and graph networks. Test what each architecture preserves or forgets.",
       "art": "vision",
       "prerequisite": "nonlinear"
-    }
+    },
+    "project": "Learn what an embedding score represents"
   },
   {
     "title": "Graph networks",
@@ -26826,7 +27131,7 @@
         "why": "An off-diagonal entry is zero for non-neighbors. Multiplying the matrix three times includes walks of length three.",
         "code": "import torch\n\na = torch.diag(torch.ones(3), diagonal=1)\nself_loops = True\na = a + a.T\nif self_loops:\n    a += torch.eye(4)\nscale = a.sum(1).rsqrt()\nmix = scale[:, None] * a * scale[None, :]\ntorch.testing.assert_close(mix, mix.T)\nx = torch.tensor([1.0, 0.0, 0.0, 0.0])\nfor step in range(5):\n    print(step, [round(t, 4) for t in x.tolist()])\n    reachable = step >= 3 and (self_loops or step % 2 == 1)\n    assert (x[-1].item() > 0) == reachable\n    x = mix @ x",
         "ref": "https://arxiv.org/abs/1609.02907",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)",
         "predict": "How many rounds are required before a signal at the first sensor can change the fourth?",
@@ -26999,6 +27304,128 @@
               "reason": "Subtracting the self-loop only in the denominator changes the definition of the average. The end nodes divide two messages by one, doubling a constant signal."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure when repeated averaging erases a useful feature",
+          "text": "Eight sensors sit around a ring. Alternating stations have different hardware, producing alternating high and low readings. A graph convolution smooths neighboring measurements. How many layers can the network use before the hardware distinction becomes hard to see?\n\nOn a regular ring with a self-loop, each node has three incoming messages. Symmetric graph normalization reduces to taking their average. Repeated application can suppress variation between connected nodes. This is a simple example of oversmoothing.\n\nA residual connection can slow that process. Give a node a fraction of its old value and use the neighborhood average for the rest. The choice of fraction changes the rate at which different patterns decay.",
+          "code": "import torch\n\neye = torch.eye(8, dtype=torch.float64)\nmix = (eye + eye.roll(1, 0) + eye.roll(-1, 0)) / 3\nx = torch.tensor([3., 1.] * 4, dtype=eye.dtype)\n\ndef propagate(depth, retain):\n    h = x.clone()\n    for _ in range(depth):\n        h = retain * h + (1 - retain) * (mix @ h)\n    factor = retain - (1 - retain) / 3\n    torch.testing.assert_close(h, 2 + (x - 2) * factor**depth)\n    return h\n\ndef measure(depth):\n    gaps = []\n    for retain in (0., .5, .75):\n        h = propagate(depth, retain)\n        gaps.append(round((h[0] - h[1]).item(), 6))\n    return depth, *gaps\n\nrows = [measure(t) for t in (0, 1, 2, 4, 8)]\nprobe = measure(3)\nviews = {\"Ring readings by depth\": [propagate(t, 0.).round(decimals=4).tolist()\n                                     for t in range(5)]}\n\nprint(*['Rounds', 'Plain gap', 'Half retained', 'Three quarters retained'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Rounds",
+            "Plain gap",
+            "Half retained",
+            "Three quarters retained"
+          ],
+          "target": 1,
+          "hint": "The initial difference is two. The plain layer multiplies the difference by `−1/3`. The three-quarter layer multiplies it by `3/4 − 1/12`.",
+          "solution": "The plain difference is `2(−1/3)³ = −2/27 ≈ −0.074074`. The negative sign means that station zero is now lower than station one. The three-quarter layer gives `2(2/3)³ = 16/27 ≈ 0.592593`.\n\nBoth runs preserve the mean of two. For the plain layer, the two readings are `2 − 1/27` and `2 + 1/27`. Measuring just the mean would hide the change in the information available for classification.",
+          "theory": {
+            "title": "Follow an alternating signal",
+            "text": "Assign readings `[3,1,3,1,3,1,3,1]`. Their mean is two and the centered signal alternates between one and minus one. The node with reading three has two neighbors with reading one. Averaging gives `(1 + 3 + 1)/3 = 5/3`.\n\nThe node with reading one becomes `(3 + 1 + 3)/3 = 7/3`. The centered values have flipped sign and shrunk by a factor of three. The constant component stays fixed. After t rounds the multiplier of the alternating component is `(−1/3)^t`.\n\nIf the layer retains half the original input of each round and averages the rest, the multiplier becomes `0.5 + 0.5 × (−1/3) = 1/3` per round. The sign no longer flips. The magnitude still decays at the same rate in this particular case."
+          },
+          "plan": {
+            "title": "Compare three mixing policies",
+            "text": "Construct the normalized ring matrix. Record the difference between the first two node values after each depth. Compare pure averaging with a half-strength residual path and a path that retains three quarters of the previous layer’s signal."
+          },
+          "interpretation": {
+            "title": "Observe how depth changes a spatial signal",
+            "text": "Each row of the image shows the ring at a different depth. Successive rounds exchange the bright and dark stations. Their difference fades toward zero. By the eighth plain round, the original two-unit gap has shrunk below one thousandth.\n\nThe more strongly retained signal decays more slowly. A classifier that needs to distinguish alternating hardware can benefit from that path. If the alternating pattern represents unwanted noise, stronger smoothing may be the desired behavior. The appropriate depth depends on which spatial variation carries useful information."
+          },
+          "task": {
+            "title": "Recover the readings after three rounds",
+            "text": "What is the signed difference between sensors zero and one after three plain averaging rounds, rounded to six decimal places? Compare it with the difference when the layer retains three quarters of the previous reading."
+          },
+          "rows": [
+            [
+              0,
+              2.0,
+              2.0,
+              2.0
+            ],
+            [
+              1,
+              -0.666667,
+              0.666667,
+              1.333333
+            ],
+            [
+              2,
+              0.222222,
+              0.222222,
+              0.888889
+            ],
+            [
+              4,
+              0.024691,
+              0.024691,
+              0.395062
+            ],
+            [
+              8,
+              0.000305,
+              0.000305,
+              0.078037
+            ]
+          ],
+          "probe": [
+            3,
+            -0.074074,
+            0.074074,
+            0.592593
+          ],
+          "views": {
+            "Ring readings by depth": [
+              [
+                3.0,
+                1.0,
+                3.0,
+                1.0,
+                3.0,
+                1.0,
+                3.0,
+                1.0
+              ],
+              [
+                1.6667,
+                2.3333,
+                1.6667,
+                2.3333,
+                1.6667,
+                2.3333,
+                1.6667,
+                2.3333
+              ],
+              [
+                2.1111,
+                1.8889,
+                2.1111,
+                1.8889,
+                2.1111,
+                1.8889,
+                2.1111,
+                1.8889
+              ],
+              [
+                1.963,
+                2.037,
+                1.963,
+                2.037,
+                1.963,
+                2.037,
+                1.963,
+                2.037
+              ],
+              [
+                2.0123,
+                1.9877,
+                2.0123,
+                1.9877,
+                2.0123,
+                1.9877,
+                2.0123,
+                1.9877
+              ]
+            ]
+          }
         }
       },
       {
@@ -27018,7 +27445,7 @@
         "why": "Permutations preserve the multiset of rows. Their sum is invariant up to numerical roundoff.",
         "code": "import torch\n\ntorch.manual_seed(12)\na = torch.tensor(\n    [\n        [1.0, 1.0, 0.0, 1.0],\n        [1.0, 1.0, 1.0, 0.0],\n        [0.0, 1.0, 1.0, 0.0],\n        [1.0, 0.0, 0.0, 1.0],\n    ]\n)\nx, w = torch.randn(4, 3), torch.randn(3, 2)\n\n\ndef layer(edges, features):\n    return (edges @ features @ w).tanh()\n\n\np = torch.tensor([2, 0, 3, 1])\noriginal = layer(a, x)\npermuted = layer(a[p][:, p], x[p])\ntorch.testing.assert_close(permuted, original[p])\ntorch.testing.assert_close(permuted.sum(0), original.sum(0))\nwrong = layer(a, x[p])\nprint(\"consistent error\", (permuted - original[p]).abs().max().item())\nprint(\"features only\", round((wrong - original[p]).abs().max().item(), 3))\nassert not torch.allclose(wrong, original[p])",
         "ref": "https://arxiv.org/abs/2104.13478",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Bronstein et al. · Geometric Deep Learning (2021)",
         "predict": "After a permutation, should the first output row equal the original first row or the row selected by the first permutation index?",
@@ -27144,6 +27571,584 @@
               "reason": "This fixes the sender mapping but keeps the receivers in their original order. The sums are correct as a multiset. Their association with the renamed nodes is wrong."
             }
           ]
+        },
+        "workshop": {
+          "title": "Distinguish a ring from several triangles",
+          "text": "A graph classifier receives fifteen identical sensors. Every sensor has exactly two neighbors. The network must decide whether the graph contains a triangle. Can a shared message-passing layer solve this task if every node begins with the same features?\n\nCompare a fifteen-node cycle with five disconnected triangles. Both graphs contain fifteen undirected edges. Local neighborhoods all have degree two. With identical features, every node receives the same pair of messages in the first round.\n\nThis example shows a limit of local aggregation. Permutation equivariance is an important design property, but a graph model also needs access to information that distinguishes the graphs relevant to its task.",
+          "code": "import torch\n\ndef graph(triangles):\n    cycles = [3] * triangles\n    if triangles < 5:\n        cycles.append(15 - 3 * triangles)\n    a = torch.zeros(15, 15, dtype=torch.float64)\n    start = 0\n    for n in cycles:\n        ids = torch.arange(start, start + n)\n        a[ids, ids.roll(1)] = 1\n        a[ids.roll(1), ids] = 1\n        start += n\n    assert (a.sum(1) == 2).all()\n    return a\n\ndef embed(a):\n    h = torch.full((15, 1), .5, dtype=a.dtype)\n    for _ in range(5):\n        h = torch.tanh(.4 * h + .3 * (a @ h))\n    return h.sum(0)\n\ndef measure(parts):\n    a = graph(parts)\n    change = (embed(a) - embed(graph(0))).abs().item()\n    assert change == 0\n    closed = int(torch.trace(a @ a @ a))\n    assert closed == 6 * parts\n    return parts, int(a.sum() / 2), round(change, 6), closed\n\nrows = [measure(t) for t in (0, 1, 2, 5)]\nprobe = measure(3)\nviews = {\"One cycle\": graph(0).tolist(), \"Five triangles\": graph(5).tolist()}\n\nprint(*['Triangle components', 'Edges', 'Embedding gap', 'Closed walks'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Triangle components",
+            "Edges",
+            "Embedding gap",
+            "Closed walks"
+          ],
+          "target": 3,
+          "hint": "Each three-node cycle contributes six walks. With three triangles already using nine nodes, the remaining cycle contains six nodes. A six-node cycle has no three-step returns.",
+          "solution": "The three triangles contribute `3 × 6 = 18` closed walks. The final six-node cycle has none, so the trace is 18. The pooled embedding still matches the single cycle because all fifteen nodes continue to receive exactly two identical messages in every round.\n\nReplace the six-node cycle with two more triangles. The model still returns the same embedding. The trace increases by twelve to 30. This difference survives any permutation of the vertex order.",
+          "theory": {
+            "title": "Follow identical messages",
+            "text": "Let every node start with feature vector h. A sum aggregator sends `2h` to every node in either graph. Applying a shared transformation to the node’s own vector and the sum gives the same new vector at every node. Repeat this argument for any number of rounds.\n\nA sum readout now adds fifteen copies of that same vector in both graphs. A mean readout also agrees. The model cannot tell a long cycle from disconnected triangles under these assumptions, even though their structures are different.\n\nThe adjacency matrix offers a separate test. An entry on the diagonal of `A³` counts three-step walks that return to their starting vertex. In a simple undirected graph each triangle contributes six such walks, two directions from each of three vertices. The triangle count is `trace(A³)/6`."
+          },
+          "plan": {
+            "title": "Compare the model with a structural feature",
+            "text": "Generate graphs of fifteen nodes containing different numbers of three-node cycles. Put the remaining nodes in a single longer cycle. Evaluate a shared nonlinear message-passing network and check whether its pooled output differs from the all-cycle baseline. Compare with the number of closed walks."
+          },
+          "interpretation": {
+            "title": "Locate the missing information",
+            "text": "The matrices show different patterns of connections. Their row sums are identical. A node sees two identical messages at every depth, so the network never receives evidence about whether those messages came from neighbors connected to one another.\n\nA structural feature such as the number of triangles touching each node changes the input to the message-passing network. It also follows the node under relabeling. Try supplying `(A³)ᵢᵢ/2` as a second input channel and checking whether a pooled readout separates the two graphs."
+          },
+          "task": {
+            "title": "Count the three-step returns",
+            "text": "Set the number of triangle components to three. How many three-step closed walks occur? Explain what happens to the remaining six nodes and why the message-passing embedding remains the same as for a single fifteen-node cycle."
+          },
+          "rows": [
+            [
+              0,
+              15,
+              0.0,
+              0
+            ],
+            [
+              1,
+              15,
+              0.0,
+              6
+            ],
+            [
+              2,
+              15,
+              0.0,
+              12
+            ],
+            [
+              5,
+              15,
+              0.0,
+              30
+            ]
+          ],
+          "probe": [
+            3,
+            15,
+            0.0,
+            18
+          ],
+          "views": {
+            "One cycle": [
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0
+              ],
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0
+              ]
+            ],
+            "Five triangles": [
+              [
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0
+              ]
+            ]
+          }
         }
       },
       {
@@ -27163,7 +28168,7 @@
         "why": "Each query is a receiver. Its context is a weighted mixture of messages arriving along its own edges.",
         "code": "import torch\nfrom torch.nn import functional as F\n\ntorch.manual_seed(9)\nx, w = torch.randn(4, 3), torch.randn(3, 2)\nleft, right = torch.randn(2, 2)\nids = torch.arange(4)\nedges = (ids[:, None] - ids[None, :]).abs() <= 1\n\n\ndef attend(x):\n    z = x @ w\n    scores = F.leaky_relu((z @ left)[:, None] + (z @ right)[None, :], 0.2)\n    p = scores.masked_fill(~edges, -torch.inf).softmax(1)\n    return p, p @ z\n\n\np, y = attend(x)\ntorch.testing.assert_close(p.sum(1), torch.ones(4))\nassert not p[~edges].any()\nx[3] += 10\n_, updated = attend(x)\ntorch.testing.assert_close(y[:2], updated[:2])\nprint(\"sender weights\", p)\nprint(\"change per receiver\", (updated - y).norm(dim=1))",
         "ref": "https://arxiv.org/abs/1710.10903",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Veličković et al. · Graph Attention Networks (2017)",
         "predict": "Node zero can hear itself and node one. If node three changes, which entries of node zero’s attention row can move in one layer?",
@@ -27271,6 +28276,74 @@
               "reason": "Exponentiation makes weights positive, yet their sum for each node is two. Without the group denominator the layer adds messages and changes scale with degree."
             }
           ]
+        },
+        "workshop": {
+          "title": "Estimate how often attention dropout silences a node",
+          "text": "A graph attention layer assigns one receiver three incoming messages. During training, dropout independently removes some of the normalized attention coefficients. What happens when every message disappears at once?\n\nWith inverted dropout, a retained coefficient is divided by its keep probability. This preserves the expected output over many masks. Any individual output can still differ considerably from the evaluation-time prediction. A low-degree node has a particularly high chance of losing all of its messages.\n\nThere is a distinction between dropping coefficients after softmax and dropping edges before softmax. The first operation can leave an all-zero message. The second requires an explicit policy for a receiver with no surviving neighbors.",
+          "code": "from itertools import product\nimport numpy as np\n\nattention = np.array([.5, .25, .25])\nvalues = np.array([2., 4., 8.])\ncontributions = attention * values\nmasks = np.array(list(product([0, 1], repeat=3)))\n\ndef measure(keep):\n    count = masks.sum(axis=1)\n    prob = keep**count * (1 - keep)**(3 - count)\n    output = masks @ contributions / keep\n    mean = np.dot(prob, output)\n    variance = np.dot(prob, (output - mean)**2)\n    assert np.isclose(prob.sum(), 1) and np.isclose(mean, contributions.sum())\n    assert np.isclose(variance, (1 - keep) / keep * (contributions**2).sum())\n    return keep, round(float(mean), 4), round(float(variance), 4), round(float(prob[0]), 6)\n\nrows = [measure(p) for p in (.2, .4, .5, .8, 1.)]\nprobe = measure(.75)\n\nprint(*['Keep probability', 'Mean', 'Variance', 'All dropped'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Keep probability",
+            "Mean",
+            "Variance",
+            "All dropped"
+          ],
+          "target": 2,
+          "hint": "The sum of squared contributions is six. The probability of discarding each message is one quarter. Divide a surviving contribution by the keep probability.",
+          "solution": "The variance is `6 × 0.25/0.75 = 2`. All messages disappear with probability `0.25³ = 1/64 = 0.015625`. If the third message alone survives, the output is `2/0.75 = 8/3`.\n\nRenormalizing the surviving coefficients to sum to one would give an output of eight in that last case. It would also require a convention for the empty mask. The choice affects both the expected output and the noise during training.",
+          "theory": {
+            "title": "Compute the mean and variance",
+            "text": "Use attention weights `[0.5, 0.25, 0.25]` and incoming values `[2, 4, 8]`. Their contributions are `[1, 1, 2]`. Without dropout the receiver gets four.\n\nLet p be the probability of keeping each coefficient. A contribution a becomes `a/p` with probability p and zero with probability `1 − p`. Its expectation is a and its variance is `a²(1 − p)/p`. Independence lets us add the three variances.\n\nAt `p = 0.5` the output variance is `1 + 1 + 4 = 6`. The probability of losing all three messages is `0.5³ = 0.125`. The receiver can therefore get zero even though its expected message remains four."
+          },
+          "plan": {
+            "title": "Enumerate the eight possible masks",
+            "text": "Rather than sampling, evaluate every combination of retained and dropped messages. Weight each outcome by its exact probability. Use the same attention and values for every keep rate. Compare the calculated output variance with the expression from the derivation."
+          },
+          "interpretation": {
+            "title": "Check the information available to a low-degree node",
+            "text": "The mean stays at four for every keep probability. The variance rises rapidly as fewer coefficients survive. A node with only one incoming edge is silent with probability `1 − p`. For a receiver with ten independent incoming edges, the chance is `(1 − p)¹⁰`.\n\nA residual connection can preserve information when the entire message disappears. A self-loop is another possible route, but it can also be dropped if the mask treats it like every other edge. Inspect the placement of dropout in the actual graph layer before assuming that a zero-degree outcome is impossible."
+          },
+          "task": {
+            "title": "Quantify the risk at a keep probability of 0.75",
+            "text": "Compute the variance of the receiver’s output and the probability that all messages disappear. How large is the output if only the third message survives? Give the answer for the inverted dropout rule."
+          },
+          "rows": [
+            [
+              0.2,
+              4.0,
+              24.0,
+              0.512
+            ],
+            [
+              0.4,
+              4.0,
+              9.0,
+              0.216
+            ],
+            [
+              0.5,
+              4.0,
+              6.0,
+              0.125
+            ],
+            [
+              0.8,
+              4.0,
+              1.5,
+              0.008
+            ],
+            [
+              1.0,
+              4.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "probe": [
+            0.75,
+            4.0,
+            2.0,
+            0.015625
+          ]
         }
       },
       {
@@ -27290,7 +28363,7 @@
         "why": "Using the hidden labels to choose an epoch incorporates them into the fitting procedure. Reserve a separate validation mask for model selection.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(4)\ntorch.set_num_threads(1)\na = torch.block_diag(torch.ones(4, 4), torch.ones(4, 4))\na[3, 4] = a[4, 3] = 1\ns = a.sum(1).rsqrt()\nmix = s[:, None] * a * s[None, :]\nx = torch.tensor(\n    [\n        [-0.4, 1.0],\n        [0.1, 0.5],\n        [-1.0, 0.2],\n        [-0.6, 0.8],\n        [0.3, 0.5],\n        [1.0, -0.2],\n        [-0.1, -0.4],\n        [0.9, 0.3],\n    ]\n)\ntrain = torch.tensor([0, 7])\nknown = torch.tensor([0, 1])\nhidden = torch.arange(1, 7)\nfirst, last = nn.Linear(2, 8), nn.Linear(8, 2)\nmodel = nn.ModuleList([first, last])\nopt = torch.optim.Adam(model.parameters(), lr=0.03)\n\n\ndef predict():\n    return last(mix @ first(mix @ x).relu())\n\n\nfor _ in range(100):\n    loss = nn.functional.cross_entropy(predict()[train], known)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n\ntruth = torch.tensor([0, 0, 0, 1, 1, 1])\npred = predict()[hidden].argmax(1)\nprint(\n    \"unlabeled predictions\",\n    pred.tolist(),\n    \"correct\",\n    (pred == truth).sum().item(),\n    \"/ 6\",\n)\nassert not torch.isin(train, hidden).any()",
         "ref": "https://arxiv.org/abs/1609.02907",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Kipf & Welling · Semi-Supervised Classification with Graph Convolutional Networks (2016)",
         "predict": "Can unlabeled nodes influence training even though their target labels are absent from the loss?",
@@ -27414,6 +28487,120 @@
               "reason": "Multiplication zeroes held-out contributions, but the mean still divides by four. The effective gradient scale now changes with the fraction of labeled nodes."
             }
           ]
+        },
+        "workshop": {
+          "title": "Propagate two labels along a weighted path",
+          "text": "A document graph has two labeled endpoints and several unlabeled documents in between. One link in the middle is unusually weak. Can the graph tell us where a topic boundary should lie?\n\nA simple label-propagation method fixes the known labels and asks every unlabeled node to equal the weighted average of its neighbors. This is a harmonic extension. It gives a baseline that uses the graph alone and requires no neural training.\n\nThe method favors similar predictions across strongly connected nodes. A weak link can support a larger difference. Use a path where the solution can be calculated independently and compare the predictions with a direct linear solve.",
+          "code": "import numpy as np\n\ndef predict(weight):\n    edges = np.array([1., 1., weight, 1.])\n    a = np.diag(edges, 1) + np.diag(edges, -1)\n    lap = np.diag(a.sum(1)) - a\n    labels = np.array([0., 1.])\n    interior = np.linalg.solve(lap[1:-1, 1:-1], -lap[1:-1][:, [0, -1]] @ labels)\n    p = np.r_[0., interior, 1.]\n    expected = np.r_[0., np.cumsum(1 / edges) / (1 / edges).sum()]\n    np.testing.assert_allclose(p, expected)\n    np.testing.assert_allclose((lap @ p)[1:-1], 0, atol=1e-12)\n    return p\n\ndef measure(weight):\n    p = predict(weight)\n    return weight, *(round(float(v), 5) for v in p[1:-1]), round(float(p[3] - p[2]), 5)\n\nrows = [measure(w) for w in (.1, .5, 1., 2., 4.)]\nprobe = measure(.25)\nviews = {\"Scores for five link strengths\": [predict(w).round(4).tolist()\n                                            for w in (.1, .5, 1., 2., 4.)]}\n\nprint(*['Third edge', 'Node 1', 'Node 2', 'Node 3', 'Third jump'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Third edge",
+            "Node 1",
+            "Node 2",
+            "Node 3",
+            "Third jump"
+          ],
+          "target": 2,
+          "hint": "The inverse weights are `[1, 1, 4, 1]`. Their sum is seven. Accumulate the first two inverse weights for the score of node two.",
+          "solution": "The three scores are `1/7`, `2/7` and `6/7`. Node two receives `2/7 ≈ 0.28571`. The score first crosses one half between nodes two and three, at the weak edge.\n\nThis result uses a strong assumption that linked documents tend to share a topic. A network where edges primarily connect different topics can violate that assumption. Compare this baseline with a classifier that uses document features and inspect where the two predictions disagree.",
+          "theory": {
+            "title": "Derive the solution from the edge weights",
+            "text": "Put labels zero and one at the ends of a four-edge path. Let `wᵢ` be the weight of edge i and `pᵢ` the predicted score at node i. At an interior node, the averaging condition implies `wᵢ₋₁(pᵢ − pᵢ₋₁) = wᵢ(pᵢ₊₁ − pᵢ)`.\n\nThe weighted difference must be the same across every edge. The actual difference across an edge is therefore proportional to `1/wᵢ`. Normalize those inverse weights so that all differences add to one.\n\nWith edge weights `[1, 1, 0.5, 1]` the inverse weights are `[1, 1, 2, 1]`. The differences are `[0.2, 0.2, 0.4, 0.2]`. The node scores are `[0, 0.2, 0.4, 0.8, 1]`, with the largest jump at the weak link."
+          },
+          "plan": {
+            "title": "Solve the constrained graph problem",
+            "text": "Build the weighted adjacency and Laplacian matrices. Treat the first and last scores as fixed labels, then solve for the three interior scores. Check the solution against the cumulative inverse weights. Change the weight of the third edge and observe how the boundary moves."
+          },
+          "interpretation": {
+            "title": "Explain the role of the labeled endpoints",
+            "text": "The scores stay within the interval between the two fixed labels. Weakening the third link brings the first three nodes closer to zero and the last two closer to one. Strengthening it has the opposite effect on the size of the jump.\n\nEvery connected component must contain a labeled node for this linear system to determine a unique solution. If a component contains no known label, any constant score on that component satisfies the averaging rule. Check components before interpreting a numerical solution."
+          },
+          "task": {
+            "title": "Locate the topic boundary",
+            "text": "The third edge has weight 0.25. What score does node two receive, rounded to five decimal places? Find the three unlabeled predictions and identify the edge where a threshold of one half changes the predicted class."
+          },
+          "rows": [
+            [
+              0.1,
+              0.07692,
+              0.15385,
+              0.92308,
+              0.76923
+            ],
+            [
+              0.5,
+              0.2,
+              0.4,
+              0.8,
+              0.4
+            ],
+            [
+              1.0,
+              0.25,
+              0.5,
+              0.75,
+              0.25
+            ],
+            [
+              2.0,
+              0.28571,
+              0.57143,
+              0.71429,
+              0.14286
+            ],
+            [
+              4.0,
+              0.30769,
+              0.61538,
+              0.69231,
+              0.07692
+            ]
+          ],
+          "probe": [
+            0.25,
+            0.14286,
+            0.28571,
+            0.85714,
+            0.57143
+          ],
+          "views": {
+            "Scores for five link strengths": [
+              [
+                0.0,
+                0.0769,
+                0.1538,
+                0.9231,
+                1.0
+              ],
+              [
+                0.0,
+                0.2,
+                0.4,
+                0.8,
+                1.0
+              ],
+              [
+                0.0,
+                0.25,
+                0.5,
+                0.75,
+                1.0
+              ],
+              [
+                0.0,
+                0.2857,
+                0.5714,
+                0.7143,
+                1.0
+              ],
+              [
+                0.0,
+                0.3077,
+                0.6154,
+                0.6923,
+                1.0
+              ]
+            ]
+          }
         }
       }
     ],
@@ -27422,7 +28609,8 @@
       "summary": "Revisit the ideas behind image recognition, sequence translation, recommendations and graph networks. Test what each architecture preserves or forgets.",
       "art": "vision",
       "prerequisite": "nonlinear"
-    }
+    },
+    "project": "Test what a graph network can learn from local messages"
   },
   {
     "title": "Reinforcement learning",
