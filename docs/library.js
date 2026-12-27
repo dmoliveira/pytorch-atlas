@@ -22,7 +22,7 @@ export function library(main, activity, { modules, state, icon, esc, mark }) {
   main.innerHTML = `<div class="wrap library">
     <a class="back" href="#home">${icon("arrow-left", 16)} Curriculum</a>
     <div class="shelfHeading"><div><div class="kicker">Study by topic</div><h1>Lesson <em>library</em></h1></div>
-      <p>Read a full lesson or focus on one activity. Find an experiment by name, revisit your bookmarks or work through the bugs you still need to fix.</p></div>
+      <p>Read a full lesson or focus on one activity. Search for a workshop, revisit a bookmark or filter for unfinished work.</p></div>
     <div class="shelfControls">
       <label>Activity<select id="shelfActivity">${options.join("")}</select></label>
       <label>Path<select id="shelfTrack"><option value="">All paths</option>${tracks.map((t) => `<option>${esc(t)}</option>`).join("")}</select></label>
@@ -64,7 +64,6 @@ export function library(main, activity, { modules, state, icon, esc, mark }) {
       if (track.value && track.value !== m.level) return "";
       const rows = m.lessons
         .map((l, j) => {
-          if (k === "workshop" && !l.workshop) return "";
           const complete = records.includes(l.id);
           if (
             (progress.value === "open" && complete) ||

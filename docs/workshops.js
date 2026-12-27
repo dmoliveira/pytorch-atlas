@@ -30,6 +30,18 @@ function table(workshop, esc) {
         <tbody>${rows.map((values) => row(values, target, esc)).join("")}</tbody>
       </table>
     </div>
+    <details class="workshopPlot">
+      <summary>Plot a measurement</summary>
+      <label>Measure<select>${labels
+        .slice(1)
+        .map(
+          (label, i) =>
+            `<option value="${i + 1}" ${i + 1 === target ? "selected" : ""}>${esc(label)}</option>`,
+        )
+        .join("")}</select></label>
+      <div class="plotRows"></div>
+      <small>Choose a bar to compare that setting with the starting row.</small>
+    </details>
     <div class="comparison">
       <div class="row">
         <label>From<select aria-label="Compare from ${esc(labels[0])}">${inputs}</select></label>
@@ -60,7 +72,7 @@ function imagePanels(views, esc) {
     <div class="pixelGrid" aria-hidden="true" style="grid-template-columns:repeat(${rows[0].length},1fr)">
       ${rows.map((row, r) => row.map((v, c) => tile(v, r, c)).join("")).join("")}
     </div>
-    <details><summary>Pixel values</summary><pre tabindex="0" aria-label="${esc(name)} values">${rows.map((row) => row.map(describe).join("  ")).join("\n")}</pre></details>
+    <details><summary>Matrix values</summary><pre tabindex="0" aria-label="${esc(name)} values">${rows.map((row) => row.map(describe).join("  ")).join("\n")}</pre></details>
   </figure>`,
     )
     .join("");
@@ -72,7 +84,6 @@ function imagePanels(views, esc) {
 
 export function renderWorkshop(lesson, module, { esc, syntax, icon }) {
   const { workshop: w, id, j } = lesson;
-  if (!w) return "";
   const name = id + "_workshop.py";
   const following = module.lessons[j + 1];
   const prose = (text) => markup(text, esc);
@@ -90,7 +101,7 @@ export function renderWorkshop(lesson, module, { esc, syntax, icon }) {
     ${part(w.plan)}
     <details class="workshopProgram">
       <summary>Inspect and run the Python program</summary>
-      <p>Download the file and run <code>python ${name}</code> in your course environment. The program computes the table and the new case. Edit the inputs to run a different comparison.</p>
+      <p>Download the file and run <code>python ${name}</code> in your course environment. The program prints the table. Predict the highlighted value for the new case, then run <code>python ${name} --reveal</code> to check it. Edit the inputs to run a different comparison.</p>
       <div class="code"><div class="row"><small>${name}</small>
         <button id="copyWorkshop" type="button" aria-label="Copy workshop program">${icon("copy", 15)} Copy</button>
         <a download="${name}" aria-label="Download workshop program" href="data:text/plain;charset=utf-8,${encodeURIComponent(w.code + "\n")}">${icon("download", 15)} Download</a></div>
@@ -125,11 +136,60 @@ export function renderWorkshop(lesson, module, { esc, syntax, icon }) {
 
 export function wireWorkshop(workshop, passed, onPass) {
   const panel = document.querySelector(".workshop");
-  const [from, to] = panel.querySelectorAll("select");
+  const [from, to] = panel.querySelectorAll(".comparison select");
   const change = panel.querySelector(".comparison dl");
   const { rows, labels, probe, target } = workshop;
+  const plot = panel.querySelector(".workshopPlot");
+  const metric = plot.querySelector("select");
+  const bars = plot.querySelector(".plotRows");
   to.selectedIndex = rows.length - 1;
+
+  // Keep zero visible even for a column with negative or constant values.
+  function drawPlot() {
+    const column = Number(metric.value);
+    const values = rows.map((row) => row[column]);
+    const start = Math.min(0, ...values);
+    const end = Math.max(0, ...values);
+    const span = end - start || 1;
+    bars.style.setProperty("--zero", `${(-start / span) * 100}%`);
+    bars.replaceChildren();
+    rows.forEach(([setting], i) => {
+      const v = values[i];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute(
+        "aria-label",
+        `${labels[0]} ${setting}, ${labels[column]} ${v}. Compare to this setting`,
+      );
+      const name = document.createElement("span");
+      name.textContent = setting;
+      const track = document.createElement("span");
+      track.className = "barTrack";
+      const bar = document.createElement("span");
+      bar.style.left = `${((Math.min(v, 0) - start) / span) * 100}%`;
+      bar.style.width = `${(Math.abs(v) / span) * 100}%`;
+      track.append(bar);
+      const value = document.createElement("b");
+      value.textContent = v;
+      button.append(name, track, value);
+      button.onclick = () => {
+        to.selectedIndex = i;
+        compare();
+      };
+      bars.append(button);
+    });
+    markRows();
+  }
+
+  function markRows() {
+    [...bars.children].forEach((button, i) => {
+      button.setAttribute("aria-pressed", i === to.selectedIndex);
+      button.classList.toggle("originRow", i === from.selectedIndex);
+    });
+  }
+
   function compare() {
+    markRows();
     const before = rows[from.selectedIndex];
     const after = rows[to.selectedIndex];
     change.replaceChildren();
@@ -144,6 +204,10 @@ export function wireWorkshop(workshop, passed, onPass) {
       change.append(item);
     }
   }
+  metric.onchange = drawPlot;
+  plot.ontoggle = () => {
+    if (plot.open) drawPlot();
+  };
   from.onchange = to.onchange = compare;
   compare();
 

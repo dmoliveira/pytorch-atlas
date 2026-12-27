@@ -86,6 +86,10 @@ try {
   await snaps("desktop");
   await audit();
   assert.equal(await page.locator(".card").count(), catalog.length);
+  assert.equal(
+    await page.innerText('.intro a[href="#library/workshop"]'),
+    `${lessons.length} workshops`,
+  );
   await page.click(".catTitle .libraryLink");
   await page.waitForSelector(".shelfModule");
   assert.equal(await page.locator(".shelfModule").count(), catalog.length);
@@ -115,6 +119,7 @@ try {
     "walkthrough",
     "experiment",
     "debug",
+    "workshop",
     "challenge",
     "lessons",
   ]) {
@@ -147,7 +152,20 @@ try {
   await page.click(".workshopLink");
   await page.waitForSelector("#chapter-workshop:focus");
   await page.locator(".comparison select").first().selectOption({ index: 2 });
-  await page.locator(".comparison select").last().selectOption({ index: 3 });
+  await page.click(".workshopPlot summary");
+  const bars = page.locator(".plotRows button");
+  await bars.nth(3).press("Enter");
+  assert.equal(
+    await page.locator(".comparison select").last().inputValue(),
+    "3",
+  );
+  assert.equal(await bars.nth(3).getAttribute("aria-pressed"), "true");
+  await page.selectOption(".workshopPlot select", "2");
+  assert.deepEqual(
+    await bars.locator("b").allTextContents(),
+    firstWorkshop.rows.map((row) => String(row[2])),
+  );
+  await page.click(".workshopPlot summary");
   assert.equal(
     await page.locator(".comparison dd").first().innerText(),
     "+3.69",
@@ -333,7 +351,7 @@ try {
   assert.equal(await page.innerText(".note"), "Run <one> & compare");
   assert.match(await page.innerText(".progressMath"), /1 \/ 112/);
   assert.match(await page.innerText(".progressRepairs"), /1 \/ 112/);
-  assert.match(await page.innerText(".progressWorkshops"), /1 \//);
+  assert.match(await page.innerText(".progressWorkshops"), /1 \/ 112/);
   await page.setInputFiles("input[type=file]", {
     name: "bad.json",
     mimeType: "application/json",
@@ -990,10 +1008,7 @@ try {
   for (const l of lessons) {
     await go("lesson/" + l.id, '[data-mark="' + l.id + '"]');
     assert.equal(await page.innerText("h1"), l.title);
-    assert.equal(
-      await page.locator(".lessonMap a").count(),
-      l.workshop ? 9 : 8,
-    );
+    assert.equal(await page.locator(".lessonMap a").count(), 9);
     const variants = await page.evaluate(() => {
       const root = document.querySelector(".debugCase");
       const inspect = () => {
@@ -1027,48 +1042,79 @@ try {
       assert(visible.feedback.endsWith(opt.reason));
       assert.equal(visible.marked, rendered[l.repair.line]);
     }
-    if (l.workshop) {
-      const caseData = l.workshop;
-      if (caseData.views) {
-        const images = await page
-          .locator(".pixelPanels figure")
-          .evaluateAll((figures) =>
-            figures.map((f) => [
-              f.querySelector("figcaption").textContent,
-              f.querySelectorAll(".pixelGrid i").length,
-            ]),
-          );
-        assert.deepEqual(
-          images,
-          Object.entries(caseData.views).map(([name, grid]) => [
-            name,
-            grid.flat().length,
+    const caseData = l.workshop;
+    if (caseData.views) {
+      const images = await page
+        .locator(".pixelPanels figure")
+        .evaluateAll((figures) =>
+          figures.map((f) => [
+            f.querySelector("figcaption").textContent,
+            f.querySelectorAll(".pixelGrid i").length,
           ]),
-          l.id,
-        );
-      }
-      const outcomes = await page
-        .locator(".workshopData tbody tr")
-        .evaluateAll((trs) =>
-          trs.map((tr) => [...tr.children].map((td) => td.textContent)),
         );
       assert.deepEqual(
-        outcomes,
-        caseData.rows.map((row) => row.map(String)),
+        images,
+        Object.entries(caseData.views).map(([name, grid]) => [
+          name,
+          grid.flat().length,
+        ]),
         l.id,
       );
-      assert.equal(
-        await page.textContent(".workshopProgram pre code"),
-        caseData.code,
-      );
-      const result = await page.evaluate((val) => {
-        const input = document.getElementById("workshopValue");
-        input.value = val;
-        input.form.requestSubmit();
-        return document.getElementById("workshopFeedback").textContent;
-      }, String(caseData.probe[caseData.target]));
-      assert.match(result, /^Correct/, l.id);
     }
+    const outcomes = await page
+      .locator(".workshopData tbody tr")
+      .evaluateAll((trs) =>
+        trs.map((tr) => [...tr.children].map((td) => td.textContent)),
+      );
+    assert.deepEqual(
+      outcomes,
+      caseData.rows.map((row) => row.map(String)),
+      l.id,
+    );
+    const plotted = await page.evaluate(() => {
+      const plot = document.querySelector(".workshopPlot");
+      plot.open = true;
+      const select = plot.querySelector("select");
+      const columns = Array.from(select.options, (option) => {
+        select.value = option.value;
+        select.dispatchEvent(new Event("change"));
+        return Array.from(
+          plot.querySelectorAll(".plotRows button"),
+          (button) => {
+            const bar = button.querySelector(".barTrack span");
+            const width = parseFloat(bar.style.width);
+            const left = parseFloat(bar.style.left);
+            if (
+              width < 0 ||
+              left < 0 ||
+              left + width > 100.00001 ||
+              !Number.isFinite(left + width)
+            )
+              throw Error("Invalid bar geometry");
+            return Number(button.querySelector("b").textContent);
+          },
+        );
+      });
+      return columns;
+    });
+    assert.deepEqual(
+      plotted,
+      caseData.labels
+        .slice(1)
+        .map((_, j) => caseData.rows.map((row) => row[j + 1])),
+      l.id,
+    );
+    assert.equal(
+      await page.textContent(".workshopProgram pre code"),
+      caseData.code,
+    );
+    const result = await page.evaluate((val) => {
+      const input = document.getElementById("workshopValue");
+      input.value = val;
+      input.form.requestSubmit();
+      return document.getElementById("workshopFeedback").textContent;
+    }, String(caseData.probe[caseData.target]));
+    assert.match(result, /^Correct/, l.id);
     assert.equal(await page.locator(".part-worked table").count(), 1);
     {
       const { frames, start, inputs } = l.figure;
@@ -1126,11 +1172,17 @@ try {
   await page.click(".shelfCount button");
   await fits();
   await audit();
+  await go("library/workshop", "#shelfActivity");
+  await page.selectOption("#shelfState", "finished");
+  assert.equal(await page.locator(".shelfDone").count(), lessons.length);
+  await page.selectOption("#shelfState", "open");
+  assert(await page.isVisible(".shelfResults p"));
   await go("progress", ".progressRepairs");
   assert.match(await page.innerText(".progressRepairs"), /112 \/ 112/);
+  assert.match(await page.innerText(".progressWorkshops"), /112 \/ 112/);
   assert.deepEqual(errors, []);
   console.log(
-    `${lessons.length} lessons and debugging exercises, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, 28 coding exercises, quizzes, spaced review, backups, 5 widths and axe checks passed`,
+    `${lessons.length} lessons, workshops and debugging exercises, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, 28 coding exercises, quizzes, spaced review, backups, 5 widths and axe checks passed`,
   );
 } finally {
   await browser.close();

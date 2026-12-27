@@ -101,7 +101,8 @@
   font-size: 14px;
   font-weight: 630;
 }
-.comparison select {
+.comparison select,
+.workshopPlot select {
   color: var(--dark);
   background: white;
   border: 1px solid #b7cfc2;
@@ -111,6 +112,90 @@
   min-width: 100px;
   max-width: 100%;
   font-size: 16px;
+}
+.reader .workshopPlot {
+  margin: 14px 0 0;
+  padding: 12px 0;
+  border-color: #c6ddd2;
+}
+.workshopPlot summary {
+  font-size: 15px;
+  color: #184e3f;
+}
+.workshopPlot label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 14px;
+  font-weight: 630;
+}
+.workshopPlot select {
+  min-width: 0;
+  flex: 1;
+}
+.plotRows {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 6px;
+}
+.plotRows button {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: 10px;
+  align-items: center;
+  border-radius: 6px;
+  padding: 7px 10px;
+  min-height: 36px;
+  text-align: left;
+  color: #184e3f;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.plotRows button:hover,
+.plotRows button[aria-pressed="true"] {
+  background: #d7e9e0;
+}
+.plotRows button.originRow {
+  box-shadow: inset 3px 0 #286153;
+}
+.plotRows button > span:first-child {
+  overflow-wrap: anywhere;
+}
+.plotRows b {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.plotRows .barTrack {
+  position: relative;
+  height: 12px;
+  background: #fff;
+}
+.barTrack::before {
+  content: "";
+  position: absolute;
+  left: var(--zero);
+  width: 1px;
+  top: -4px;
+  bottom: -4px;
+  background: #627970;
+}
+.barTrack span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #39856c;
+}
+.plotRows button[aria-pressed="true"] .barTrack span {
+  background: #184e3f;
+}
+.workshopPlot small {
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #365b4d;
 }
 .comparison .row span {
   margin-left: auto;
@@ -216,6 +301,21 @@
   }
   .workshopData .tableScroll th:first-child {
     min-width: 72px;
+  }
+  .plotRows button {
+    grid-template-columns: minmax(58px, 1fr) minmax(40px, 2fr) minmax(85px, 1fr);
+    padding-inline: 6px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .workshopData th:first-child {
+    position: sticky;
+    left: 0;
+    background: inherit;
+    box-shadow: 1px 0 #c6ddd2;
+  }
+  .workshopData thead tr {
+    background: #e5eeeb;
   }
   .comparison .row {
     gap: 8px;

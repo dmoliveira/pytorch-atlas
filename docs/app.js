@@ -255,7 +255,7 @@ function catalog() {
 function home() {
   main.innerHTML = `<section class="hero wrap"><div class="intro"><div class="kicker">Interactive deep learning course</div>
  <h1>PyTorch <em>Atlas</em></h1>
- <p>From your first tensor to a working GPT. Work through the math, run Python experiments and learn to debug a model.</p>
+ <p>From your first tensor to a working GPT. Derive a result, test it in Python and debug your models in <a class="libraryLink" href="#library/workshop">${keys.length} workshops</a>.</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">${state.last ? "Continue learning" : "Start learning"} ${icon("arrow-right")}</a><a class="outline" href="#play">${icon("box", 19)} Open playground</a></div>
  <div class="stats">${icon("layers-3", 17)} ${modules.length} modules <span></span> <a class="libraryLink" href="#library">${icon("book-open", 17)} ${keys.length} lessons</a> <span></span> ${icon("circle-play", 17)} ${Object.keys(films).length} films</div></div>
  <a class="heroart machine" href="#classics"><img src="assets/editions/machine.webp" width="1500" height="844" fetchpriority="high" alt="A paper tape curls into a cutaway neural computer with a loss surface on its screen"><div><small>FEATURE</small> Classic experiments ${icon("arrow-up-right", 15)}</div></a></section>
@@ -349,14 +349,14 @@ function lesson(l) {
  <h1>${l.title}</h1>
  ${l.credit ? `<div class="origin">${icon("book-open", 17)}${external(l.ref, esc(l.credit))}</div>` : ""}
  <p class="lead">${esc(l.lead)}</p>
- ${l.workshop ? `<a class="workshopLink" href="#lesson/${id}/workshop"><span><small>Workshop · ${esc(m.project)}</small>${esc(l.workshop.title)}</span>${icon("arrow-right", 20)}</a>` : ""}
+ <a class="workshopLink" href="#lesson/${id}/workshop"><span><small>Workshop · ${esc(m.project)}</small>${esc(l.workshop.title)}</span>${icon("arrow-right", 20)}</a>
  ${page.map || ""}<p>${esc(l.detail)}</p>${page.start || ""}<div id="lessonFigure"></div>
  ${direct ? `<div class="inline-demo"></div>` : `<a class="experiment" href="#play/${m.demo}">${icon("box", 21)} Explore ${esc(demos[m.demo][0])} ${icon("arrow-right")}</a>`}
  ${films[id] ? film(id) : ""}
  ${l.predict ? `<section class="forecast"><h2>Before you run</h2><p>${esc(l.predict)}</p><label>My prediction<input id="prediction" autocomplete="off" placeholder="Write a prediction to compare later" maxlength="1000"></label></section>` : ""}
  ${page.lab}
  <div class="row runlinks">${isMac ? "" : external("https://colab.research.google.com/github/dmoliveira/pytorch-atlas/blob/main/docs/notebooks/" + num(i) + ".ipynb", "Open module in Colab")}<a href="notebooks/${num(i)}.ipynb" download>${icon("download", 16)} Notebook</a></div><details ${n === 0 || l.req ? "open" : ""}><summary>Setup & running instructions</summary>
- <p>${isMac ? "Only the conversion program requires an Apple silicon Mac. You can run the second experiment on any supported CPU without coremltools. " : ""}Use Python 3.11–3.13. From a local checkout, create a virtual environment, activate it and install the dependencies once. Alternatively, use the module notebook. This website displays Python and runs the visual experiments in JavaScript.</p>
+ <p>${isMac ? "Only the conversion program requires an Apple silicon Mac. You can run the second experiment and the workshop on any supported CPU without coremltools. " : ""}Use Python 3.11–3.13. From a local checkout, create a virtual environment, activate it and install the dependencies once. Alternatively, use the module notebook. This website displays Python and runs the visual experiments in JavaScript.</p>
  <p>Run the original program first. Each assertion tests a specific prediction. If your experiment changes the assumptions, write down which checks should fail and replace those predictions with new ones.</p>
  <pre tabindex="0" aria-label="Setup commands">git clone ${repo}.git
 cd pytorch-atlas
@@ -419,13 +419,11 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
   };
   $("#copy").onclick = copyCode(l.code);
   $("#copyExperiment").onclick = copyCode(l.chapter.experiment.code);
-  if (l.workshop) {
-    $("#copyWorkshop").onclick = copyCode(l.workshop.code);
-    wireWorkshop(l.workshop, state.investigated.includes(id), () => {
-      state.investigated.push(id);
-      save();
-    });
-  }
+  $("#copyWorkshop").onclick = copyCode(l.workshop.code);
+  wireWorkshop(l.workshop, state.investigated.includes(id), () => {
+    state.investigated.push(id);
+    save();
+  });
   wireRepair(l.repair, state.repaired.includes(id), { syntax, esc }, () => {
     state.repaired.push(id);
     save();
@@ -621,16 +619,13 @@ function progress() {
   );
   const nextCheck = priority.find((id) => !state.calculated.includes(id));
   const nextRepair = priority.find((id) => !state.repaired.includes(id));
-  const workshops = lessons.filter((l) => l.workshop);
-  const nextWorkshop = priority.find(
-    (id) => findLesson(id).workshop && !state.investigated.includes(id),
-  );
+  const nextWorkshop = priority.find((id) => !state.investigated.includes(id));
   const ready = queue(state, lessons).length;
   main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, review dates, bookmarks, predictions and notes are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
  <div class="summary"><h2>${pct()}% complete</h2><progress aria-label="Course progress" value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of ${keys.length} lessons · ${state.passed.length} checks passed · ${state.solved.length} / ${Object.keys(challenges).length} calculations · ${state.saved.length} bookmarks</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">Continue ${icon("arrow-right")}</a><a class="outline" href="#practice">Quick review${ready ? " · " + ready + " ready" : ""}</a><button class="outline" id="export">${icon("download")} Export</button><button class="outline" id="import">${icon("upload")} Import</button><input type="file" accept=".json" hidden></div></div>
  <div class="row progressMath"><a href="#lesson/${nextCheck || keys[0]}/worked">${icon("circle-check", 18)} ${nextCheck ? "Next worked example" : "Revisit the examples"} ${icon("arrow-right", 15)}</a><span>${state.calculated.length} / ${keys.length} numerical checks passed</span></div>
- ${workshops.length ? `<div class="row progressWorkshops"><a href="#lesson/${nextWorkshop || workshops[0].id}/workshop">${icon("flask-conical", 18)} ${nextWorkshop ? "Next workshop" : "Revisit the workshops"} ${icon("arrow-right", 15)}</a><span>${state.investigated.length} / ${workshops.length} workshop checks passed · <a href="#library/workshop">Browse all</a></span></div>` : ""}
+ <div class="row progressWorkshops"><a href="#lesson/${nextWorkshop || keys[0]}/workshop">${icon("flask-conical", 18)} ${nextWorkshop ? "Next workshop" : "Revisit the workshops"} ${icon("arrow-right", 15)}</a><span>${state.investigated.length} / ${keys.length} workshop checks passed · <a href="#library/workshop">Browse all</a></span></div>
  <div class="row progressRepairs"><a href="#lesson/${nextRepair || keys[0]}/debug">${icon("flask-conical", 18)} ${nextRepair ? "Next debugging exercise" : "Revisit the debugging exercises"} ${icon("arrow-right", 15)}</a><span>${state.repaired.length} / ${keys.length} programs repaired · <a href="#library/debug">Browse all</a></span></div>
  <div class="row progressExercises"><a href="#exercises">${icon("flask-conical", 18)} Coding exercises ${icon("arrow-right", 15)}</a><span>${state.coded.length} / ${modules.length} marked complete</span></div>
  <div class="path-progress">${[["Core curriculum", core, "#home"], ...studios.map((s) => [s.title, classicModules.filter((m) => m.level === s.title), "#classics/" + s.art])].map(([title, group, url]) => `<a href="${url}"><span>${title}</span><b>${completedIn(group)} / ${lessonsOf(group).length}</b><progress aria-label="${title}" value="${completedIn(group)}" max="${lessonsOf(group).length}"></progress></a>`).join("")}</div>

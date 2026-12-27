@@ -74,7 +74,7 @@ for (const lesson of lessons) {
     ...lesson.chapter,
     figure: lesson.figure,
     debug: lesson.repair,
-    ...(lesson.workshop ? { workshop: lesson.workshop } : {}),
+    workshop: lesson.workshop,
     lab: { title: lesson.file },
   };
   for (const [id, section] of Object.entries(entries)) {

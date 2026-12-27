@@ -47,25 +47,21 @@ function index(lesson, module) {
         code: lesson.repair.code.split("\n").slice(0, -4).join("\n"),
       },
     ],
-    ...(lesson.workshop
-      ? [
-          [
-            "workshop",
-            "Workshop",
-            {
-              title: lesson.workshop.title,
-              text: [
-                module.project,
-                lesson.workshop.text,
-                ...["theory", "plan", "interpretation", "task"].map(
-                  (k) => lesson.workshop[k].text,
-                ),
-              ].join(" "),
-              code: lesson.workshop.code,
-            },
-          ],
-        ]
-      : []),
+    [
+      "workshop",
+      "Workshop",
+      {
+        title: lesson.workshop.title,
+        text: [
+          module.project,
+          lesson.workshop.text,
+          ...["theory", "plan", "interpretation", "task"].map(
+            (k) => lesson.workshop[k].text,
+          ),
+        ].join(" "),
+        code: lesson.workshop.code,
+      },
+    ],
     ["challenge", "Practice", chapter.challenge],
   ].map(([part, label, item]) => ({
     part,
