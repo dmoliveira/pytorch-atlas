@@ -20837,7 +20837,7 @@
         "why": "The split score is the expected impurity of the child reached by a randomly selected training sample.",
         "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeClassifier\n\nx = np.arange(1.0, 9.0)\ny = np.array([0, 0, 0, 1, 0, 1, 1, 1])\n\n\ndef gini(labels):\n    p = np.bincount(labels) / len(labels)\n    return 1 - p @ p\n\n\ngains = []\nfor i in range(1, len(y)):\n    children = (i * gini(y[:i]) + (len(y) - i) * gini(y[i:])) / len(y)\n    gains.append(gini(y) - children)\nthresholds = (x[1:] + x[:-1]) / 2\ntree = DecisionTreeClassifier(max_depth=1, random_state=4).fit(x[:, None], y)\nchosen = tree.tree_.threshold[0]\nprint(\"midpoints\", thresholds, \"gains\", np.round(gains, 3))\nprint(\"tree chose\", chosen)\nassert np.isclose(gains[list(thresholds).index(chosen)], max(gains))",
         "ref": "https://scikit-learn.org/stable/modules/tree.html",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "scikit-learn · Decision trees and CART",
         "predict": "For four packages of each class at the root, what is the initial impurity?",
@@ -20954,6 +20954,81 @@
               "reason": "This rewards one pure child even if nearly all the data move to an impure sibling. It ignores the probability of reaching either side of the split."
             }
           ]
+        },
+        "workshop": {
+          "title": "Decide whether one exceptional case deserves a branch",
+          "text": "A tree separates two materials using a single sensor threshold. One sample deep inside the positive region has a negative label. A deeper tree can memorize it by carving out a narrow interval. How much should that improvement count?\n\nCost-complexity pruning assigns a price to every terminal leaf. The tree must trade a reduction in training impurity against the cost of keeping extra leaves. In scikit-learn the parameter `ccp_alpha` sets that price.\n\nUse a small ordered dataset where the exact candidate subtrees are visible. Start from the full tree and remove branches. This gives an opportunity to reason about pruning on an actual fitted object, including the difference between an impurity score and a count of mistakes.",
+          "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeClassifier\n\nx = np.arange(12).reshape(-1, 1)\ny = np.array([0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1])\n\ndef measure(alpha):\n    clf = DecisionTreeClassifier(random_state=1, ccp_alpha=alpha).fit(x, y)\n    tree = clf.tree_\n    leaf = tree.children_left == -1\n    risk = np.dot(tree.impurity[leaf], tree.n_node_samples[leaf]) / len(x)\n    leaves = int(clf.get_n_leaves())\n    cost = risk + alpha * leaves\n    candidates = [4 * alpha, 4/27 + 2 * alpha, 4/9 + alpha]\n    assert np.isclose(cost, min(candidates))\n    errors = int((clf.predict(x) != y).sum())\n    return alpha, leaves, errors, round(float(risk), 4), round(float(cost), 4)\n\nrows = [measure(a) for a in (0., .04, .08, .2, .32)]\nprobe = measure(.1)\n\nprint(*['Leaf price', 'Leaves', 'Errors', 'Weighted Gini', 'Penalized cost'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Leaf price",
+            "Leaves",
+            "Errors",
+            "Weighted Gini",
+            "Penalized cost"
+          ],
+          "target": 1,
+          "hint": "The first pruning boundary is `2/27`. At 0.1, compare the resulting two-leaf tree with the cost of predicting one class everywhere.",
+          "solution": "The four-leaf tree costs 0.4. The two-leaf tree costs `4/27 + 0.2 ≈ 0.3481`. The one-leaf tree costs `4/9 + 0.1 ≈ 0.5444`. The minimum is attained by the two-leaf tree, with one error at the exceptional sample.\n\nIf that observation came from an important rare failure mode, the larger tree could be preferable even with an unfavorable unweighted objective. Give the rare case a larger training weight, recompute the leaf impurity and reevaluate the split on independent examples of that failure mode.",
+          "theory": {
+            "title": "Calculate the price of an exception",
+            "text": "The twelve labels in order are `[0,0,0,1,1,1,1,1,1,1,0,1]`. A pure tree needs four leaves. It separates the first three zeros, the seven ones that follow, the single exceptional zero and the final one.\n\nA two-leaf tree splits after the first three examples. Its right leaf has eight positives and one negative, so its Gini impurity is `1 − (8/9)² − (1/9)² = 16/81`. The leaf contains nine of twelve examples. The total weighted impurity is `(9/12) × 16/81 = 4/27`.\n\nThe pure tree has cost `4α`. The two-leaf tree has cost `4/27 + 2α`. Their costs tie at `α = 2/27`. The one-leaf tree has Gini impurity `4/9` and cost `4/9 + α`. Compare all three before deciding what to prune."
+          },
+          "plan": {
+            "title": "Fit the pruning path",
+            "text": "Train a separate classifier for each penalty. Inspect the terminal nodes and calculate their total impurity using the number of observations in each leaf. Compare the penalized objective with the alternatives from the derivation. Use the error column to see how many individual labels change."
+          },
+          "interpretation": {
+            "title": "Interpret a change in tree size",
+            "text": "The first pruning event removes two leaves worth of complexity. The exceptional point no longer needs its own interval. The second event removes the remaining split. The training error increases at each event, but each smaller tree wins at a sufficiently high penalty.\n\nAn impurity reduction and a prediction error measure different things. A mixed leaf can become more homogeneous without changing the majority prediction. When selecting a penalty for an application, compare validation performance under the measure that reflects the cost of a mistake."
+          },
+          "task": {
+            "title": "Select a subtree at a fixed price",
+            "text": "At a leaf price of 0.1, how many terminal leaves does the fitted tree retain? Compute the objective for each of the three candidate trees and give the resulting number of training errors."
+          },
+          "rows": [
+            [
+              0.0,
+              4,
+              0,
+              0.0,
+              0.0
+            ],
+            [
+              0.04,
+              4,
+              0,
+              0.0,
+              0.16
+            ],
+            [
+              0.08,
+              2,
+              1,
+              0.1481,
+              0.3081
+            ],
+            [
+              0.2,
+              2,
+              1,
+              0.1481,
+              0.5481
+            ],
+            [
+              0.32,
+              1,
+              4,
+              0.4444,
+              0.7644
+            ]
+          ],
+          "probe": [
+            0.1,
+            2,
+            1,
+            0.1481,
+            0.3481
+          ]
         }
       },
       {
@@ -20973,7 +21048,7 @@
         "why": "Inclusion in a training draw can make the prediction optimistic. An omitted flower receives a prediction from a tree fitted without its row.",
         "code": "import numpy as np\nfrom sklearn.datasets import load_iris\nfrom sklearn.tree import DecisionTreeClassifier\n\nx, y = load_iris(return_X_y=True)\nrng = np.random.default_rng(14)\nn = len(y)\nvotes = np.zeros((n, 3), dtype=int)\ntrees = 60\nfor t in range(trees):\n    draw = rng.integers(n, size=n)\n    missing = np.flatnonzero(np.bincount(draw, minlength=n) == 0)\n    tree = DecisionTreeClassifier(max_features=\"sqrt\", random_state=t)\n    tree.fit(x[draw], y[draw])\n    if len(missing):\n        votes[missing, tree.predict(x[missing])] += 1\neligible = votes.sum(1)\ncovered = eligible > 0\nprint(\n    \"expected votes\",\n    round(trees * (1 - 1 / n) ** n, 1),\n    \"observed\",\n    round(eligible.mean(), 1),\n)\nprint(\n    \"coverage\",\n    covered.mean(),\n    \"OOB accuracy\",\n    round((votes[covered].argmax(1) == y[covered]).mean(), 3),\n)\nassert np.all(eligible <= trees) and covered.any()",
         "ref": "https://www.stat.berkeley.edu/~breiman/randomforest2001.pdf",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Breiman · Random Forests (2001)",
         "predict": "With 60 trees on 150 rows, roughly how many eligible votes do you expect per row?",
@@ -21086,6 +21161,80 @@
               "reason": "This selects the in-bag trees. Their prediction can reflect memorization. A test with one absent, one single and one repeated occurrence distinguishes all three rules."
             }
           ]
+        },
+        "workshop": {
+          "title": "Estimate the value of adding one more tree",
+          "text": "A prediction from a single tree varies with the bootstrap sample. Averaging several trees reduces that variation. How much improvement should you expect when the trees tend to make the same errors?\n\nConsider real-valued regression predictions on a fixed input. Suppose each tree’s error has variance one and each pair of errors has correlation `ρ`. The covariance between two trees is then `ρ`. This simple model isolates the effect of dependence.\n\nA single dataset can lead all trees to miss the same feature. Randomly choosing a subset of features at each split can make their errors less similar. The interesting quantity is the variation left after averaging predictions that share part of their error.",
+          "code": "import numpy as np\n\nrng = np.random.default_rng(13)\nrho = .4\ncommon = rng.normal(size=(30000, 1))\nindependent = rng.normal(size=(len(common), 64))\nerrors = np.sqrt(rho) * common + np.sqrt(1 - rho) * independent\nassert abs(np.corrcoef(errors[:, 0], errors[:, 1])[0, 1] - rho) < .02\n\ndef measure(trees):\n    theory = rho + (1 - rho) / trees\n    actual = errors[:, :trees].mean(axis=1).var()\n    assert abs(actual - theory) < .02\n    return trees, round(1 / trees, 5), round(theory, 5), round(float(actual), 5)\n\nrows = [measure(n) for n in (1, 2, 4, 8, 16, 64)]\nprobe = measure(10)\n\nprint(*['Trees', 'Independent', 'Correlated variance', 'Simulated'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Trees",
+            "Independent",
+            "Correlated variance",
+            "Simulated"
+          ],
+          "target": 2,
+          "hint": "The excess over the shared variance is `0.6/B`. For a strict upper bound, solve the inequality before rounding the count of trees.",
+          "solution": "Ten trees give `0.4 + 0.6/10 = 0.46`. Requiring `0.6/B < 0.01` gives `B > 60`, so 61 is the first count that achieves the target. A variance of 0.3 is unattainable under this model because the shared contribution alone is 0.4.\n\nReducing correlation from 0.4 to 0.2 would let ten trees reach `0.2 + 0.8/10 = 0.28`, assuming their individual variances stay fixed. In a real forest check that assumption. A change that decorrelates the trees can also weaken each of them.",
+          "theory": {
+            "title": "Count every covariance term",
+            "text": "For B trees, the prediction error of the ensemble is the sum of B errors divided by B. Squaring the sum introduces B individual variance terms and `B(B − 1)` ordered cross terms.\n\nDivide by `B²` to obtain `[B + B(B − 1)ρ]/B² = ρ + (1 − ρ)/B`. With independent errors and four trees the variance is one quarter. With correlation 0.5 and four trees the variance is `0.5 + 0.5/4 = 0.625`.\n\nThe shared component survives even as the number of trees grows. In this example, increasing the ensemble from four trees to forty reduces the variance from 0.625 to 0.5125. Reducing the correlation itself can have a much larger effect."
+          },
+          "plan": {
+            "title": "Simulate shared and independent errors",
+            "text": "Generate many hypothetical training sets. Give all trees in a set the same random offset, then add an independent error for each tree. Set the two scales so that each individual error has variance one and the pairwise correlation is 0.4. Compare the empirical variance with the calculation."
+          },
+          "interpretation": {
+            "title": "Recognize diminishing returns",
+            "text": "The two theoretical columns agree for a single tree. By sixteen trees the independent variance has fallen below 0.1. The correlated variance remains above 0.4. The simulation varies around the correlated prediction because it estimates a population quantity from finitely many replicates.\n\nThis experiment describes variance across training sets, given one query. It does not measure bias, and it does not represent a majority vote. To evaluate a real regression forest, hold out examples and compare predictive errors as the number of trees and the feature sampling policy change."
+          },
+          "task": {
+            "title": "Budget for ten trees",
+            "text": "Compute the predicted variance of the ten-tree average with correlation 0.4. How many trees would be needed to bring the variance below 0.41? Could any finite ensemble reach 0.3 without changing the correlation?"
+          },
+          "rows": [
+            [
+              1,
+              1.0,
+              1.0,
+              1.01717
+            ],
+            [
+              2,
+              0.5,
+              0.7,
+              0.7091
+            ],
+            [
+              4,
+              0.25,
+              0.55,
+              0.55744
+            ],
+            [
+              8,
+              0.125,
+              0.475,
+              0.48155
+            ],
+            [
+              16,
+              0.0625,
+              0.4375,
+              0.44369
+            ],
+            [
+              64,
+              0.01562,
+              0.40938,
+              0.41358
+            ]
+          ],
+          "probe": [
+            10,
+            0.1,
+            0.46,
+            0.4661
+          ]
         }
       },
       {
@@ -21105,7 +21254,7 @@
         "why": "For a positive vote, multiplying by exp(vote) increases a mistake’s weight relative to a correct prediction.",
         "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeClassifier\n\nx = np.arange(8)[:, None]\ny = np.array([-1, -1, 1, 1, -1, -1, 1, 1])\nweights = np.ones(8) / 8\nscore = np.zeros(8)\nfor t in range(6):\n    stump = DecisionTreeClassifier(max_depth=1, random_state=t)\n    pred = stump.fit(x, y, sample_weight=weights).predict(x)\n    missed = pred != y\n    error = weights[missed].sum()\n    if not 0 < error < 0.5:\n        break\n    vote = 0.5 * np.log((1 - error) / error)\n    score += vote * pred\n    weights *= np.exp(-vote * y * pred)\n    weights /= weights.sum()\n    print(\n        t,\n        f\"error {error:.3f}   vote {vote:.3f}   old mistakes now {weights[missed].sum():.3f}\",\n    )\n    np.testing.assert_allclose(weights[missed].sum(), 0.5)\nprint(\"ensemble signs\", np.sign(score).astype(int))",
         "ref": "https://cseweb.ucsd.edu/~yfreund/papers/adaboost.pdf",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Freund & Schapire · A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting (1997)",
         "predict": "A stump misses two of eight equally weighted labels. What is its vote, and what fraction of the next round’s weight will those two labels share?",
@@ -21267,6 +21416,81 @@
               "reason": "Absolute margins remove the sign of correctness. All four points receive the same multiplier, so the normalized distribution stays uniform."
             }
           ]
+        },
+        "workshop": {
+          "title": "Compare an error bound with the vote it describes",
+          "text": "A boosted model’s training mistakes fall with each new classifier. The exponential loss falls too. How tightly does the loss track the number of wrong decisions?\n\nThe ensemble score is `F(x) = Σ αₜ hₜ(x)`. A labeled example has margin `yF(x)`. A negative margin means the vote is wrong. Treat a tie as a failure for this study. Every such example contributes at least one to `exp(−yF(x))`, giving an upper bound on the fraction of failures.\n\nBuild a controlled set of voters that make independent mistakes. This is an idealized case where every new voter has weighted error one quarter even after reweighting. We can count the exact mistakes and compare them with the bound.",
+          "code": "from itertools import product\nfrom math import log, sqrt\nimport numpy as np\n\ndef measure(voters):\n    states = np.array(list(product(range(4), repeat=voters)))\n    votes = np.where(states == 0, -1, 1)\n    alpha = .5 * log(3)\n    weight = np.ones(len(states)) / len(states)\n    for rule in votes.T:\n        assert np.isclose(weight[rule < 0].sum(), .25)\n        weight *= np.exp(-alpha * rule)\n        weight /= weight.sum()\n    margin = alpha * votes.sum(axis=1)\n    failures = int((margin <= 0).sum())\n    loss = float(np.exp(-margin).mean())\n    assert np.isclose(loss, (sqrt(3) / 2)**voters)\n    assert failures / len(states) <= loss\n    return voters, len(states), failures, round(failures / len(states), 5), round(loss, 5)\n\nrows = [measure(t) for t in (1, 2, 4, 5, 7)]\nprobe = measure(3)\n\nprint(*['Voters', 'Patterns', 'Failures', 'Failure rate', 'Loss bound'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Voters",
+            "Patterns",
+            "Failures",
+            "Failure rate",
+            "Loss bound"
+          ],
+          "target": 2,
+          "hint": "Three equal votes cannot sum to zero. Count the cases with exactly two incorrect votes and add the case where all three are incorrect.",
+          "solution": "Ten patterns fail, for a rate of `10/64 = 0.15625`. The exponential bound is `(√3/2)³ ≈ 0.64952`. Every pattern has either a positive or a negative margin because the number of equal votes is odd.\n\nNow give the third vote twice the weight of each earlier vote. The first two voters can cancel the third exactly. The assumptions behind the equal-weight count have changed, so enumerate the new margins before comparing the two failure rates.",
+          "theory": {
+            "title": "Enumerate possible vote patterns",
+            "text": "Give each voter four possible states. Three agree with the label and one disagrees. With three voters, there are `4³ = 64` equally common state sequences. The vote fails when at least two states disagree.\n\nThere are three choices for the position of the single correct vote and three possible correct states at that position. This gives nine failing sequences with two mistakes. All three voters can also be wrong, giving one more failing sequence.\n\nEach voter receives weight `α = log(3)/2`. Its exponential loss multiplier is `0.75 exp(−α) + 0.25 exp(α) = √3/2`. Since the states are independent, the ensemble loss after T voters is `(√3/2)^T`. The bound can remain loose even when the exact mistake rate is small."
+          },
+          "plan": {
+            "title": "Check the bound on a complete population",
+            "text": "Enumerate all sequences for increasing numbers of voters. Use signed votes `yh` so the labels are already included. Compare the fraction of nonpositive margins with the mean exponential loss. Verify the weighted error and the multiplicative loss formula."
+          },
+          "interpretation": {
+            "title": "Explain the cost of a tie",
+            "text": "With two voters the model fails whenever either makes a mistake, because a split decision has zero margin. That can increase the observed failure rate even as the exponential loss decreases. A third independent voter can break those ties.\n\nLook at the loss bound after seven voters. Correct examples with small positive margins still contribute to the loss. A rare mistake with a strongly negative margin can also contribute far more than one. The bound is designed to cover every such configuration, so it need not be a close estimate of the failure rate."
+          },
+          "task": {
+            "title": "Count the mistakes behind a three-voter bound",
+            "text": "For three voters, how many of the 64 possible patterns fail? Compute the exact failure rate and the exponential bound. Explain why treating a tie as a failure makes no difference for this particular ensemble."
+          },
+          "rows": [
+            [
+              1,
+              4,
+              1,
+              0.25,
+              0.86603
+            ],
+            [
+              2,
+              16,
+              7,
+              0.4375,
+              0.75
+            ],
+            [
+              4,
+              256,
+              67,
+              0.26172,
+              0.5625
+            ],
+            [
+              5,
+              1024,
+              106,
+              0.10352,
+              0.48714
+            ],
+            [
+              7,
+              16384,
+              1156,
+              0.07056,
+              0.36535
+            ]
+          ],
+          "probe": [
+            3,
+            64,
+            10,
+            0.15625,
+            0.64952
+          ]
         }
       },
       {
@@ -21286,7 +21510,7 @@
         "why": "The residual is the negative derivative of half squared error in prediction space. Other losses generally yield different fitting targets.",
         "code": "import numpy as np\nfrom sklearn.tree import DecisionTreeRegressor\n\nrng = np.random.default_rng(10)\nx = rng.uniform(-3, 3, (200, 1))\ny = np.sin(x[:, 0]) + rng.normal(0, 0.18, len(x))\ncut = 140\npred = np.full_like(y, y[:cut].mean())\nold = np.inf\nfor step in range(81):\n    mse = (y - pred) ** 2\n    train, valid = mse[:cut].mean(), mse[cut:].mean()\n    if step in (0, 1, 5, 20, 80):\n        print(f\"{step:2d} trees   train {train:.4f}   validation {valid:.4f}\")\n    assert train <= old + 1e-10\n    if step == 80:\n        break\n    old = train\n    tree = DecisionTreeRegressor(max_depth=2, random_state=step)\n    tree.fit(x[:cut], y[:cut] - pred[:cut])\n    pred += 0.2 * tree.predict(x)",
         "ref": "https://boosting.org/papers/Fri99.pdf",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Friedman · Greedy Function Approximation, A Gradient Boosting Machine (2001)",
         "predict": "If the starting prediction is the training mean, what is the mean of the first residual vector?",
@@ -21525,6 +21749,80 @@
               "reason": "Both magnitudes are two, so both predictions rise. The smaller target needed a decrease. A residual learner must retain the direction of the requested correction."
             }
           ]
+        },
+        "workshop": {
+          "title": "Choose when to stop adding trees",
+          "text": "A boosted regression model continues to reduce its training error long after its validation error starts increasing. Which iteration should be kept for prediction? Use the entire sequence of fitted models to make the decision.\n\nIn gradient boosting, the prediction after round t is the starting estimate plus the sum of the first t tree corrections. A staged prediction API lets you evaluate each of these prefixes without fitting a separate ensemble from scratch.\n\nUse scikit-learn’s diabetes regression dataset, with a continuous target measuring disease progression. The experiment studies model selection on this dataset. Reserve a test group before fitting and use the validation group to choose the number of trees.",
+          "code": "import numpy as np\nfrom sklearn.datasets import load_diabetes\nfrom sklearn.ensemble import GradientBoostingRegressor\nfrom sklearn.model_selection import train_test_split\n\nx, y = load_diabetes(return_X_y=True)\ndev, test, target, holdout = train_test_split(x, y, test_size=.2, random_state=53)\ntrain, val, a, b = train_test_split(dev, target, test_size=.25, random_state=29)\n\ndef fit(rounds):\n    return GradientBoostingRegressor(n_estimators=rounds, max_depth=2,\n                                     learning_rate=.08, random_state=17).fit(train, a)\n\ndef rmse(y, pred):\n    return float(np.sqrt(np.mean((y - pred)**2)))\n\nmodel = fit(200)\nvalidation = list(model.staged_predict(val))\ntraining = list(model.staged_predict(train))\nscores = np.array([rmse(b, p) for p in validation])\nbest = int(scores.argmin()) + 1\nselected = fit(best)\nnp.testing.assert_allclose(selected.predict(val), validation[best - 1])\nprint(\"Best round\", best, \"test RMSE\", round(rmse(holdout, selected.predict(test)), 3))\n\ndef measure(n):\n    train_error = rmse(a, training[n - 1])\n    val_error = float(scores[n - 1])\n    return n, round(train_error, 3), round(val_error, 3), round(val_error - train_error, 3)\n\nrows = [measure(n) for n in (1, 10, 30, 60, 120, 200)]\nprobe = measure(80)\n\nprint(*['Trees', 'Train RMSE', 'Validation RMSE', 'Gap'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Trees",
+            "Train RMSE",
+            "Validation RMSE",
+            "Gap"
+          ],
+          "target": 3,
+          "hint": "Use the unrounded values returned by `rmse`. Find the earliest index where `scores` is at most `scores.min() + 1`, then add one for the round number.",
+          "solution": "Subtract the training score at index 79 from the validation score at the same index. The values are approximately 58.187503 and 42.122144. Their difference is 16.065 to three decimal places. The minimum validation RMSE is 58.108 at round 74, so round 80 is about 0.079 higher.\n\nThe difference measures the size of the generalization gap on this split. A small gap alone does not establish a good model. A model that predicts the same constant everywhere can be equally poor on both sets.\n\nFor a cheaper prefix, use `int(np.flatnonzero(scores <= scores.min() + 1)[0]) + 1`. This gives round 41. A prediction from that prefix would use 33 fewer trees than the minimum-error choice. Decide between the two rules before evaluating the selected model on the test group. The recorded test RMSE for round 74 is 56.809.",
+          "theory": {
+            "title": "Read the loss curve in target units",
+            "text": "For predictions `ŷᵢ` and observations `yᵢ`, root mean squared error is `√mean((yᵢ − ŷᵢ)²)`. Squaring makes a few large misses especially influential. Taking the square root restores the original target units.\n\nFor two errors of three and four, the RMSE is `√((9 + 16)/2) ≈ 3.5355`. Reducing the second error from four to one gives `√5 ≈ 2.2361`. The largest errors can dominate a comparison between otherwise similar models.\n\nA short validation curve can be noisy. One simple stopping rule chooses the smallest round with minimum validation RMSE. A second rule chooses the earliest round whose RMSE is within a fixed tolerance of that minimum. The second rule can save prediction work at a small cost in validation error."
+          },
+          "plan": {
+            "title": "Select a prefix and check its predictions",
+            "text": "Use a fixed training and validation split. Fit 200 shallow trees, retain the entire validation curve and summarize selected rounds. Verify that a model fitted with just the selected number of trees produces the same validation predictions as the corresponding prefix."
+          },
+          "interpretation": {
+            "title": "Explain the gap between the curves",
+            "text": "The training curve measures the fit to examples that shaped the trees. The validation curve measures performance on unseen examples from the development set. As more trees are added, the model can fit small fluctuations in the training labels that do not repeat in the validation set.\n\nThe table shows six checkpoints. Training RMSE falls from 43.812 at round 60 to 33.319 at round 200, while validation RMSE rises from 58.611 to 59.613. The program selects the best prefix using all 200 validation scores, then evaluates that single choice on the test group. Comparing the best of six checkpoints with the best of all 200 illustrates how a summary table can miss the actual minimum."
+          },
+          "task": {
+            "title": "Audit the eightieth tree",
+            "text": "At round 80, what is the difference between validation and training RMSE, rounded to three decimal places? Compare the validation error at that round with the minimum. Explain which observations would be used to select a cheaper prefix within one target unit of the minimum."
+          },
+          "rows": [
+            [
+              1,
+              73.62,
+              78.056,
+              4.436
+            ],
+            [
+              10,
+              59.297,
+              66.43,
+              7.133
+            ],
+            [
+              30,
+              48.925,
+              59.973,
+              11.048
+            ],
+            [
+              60,
+              43.812,
+              58.611,
+              14.8
+            ],
+            [
+              120,
+              38.222,
+              58.811,
+              20.589
+            ],
+            [
+              200,
+              33.319,
+              59.613,
+              26.294
+            ]
+          ],
+          "probe": [
+            80,
+            42.122,
+            58.188,
+            16.065
+          ]
         }
       }
     ],
@@ -21533,7 +21831,8 @@
       "summary": "Work from Fisher’s iris measurements to uncertainty sets. Compare the boundaries, assumptions and costs of competing models.",
       "art": "geometry",
       "prerequisite": "splits"
-    }
+    },
+    "project": "Control the complexity and diversity of a tree ensemble"
   },
   {
     "title": "Reliable predictions",
@@ -21566,7 +21865,7 @@
         "why": "A forecaster can perform well by separating events from non-events. Check agreement between probabilities and observed frequencies separately.",
         "code": "import numpy as np\nfrom sklearn.metrics import log_loss\n\nweather = np.array([1, 1, 0, 1, 1, 0, 1, 0, 1, 1])\nrate = weather.mean()\nfor p in (0.51, 0.7, 0.9, 0.99):\n    prob = np.full(weather.shape, p)\n    score = ((prob - weather) ** 2).mean()\n    nll = log_loss(weather, prob)\n    accuracy = ((prob > 0.5) == weather).mean()\n    print(\n        f\"p={p:.2f}   accuracy={accuracy:.1f}   Brier={score:.3f}   log loss={nll:.3f}\"\n    )\n    np.testing.assert_allclose(score, rate * (1 - rate) + (p - rate) ** 2)",
         "ref": "https://scikit-learn.org/stable/modules/calibration.html",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "scikit-learn · Probability calibration",
         "predict": "Which constant probability minimizes the Brier score on these ten observations?",
@@ -21827,6 +22126,81 @@
               "reason": "Averaging signed errors before squaring lets underestimates offset overestimates. This measures a squared aggregate bias and loses the example-level penalty."
             }
           ]
+        },
+        "workshop": {
+          "title": "Separate a forecast’s reliability from its ability to distinguish days",
+          "text": "Two forecasters give different probabilities for thirty days. One always reports the overall rain rate. The other distinguishes dry, mixed and wet conditions but exaggerates the differences. Which source of error should the team try to fix?\n\nThe Brier score combines several effects. Outcomes vary even under a perfect forecast. Forecasts can distinguish groups with different event rates. They can also report probabilities that systematically differ from those rates. An exact decomposition makes these three contributions visible.\n\nUse three groups of ten days, with two, five and eight rainy days respectively. Every day in a group receives the same prediction. Choosing groups with exactly equal forecasts lets us compute the decomposition without approximating any probabilities by bin midpoints.",
+          "code": "import numpy as np\n\noutcomes = np.array([[1] * count + [0] * (10 - count) for count in (2, 5, 8)])\nrate = outcomes.mean(axis=1)\nbase = outcomes.mean()\nuncertainty = base * (1 - base)\n\ndef measure(scale):\n    p = base + scale * (rate - base)\n    assert np.all((0 <= p) & (p <= 1))\n    # Group by the actual forecast. At scale zero all predictions coincide.\n    values, index, counts = np.unique(np.repeat(p, 10), return_inverse=True,\n                                      return_counts=True)\n    observed = np.bincount(index, weights=outcomes.ravel()) / counts\n    weights = counts / counts.sum()\n    resolution = np.dot(weights, (observed - base)**2)\n    reliability = np.dot(weights, (values - observed)**2)\n    score = np.mean((p[:, None] - outcomes)**2)\n    assert np.isclose(score, uncertainty - resolution + reliability)\n    return scale, len(values), round(float(resolution), 6), round(float(reliability), 6), round(float(score), 6)\n\nrows = [measure(s) for s in (0., .25, 1., 1.25, 1.5)]\nprobe = measure(.5)\n\nprint(*['Scale', 'Distinct forecasts', 'Resolution', 'Reliability penalty', 'Brier score'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Scale",
+            "Distinct forecasts",
+            "Resolution",
+            "Reliability penalty",
+            "Brier score"
+          ],
+          "target": 4,
+          "hint": "The reports move halfway from 0.5 toward the three group rates. The gaps from the true rates are 0.15, zero and −0.15.",
+          "solution": "The predictions are `[0.35, 0.5, 0.65]`. Each group has a distinct prediction, preserving resolution 0.06. The reliability penalty is `(0.15² + 0 + 0.15²)/3 = 0.015`. The score is `0.25 − 0.06 + 0.015 = 0.205`.\n\nThe conservative forecast improves on the constant forecast by 0.045. Calibrating the three predictions to their exact group rates would improve the score by another 0.015 on these data. In practice, estimate those rates on calibration data and check the improvement on independent observations.",
+          "theory": {
+            "title": "Derive the three terms",
+            "text": "The overall event rate is one half. Its uncertainty term is `0.5 × 0.5 = 0.25`. The group event rates are `[0.2, 0.5, 0.8]`. Their average squared deviation from the overall rate is `(0.3² + 0 + 0.3²)/3 = 0.06`. This is called resolution.\n\nSuppose the forecast is `[0.1, 0.5, 0.9]`. Its reliability penalty is the average squared difference between each prediction and its group rate. Here that is `(0.1² + 0 + 0.1²)/3`, about 0.00667.\n\nThe average within-group outcome variance is `(0.16 + 0.25 + 0.16)/3 = 0.19`. This also equals uncertainty minus resolution. Add the reliability penalty to obtain the Brier score. Each group would contribute its within-group variance alone if its prediction matched its observed rate."
+          },
+          "plan": {
+            "title": "Stretch the forecasts around the base rate",
+            "text": "Use a scale factor that starts at one for perfectly matched group rates. Smaller factors pull the predictions toward the base rate. Larger factors exaggerate the differences. Verify the decomposition directly against all thirty individual outcomes for every scale."
+          },
+          "interpretation": {
+            "title": "Explain the jump at zero",
+            "text": "At zero scale, every forecast equals the overall event rate. There is no reliability penalty, but the forecast has no resolution either. The Brier score is the base uncertainty of 0.25. With any positive scale, the three groups become distinguishable by their exact forecast values.\n\nThe resolution term can jump when forecast values merge. The total score remains continuous because the reliability term changes in the opposite direction. This is one reason to state whether a reliability analysis groups identical values or coarsens continuous scores into bins."
+          },
+          "task": {
+            "title": "Score a conservative forecast",
+            "text": "Use a scale of 0.5. What is the Brier score? Give the three reported probabilities, then calculate the reliability penalty and resolution. Does the conservative forecast beat the constant forecast on these observations?"
+          },
+          "rows": [
+            [
+              0.0,
+              1,
+              0.0,
+              0.0,
+              0.25
+            ],
+            [
+              0.25,
+              3,
+              0.06,
+              0.03375,
+              0.22375
+            ],
+            [
+              1.0,
+              3,
+              0.06,
+              0.0,
+              0.19
+            ],
+            [
+              1.25,
+              3,
+              0.06,
+              0.00375,
+              0.19375
+            ],
+            [
+              1.5,
+              3,
+              0.06,
+              0.015,
+              0.205
+            ]
+          ],
+          "probe": [
+            0.5,
+            3,
+            0.06,
+            0.015,
+            0.205
+          ]
         }
       },
       {
@@ -21846,7 +22220,7 @@
         "why": "Fitting the scale consumes label information. Keep an independent set for the final assessment.",
         "code": "import numpy as np\nfrom scipy.optimize import minimize_scalar\nfrom scipy.special import expit\n\nrng = np.random.default_rng(33)\ntrue = rng.normal(0, 1.8, 4000)\ny = rng.binomial(1, expit(true))\nraw = 3 * true\n\n\ndef nll(t, subset):\n    z = raw[subset] / t\n    return (np.logaddexp(0, z) - y[subset] * z).mean()\n\n\ncal, test = slice(0, 2000), slice(2000, None)\nfit = minimize_scalar(lambda t: nll(t, cal), bounds=(0.2, 10), method=\"bounded\")\nassert fit.success\nfor t in (1.0, fit.x):\n    p = expit(raw[test] / t)\n    print(\n        f\"T={t:.3f}   test loss={nll(t, test):.3f}   accuracy={((p > 0.5) == y[test]).mean():.3f}\"\n    )\n    np.testing.assert_array_equal(p > 0.5, raw[test] > 0)",
         "ref": "https://proceedings.mlr.press/v70/guo17a.html",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Guo et al. · On Calibration of Modern Neural Networks (2017)",
         "predict": "If the logits were multiplied by three, which temperature would restore the original probabilities in the population?",
@@ -22053,6 +22427,74 @@
               "reason": "This divides the odds themselves by two, giving 4.5 to one. An additive offset can also move the decision boundary, unlike a positive rescaling centered at zero."
             }
           ]
+        },
+        "workshop": {
+          "title": "Repair a reversal in the observed event rates",
+          "text": "Four groups of examples have increasing model scores. The observed positive rates in the middle two groups are 0.8 and 0.4. A calibrated prediction based on those frequencies would reverse the score order. Can we use the observations while preserving the ranking?\n\nIsotonic regression estimates a nondecreasing mapping from scores to probabilities. It can place two different scores at the same predicted probability. This creates a tie where the empirical evidence conflicts with the requested order.\n\nThe pool-adjacent-violators algorithm starts with one estimate per score. When adjacent estimates are out of order, it merges their groups and replaces both estimates by the weighted mean. A merge can create a new violation with a previous group, so the check must continue until the whole sequence is ordered.",
+          "code": "import numpy as np\nfrom sklearn.isotonic import IsotonicRegression\n\nscore = np.array([.1, .4, .6, .9])\nrate = np.array([.1, .8, .4, .9])\n\ndef measure(size):\n    counts = np.array([10, 10, size, 10])\n    positives = np.rint(counts * rate).astype(int)\n    fit = IsotonicRegression().fit(score, rate, sample_weight=counts)\n    p = fit.predict(score)\n    labels = np.concatenate([np.r_[np.ones(n), np.zeros(k - n)]\n                             for n, k in zip(positives, counts)])\n    raw = IsotonicRegression().fit(np.repeat(score, counts), labels)\n    np.testing.assert_allclose(raw.predict(score), p)\n    assert np.all(np.diff(p) >= 0)\n    assert np.isclose(p[1], p[2]) and np.isclose(p[1], (8 + .4 * size) / (10 + size))\n    return size, int(positives[1:3].sum()), int(counts[1:3].sum()), round(float(p[1]), 5)\n\nrows = [measure(n) for n in (5, 10, 20, 30, 50)]\nprobe = measure(15)\n\nprint(*['Third group size', 'Pooled positives', 'Pooled total', 'Pooled probability'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Third group size",
+            "Pooled positives",
+            "Pooled total",
+            "Pooled probability"
+          ],
+          "target": 3,
+          "hint": "The second group still contributes eight positives from ten examples. Combine the positive counts and divide by the combined number of examples.",
+          "solution": "The pooled rate is `(8 + 6)/(10 + 15) = 14/25 = 0.56`. The unweighted average is 0.6. The larger group has the lower rate, so the weighted result lies closer to 0.4.\n\nThe calibrated values are `[0.1, 0.56, 0.56, 0.9]`. If the first group’s observed rate rose to 0.7, the pooled middle rate would create a second violation. Pool the first three groups and recompute their rate before moving on.",
+          "theory": {
+            "title": "Pool two unequal groups",
+            "text": "Take scores `[0.1, 0.4, 0.6, 0.9]` with observed rates `[0.1, 0.8, 0.4, 0.9]`. The second group has ten observations and the third has twenty. If they share a prediction p, the part of their squared error that depends on p is `10(p − 0.8)² + 20(p − 0.4)²`.\n\nDifferentiating gives `20(p − 0.8) + 40(p − 0.4) = 0`. The solution is `16/30 ≈ 0.5333`. Averaging the rates without weights would give 0.6, giving the smaller group too much influence.\n\nThe new estimate lies between the first and last group rates. The fitted sequence is therefore already monotone. No further merge is needed in this example."
+          },
+          "plan": {
+            "title": "Change the amount of calibration evidence",
+            "text": "Keep the four rates fixed and vary the size of the third group. Fit scikit-learn’s isotonic regression using group sizes as weights. Compare with a fit on the individual binary outcomes and check that the pooled probability agrees with the hand calculation."
+          },
+          "interpretation": {
+            "title": "Read a flat segment",
+            "text": "As the third group grows, the shared probability approaches its rate of 0.4. Both scores receive the same number, so any decision threshold will treat the two groups alike. Downstream systems that require a strict ranking need a documented tie rule.\n\nA flexible calibration model can fit noise in a small sample. In this exercise the mapping is evaluated at the observed scores to expose the mechanics. Use a separate evaluation set to measure whether the learned mapping improves probability estimates. For scores outside the fitted range, explicitly choose how the model handles extrapolation."
+          },
+          "task": {
+            "title": "Pool twenty-five observations",
+            "text": "The third group contains fifteen examples, six of them positive. What probability should both middle groups receive? Compare it with the unweighted mean of their rates and explain the difference using the counts."
+          },
+          "rows": [
+            [
+              5,
+              10,
+              15,
+              0.66667
+            ],
+            [
+              10,
+              12,
+              20,
+              0.6
+            ],
+            [
+              20,
+              16,
+              30,
+              0.53333
+            ],
+            [
+              30,
+              20,
+              40,
+              0.5
+            ],
+            [
+              50,
+              28,
+              60,
+              0.46667
+            ]
+          ],
+          "probe": [
+            15,
+            14,
+            25,
+            0.56
+          ]
         }
       },
       {
@@ -22072,7 +22514,7 @@
         "why": "Precision conditions on an alert. Recall conditions on a true fault. Exchanging the two questions changes the denominator.",
         "code": "import numpy as np\n\nn = 10000\ntpr, fpr = 0.9, 0.02\nfor fraction in (0.5, 0.1, 0.01, 0.001):\n    faults = n * fraction\n    tp, fp = tpr * faults, fpr * (n - faults)\n    precision = tp / (tp + fp)\n    recall = tp / faults\n    print(\n        f\"faults {fraction:6.1%}   TP {tp:4.0f}   FP {fp:6.1f}   precision {precision:.1%}   recall {recall:.1%}\"\n    )\n    np.testing.assert_allclose(\n        precision, tpr * fraction / (tpr * fraction + fpr * (1 - fraction))\n    )",
         "ref": "https://doi.org/10.1371/journal.pone.0118432",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "Saito & Rehmsmeier · Precision and recall for imbalanced datasets (2015)",
         "predict": "At a 1 percent fault rate in a batch of 10,000 parts, how many true and false alerts do you expect?",
@@ -22223,6 +22665,74 @@
               "reason": "This divides by all devices. It reports the fraction of the fleet that is both faulty and flagged. The support team only visits flagged devices."
             }
           ]
+        },
+        "workshop": {
+          "title": "Adjust a probability when the event becomes rarer",
+          "text": "A classifier was trained on a sample with equal numbers of failed and working parts. The actual factory ships far fewer failures. The classifier’s ranking can still be useful, but a score of 0.9 may have a different meaning on the production line.\n\nAssume the distribution of measurements within each class stays fixed. Only the prior probability of a failure changes. Under this assumption, Bayes’ rule gives a correction that depends on the source and target class proportions.\n\nDistinguish this calculation from a new calibration fit. We are using a known change in prevalence and a specific assumption about how the data were selected. If failed parts start exhibiting new symptoms, the old likelihood ratio can become unreliable.",
+          "code": "import numpy as np\n\np = np.array([.1, .5, .75, .9, .99])\n\ndef measure(percent):\n    prior = percent / 100\n    odds = p / (1 - p) * prior / (1 - prior)\n    adjusted = odds / (1 + odds)\n    direct = (p * prior) / (p * prior + (1 - p) * (1 - prior))\n    np.testing.assert_allclose(adjusted, direct)\n    assert (np.diff(adjusted) > 0).all()\n    send = int((p >= 1 - prior).sum())\n    assert send == int((adjusted >= .5 - 1e-12).sum())\n    return percent, round(float(adjusted[3]), 5), round(float(adjusted[-1]), 5), send\n\nrows = [measure(t) for t in (1, 5, 10, 25, 50)]\nprobe = measure(20)\n\nprint(*['Failure %', 'From 0.90', 'From 0.99', 'Inspections'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Failure %",
+            "From 0.90",
+            "From 0.99",
+            "Inspections"
+          ],
+          "target": 1,
+          "hint": "The new prior odds are `0.2/0.8`. Multiply the source odds by this factor and convert the result back to a probability.",
+          "solution": "The source odds are nine and the new prior odds are one quarter. The posterior odds are `9/4`, giving `9/(9 + 4) = 9/13 ≈ 0.69231`. The original scores at or above 0.8 are 0.9 and 0.99, so two parts enter the inspection queue.\n\nFor an application where missing a failure costs four times as much as a false alarm, a threshold of one half would be expensive. Under those costs, inspecting has expected cost `1 − p` and missing a failure has expected cost `4p`. Equality occurs at a corrected probability of 0.2.",
+          "theory": {
+            "title": "Convert a source probability into target odds",
+            "text": "For a reported source probability p, the source odds are `p/(1 − p)`. With a balanced source sample, its prior odds are one. The score odds are then the likelihood ratio of the measurements under failure versus ordinary operation.\n\nAt a target prevalence of ten percent the prior odds are `1/9`. A source score of 0.9 has odds nine. Multiplying by `1/9` gives posterior odds one, or probability one half. A score that looked highly confident in the source sample is now exactly at the target decision boundary.\n\nFor a source prior `πₛ` and target prior `πₜ`, multiply the source odds by `[πₜ/(1 − πₜ)] / [πₛ/(1 − πₛ)]`. The same transformation adds a constant to every logit. It preserves the ordering while potentially changing a large number of thresholded decisions."
+          },
+          "plan": {
+            "title": "Replay five scores under different priors",
+            "text": "Use a balanced source and five possible source probabilities. Recalculate the target probability for each and count how many would be sent for inspection at a threshold of one half. Include equality in the inspection rule. Verify the odds calculation with an independent expression from Bayes’ rule."
+          },
+          "interpretation": {
+            "title": "Translate an operating threshold",
+            "text": "With a one percent failure rate, even the source score 0.99 is only at the target boundary. The five-case example shows how the inspection queue can shrink after correction while the ranking remains identical. A queue that takes the highest two scores would select the same parts at every prevalence.\n\nThe new threshold on source probabilities is `1 − πₜ` for this balanced source and equal-cost decision rule. In production, estimate the target prevalence independently and check that the class-conditional measurement distributions remain comparable before using the adjustment."
+          },
+          "task": {
+            "title": "Recalculate a factory alarm",
+            "text": "The target failure prevalence is twenty percent. What does a source probability of 0.9 become? Which of the five source scores meet the corrected inspection rule? Give the result to five decimal places."
+          },
+          "rows": [
+            [
+              1,
+              0.08333,
+              0.5,
+              1
+            ],
+            [
+              5,
+              0.32143,
+              0.83898,
+              1
+            ],
+            [
+              10,
+              0.5,
+              0.91667,
+              2
+            ],
+            [
+              25,
+              0.75,
+              0.97059,
+              3
+            ],
+            [
+              50,
+              0.9,
+              0.99,
+              4
+            ]
+          ],
+          "probe": [
+            20,
+            0.69231,
+            0.96117,
+            2
+          ]
         }
       },
       {
@@ -22242,7 +22752,7 @@
         "why": "Using in-sample errors can make the radius too small. The calibration points must be scored using the same fixed rule as future points.",
         "code": "import math\n\nimport numpy as np\nfrom sklearn.linear_model import LinearRegression\n\nrng = np.random.default_rng(37)\nx = rng.uniform(-1, 1, size=(2799, 1))\ny = 2 * x[:, 0] + rng.normal(size=len(x)) * np.where(x[:, 0] < 0, 0.2, 1.0)\nmodel = LinearRegression().fit(x[:600], y[:600])\nerrors = np.abs(y - model.predict(x))\nscores = errors[600:799]\nalpha = 0.1\nrank = math.ceil((len(scores) + 1) * (1 - alpha))\nq = np.sort(scores)[rank - 1] if rank <= len(scores) else np.inf\ncovered = errors[799:] <= q\nlow = x[799:, 0] < 0\nprint(f\"rank {rank}   radius {q:.3f}   overall {covered.mean():.3f}\")\nprint(f\"quiet {covered[low].mean():.3f}   noisy {covered[~low].mean():.3f}\")\nassert (scores <= q).sum() >= min(rank, len(scores))",
         "ref": "https://arxiv.org/abs/2107.07511",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Angelopoulos & Bates · A Gentle Introduction to Conformal Prediction (2021)",
         "predict": "With 199 calibration examples and 90 percent target coverage, which one-based rank should you use?",
@@ -22393,6 +22903,115 @@
               "reason": "The small tail probability belongs outside the retained region. Using it as a low quantile produces a narrow interval and also mixes a rank with a zero-based index."
             }
           ]
+        },
+        "workshop": {
+          "title": "Let an uncertain classifier return a set of labels",
+          "text": "A handwriting classifier is unsure whether a symbol represents a six or an eight. A useful output might include both possibilities. A conformal classifier turns a calibration sample into a rule for constructing such sets.\n\nUse a fixed classifier that gives probabilities for three classes. For a candidate label with reported probability p, define the nonconformity score as `1 − p`. A large score means the model finds the label surprising. Calibration uses the scores assigned to the true labels on separate examples.\n\nThe finite-sample rule selects an order statistic of the calibration scores. A new label enters the prediction set if its score is at most that threshold. The guarantee concerns how often the true label is included across exchangeable examples. It allows prediction sets of different sizes.",
+          "code": "import numpy as np\n\ncalibration = np.array([10, 15, 20, 25, 30, 40, 50, 65, 80])\nscores = np.array([[90, 5, 5], [60, 30, 10], [40, 35, 25],\n                   [34, 33, 33], [50, 25, 25], [45, 45, 10]])\ntruth = np.array([0, 1, 1, 2, 0, 1])\nassert (scores.sum(axis=1) == 100).all()\n\ndef sets(percent):\n    rank = (percent * (len(calibration) + 1) + 99) // 100\n    q = calibration[rank - 1] if rank <= len(calibration) else 100\n    return int(100 - q), (100 - scores <= q)\n\ndef measure(percent):\n    cutoff, include = sets(percent)\n    sizes = include.sum(axis=1)\n    covered = int(include[np.arange(len(truth)), truth].sum())\n    return percent, cutoff, int(sizes.sum()), int((sizes == 0).sum()), covered\n\nrows = [measure(p) for p in (50, 60, 70, 90, 95)]\nassert all(a[2] <= b[2] for a, b in zip(rows, rows[1:]))\nprobe = measure(80)\nviews = {\"Membership at 80%\": sets(80)[1].astype(int).tolist()}\n\nprint(*['Coverage %', 'Cutoff %', 'Total labels', 'Empty sets', 'True labels included'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Coverage %",
+            "Cutoff %",
+            "Total labels",
+            "Empty sets",
+            "True labels included"
+          ],
+          "target": 2,
+          "hint": "At this coverage request, a probability of at least 35 percent qualifies. Count qualifying entries in each row, then look up the column given by the corresponding true label.",
+          "solution": "The six sizes are `[1, 1, 2, 0, 1, 2]`, for seven labels in total. The fourth query has an empty set. The second query’s true label has probability 0.30 and is excluded. The remaining four true labels are included, giving realized coverage `4/6`.\n\nThe classroom batch therefore has coverage below eighty percent. This is compatible with a marginal guarantee for exchangeable examples. For an actual evaluation, fix the scoring method before calibration and avoid choosing the threshold by inspecting these six labels.",
+          "theory": {
+            "title": "Convert coverage into a probability cutoff",
+            "text": "Suppose the nine sorted calibration scores are `[0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.65, 0.8]`. For target coverage c, use rank `⌈(9 + 1)c⌉`, counting from one. A target of 0.8 selects the eighth score, 0.65.\n\nA candidate label qualifies when `1 − p ≤ 0.65`, or `p ≥ 0.35`. For probabilities `[0.40, 0.35, 0.25]` the first two labels qualify. For `[0.34, 0.33, 0.33]` the set is empty. Equality must be included when comparing the candidate with the cutoff.\n\nAt a target beyond 0.9 the requested rank exceeds the available calibration sample. Using an infinite threshold includes every label. The small calibration sample makes this conservative outcome possible."
+          },
+          "plan": {
+            "title": "Count the empty and ambiguous sets",
+            "text": "Keep the probabilities fixed and change only the coverage request. Use integer percentage points so boundary ties behave exactly. Count the labels admitted across six fixed queries and inspect the membership matrix at eighty percent coverage. The test labels are supplied only for checking the realized coverage."
+          },
+          "interpretation": {
+            "title": "Interpret coverage and workload together",
+            "text": "A larger coverage request expands the sets. This includes more true labels but can also require a person to examine more alternatives. A set containing all three classes always covers the true label. Its usefulness depends on the cost of reviewing each additional possibility.\n\nThe six queries here are illustrative. Their observed coverage can differ from the target, and a single classroom batch cannot establish the guarantee. To evaluate a fitted system, repeat the calibration and evaluation on exchangeable data and report average set size, coverage and subgroup outcomes."
+          },
+          "task": {
+            "title": "Count the candidates for six queries",
+            "text": "Request eighty percent coverage. How many labels are returned across the six queries? Which query has an empty set? Find the number of true labels covered by the resulting sets."
+          },
+          "rows": [
+            [
+              50,
+              70,
+              1,
+              5,
+              1
+            ],
+            [
+              60,
+              60,
+              2,
+              4,
+              1
+            ],
+            [
+              70,
+              50,
+              3,
+              3,
+              2
+            ],
+            [
+              90,
+              20,
+              14,
+              0,
+              6
+            ],
+            [
+              95,
+              0,
+              18,
+              0,
+              6
+            ]
+          ],
+          "probe": [
+            80,
+            35,
+            7,
+            1,
+            4
+          ],
+          "views": {
+            "Membership at 80%": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                0
+              ]
+            ]
+          }
         }
       }
     ],
@@ -22401,7 +23020,8 @@
       "summary": "Work from Fisher’s iris measurements to uncertainty sets. Compare the boundaries, assumptions and costs of competing models.",
       "art": "geometry",
       "prerequisite": "splits"
-    }
+    },
+    "project": "Decide when a predicted probability is useful"
   },
   {
     "title": "From LeNet to ViT",
