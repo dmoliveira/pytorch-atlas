@@ -201,6 +201,20 @@ def measure(slug, program):
     return json.loads(output)
 
 
+def compare(slug, observed, reference):
+    if slug != "language":
+        assert observed == reference, (slug, observed, reference)
+        return
+    # Small differences in floating-point reductions accumulate over 180 updates.
+    # Only the trained decoder can vary. The count model and rule are fixed.
+    assert len(observed) == len(reference), slug
+    for row, saved in zip(observed, reference):
+        assert row[:2] == saved[:2] and row[3] == saved[3], (slug, row, saved)
+        assert math.isclose(row[2], saved[2], abs_tol=0.0003), (slug, row, saved)
+        if row[2] != saved[2]:
+            print(row[0], "decoder nats per token", row[2], "reference", saved[2])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ids", nargs="*", help="Project IDs in projects/")
@@ -230,11 +244,7 @@ def main():
             key,
         )
         if not args.record:
-            assert results[slug] == reference[slug], (
-                slug,
-                results[slug],
-                reference[slug],
-            )
+            compare(slug, results[slug], reference[slug])
         print(slug, len(rows), "settings. Answer", key, "verified.", flush=True)
     if args.record:
         with open(args.record, "x") as file:

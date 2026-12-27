@@ -111,7 +111,7 @@ Mean negative log likelihood (nats per token) · Lower is better
 
 ## Diagnose confident mistakes
 
-The decoder reaches a training loss of about 0.1166 nats per token. On validation it reaches 5.7593, much worse than the bigram’s 2.0036. The decoder can infer which step is common for a particular starting symbol in training. The held-out steps break that association. Check this explanation by looking at the first predicted distribution for each start.
+The decoder reaches a training loss of about 0.1166 nats per token. The recorded validation loss is 5.7593, much worse than the bigram’s 2.0036. Different CPU implementations can shift the decoder’s last few digits. The decoder can infer which step is common for a particular starting symbol in training. The held-out steps break that association. Check this explanation by looking at the first predicted distribution for each start.
 
 There are 144 validation targets. The first predictions contribute 24 terms of `log(4)` to the grammar model’s loss. Every later target contributes zero. Dividing by 144 gives about 0.2310 nats per token. Averaging the three position groups equally would give a different number because they contain different counts.
 
