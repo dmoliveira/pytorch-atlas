@@ -1082,15 +1082,16 @@ try {
           plot.querySelectorAll(".plotRows button"),
           (button) => {
             const bar = button.querySelector(".barTrack span");
-            const width = parseFloat(bar.style.width);
-            const left = parseFloat(bar.style.left);
+            const track = bar.parentElement.getBoundingClientRect();
+            const rect = bar.getBoundingClientRect();
             if (
-              width < 0 ||
-              left < 0 ||
-              left + width > 100.00001 ||
-              !Number.isFinite(left + width)
+              rect.left < track.left ||
+              rect.right > track.right ||
+              !Number.isFinite(rect.width)
             )
-              throw Error("Invalid bar geometry");
+              throw Error(
+                `Invalid bar geometry for ${location.hash} · ${select.value}`,
+              );
             return Number(button.querySelector("b").textContent);
           },
         );

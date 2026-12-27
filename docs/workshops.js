@@ -167,7 +167,7 @@ export function wireWorkshop(workshop, passed, onPass) {
       track.className = "barTrack";
       const bar = document.createElement("span");
       bar.style.left = `${((Math.min(v, 0) - start) / span) * 100}%`;
-      bar.style.width = `${(Math.abs(v) / span) * 100}%`;
+      bar.style.right = `${((end - Math.max(v, 0)) / span) * 100}%`;
       track.append(bar);
       const value = document.createElement("b");
       value.textContent = v;
