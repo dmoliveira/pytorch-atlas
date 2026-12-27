@@ -31493,7 +31493,7 @@
         "why": "Each step multiplies the previous signal by a square root. The product of those factors is the square root of their product.",
         "code": "import numpy as np\n\nrng = np.random.default_rng(6)\nn = 50000\nretention = np.linspace(0.995, 0.88, 20)\nx = np.full(n, 2.0)\nfor a in retention:\n    x = np.sqrt(a) * x + np.sqrt(1 - a) * rng.normal(size=n)\nbar = retention.prod()\nmean, variance = 2 * np.sqrt(bar), 1 - bar\ndirect = mean + np.sqrt(variance) * rng.normal(size=n)\nprint(f\"theory   mean {mean:.3f}   variance {variance:.3f}\")\nfor name, sample in [(\"chain\", x), (\"direct\", direct)]:\n    print(f\"{name:6}   mean {sample.mean():.3f}   variance {sample.var():.3f}\")\n    np.testing.assert_allclose(\n        [sample.mean(), sample.var()], [mean, variance], atol=0.025\n    )",
         "ref": "https://arxiv.org/abs/2006.11239",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)",
         "predict": "If the cumulative retention ᾱ is 0.25 and x₀ is 2, what mean and variance should the noisy observations have?",
@@ -31732,6 +31732,81 @@
               "reason": "Dividing by the number of steps has no role in the variance propagation. The two coefficients still pass a sum-of-squares check, so also test against the recursive signal coefficient."
             }
           ]
+        },
+        "workshop": {
+          "title": "Match two noise levels without inventing a false trajectory",
+          "text": "A diffusion program creates an image at an early noise level and another at a later one. Both images have the right distribution individually. Can the pair be treated as two frames of the same forward diffusion process?\n\nThe direct sampling formula gives a correct marginal distribution at any chosen time. It leaves open how samples at different times are coupled. Reusing the same noise or drawing independent noise at each time gives different dependencies between frames.\n\nThis matters for a task that observes a transition from one level to the next. A training objective that uses just one randomly chosen level can work with the marginal formula. To study a trajectory, we must also specify how its frames depend on each other.",
+          "code": "import numpy as np\n\ns, clean = .8, 2.\na, b = np.random.default_rng(19).normal(size=(2, 120000))\nearly = np.sqrt(s) * clean + np.sqrt(1 - s) * a\n\ndef measure(t):\n    chain = np.sqrt(t / s) * early + np.sqrt(1 - t / s) * b\n    direct = np.sqrt(t) * clean + np.sqrt(1 - t) * b\n    shared = np.sqrt(t) * clean + np.sqrt(1 - t) * a\n    frames = [chain, direct, shared]\n    for frame in frames:\n        assert abs(frame.var() - (1 - t)) < .012\n    correlation = np.sqrt(t * (1 - s) / (s * (1 - t)))\n    observed = [float(np.corrcoef(early, frame)[0, 1]) for frame in frames]\n    np.testing.assert_allclose(observed, [correlation, 0, 1], atol=.012)\n    return t, round(float(correlation), 5), *(round(v, 5) for v in observed)\n\nrows = [measure(t) for t in (.05, .2, .5, .65, .75)]\nprobe = measure(.36)\n\nprint(*['Later retention', 'Chain theory', 'Chain measured', 'Independent', 'Reused noise'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Later retention",
+            "Chain theory",
+            "Chain measured",
+            "Independent",
+            "Reused noise"
+          ],
+          "target": 1,
+          "hint": "The later frame keeps fraction `0.36/0.8` of the earlier frame’s variance. The earlier noise variance is 0.2 and the later total noise variance is 0.64.",
+          "solution": "The retained fraction is 0.45. The old noise contributes `0.45 × 0.2 = 0.09` of the later variance. Fresh noise contributes `1 − 0.45 = 0.55`. Their sum is 0.64.\n\nThe correlation is `√(0.09/0.64) = 0.375`. This is also the coefficient of the earlier standardized noise in the later standardized noise. Keeping the marginal distribution fixed while changing that coefficient changes the kinds of trajectories the model sees.",
+          "theory": {
+            "title": "Derive the conditional covariance",
+            "text": "Hold the clean input fixed. Let the cumulative signal retentions at the two levels be `s` and `t`, with `0 < t < s < 1`. The earlier frame has noise variance `1 − s`. To advance from the earlier frame to the later one, the old frame is multiplied by `√(t/s)` and fresh independent noise with variance `1 − t/s` is added.\n\nThe covariance of the two frames is `√(t/s)(1 − s)`. Dividing by their standard deviations gives a correlation of `√[t(1 − s)/(s(1 − t))]`. The fixed clean input only shifts their means.\n\nTake `s = 0.8` and `t = 0.5`. The correlation is one half. Independent direct draws would give correlation zero, while using the same draw in both direct formulas would give correlation one. Every method still produces the correct noise variance for each frame."
+          },
+          "plan": {
+            "title": "Compare three ways of generating the pair",
+            "text": "Use a fixed clean value of two and a large collection of paired noise draws. Construct the later frame by advancing the earlier frame, by drawing independently and by reusing the earlier noise. Compare the empirical correlations and confirm that all three later frames have the same theoretical variance."
+          },
+          "interpretation": {
+            "title": "Inspect the dependency between frames",
+            "text": "When the times are close, the Markov chain keeps much of the earlier noise. When the later retention is small, fresh noise dominates and the correlation falls. The independent and shared constructions do not reproduce this change in dependence.\n\nReusing noise can be useful for comparing how the same disturbance looks at several levels. For a question about the distribution of a true process increment, use the transition formula. A check of the marginal means and variances alone would miss the distinction."
+          },
+          "task": {
+            "title": "Calculate a two-frame correlation",
+            "text": "The earlier retention is 0.8 and the later retention is 0.36. What is the chain correlation? Calculate the later frame’s conditional variance given the clean input and the variance of the fresh noise added during the transition."
+          },
+          "rows": [
+            [
+              0.05,
+              0.11471,
+              0.11435,
+              -0.00026,
+              1.0
+            ],
+            [
+              0.2,
+              0.25,
+              0.24956,
+              -0.00026,
+              1.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.4995,
+              -0.00026,
+              1.0
+            ],
+            [
+              0.65,
+              0.68139,
+              0.68097,
+              -0.00026,
+              1.0
+            ],
+            [
+              0.75,
+              0.86603,
+              0.86581,
+              -0.00026,
+              1.0
+            ]
+          ],
+          "probe": [
+            0.36,
+            0.375,
+            0.37451,
+            -0.00026,
+            1.0
+          ]
         }
       },
       {
@@ -31751,7 +31826,7 @@
         "why": "A mean can lie between support points. Zero balances the expected squared errors of two equally likely values.",
         "code": "import numpy as np\nfrom scipy.special import softmax\nfrom scipy.stats import norm\n\na, sigma = 0.8, 0.6\nclean = np.array([-1.0, 1.0])\ny = np.array([-1.0, -0.25, 0.0, 0.25, 1.0])\nlog_density = norm.logpdf(y[:, None], loc=a * clean, scale=sigma)\nprobability = softmax(log_density, axis=1)\nestimate = probability @ clean\nclosed = np.tanh(a * y / sigma**2)\nnp.testing.assert_allclose(estimate, closed, atol=1e-12)\nprint(\"observations\", y)\nprint(\"P(positive)\", probability[:, 1].round(3))\nprint(\"posterior mean\", estimate.round(3))\nprint(\"estimated noise\", ((y - a * estimate) / sigma).round(3))",
         "ref": "https://arxiv.org/abs/2208.11970",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "Luo · Understanding Diffusion Models, A Unified Perspective (2022)",
         "predict": "What should the estimate be at y = 0, and is that estimate a possible clean sample?",
@@ -32022,6 +32097,81 @@
               "reason": "An unweighted midpoint ignores the observation. It would be the posterior mean for two equally likely endpoints. Here the positive endpoint deserves three times as much weight."
             }
           ]
+        },
+        "workshop": {
+          "title": "Combine two noisy observations of the same hidden sign",
+          "text": "A clean signal is either minus one or plus one. Two sensors observe it with different amounts of noise. One shows a positive reading and the other a negative reading. How should we combine their evidence?\n\nThe likelihood of each sign depends on the distance between the observation and that sign’s expected sensor output. A precise sensor can provide stronger evidence than a noisy sensor, even when the noisy reading has a larger magnitude.\n\nAssume the two measurements are conditionally independent given the hidden sign. Their likelihoods multiply. The log likelihood ratios therefore add, giving a simple way to update the posterior as another measurement arrives.",
+          "code": "import numpy as np\nfrom scipy.special import expit, softmax\n\nsigns = np.array([-1., 1.])\nsigma = np.array([1., .5])\n\ndef measure(second):\n    readings = np.array([.5, second])\n    loglike = -.5 * (((readings[:, None] - signs) / sigma[:, None])**2).sum(axis=0)\n    probabilities = softmax(loglike)\n    odds = float((2 * readings / sigma**2).sum())\n    assert np.isclose(probabilities[1], expit(odds))\n    mean = float(probabilities @ signs)\n    variance = float(probabilities @ (signs - mean)**2)\n    assert np.isclose(variance, 1 - mean**2)\n    return second, odds, round(float(probabilities[1]), 5), round(mean, 5), round(variance, 5)\n\nrows = [measure(y) for y in (-.5, -.25, 0., .25, .5)]\nprobe = measure(-.125)\n\nprint(*['Second reading', 'Log odds', 'Positive chance', 'Clean mean', 'Variance'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Second reading",
+            "Log odds",
+            "Positive chance",
+            "Clean mean",
+            "Variance"
+          ],
+          "target": 3,
+          "hint": "The first reading contributes one to the log odds. The second contributes eight times its value. Use the combined log odds to compute the probability of a positive sign.",
+          "solution": "The contributions are one and minus one, producing log odds zero. Both signs receive probability one half. The conditional mean is zero and the variance is one. This is the point of greatest uncertainty for the two possible clean values.\n\nThe unweighted average is `(0.5 − 0.125)/2 = 0.1875`. It gives the two sensors equal influence. The second sensor has one quarter of the noise variance of the first, so its evidence per unit of measurement is four times stronger.",
+          "theory": {
+            "title": "Add evidence in log odds",
+            "text": "For a reading y with signal amplitude a and noise standard deviation σ, the log odds contribution in favor of plus one is `2ay/σ²`. With equal prior probabilities the starting log odds are zero.\n\nThe first sensor has `a = 1`, `σ = 1` and reading 0.5. It contributes one. The second sensor has `a = 1` and `σ = 0.5`. Its contribution is eight times its reading. If it reports −0.25, the combined log odds become minus one.\n\nThe probability of the positive sign is the sigmoid of the combined log odds. The squared-error-optimal prediction of the clean signal is twice that probability minus one. The two sensors can move that prediction through zero as their competing evidence balances."
+          },
+          "plan": {
+            "title": "Compare a direct likelihood with accumulated odds",
+            "text": "Sweep the second sensor’s reading over positive and negative values. Compute both Gaussian log likelihoods explicitly and normalize them. Check the posterior against the sum of log odds. Inspect how the conditional variance changes when the two sources of evidence disagree."
+          },
+          "interpretation": {
+            "title": "Distinguish a balanced posterior from a clean measurement",
+            "text": "The posterior variance approaches zero when one sign becomes highly probable. It grows when the evidence nearly cancels. The prediction then lies near zero, even though the two possible clean values lie at opposite ends of the interval.\n\nThe likelihood calculation assumes independent sensor noise. If the two sensors share a systematic error, multiplication can count the same evidence twice. A joint Gaussian model would use a covariance matrix to account for that dependence."
+          },
+          "task": {
+            "title": "Find the reading that cancels the first sensor",
+            "text": "The second sensor reports −0.125. What is the optimal clean estimate under squared error? Give the posterior probability of each sign and the conditional variance. Explain why an unweighted average of the readings gives a different answer."
+          },
+          "rows": [
+            [
+              -0.5,
+              -3.0,
+              0.04743,
+              -0.90515,
+              0.18071
+            ],
+            [
+              -0.25,
+              -1.0,
+              0.26894,
+              -0.46212,
+              0.78645
+            ],
+            [
+              0.0,
+              1.0,
+              0.73106,
+              0.46212,
+              0.78645
+            ],
+            [
+              0.25,
+              3.0,
+              0.95257,
+              0.90515,
+              0.18071
+            ],
+            [
+              0.5,
+              5.0,
+              0.99331,
+              0.98661,
+              0.02659
+            ]
+          ],
+          "probe": [
+            -0.125,
+            0.0,
+            0.5,
+            0.0,
+            1.0
+          ]
         }
       },
       {
@@ -32041,7 +32191,7 @@
         "why": "The squared loss trains a conditional mean noise estimate. The timestep helps the model interpret the observed coordinates.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(12)\ntorch.set_num_threads(1)\n\n\ndef draw(n):\n    clean = 2 * torch.randint(2, (n, 2)).float() - 1 + 0.05 * torch.randn(n, 2)\n    t = torch.rand(n, 1) * 0.98 + 0.01\n    eps = torch.randn_like(clean)\n    noisy = (1 - t).sqrt() * clean + t.sqrt() * eps\n    return torch.cat([noisy, t], dim=1), eps\n\n\ntest, truth = draw(4096)\nmodel = nn.Sequential(\n    nn.Linear(3, 64), nn.SiLU(), nn.Linear(64, 64), nn.SiLU(), nn.Linear(64, 2)\n)\nopt = torch.optim.Adam(model.parameters(), lr=0.005)\nfor _ in range(600):\n    x, target = draw(128)\n    loss = (model(x) - target).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.no_grad():\n    error = (model(test) - truth).square().mean(1)\n    low, high = test[:, 2] < 0.2, test[:, 2] > 0.8\n    print(f\"zero {truth.square().mean():.3f}   model {error.mean():.3f}\")\n    print(f\"low noise {error[low].mean():.3f}   high noise {error[high].mean():.3f}\")\n    assert error.mean() < truth.square().mean()",
         "ref": "https://arxiv.org/abs/2006.11239",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)",
         "predict": "Near pure noise, should a good predictor return something closer to the noisy input or to zero?",
@@ -32264,6 +32414,74 @@
               "reason": "The gathered vector has shape [2]. The noise has shape [2, 1]. Broadcasting produces all four pairings, so each example appears at both noise levels."
             }
           ]
+        },
+        "workshop": {
+          "title": "Train a predictor that needs to know the noise level",
+          "text": "A denoising network sees an observation whose distribution is standard normal at every time. Can it infer the noise level from the observation alone? This is a case where a time feature carries information the input cannot supply.\n\nLet the clean signal x and the added noise ε be independent standard normal variables. At noise amplitude s the observation is `y = √(1 − s²)x + sε`. Its mean is zero and its variance is one for every s. A histogram of the observation cannot reveal which s was used.\n\nThe prediction target is ε. Its relationship with y changes as s changes. We can therefore compare a single shared coefficient with a time-conditioned linear predictor and derive the exact best possible error for each model.",
+          "code": "import torch\nfrom torch import nn\n\ndtype = torch.float64\npairs = torch.cartesian_prod(torch.tensor([-1., 1.], dtype=dtype),\n                             torch.tensor([-1., 1.], dtype=dtype))\nlevels = torch.tensor([.1, .3, .5, .7, .9], dtype=dtype).view(-1, 1)\nclean, noise = pairs.T\ny = (1 - levels.square()).sqrt() * clean + levels * noise\n\ndef fit(feature):\n    layer = nn.Linear(1, 1, bias=False).double()\n    nn.init.zeros_(layer.weight)\n    opt = torch.optim.SGD(layer.parameters(), lr=.4)\n    for _ in range(150):\n        loss = (layer(feature.unsqueeze(-1)).squeeze(-1) - noise).square().mean()\n        opt.zero_grad()\n        loss.backward()\n        opt.step()\n    return layer.weight.item()\n\nshared, conditioned = fit(y), fit(levels * y)\nassert abs(shared - .5) < 1e-9 and abs(conditioned - 1) < 1e-9\n\ndef measure(s):\n    observed = (1 - s**2)**.5 * clean + s * noise\n    plain = (shared * observed - noise).square().mean().item()\n    guided = (conditioned * s * observed - noise).square().mean().item()\n    assert abs(plain - guided - (shared - s)**2) < 1e-9\n    return s, round(plain, 5), round(guided, 5), round(plain - guided, 5)\n\nrows = [measure(s) for s in (.1, .3, .5, .7, .9)]\nprobe = measure(.8)\n\nprint(*['Noise amplitude', 'Shared MSE', 'Conditioned MSE', 'Extra error'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Noise amplitude",
+            "Shared MSE",
+            "Conditioned MSE",
+            "Extra error"
+          ],
+          "target": 3,
+          "hint": "The best error is `1 − 0.8²`. The shared coefficient misses the optimal slope by 0.3. Its extra squared error is the square of that difference.",
+          "solution": "The conditioned error is `1 − 0.64 = 0.36`. The extra error is `(0.5 − 0.8)² = 0.09`. The shared model therefore has MSE 0.45.\n\nThe conditioned model learns a coefficient of one on the product `sy`. This produces the correct slope at every amplitude, including 0.8. The experiment uses a known linear dependence. Interpolation with learned time embeddings and real image distributions requires its own held-out checks.",
+          "theory": {
+            "title": "Derive the two predictors",
+            "text": "For a prediction `by`, the expected squared error is `E[(ε − by)²] = 1 − 2bs + b²`. This follows because `E[y²] = 1` and `E[εy] = s`. Completing the square gives `1 − s² + (b − s)²`.\n\nThe best coefficient at a known level is `b = s`. The irreducible error is `1 − s²`. When the level is hidden, the best shared coefficient is the average of s across training examples. With equally common amplitudes 0.1, 0.3, 0.5, 0.7 and 0.9, that average is 0.5.\n\nThe extra error for the shared predictor is `(0.5 − s)²`. At amplitude 0.9 it incurs 0.16 extra MSE, even though the distribution of observed inputs is unchanged."
+          },
+          "plan": {
+            "title": "Train both predictors from the same data",
+            "text": "Construct a batch with exact first and second moments by pairing every clean sign with every noise sign. These four combinations reproduce the needed moments of independent standard normals. Fit two one-weight models. One receives y alone, and the other receives the product `sy`. Evaluate on fresh noise amplitudes as well as the training levels."
+          },
+          "interpretation": {
+            "title": "Identify when the time feature helps",
+            "text": "At amplitude 0.5, the shared model is already optimal. Farther from that level the conditioned model gains an advantage. The two extreme levels have the same excess error, but their irreducible errors differ considerably.\n\nThe product `sy` allows one parameter to express a different effective slope at each level. Simply adding s as a second input to a linear layer would change the intercept. It would leave the slope on y fixed. A nonlinear network can learn interactions between observation and time if its architecture permits them."
+          },
+          "task": {
+            "title": "Test a level between the training examples",
+            "text": "At noise amplitude 0.8, how much additional MSE does the shared model incur? Calculate the two individual errors and explain why the conditioned model can interpolate to this previously unseen level."
+          },
+          "rows": [
+            [
+              0.1,
+              1.15,
+              0.99,
+              0.16
+            ],
+            [
+              0.3,
+              0.95,
+              0.91,
+              0.04
+            ],
+            [
+              0.5,
+              0.75,
+              0.75,
+              0.0
+            ],
+            [
+              0.7,
+              0.55,
+              0.51,
+              0.04
+            ],
+            [
+              0.9,
+              0.35,
+              0.19,
+              0.16
+            ]
+          ],
+          "probe": [
+            0.8,
+            0.45,
+            0.36,
+            0.09
+          ]
         }
       },
       {
@@ -32283,7 +32501,7 @@
         "why": "At zero stochasticity each step is a deterministic function of the current value and the selected signal strengths.",
         "code": "import numpy as np\n\ninitial = np.random.default_rng(42).standard_normal(4096)\n\n\ndef sample(start, steps):\n    x = start.copy()\n    schedule = np.linspace(0.01, 1.0, steps + 1)\n    for a, b in zip(schedule, schedule[1:]):\n        sigma = np.sqrt(1 - a * a)\n        clean = np.tanh(a * x / sigma**2)\n        noise = (x - a * clean) / sigma\n        x = b * clean + np.sqrt(1 - b * b) * noise\n    return x\n\n\nfor steps in (1, 4, 16, 64):\n    generated = sample(initial, steps)\n    distance = np.abs(np.abs(generated) - 1).mean()\n    print(\n        f\"{steps:2} steps   distance {distance:.4f}   positive {(generated > 0).mean():.3f}\"\n    )\n    np.testing.assert_array_equal(generated, sample(initial, steps))\n    assert np.isfinite(generated).all()",
         "ref": "https://arxiv.org/abs/2010.02502",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Song, Meng & Ermon · Denoising Diffusion Implicit Models (2020)",
         "predict": "With a single jump from almost pure noise to a clean estimate, will most samples land near zero or near the valid modes?",
@@ -32490,6 +32708,80 @@
               "reason": "Updating the signal alone mixes coefficients from two times. Their squared sum is 1.28, violating this schedule’s unit-power convention."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure the variance lost to a short sampling schedule",
+          "text": "A deterministic diffusion sampler starts with a standard normal and uses an exact conditional mean denoiser. Its generated samples have too little variance. How can a correct prediction at each noise level still lead to a distribution error?\n\nConsider a clean standard normal signal mixed with independent standard normal noise. Write the mixture at angle θ as `y = cos(θ)x + sin(θ)ε`. At angle π/2 the observation is pure noise. At angle zero it is clean. The marginal distribution is standard normal throughout the forward process.\n\nThis setup removes training error from the experiment. We know the conditional means exactly, and we know the desired final variance. The remaining discrepancy comes from the finite steps of this deterministic update rule.",
+          "code": "import numpy as np\n\ninitial = np.random.default_rng(89).normal(size=20000)\n\ndef sample(steps):\n    angles = np.linspace(np.pi / 2, 0, steps + 1)\n    y = initial.copy()\n    for current, following in zip(angles, angles[1:]):\n        clean = np.cos(current) * y\n        noise = np.sin(current) * y\n        y = np.cos(following) * clean + np.sin(following) * noise\n    return y\n\ndef measure(steps):\n    result = sample(steps)\n    scale = float(np.cos(np.pi / (2 * steps))**steps)\n    np.testing.assert_allclose(result, initial * scale, atol=1e-12)\n    ratio = float(result.var() / initial.var())\n    assert np.isclose(ratio, scale**2)\n    return steps, round(scale, 6), round(ratio, 6), round(1 - ratio, 6)\n\nrows = [measure(n) for n in (1, 2, 4, 8, 16, 64)]\nprobe = measure(3)\n\nprint(*['Steps', 'Std. ratio', 'Variance ratio', 'Lost fraction'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Steps",
+            "Std. ratio",
+            "Variance ratio",
+            "Lost fraction"
+          ],
+          "target": 2,
+          "hint": "Each step changes the angle by π/6. Its cosine is `√3/2`. Apply that multiplier three times to the value and six times to the variance.",
+          "solution": "The standard deviation ratio is `(√3/2)³ = 3√3/8 ≈ 0.64952`. The variance ratio is `(3/4)³ = 27/64 = 0.421875`. A starting value of two ends at `3√3/4 ≈ 1.29904`.\n\nThe target variance is one, so the three-step sampler loses nearly 58 percent of the variance. Try unequal angle changes that cover the same interval and compare the product of their cosine factors.",
+          "theory": {
+            "title": "Derive the step multiplier",
+            "text": "The conditional means of the clean signal and noise given y are `cos(θ)y` and `sin(θ)y`. They follow from the covariance of each variable with y, whose variance is one.\n\nTo move to angle φ, combine the two estimates using the new coefficients. The result is `[cos(φ)cos(θ) + sin(φ)sin(θ)]y = cos(θ − φ)y`. Each finite step multiplies the current value by the cosine of the angle change.\n\nWith n equal steps from π/2 to zero, the output standard deviation is `cos(π/(2n))^n`. Squaring gives the variance. With two steps each angle change is π/4, so the final standard deviation is one half and the variance is one quarter."
+          },
+          "plan": {
+            "title": "Compare sampling budgets on the same noise bank",
+            "text": "Use a fixed array of Gaussian starting values. Run the deterministic sequence for each budget, explicitly computing the clean and noise estimates at every step. Compare the observed variance ratio with the theoretical result. Use the ratio to remove variation in the finite starting sample."
+          },
+          "interpretation": {
+            "title": "Read the effect of step size",
+            "text": "A single jump from pure noise yields zero for every example because the conditional mean of the clean signal is zero there. With more steps, the cosine factors lie closer to one and the accumulated variance loss becomes smaller.\n\nThe conditional mean predicts the center of a distribution. In this experiment, replacing the unknown clean value and noise with their conditional means at each finite step discards some variability. The result illustrates a limitation of the chosen discretization. Other update rules and schedules can behave differently."
+          },
+          "task": {
+            "title": "Calculate the result of three steps",
+            "text": "Use three equally spaced angle changes. What fraction of the original variance remains after the final step? Compute the standard deviation ratio as well. What happens to a starting value of two?"
+          },
+          "rows": [
+            [
+              1,
+              0.0,
+              0.0,
+              1.0
+            ],
+            [
+              2,
+              0.5,
+              0.25,
+              0.75
+            ],
+            [
+              4,
+              0.728553,
+              0.53079,
+              0.46921
+            ],
+            [
+              8,
+              0.856232,
+              0.733133,
+              0.266867
+            ],
+            [
+              16,
+              0.925676,
+              0.856877,
+              0.143123
+            ],
+            [
+              64,
+              0.980906,
+              0.962177,
+              0.037823
+            ]
+          ],
+          "probe": [
+            3,
+            0.649519,
+            0.421875,
+            0.578125
+          ]
         }
       }
     ],
@@ -32498,7 +32790,8 @@
       "summary": "Explore decision-making and generative modeling in tiny worlds. Then make inference cheaper and check which results survive.",
       "art": "frontier",
       "prerequisite": "attention"
-    }
+    },
+    "project": "Compare diffusion trajectories with exact probability calculations"
   },
   {
     "title": "Efficient inference",
@@ -32531,7 +32824,7 @@
         "why": "With a probability target, kl_div takes log predictions first and target probabilities second. Batchmean averages the summed per-class divergences over examples.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(5)\ntorch.set_num_threads(1)\nx = torch.tensor([[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]])\nteacher = torch.tensor(\n    [[7.0, 3.0, 0.0], [0.0, 6.0, 2.0], [0.0, 2.0, 6.0], [4.0, 0.0, 2.0]]\n)\ntemperature = 3.0\ntarget = (teacher / temperature).softmax(-1)\nstudent = nn.Linear(2, 3)\nopt = torch.optim.Adam(student.parameters(), lr=0.05)\nfor step in range(151):\n    logits = student(x)\n    soft = (\n        F.kl_div((logits / temperature).log_softmax(-1), target, reduction=\"batchmean\")\n        * temperature**2\n    )\n    hard = F.cross_entropy(logits, teacher.argmax(1))\n    loss = 0.7 * soft + 0.3 * hard\n    if step in (0, 50, 150):\n        hits = (logits.argmax(1) == teacher.argmax(1)).sum().item()\n        print(\n            f\"{step}   scaled KL {soft.item():.3f}   hard CE {hard.item():.3f}   agreement {hits}/4\"\n        )\n    if step == 0:\n        start = loss.item()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nassert loss.item() < start",
         "ref": "https://arxiv.org/abs/1503.02531",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Hinton, Vinyals & Dean · Distilling the Knowledge in a Neural Network (2015)",
         "predict": "For teacher scores [7, 3, 0], which of the two losing classes should receive more probability after smoothing?",
@@ -32747,6 +33040,74 @@
               "reason": "These probabilities preserve information about the losing classes, but their ratio stays at four to one. The temperature must operate before softmax to produce the requested softened distribution."
             }
           ]
+        },
+        "workshop": {
+          "title": "Trace the temperature correction in a student’s gradient",
+          "text": "A teacher gives three classes very different logits. A student starts with equal scores for all three. When the distillation temperature increases, the targets become softer and the student’s gradients shrink. Why do distillation recipes often multiply the loss by the square of the temperature?\n\nThe teacher distribution and the student distribution both use the same temperature T. The distillation loss is the KL divergence from the teacher distribution to the student distribution. The teacher is fixed. We want the gradient that changes the student’s original logits.\n\nTwo different effects influence its scale. Temperature enters the derivative of the student’s softmax, and it changes the probability differences that drive the gradient. We can see each effect by computing the derivatives directly.",
+          "code": "from math import log\nimport torch\nfrom torch.nn.functional import kl_div\n\nteacher = torch.tensor([log(16), log(4), 0.], dtype=torch.float64)\nstudent = torch.zeros_like(teacher, requires_grad=True)\nlimit = (teacher.mean() - teacher) / len(teacher)\n\ndef measure(t):\n    q = (teacher / t).softmax(0)\n    log_p = (student / t).log_softmax(0)\n    loss = kl_div(log_p, q, reduction=\"sum\")\n    raw, = torch.autograd.grad(loss, student, retain_graph=True)\n    scaled, = torch.autograd.grad(t**2 * loss, student)\n    torch.testing.assert_close(raw, (log_p.exp() - q) / t)\n    torch.testing.assert_close(scaled, t**2 * raw)\n    assert abs(scaled.sum().item()) < 1e-12\n    return t, round(q[0].item(), 5), round(raw[0].item(), 6), round(scaled[0].item(), 6)\n\nrows = [measure(t) for t in (1, 4, 8, 16, 64)]\nassert abs(rows[-1][-1] - limit[0].item()) < .01\nprobe = measure(2)\n\nprint(*['Temperature', 'Teacher leader', 'Raw gradient', 'Scaled gradient'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Temperature",
+            "Teacher leader",
+            "Raw gradient",
+            "Scaled gradient"
+          ],
+          "target": 3,
+          "hint": "The teacher’s exponential weights at this temperature are four, two and one. The student assigns one third to each class. Multiply the probability difference by two for the scaled gradient.",
+          "solution": "The first probability difference is `1/3 − 4/7 = −5/21`. The unscaled gradient is `−5/42 ≈ −0.119048`. The scaled gradient is `−10/21 ≈ −0.476190`. Subtracting a positive learning rate times this negative derivative increases the leading logit.\n\nTry adding a constant to every teacher logit. The probabilities and both gradients stay fixed. The same invariance explains why the high-temperature approximation uses centered logits.",
+          "theory": {
+            "title": "Differentiate the softened comparison",
+            "text": "Write q for the teacher probabilities and p for the student probabilities. For a student logit `zᵢ`, the derivative of the unscaled KL is `(pᵢ − qᵢ)/T`. The derivative of the loss multiplied by `T²` is `T(pᵢ − qᵢ)`.\n\nAt high temperature, a softmax over C classes approaches the uniform distribution. Its first-order deviation for class i is approximately `(zᵢ − mean(z))/(CT)`. The scaled gradient then approaches the difference between the centered student and teacher logits divided by C.\n\nUse teacher logits `[log(16), log(4), 0]` and student logits `[0, 0, 0]`. The high-temperature limit for the leading gradient is `−log(4)/3 ≈ −0.4621`. The finite-temperature result can differ from this limit."
+          },
+          "plan": {
+            "title": "Verify both gradients with autograd",
+            "text": "Hold the student at its initial logits. Compute the softened KL at several temperatures and differentiate both versions. Check the signs and the role of the squared temperature. Compare the leading gradient with the limit from the derivation."
+          },
+          "interpretation": {
+            "title": "Check what the multiplication preserves",
+            "text": "At large T the raw gradient becomes very small. The scaled gradient remains near a nonzero limit. Both versions sum to zero across classes because a common offset to all logits leaves the probabilities unchanged.\n\nThe squared-temperature factor is a scale correction. It does not make the loss independent of temperature. The teacher can still distribute probability differently across the losing classes, and the finite-temperature gradient can change direction as well as magnitude."
+          },
+          "task": {
+            "title": "Derive the scaled gradient at temperature two",
+            "text": "What is the scaled derivative for the first student logit at `T = 2`? Calculate the unscaled derivative and state which direction a gradient descent step would move that logit."
+          },
+          "rows": [
+            [
+              1,
+              0.7619,
+              -0.428571,
+              -0.428571
+            ],
+            [
+              4,
+              0.45308,
+              -0.029937,
+              -0.478994
+            ],
+            [
+              8,
+              0.39246,
+              -0.007391,
+              -0.473047
+            ],
+            [
+              16,
+              0.36259,
+              -0.001829,
+              -0.468181
+            ],
+            [
+              64,
+              0.34058,
+              -0.000113,
+              -0.46373
+            ]
+          ],
+          "probe": [
+            2,
+            0.57143,
+            -0.119048,
+            -0.47619
+          ]
         }
       },
       {
@@ -32766,7 +33127,7 @@
         "why": "Matrix multiplication distributes over addition. Agreement tests the implementation and says nothing on its own about task quality.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(20)\nbase = torch.randn(12, 16)\ntarget = base + torch.randn(12, 2) @ torch.randn(2, 16)\nx, test = torch.randn(128, 16), torch.randn(32, 16)\na = nn.Parameter(0.1 * torch.randn(2, 16))\nb = nn.Parameter(torch.zeros(12, 2))\nopt = torch.optim.Adam([a, b], lr=0.05)\n\n\ndef adapted(x):\n    return x @ base.T + (x @ a.T) @ b.T\n\n\nfor _ in range(300):\n    loss = (adapted(x) - x @ target.T).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.no_grad():\n    merged = base + b @ a\n    torch.testing.assert_close(adapted(test), test @ merged.T, atol=1e-5, rtol=1e-5)\n    print(\"trainable\", a.numel() + b.numel(), \"full\", base.numel())\n    print(f\"target MSE {(adapted(test) - test @ target.T).square().mean():.7f}\")\n    print(f\"merge max error {(adapted(test) - test @ merged.T).abs().max():.2g}\")",
         "ref": "https://arxiv.org/abs/2106.09685",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Hu et al. · LoRA, Low-Rank Adaptation of Large Language Models (2021)",
         "predict": "With 16 inputs, 12 outputs and rank two, how many weights can the adapter train? How many would a full update need?",
@@ -32933,6 +33294,147 @@
               "reason": "A square base matrix makes the transpose dimensionally legal. Here the transposed update annihilates the test vector. Keep the multiplication order consistent with the layer’s weight layout."
             }
           ]
+        },
+        "workshop": {
+          "title": "Predict the first update of a low-rank adapter",
+          "text": "A low-rank adapter starts with one random factor and one zero factor. Its initial correction is zero. Which parameters can learn on the first step, and how much of a desired change can that first step recover?\n\nFor a frozen projection W, the adapted projection is `W + BA`. Let A extract r features from the input and B return a correction to the output space. Initializing B to zero preserves the base model’s predictions while leaving a route for gradients to reach B.\n\nStudy four input coordinates and four output coordinates. The target is a known diagonal change to the base projection. Use the unit input vectors as a batch so that fitting the outputs is equivalent to fitting every column of the target matrix.",
+          "code": "import torch\n\neye = torch.eye(4, dtype=torch.float64)\nbase = 2 * eye\ndelta = torch.diag(torch.tensor([4., 3., 2., 1.], dtype=eye.dtype))\ntarget = eye @ (base + delta).T\n\ndef first_step(selector):\n    a = selector.clone().requires_grad_()\n    b = torch.zeros(4, len(a), dtype=eye.dtype, requires_grad=True)\n    prediction = eye @ base.T + (eye @ a.T) @ b.T\n    loss = .5 * (prediction - target).square().sum()\n    da, db = torch.autograd.grad(loss, (a, b))\n    assert torch.count_nonzero(da) == 0\n    next_a, next_b = a - da, b - db\n    change = next_b @ next_a\n    torch.testing.assert_close(change, delta @ selector.T @ selector)\n    x = eye.new_tensor([[2., -1., 3., .5]])\n    torch.testing.assert_close(x @ (base + change).T, x @ base.T + (x @ next_a.T) @ next_b.T)\n    return int((delta - change).square().sum())\n\ndef measure(rank):\n    front = first_step(eye[:rank])\n    back = first_step(eye[-rank:])\n    return rank, 8 * rank, front, back, 30 - front\n\nrows = [measure(r) for r in (1, 3, 4)]\nprobe = measure(2)\nviews = {\"Target change\": delta.tolist(), \"First two\": (delta @ eye[:2].T @ eye[:2]).tolist(),\n         \"Last two\": (delta @ eye[-2:].T @ eye[-2:]).tolist()}\n\nprint(*['Rank', 'Parameters', 'Front residual', 'Back residual', 'Front recovered'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Rank",
+            "Parameters",
+            "Front residual",
+            "Back residual",
+            "Front recovered"
+          ],
+          "target": 2,
+          "hint": "The front adapter captures the first two diagonal entries. Square the remaining entries and add them. Each factor contains two rows or columns of length four.",
+          "solution": "The front residual is `2² + 1² = 5`. The back residual is `4² + 3² = 25`. Each factor contains eight scalars, giving sixteen trainable parameters in total.\n\nAt this tiny size the two factors use as many scalars as a dense four-by-four update. A large square projection of width d uses `2dr` adapter parameters versus `d²` dense parameters. Storage improves when `r < d/2`.",
+          "theory": {
+            "title": "Derive the gradients at initialization",
+            "text": "Let the target correction be D and use the loss `½‖BA − D‖²`, where the squared norm sums all matrix entries. The derivative with respect to B is `(BA − D)Aᵀ`. The derivative with respect to A is `Bᵀ(BA − D)`.\n\nAt `B = 0` the first gradient is `−DAᵀ` and the second is zero. With a unit learning rate, the first update sets `B = DAᵀ`. The resulting correction is `DAᵀA`.\n\nIf the rows of A are distinct unit coordinate vectors, `AᵀA` selects the corresponding columns. For `D = diag(4,3,2,1)` the total squared energy is thirty. Choosing the first two coordinates recovers `16 + 9 = 25` of those units. Choosing the last two recovers only `4 + 1 = 5`."
+          },
+          "plan": {
+            "title": "Compare two initializations at the same rank",
+            "text": "Use a fixed base matrix and fit the two factors on the four basis inputs. Initialize A with either the first or the last r coordinate vectors. Take a single simultaneous gradient step. Compare the squared energy left in the prediction error and check the merged projection on a new input."
+          },
+          "interpretation": {
+            "title": "Inspect the role of the initial directions",
+            "text": "The two adapters have the same rank and the same initial output. Their first updates differ because the initial rows of A select different input directions. Rank controls how many independent directions are available. The choice of those directions affects how much of this particular target is visible.\n\nStarting both factors at zero would give both gradients zero. Starting B at zero and A with nonzero rows avoids that problem. After B moves, A can receive a gradient on subsequent steps. For this diagonal example, exact coordinate selectors can still restrict the directions that learning explores."
+          },
+          "task": {
+            "title": "Calculate the residual at rank two",
+            "text": "Use the first two coordinate vectors as the rows of A. What squared error remains after the first step? Compare with the last-two initialization and calculate how many trainable scalars each adapter uses."
+          },
+          "rows": [
+            [
+              1,
+              8,
+              14,
+              29,
+              16
+            ],
+            [
+              3,
+              24,
+              1,
+              16,
+              29
+            ],
+            [
+              4,
+              32,
+              0,
+              0,
+              30
+            ]
+          ],
+          "probe": [
+            2,
+            16,
+            5,
+            25,
+            25
+          ],
+          "views": {
+            "Target change": [
+              [
+                4.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                3.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                2.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "First two": [
+              [
+                4.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                3.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "Last two": [
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                2.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          }
         }
       },
       {
@@ -32952,7 +33454,7 @@
         "why": "Every float32 scale occupies four bytes. Packed weights and scales both belong in the storage budget.",
         "code": "import torch\n\ntorch.manual_seed(11)\nw = torch.randn(8, 32)\nw[0] *= 100\nw[1] *= 0.01\nw[2] = 0\nx = torch.randn(128, 32)\nfor per_row in (False, True):\n    limit = w.abs().amax(1, keepdim=True) if per_row else w.abs().max()\n    scale = torch.where(limit > 0, limit / 127, torch.ones_like(limit))\n    codes = (w / scale).round().clamp(-127, 127).to(torch.int8)\n    restored = codes.float() * scale\n    error = (x @ restored.T - x @ w.T).square().mean(0)\n    total = codes.numel() * codes.element_size() + scale.numel() * scale.element_size()\n    print(\n        \"per row\",\n        per_row,\n        \"bytes\",\n        total,\n        \"small row nonzeros\",\n        codes[1].count_nonzero().item(),\n    )\n    print(f\"small row MSE {error[1]:.3g}   mean MSE {error.mean():.3g}\")\n    assert (w - restored).abs().le(scale / 2 + 1e-5).all()",
         "ref": "https://arxiv.org/abs/1712.05877",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Jacob et al. · Quantization and Training of Neural Networks (2017)",
         "predict": "If the largest magnitude is 127, which weights round to zero under a single tensor-wide scale?",
@@ -33114,6 +33616,81 @@
               "reason": "This takes the largest positive entry globally. The negative extreme now exceeds the available range and is clipped. Small weights still collapse to zero."
             }
           ]
+        },
+        "workshop": {
+          "title": "Choose a clipping threshold for an outlier",
+          "text": "One extreme weight determines the scale of a quantized layer. A smaller clipping threshold would give the ordinary weights a finer grid. How much error would it introduce on the extreme weight, and when would that trade-off be worthwhile?\n\nWith signed integer codes from −127 through 127 and a chosen magnitude limit c, the step size is `c/127`. Values outside the interval from −c to c saturate at the nearest endpoint. Values inside the interval are rounded to the nearest grid point.\n\nThe same representation can be assessed in two ways. Weight error counts each coefficient equally. Prediction error depends on how often the model sees inputs that use each coefficient. This experiment chooses a case where the two criteria favor different thresholds.",
+          "code": "import numpy as np\n\nw = np.r_[8., np.tile([.02, -.02], 512)]\nstd = np.r_[.01, np.ones(1024)]\n\ndef measure(limit):\n    step = limit / 127\n    codes = np.rint(np.clip(w, -limit, limit) / step).astype(np.int8)\n    restored = codes.astype(float) * step\n    error = restored - w\n    ordinary = float(np.square(error[1:]).sum())\n    outlier = float((error[0] * std[0])**2)\n    prediction = float(np.square(error * std).sum())\n    basis_outputs = np.sqrt(len(w)) * std * error\n    assert np.isclose(prediction, np.mean(basis_outputs**2))\n    assert abs(error[0]) == 8 - limit\n    return (limit, round(float(np.square(error).sum()), 6),\n            round(ordinary, 6), round(outlier, 6), round(prediction, 6))\n\nrows = [measure(c) for c in (1., 2., 2.54, 5., 8.)]\nprobe = measure(4.)\n\nprint(*['Clip limit', 'Weight error²', 'Ordinary error²', 'Outlier output error²', 'Output MSE'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Clip limit",
+            "Weight error²",
+            "Ordinary error²",
+            "Outlier output error²",
+            "Output MSE"
+          ],
+          "target": 3,
+          "hint": "Multiply the squared change in the outlier weight by the second moment of its input. The centered input has standard deviation 0.01.",
+          "solution": "The weight changes from eight to four, so its squared error is sixteen. Its expected contribution to the output MSE is `16 × 0.01² = 0.0016`. The input’s variance is one ten-thousandth of the ordinary features’ variance.\n\nEach ordinary coefficient has magnitude `4/127` after rounding. Its squared error is `(4/127 − 0.02)²`. Multiplying that by 1,024 and adding the outlier contribution yields 0.136931 to six decimal places. The original limit of eight gives 0.4096 on these inputs.",
+          "theory": {
+            "title": "Separate the clipping and rounding costs",
+            "text": "Consider a linear layer with one weight of eight and 1,024 ordinary weights of magnitude 0.02. The large weight multiplies a feature with standard deviation 0.01. Every other feature has standard deviation one. Assume the features are independent and centered.\n\nWith limit eight, the step is `8/127 ≈ 0.063`. The ordinary weights round to zero. Their total squared error is `1024 × 0.02² = 0.4096`. The outlier itself is preserved exactly.\n\nWith limit four, the outlier is clipped by four. Its squared weight error is sixteen. Its expected contribution to squared output error is just `16 × 0.01² = 0.0016`. The ordinary weights now round to one step of magnitude `4/127`, reducing their combined squared error."
+          },
+          "plan": {
+            "title": "Quantize and compare two objectives",
+            "text": "Use alternating signs for the ordinary weights. Compute the code array, restore the weights and measure the errors. Check the expected output error by applying the error vector to a batch of scaled basis inputs. That batch contains only one active coordinate per row and has the chosen second moments."
+          },
+          "interpretation": {
+            "title": "Compare the best thresholds",
+            "text": "The smallest weight error occurs at a limit of eight, but the lowest output MSE in this sweep occurs at 2.54. At that limit the step size is exactly 0.02. Every ordinary weight lies on the quantization grid. The outlier loses more than five units of weight, yet the total output MSE is small because its input has very little energy.\n\nThis comparison depends on the assumed input distribution. If the rarely active feature becomes important on new data, clipping it can cause severe errors. Evaluate candidate thresholds on representative inputs and inspect rare cases separately before choosing a deployment configuration."
+          },
+          "task": {
+            "title": "Calculate the cost of clipping at four",
+            "text": "For a clip limit of four, how much expected squared prediction error comes from the outlier alone? Compute its squared weight error, then explain why the two numbers differ by a factor of ten thousand."
+          },
+          "rows": [
+            [
+              1.0,
+              49.013434,
+              0.013434,
+              0.0049,
+              0.018334
+            ],
+            [
+              2.0,
+              36.018513,
+              0.018513,
+              0.0036,
+              0.022113
+            ],
+            [
+              2.54,
+              29.8116,
+              0.0,
+              0.002981,
+              0.002981
+            ],
+            [
+              5.0,
+              9.384205,
+              0.384205,
+              0.0009,
+              0.385105
+            ],
+            [
+              8.0,
+              0.4096,
+              0.4096,
+              0.0,
+              0.4096
+            ]
+          ],
+          "probe": [
+            4.0,
+            16.135331,
+            0.135331,
+            0.0016,
+            0.136931
+          ]
         }
       },
       {
@@ -33133,7 +33710,7 @@
         "why": "Each generated position contributes one more key and one more value per head. A cache trades memory for reuse.",
         "code": "import torch\nfrom torch.nn import functional as F\n\ntorch.manual_seed(8)\nq, k, v = torch.randn(3, 1, 2, 6, 4)\nfull = F.scaled_dot_product_attention(q, k, v, is_causal=True)\nkeys, values = k[:, :, :0], v[:, :, :0]\nout = []\nfor t in range(q.size(2)):\n    keys = torch.cat([keys, k[:, :, t : t + 1]], dim=2)\n    values = torch.cat([values, v[:, :, t : t + 1]], dim=2)\n    latest = F.scaled_dot_product_attention(\n        q[:, :, t : t + 1], keys, values, is_causal=False\n    )\n    out.append(latest)\ncached = torch.cat(out, dim=2)\ntorch.testing.assert_close(cached, full)\nprint(\"cache bytes\", sum(t.numel() * t.element_size() for t in (keys, values)))\nprint(\"max error\", f\"{(cached - full).abs().max():.2g}\")",
         "ref": "https://huggingface.co/docs/transformers/en/cache_explanation",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Hugging Face Transformers · How caching works",
         "predict": "For batch one, two heads, six positions, head width four and float32, how many bytes do the keys and values together occupy?",
@@ -33291,6 +33868,88 @@
               "reason": "The last cached key has position two, but the new query has already advanced one position. Subtracting one prevents the token from using its own key and value."
             }
           ]
+        },
+        "workshop": {
+          "title": "Count the copies hidden inside a growing cache",
+          "text": "A decoder saves its keys and values so it can reuse them on the next token. The simplest implementation concatenates new tensors onto the old cache. That works, but each concatenation can copy the entire prefix into a new allocation.\n\nAn alternative reserves a buffer in advance and writes each new token into a slice. The attention operation then reads only the filled prefix. The two implementations can produce identical outputs while moving very different amounts of data when the cache grows.\n\nWe will measure the bytes written to the cache during construction. This is an exact accounting exercise for these tensor operations. It excludes the reads by attention, temporary buffers inside kernels and any implementation-specific memory traffic.",
+          "code": "import torch\nfrom torch.nn.functional import scaled_dot_product_attention as attention\n\ntorch.set_num_threads(1)\ngen = torch.Generator().manual_seed(9)\nq, k, v = torch.randn(3, 1, 2, 64, 4, generator=gen)\n\ndef measure(n):\n    expected = attention(q[:, :, :n], k[:, :, :n], v[:, :, :n], is_causal=True)\n    key, value = k[:, :, :0], v[:, :, :0]\n    keys = torch.empty_like(k[:, :, :n])\n    values = torch.empty_like(v[:, :, :n])\n    copied = written = 0\n    cell = q.element_size()\n    for i in range(n):\n        query = q[:, :, i:i+1]\n        new_k, new_v = k[:, :, i:i+1], v[:, :, i:i+1]\n        key = torch.cat([key, new_k], dim=2)\n        value = torch.cat([value, new_v], dim=2)\n        copied += (key.numel() + value.numel()) * cell\n        keys[:, :, i:i+1].copy_(new_k)\n        values[:, :, i:i+1].copy_(new_v)\n        written += (new_k.numel() + new_v.numel()) * cell\n        correct = expected[:, :, i:i+1]\n        torch.testing.assert_close(attention(query, key, value), correct)\n        torch.testing.assert_close(attention(query, keys[:, :, :i+1], values[:, :, :i+1]), correct)\n    assert copied == written * (n + 1) // 2\n    return n, copied, written, copied - written, round(copied / written, 2)\n\nrows = [measure(t) for t in (1, 4, 8, 16, 32, 64)]\nprobe = measure(12)\n\nprint(*['Tokens', 'Concat bytes', 'Buffer bytes', 'Extra bytes', 'Write ratio'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Tokens",
+            "Concat bytes",
+            "Buffer bytes",
+            "Extra bytes",
+            "Write ratio"
+          ],
+          "target": 1,
+          "hint": "The concatenation writes `1 + 2 + … + 12 = 78` token-sized blocks. The buffer writes twelve blocks. Each block contains 64 bytes.",
+          "solution": "Concatenation writes `78 × 64 = 4,992` bytes. Preallocation writes `12 × 64 = 768` bytes. The ratio is `78/12 = 6.5`, and the extra writes total 4,224 bytes.\n\nEach new token still requires its own key and value in either implementation. The preallocated buffer has room ready for those entries. Its valid prefix grows without copying the entries that were already there.",
+          "theory": {
+            "title": "Compute the write volume",
+            "text": "Use one sequence, two key-value heads, a head width of four and float32 entries. One token stores eight key scalars and eight value scalars. At four bytes per scalar the total is 64 bytes per token.\n\nWith concatenation, the first step writes 64 bytes, the second writes 128 and the third writes 192. Building a cache for n tokens writes `64 × n(n + 1)/2` bytes. Only the last allocation needs to be retained for inference.\n\nWith preallocation, each step writes the new 64 bytes once. Building a cache of length n writes `64n` bytes. Both methods end with the same number of valid key and value elements."
+          },
+          "plan": {
+            "title": "Verify both implementations against full causal attention",
+            "text": "Use the same random queries, keys and values for every prefix length. Compare concatenation and preallocation with a full masked call. In the one-query calls, the cache already contains only eligible positions. Track the written bytes for each method during the loop."
+          },
+          "interpretation": {
+            "title": "Distinguish resident memory from total writes",
+            "text": "At 64 tokens, both caches contain 4,096 bytes of valid data. The concatenation path has written more than thirty times that size over the sequence. The buffer path has written each valid element once.\n\nA preallocated cache needs a capacity decision. Reserving a very long context for a short request can waste resident memory. A paged cache can allocate storage in blocks as the sequence grows. A speed comparison would need measurements from the target runtime and its attention kernels."
+          },
+          "task": {
+            "title": "Audit a twelve-token sequence",
+            "text": "How many bytes does the concatenation method write for twelve tokens? Calculate the bytes written by the buffer method and the ratio of the two totals. Explain why the cache still grows in both cases."
+          },
+          "rows": [
+            [
+              1,
+              64,
+              64,
+              0,
+              1.0
+            ],
+            [
+              4,
+              640,
+              256,
+              384,
+              2.5
+            ],
+            [
+              8,
+              2304,
+              512,
+              1792,
+              4.5
+            ],
+            [
+              16,
+              8704,
+              1024,
+              7680,
+              8.5
+            ],
+            [
+              32,
+              33792,
+              2048,
+              31744,
+              16.5
+            ],
+            [
+              64,
+              133120,
+              4096,
+              129024,
+              32.5
+            ]
+          ],
+          "probe": [
+            12,
+            4992,
+            768,
+            4224,
+            6.5
+          ]
         }
       }
     ],
@@ -33299,6 +33958,7 @@
       "summary": "Explore decision-making and generative modeling in tiny worlds. Then make inference cheaper and check which results survive.",
       "art": "frontier",
       "prerequisite": "attention"
-    }
+    },
+    "project": "Verify a smaller model and the memory it uses"
   }
 ]
