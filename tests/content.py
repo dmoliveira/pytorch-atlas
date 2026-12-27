@@ -37,6 +37,17 @@ workshops = set()
 for i, m in enumerate(course, 1):
     notebook = json.loads((docs / "notebooks" / f"{i:02}.ipynb").read_text())
     assert notebook["nbformat"] == 4 and len(m["lessons"]) == 4
+    restricted = [
+        "".join(cell["source"])
+        for cell in notebook["cells"]
+        if "requires-apple-silicon" in cell["metadata"].get("tags", [])
+    ]
+    assert len(restricted) == int(i == 10)
+    if restricted:
+        assert (
+            "import coremltools" in restricted[0]
+            and "ATLAS_COREML" not in restricted[0]
+        )
     source = "\n".join(
         "".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"
     )

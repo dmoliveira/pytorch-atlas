@@ -9198,7 +9198,7 @@
         "why": "The embedding controls one lookup table. Later operations still need a padding policy.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(3)\nvocab = {\"blue\": 2, \"sky\": 3}\nids = torch.tensor([vocab.get(t, 1) for t in \"blue sky blue\".split()] + [0])\nword = nn.Embedding(4, 8, padding_idx=0)\nposition = nn.Embedding(4, 8)\nx = word(ids) + position(torch.arange(len(ids)))\nx = x.masked_fill(ids.eq(0)[:, None], 0)\nprint(ids, x)\nassert x[-1].abs().sum() == 0",
         "ref": "https://arxiv.org/abs/1706.03762",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Vaswani et al. · Attention Is All You Need",
         "predict": "The same word appears twice. Which rows are equal before positions are added? What should the padded row look like afterward?",
@@ -9308,6 +9308,74 @@
               "reason": "The new tensor has the correct shape, but its entries identify batch rows. Every token inside a row would receive identical positional information."
             }
           ]
+        },
+        "workshop": {
+          "title": "Preserve positions when the same sentence gets more padding",
+          "text": "A sentence can occupy different columns in two batches. Give the real words consistent position IDs and test the effect on their embeddings.\n\nA tokenizer maps words or smaller pieces to integers. A learned word table retrieves a vector for each integer. A position table supplies a second vector based on the place of the token in the sequence. Adding the two vectors lets a model distinguish identical words in different positions.\n\nRight padding adds empty slots after a sequence. Left padding inserts them before the first word. The choice can be convenient for batched decoding, where the latest token should be at the right edge. It also changes the physical column numbers of every real word. A model trained with position zero for the first token should receive that convention consistently.",
+          "code": "import torch\nfrom torch.nn import Embedding\n\nword = Embedding.from_pretrained(torch.tensor([[0., 0.], [1., 0.], [2., 0.], [3., 0.]]))\nposition = Embedding.from_pretrained(torch.tensor([[0., 2. * i] for i in range(16)]))\nreal = torch.tensor([2, 3, 2])\nreference = word(real) + position(torch.arange(len(real)))\n\ndef measure(pads):\n    ids = torch.cat([torch.zeros(pads, dtype=torch.long), real])\n    mask = ids.ne(0)\n    locations = (mask.long().cumsum(0) - 1).clamp_min(0)\n    corrected = (word(ids) + position(locations)).masked_fill(~mask[:, None], 0)\n    naive = word(ids) + position(torch.arange(len(ids)))\n    torch.testing.assert_close(corrected[mask], reference)\n    assert corrected[~mask].count_nonzero() == 0\n    return pads, int(locations[-1]), float((corrected[mask] - reference).abs().max()), float((naive[mask] - reference).abs().max())\n\nrows = [measure(p) for p in (0, 1, 2, 4, 8)]\nprobe = measure(3)\n\nprint(*['Left pads', 'Last position', 'Corrected error', 'Column error'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Left pads",
+            "Last position",
+            "Corrected error",
+            "Column error"
+          ],
+          "target": 3,
+          "hint": "The real words occupy columns three through five. Their position contribution is twice the column number.",
+          "solution": "The raw vectors become `[2,6]`, `[3,8]` and `[2,10]`. Each second coordinate is six larger than the reference, so the maximum error is six. The corrected position IDs remain zero through two.\n\nWith right padding the real words occupy columns zero through two. Raw indexing now happens to match the reference. A test suite containing only right-padded examples would miss the left-padding problem. Add both padding directions and one unpadded sequence before relying on the calculation.",
+          "theory": {
+            "title": "Derive the position map",
+            "text": "Use the sentence `go now go` with token IDs `[2,3,2]`. Its first and final words share an embedding row. With two left pads the IDs are `[0,0,2,3,2]`. The real-token mask is `[0,0,1,1,1]`. The running count of real tokens is `[0,0,1,2,3]`. Subtract one at each real token to obtain positions `[0,1,2]`.\n\nLet the first coordinate of the word embedding equal the token ID, and the second coordinate of the position embedding equal twice the position. The three real vectors are then `[2,0]`, `[3,2]` and `[2,4]`. Using absolute columns as positions would add four to the second coordinate of every real vector in the padded version.\n\nThe accumulated positions work for left padding under this convention. Some architectures deliberately use absolute column indices or a different positional scheme. In those cases preserve the convention that matches training and check the attention mask separately."
+          },
+          "plan": {
+            "title": "Compare two position policies",
+            "text": "Construct deterministic embedding tables with PyTorch. Use a mask to remove the padding positions after adding token and position vectors. Record the last position ID and the largest deviation from the unpadded embeddings. Compare the cumulative-count policy with raw column indices."
+          },
+          "interpretation": {
+            "title": "Check invariance at the right level",
+            "text": "The corrected embeddings match at every padding length. The column-based error increases by two for each pad. A comparison of token IDs alone would miss the difference because the word lookup itself remains correct.\n\nA padding-aware loss can ignore padded targets while still allowing the model to attend to padded keys. Correct input vectors and a correct loss mask therefore do not guarantee correct attention. Test each layer with a perturbed pad value and compare outputs on valid positions. In a decoder cache, also check the position assigned to each newly appended token."
+          },
+          "task": {
+            "title": "Shift the sentence by three columns",
+            "text": "With three left pads, what is the largest embedding error from using raw column indices? Write the three resulting vectors and compare them with the unpadded reference. Explain why the same raw policy gives a different result under right padding."
+          },
+          "rows": [
+            [
+              0,
+              2,
+              0.0,
+              0.0
+            ],
+            [
+              1,
+              2,
+              0.0,
+              2.0
+            ],
+            [
+              2,
+              2,
+              0.0,
+              4.0
+            ],
+            [
+              4,
+              2,
+              0.0,
+              8.0
+            ],
+            [
+              8,
+              2,
+              0.0,
+              16.0
+            ]
+          ],
+          "probe": [
+            3,
+            2,
+            0.0,
+            6.0
+          ]
         }
       },
       {
@@ -9327,7 +9395,7 @@
         "why": "Softmax over the last dimension creates one probability distribution per query.",
         "code": "import torch\nfrom torch.nn.functional import scaled_dot_product_attention\n\ntorch.manual_seed(7)\nq, k, v = torch.randn(3, 1, 1, 4, 8)\nscores = q @ k.transpose(-1, -2) / 8**0.5\nallowed = torch.ones(4, 4, dtype=torch.bool).tril()\np = scores.masked_fill(~allowed, -torch.inf).softmax(-1)\nprint(p[0, 0])\ntorch.testing.assert_close(p @ v, scaled_dot_product_attention(q, k, v, is_causal=True))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "PyTorch · Scaled dot-product attention",
         "predict": "With four causal tokens, how many entries in the 4 × 4 attention matrix must be zero? What is the first row?",
@@ -9516,6 +9584,68 @@
               "reason": "Masking after normalization deletes the forbidden weight but leaves its contribution in the denominator. The remaining weights sum to about 0.0133 and depend on a future token."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure how score scaling changes a head’s selectivity",
+          "text": "A query retrieves a value from two keys. Test how increasing the feature width changes the attention weights, then check the calculation against PyTorch’s attention operator.\n\nA dot product sums one contribution from each feature. When query and key entries have unit variance and independent zero means, the score has variance equal to the feature width. The typical size therefore grows with the square root of that width. A softmax applied to increasingly large score gaps can become nearly one-hot.\n\nScaled dot-product attention divides the scores by the square root of the key width before applying softmax. This keeps the typical scale more consistent under those assumptions. It does not force uniform weights. A large query can still produce a very selective distribution.",
+          "code": "import torch\nfrom torch.nn.functional import scaled_dot_product_attention\n\ndef measure(n):\n    d = n * n\n    q = torch.ones(1, 1, 1, d, dtype=torch.float64)\n    k = torch.zeros(1, 1, 2, d, dtype=q.dtype)\n    k[..., 0, :n] = 1\n    v = torch.tensor([10., 0.], dtype=q.dtype).view(1, 1, 2, 1)\n    raw = q @ k.transpose(-2, -1)\n    unscaled = raw.softmax(-1)\n    scaled = (raw / d**.5).softmax(-1)\n    value = scaled_dot_product_attention(q, k, v, dropout_p=0.)\n    torch.testing.assert_close(value, scaled @ v)\n    assert abs(scaled.sum().item() - 1) < 1e-12\n    return d, round(unscaled[0, 0, 0, 0].item(), 4), round(scaled[0, 0, 0, 0].item(), 4), round(value.item(), 4)\n\nrows = [measure(n) for n in (1, 2, 4, 8)]\nassert len({r[2] for r in rows}) == 1\nprobe = measure(3)\n\nprint(*['Key width', 'Raw weight', 'Scaled weight', 'Scaled output'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Key width",
+            "Raw weight",
+            "Scaled weight",
+            "Scaled output"
+          ],
+          "target": 1,
+          "hint": "The first key contains three ones. The value vectors enter the computation only after the weights have been determined.",
+          "solution": "The raw scores are `[3,0]`. The first weight is `1/(1+exp(−3)) ≈ 0.9526` and the unscaled output is roughly 9.526. The scaled head still produces about 7.3106. Reversing the sign of the first value negates each output and leaves the two distributions unchanged.\n\nChange the query rather than the values and repeat the test. Scaling the query by two doubles the score gap even with the usual attention normalization. This separates sensitivity to the retrieval weights from sensitivity to the information being retrieved.",
+          "theory": {
+            "title": "Construct a pair of keys with a known score gap",
+            "text": "Choose width `d = n²` and a query of all ones. Give the first key a one in its first `n` coordinates and zeros elsewhere. The second key is all zeros. The raw dot products are `[n,0]`. Scaling produces `[1,0]` for every width. This controlled construction illustrates the size change without relying on random draws.\n\nThe first probability for a score gap `g` is `1/(1 + exp(−g))`. With gap one it is about 0.7311. With gap four it rises to about 0.9820. If the two values are ten and zero, the attention output is ten times the first probability. A small difference in score scale can change the retrieved value by several units.\n\nFor a two-key distribution, the first probability has derivative `p(1−p)` with respect to its score gap. The derivative approaches zero when `p` approaches one. This explains why saturation can make it difficult to adjust attention weights during training."
+          },
+          "plan": {
+            "title": "Verify the weights and outputs",
+            "text": "Use a single attention head and one query. Generate square widths from one through 64. The program compares explicit softmax calculations with the fused attention interface and prints both probabilities and the scaled output. The value width is one even though the key width changes."
+          },
+          "interpretation": {
+            "title": "Interpret attention as a weighted average",
+            "text": "With width 64 the unscaled first weight reaches about 0.9997. The scaled weight remains about 0.7311 because we deliberately increased the raw score by exactly the scaling factor. This is an invariant of the constructed inputs. For learned queries and keys, compare the distributions of score gaps and entropy across heads rather than assuming the same result.\n\nOne way to diagnose overly concentrated attention is to log the maximum weight and the number of visible keys for each query. A causal first position has only one legal key and must assign it weight one. Compare concentration only for queries with comparable visibility."
+          },
+          "task": {
+            "title": "Predict the unscaled weight",
+            "text": "At key width nine, compute the unscaled first weight to four decimal places. What output would the unscaled head produce? Then change the first value from ten to minus ten and predict how the probabilities change."
+          },
+          "rows": [
+            [
+              1,
+              0.7311,
+              0.7311,
+              7.3106
+            ],
+            [
+              4,
+              0.8808,
+              0.7311,
+              7.3106
+            ],
+            [
+              16,
+              0.982,
+              0.7311,
+              7.3106
+            ],
+            [
+              64,
+              0.9997,
+              0.7311,
+              7.3106
+            ]
+          ],
+          "probe": [
+            9,
+            0.9526,
+            0.7311,
+            7.3106
+          ]
         }
       },
       {
@@ -9535,7 +9665,7 @@
         "why": "Each head gets an equal slice of the model dimension in this implementation.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(2)\nblock = nn.TransformerEncoderLayer(\n    8, 2, dim_feedforward=16, batch_first=True, dropout=0.0\n).eval()\nx = torch.randn(1, 3, 8)\npad = torch.tensor([[False, False, True]])\ny = block(x, src_key_padding_mask=pad)\nchanged = x.clone()\nchanged[:, 2] += 50\nz = block(changed, src_key_padding_mask=pad)\nprint(y[:, :2].mean(1))\ntorch.testing.assert_close(y[:, :2], z[:, :2])",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.TransformerEncoderLayer.html",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "PyTorch · Transformer encoder layers",
         "predict": "The third token is marked as padding. If you add 50 to its coordinates, which outputs does the assertion require to stay unchanged?",
@@ -9688,6 +9818,272 @@
               "reason": "This lets every position contribute. An all-real test would pass. Setting the padded value to an obvious sentinel such as 90 makes its influence visible."
             }
           ]
+        },
+        "workshop": {
+          "title": "Trace how far information moves through a stack",
+          "text": "A transformer encoder uses local attention to reduce the number of token pairs. Determine how many layers it needs for a change at one end of a sentence to influence the other end.\n\nWith unrestricted self-attention, every query can read every key. An encoder that limits each query to its immediate neighbors uses a different communication pattern. A token can still learn from distant words if information moves through intermediate positions over several layers.\n\nThe feed-forward network in a standard encoder acts independently on each position. Residual connections also preserve the same position. Only the attention operation sends information from one token to another in this example. That makes the mask a useful tool for reasoning about which positions can interact.",
+          "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(5)\nlayer = nn.TransformerEncoderLayer(8, 2, 16, dropout=0., batch_first=True).double().eval()\nx = torch.randn(1, 9, 8, dtype=torch.float64)\nchanged = x.clone()\nchanged[0, 0, 2] += 4\npos = torch.arange(9)\nblocked = (pos[:, None] - pos[None, :]).abs() > 1\n\n@torch.no_grad()\ndef measure(depth):\n    a, b = x, changed\n    for _ in range(depth):\n        a = layer(a, src_mask=blocked)\n        b = layer(b, src_mask=blocked)\n    delta = (a - b).abs().amax(-1)[0]\n    reachable = pos <= depth\n    assert (delta[~reachable] < 1e-12).all()\n    assert torch.equal(delta > 1e-10, reachable)\n    return depth, int(reachable.sum()), int((delta > 1e-10).sum()), int((~blocked).sum()) * depth\n\nrows = [measure(n) for n in (1, 2, 4, 8)]\nprobe = measure(5)\nviews = {\"Allowed pairs\": (~blocked).int().tolist(),\n         \"Reach after each layer\": (pos[None, :] <= pos[:, None]).int().tolist()}\n\nprint(*['Layers', 'Reachable tokens', 'Changed tokens', 'Allowed pairs used'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Layers",
+            "Reachable tokens",
+            "Changed tokens",
+            "Allowed pairs used"
+          ],
+          "target": 1,
+          "hint": "Each layer can move the effect at most the radius in either direction. Count the source token along with all positions reached.",
+          "solution": "Six tokens are reachable, from zero through five. Three layers with radius two can reach only index six. A radius of three can reach index eight by the path `0 → 3 → 6 → 8`.\n\nReplace the comparison in `blocked` with `> 3` and update the reachable bound to `pos <= 3 * depth`. The layer mask now permits 51 pairs. Compute this as `9 + 2 × (8 + 7 + 6)`. Compare the three-layer and eight-layer designs on a task that genuinely depends on the distant token before choosing the cheaper design.",
+          "theory": {
+            "title": "Derive the reachable positions",
+            "text": "Use nine tokens indexed from zero through eight. A query at index `i` may attend to `i−1`, `i` and `i+1` when those indices exist. Start a change at token zero. After one layer it can reach positions zero and one. After two layers it can also reach position two. Each extra layer extends the possible influence by one position.\n\nFor depth `L` the reachable set is `0 … min(L,8)`. In a stack with radius two, the corresponding upper bound is `min(2L,8)`. This is a statement about paths in the mask. Learned weights can still reduce or cancel the actual effect.\n\nThe nine-token local mask has 25 allowed entries. The two end positions each have two legal keys and the seven interior positions each have three. Full attention has 81 pairs. A dense implementation may still allocate a full score matrix before applying the mask. Counting allowed pairs alone does not establish a speedup."
+          },
+          "plan": {
+            "title": "Perturb a token and compare two encoder runs",
+            "text": "Build one PyTorch encoder layer with dropout disabled. Apply the same layer repeatedly to two copies of the input that differ at position zero. Compare the outputs at each position with a numerical tolerance. The program checks that no effect escapes the predicted region and saves the mask and a reachability diagram."
+          },
+          "interpretation": {
+            "title": "Interpret the two diagrams",
+            "text": "In the first diagram, a dark entry means the row’s query can read the column’s key. The narrow diagonal band shows the one-step neighborhood. In the second, a dark entry means a perturbation can reach that position after the number of layers given by the row index. Its first row is the input before any layer.\n\nBy layer eight every token is reachable. Changing a token at the center would reach both ends after four layers. In practice, a tiny numerical influence can be too weak to support a useful prediction. Compare the actual changes in `delta` with the predicted support to distinguish reachability from influence."
+          },
+          "task": {
+            "title": "Design a shorter path",
+            "text": "At five layers, how many tokens are reachable from position zero? Suppose the model must transmit information from token zero to token eight in three layers. Find the smallest constant neighborhood radius that makes the path possible."
+          },
+          "rows": [
+            [
+              1,
+              2,
+              2,
+              25
+            ],
+            [
+              2,
+              3,
+              3,
+              50
+            ],
+            [
+              4,
+              5,
+              5,
+              100
+            ],
+            [
+              8,
+              9,
+              9,
+              200
+            ]
+          ],
+          "probe": [
+            5,
+            6,
+            6,
+            125
+          ],
+          "views": {
+            "Allowed pairs": [
+              [
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1
+              ]
+            ],
+            "Reach after each layer": [
+              [
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                0
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            ]
+          }
         }
       },
       {
@@ -9707,7 +10103,7 @@
         "why": "Constructing from configuration initializes fresh parameters. Loading weights is a separate operation.",
         "code": "import torch\nfrom transformers import BertConfig, BertForSequenceClassification\n\ntorch.manual_seed(7)\ncfg = BertConfig(\n    vocab_size=24,\n    hidden_size=16,\n    num_hidden_layers=1,\n    num_attention_heads=2,\n    intermediate_size=32,\n    num_labels=2,\n)\nmodel = BertForSequenceClassification(cfg)\nmodel.bert.requires_grad_(False).eval()\nids = torch.tensor([[2, 5, 3, 0], [2, 9, 7, 3]])\nopt = torch.optim.AdamW(model.classifier.parameters(), lr=0.01)\nfor _ in range(4):\n    out = model(\n        input_ids=ids, attention_mask=ids.ne(0).long(), labels=torch.tensor([0, 1])\n    )\n    opt.zero_grad()\n    out.loss.backward()\n    opt.step()\ntrainable = sum(p.numel() for p in model.parameters() if p.requires_grad)\nprint(out.logits.detach(), trainable)\nassert trainable == 34 and torch.isfinite(out.logits).all()",
         "ref": "https://huggingface.co/docs/transformers/model_doc/bert#transformers.BertForSequenceClassification",
-        "minutes": 60,
+        "minutes": 85,
         "req": "transformers>=4.48,<5",
         "credit": "Hugging Face · BERT for sequence classification",
         "predict": "For the two input rows, how many tokens in each row should the keep mask mark active? What shape should the classification logits have?",
@@ -9866,10 +10262,73 @@
               "reason": "This zeroes the padded vectors but still divides by the full length of four. Extending the padding would shrink the representation further."
             }
           ]
+        },
+        "workshop": {
+          "title": "Audit which parameters a fine-tuning step actually updates",
+          "text": "A small BERT classifier is supposed to update its head and one encoder block. Count the trainable scalars and inspect which weights change after a real backward pass.\n\nFine-tuning can mean anything from fitting a linear head to updating every layer. The choice affects optimizer memory, the amount of supervision needed and how much of the initial representation can change. A trainable parameter count is a useful first audit. A second audit examines the gradient and actual parameter changes after the optimizer step.\n\nUse a BERT configuration with hidden width 16, two attention heads, two encoder blocks and an intermediate width of 32. The vocabulary contains 24 IDs. The model starts from random weights, so the study isolates the mechanics of fine-tuning. The labels are synthetic and the program needs no checkpoint download.",
+          "code": "import torch\nfrom transformers import BertConfig, BertForSequenceClassification\n\nids = torch.tensor([[2, 5, 7, 3], [2, 8, 3, 0], [2, 6, 3, 0]])\nlabels = torch.tensor([0, 1, 0])\ncfg = BertConfig(vocab_size=24, hidden_size=16, num_hidden_layers=2,\n                 num_attention_heads=2, intermediate_size=32,\n                 max_position_embeddings=16, num_labels=2,\n                 hidden_dropout_prob=0., attention_probs_dropout_prob=0.)\n\ndef measure(policy):\n    torch.manual_seed(12)\n    model = BertForSequenceClassification(cfg).double()\n    model.requires_grad_(False)\n    model.classifier.requires_grad_(True)\n    if policy in (\"Pooler\", \"Top block\", \"Both blocks\", \"Full\"):\n        model.bert.pooler.requires_grad_(True)\n    if policy in (\"Top block\", \"Both blocks\", \"Full\"):\n        model.bert.encoder.layer[-1].requires_grad_(True)\n    if policy in (\"Both blocks\", \"Full\"):\n        model.bert.encoder.layer[0].requires_grad_(True)\n    if policy == \"Full\":\n        model.bert.embeddings.requires_grad_(True)\n    active = [p for p in model.parameters() if p.requires_grad]\n    before = [p.detach().clone() for p in model.parameters()]\n    opt = torch.optim.SGD(active, lr=.1)\n    output = model(input_ids=ids, attention_mask=ids.ne(0).long(), labels=labels)\n    output.loss.backward()\n    count = sum(p.numel() for p in active)\n    gradients = sum(p.numel() for p in active if p.grad is not None)\n    opt.step()\n    changes = [not torch.equal(p, old) for p, old in zip(model.parameters(), before)]\n    assert count == gradients and torch.isfinite(output.loss)\n    assert all(not changed or p.requires_grad for changed, p in zip(changes, model.parameters()))\n    return policy, count, gradients, sum(changes)\n\nrows = [measure(p) for p in (\"Head\", \"Pooler\", \"Top block\", \"Full\")]\nassert rows[0][1] == 34 and rows[-1][1] == 5458\nprobe = measure(\"Both blocks\")\n\nprint(*['Policy', 'Trainable scalars', 'With gradient tensors', 'Changed tensors'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Policy",
+            "Trainable scalars",
+            "With gradient tensors",
+            "Changed tensors"
+          ],
+          "target": 1,
+          "hint": "The two encoder blocks have identical sizes. A float32 moment uses four bytes per scalar. Compare a detached copy from before the step with the updated embedding weights.",
+          "solution": "The count is `2 × 2224 + 272 + 34 = 4754`. Two float32 optimizer moments require `4754 × 8 = 38032` bytes. This estimate excludes parameters, gradients, activations and optimizer bookkeeping. The program uses SGD without these moments, so the calculation describes an alternative Adam-style optimizer.\n\nSave each embedding parameter with `detach().clone()` and compare against the corresponding tensor after the step. Check every entry, including IDs absent from this batch. Then inspect an encoder weight and verify that it did change. A model that leaves every parameter untouched would pass the first check alone.",
+          "theory": {
+            "title": "Count the components by hand",
+            "text": "The classifier maps 16 pooled features to two scores. It has `16 × 2 + 2 = 34` scalars. The pooler itself maps 16 features to 16 and contributes `16 × 16 + 16 = 272`. The last encoder block can receive gradients even when the pooler is frozen, because the fixed transformation still passes derivatives back to its input.\n\nAn attention block has four affine maps of width 16 for queries, keys, values and the output projection. Together they contain `4 × 272 = 1088` scalars. The feed-forward pair contains `16 × 32 + 32 + 32 × 16 + 16 = 1072`. Two layer normalizations each have 16 gains and 16 offsets. The full block has `1088 + 1072 + 64 = 2224` scalars.\n\nThe embedding stage includes word, position and token-type tables as well as a layer normalization. With 24 words, 16 positions and two types, the count is `(24 + 16 + 2) × 16 + 32 = 704`. Add the components to obtain the full model budget."
+          },
+          "plan": {
+            "title": "Check gradients and changes directly",
+            "text": "Create a fresh model for each policy and disable stochastic dropout so the inputs are comparable. Freeze all parameters, then open the desired groups. Record how many scalars are trainable, how many receive gradient tensors and how many parameter tensors actually change. The optimizer should never alter a frozen parameter."
+          },
+          "interpretation": {
+            "title": "Interpret what the counts establish",
+            "text": "The gradient-tensor count matches the trainable parameter count for each policy. Some entries of a gradient tensor may still be zero. In the embedding table, for example, most vocabulary IDs never appear in this batch. A gradient tensor existing for the whole table does not indicate that every row learned from data.\n\nThe optimizer receives only trainable parameters. If you change the freeze policy later, check the optimizer’s parameter groups and rebuild or extend them deliberately. Unfreezing a module without including its parameters in the optimizer can produce gradients without any learning."
+          },
+          "task": {
+            "title": "Budget the two-block policy",
+            "text": "How many scalars are trainable when both encoder blocks, the pooler and the classifier update while the embeddings stay frozen? Estimate the memory for two float32 optimizer moments per active scalar. Explain how to test that the embedding table remained unchanged."
+          },
+          "rows": [
+            [
+              "Head",
+              34,
+              34,
+              2
+            ],
+            [
+              "Pooler",
+              306,
+              306,
+              4
+            ],
+            [
+              "Top block",
+              2530,
+              2530,
+              20
+            ],
+            [
+              "Full",
+              5458,
+              5458,
+              41
+            ]
+          ],
+          "probe": [
+            "Both blocks",
+            4754,
+            4754,
+            36
+          ]
         }
       }
     ],
-    "demo": "attention"
+    "demo": "attention",
+    "project": "Trace a sentence through a transformer"
   },
   {
     "title": "GPUs & neural engines",
@@ -9902,7 +10361,7 @@
         "why": "Metal Performance Shaders is a GPU path. Core ML provides a separate route to eligible Neural Engine inference.",
         "code": "import os\n\nimport torch\n\ntorch.manual_seed(3)\nauto = (\n    \"cuda\"\n    if torch.cuda.is_available()\n    else \"mps\"\n    if torch.backends.mps.is_available()\n    else \"cpu\"\n)\ndevice = torch.device(os.getenv(\"ATLAS_DEVICE\", auto))\nx = torch.randn(16, 4)\nmodel = torch.nn.Linear(4, 2).eval()\nwith torch.inference_mode():\n    reference = model(x)\n    out = model.to(device)(x.to(device))\n    print(torch.__version__, out.device, out.shape)\n    torch.testing.assert_close(out.cpu(), reference, atol=1e-3, rtol=1e-3)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/mps.html",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "PyTorch · GPU acceleration with Metal",
         "predict": "Will changing the device alter the number of output features? Predict the output shape from the input batch and layer definition.",
@@ -10046,6 +10505,74 @@
               "reason": "Forcing every run to CPU repairs the first test by disabling automatic selection. The second case is what distinguishes the policy from a constant answer."
             }
           ]
+        },
+        "workshop": {
+          "title": "Budget data transfers for batched inference",
+          "text": "A sensor service predicts eight outputs from each 64-value input. Calculate the cost of moving the inputs, weights and outputs, then check numerical agreement on the available device.\n\nMoving a model to a GPU and moving a request to a GPU are separate operations. A service can usually keep one copy of the model on the accelerator for many requests. A script that reloads the weights for every call sends unnecessary bytes and may spend more time allocating buffers than computing predictions.\n\nWe will account for logical tensor bytes. This is the product of element count and bytes per element. Actual transfers also depend on memory layout, buffer reuse and the architecture. An Apple silicon machine shares memory across processors, so a logical device boundary need not correspond to a separate physical bus transaction.",
+          "code": "import copy\nimport torch\nfrom torch import nn\n\ndevice = \"cuda\" if torch.cuda.is_available() else (\n    \"mps\" if torch.backends.mps.is_available() else \"cpu\"\n)\nprint(\"Selected device\", device)\ntorch.manual_seed(9)\ncpu_model = nn.Linear(64, 8).eval()\nresident = copy.deepcopy(cpu_model).to(device)\nassert all(p.device.type == device for p in resident.parameters())\n\ndef storage(t):\n    return t.numel() * t.element_size()\n\nweight_bytes = sum(storage(p) for p in resident.parameters())\n\n@torch.inference_mode()\ndef measure(batch):\n    x = torch.arange(batch * 64, dtype=torch.float32).reshape(batch, 64) / 64\n    result = resident(x.to(device)).cpu()\n    torch.testing.assert_close(result, cpu_model(x), atol=2e-3, rtol=2e-3)\n    traffic = storage(x) + storage(result)\n    return batch, weight_bytes, traffic, weight_bytes + traffic\n\nrows = [measure(n) for n in (1, 4, 16, 64, 256)]\nassert rows[0] == (1, 2080, 288, 2368)\nprobe = measure(32)\n\nprint(*['Batch size', 'Weight bytes', 'Resident bytes', 'Reload bytes'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Batch size",
+            "Weight bytes",
+            "Resident bytes",
+            "Reload bytes"
+          ],
+          "target": 2,
+          "hint": "Inputs occupy `32 × 64 × 4` bytes. Outputs occupy `32 × 8 × 4` bytes. Both strategies transfer weights for the first batch.",
+          "solution": "The input is 8,192 bytes and the output is 1,024 bytes, for a total of 9,216. Reloading adds 2,080 bytes to give 11,296. Over ten batches the resident model pays for the weights once and the other pays ten times. The difference is `9 × 2080 = 18720` bytes.\n\nTo estimate actual latency, compare paired runs with the same inputs, preprocessing, model and output handling. A profiler can show whether time is spent in device copies, matrix multiplication or Python orchestration. An independent test of prediction agreement should precede any performance comparison.",
+          "theory": {
+            "title": "Derive the two traffic estimates",
+            "text": "A linear layer with 64 inputs and eight outputs stores `64 × 8 = 512` weights plus eight biases. In float32 the parameters occupy `520 × 4 = 2080` bytes. Each request adds `64 × 4 = 256` input bytes and returns `8 × 4 = 32` bytes. A batch of `B` rows therefore has `288B` bytes of input and output.\n\nWhen the weights remain resident, the per-batch traffic is `288B` after the initial load. When the weights are reloaded it becomes `2080 + 288B`. Over 100 batches the resident design moves the parameters once. The reloading design adds `99 × 2080 = 205920` unnecessary logical bytes.\n\nFor a batch of one the parameter copy exceeds the input and output combined by more than seven times. At large batch sizes that fixed cost becomes a smaller share of traffic. Memory pressure and request latency can still limit how large a batch is useful."
+          },
+          "plan": {
+            "title": "Check device placement and predictions",
+            "text": "Choose CUDA when available, otherwise MPS on a supported Mac, otherwise CPU. Move a copy of the model to the chosen device once. Compare it against a CPU reference for each batch and record logical byte counts. The program reports the backend selected on your machine. The table remains reproducible even when only a CPU is available."
+          },
+          "interpretation": {
+            "title": "Identify what the byte count can establish",
+            "text": "Batch size 16 requires 4,608 bytes for inputs and outputs. Repeating the parameter transfer raises that to 6,688 bytes. The difference stays at 2,080 bytes regardless of the batch size. Comparing the two rows lets you quantify the cost avoided by keeping the model in place.\n\nA real deployment might keep the outputs on the accelerator for the next layer. In that case, counting an output transfer for every layer would exaggerate the cost. Draw the device boundary around the entire request and include only the tensors crossing it. For speed measurements use a profiler or synchronized timing on the target machine."
+          },
+          "task": {
+            "title": "Review a batch of 32",
+            "text": "How many bytes cross the logical boundary for one batch of 32 when the model is already resident? Calculate the reloading alternative and the amount saved over ten batches, including the initial parameter transfer."
+          },
+          "rows": [
+            [
+              1,
+              2080,
+              288,
+              2368
+            ],
+            [
+              4,
+              2080,
+              1152,
+              3232
+            ],
+            [
+              16,
+              2080,
+              4608,
+              6688
+            ],
+            [
+              64,
+              2080,
+              18432,
+              20512
+            ],
+            [
+              256,
+              2080,
+              73728,
+              75808
+            ]
+          ],
+          "probe": [
+            32,
+            2080,
+            9216,
+            11296
+          ]
         }
       },
       {
@@ -10065,7 +10592,7 @@
         "why": "Without the synchronization a host stopwatch can miss queued work.",
         "code": "import os\nimport statistics\nimport time\n\nimport torch\n\nauto = (\n    \"cuda\"\n    if torch.cuda.is_available()\n    else \"mps\"\n    if torch.backends.mps.is_available()\n    else \"cpu\"\n)\ndevice = torch.device(os.getenv(\"ATLAS_DEVICE\", auto))\n\n\ndef sync():\n    if device.type == \"cuda\":\n        torch.cuda.synchronize(device)\n    elif device.type == \"mps\":\n        torch.mps.synchronize()\n\n\nx = torch.randn(256, 256, device=device)\nfor _ in range(5):\n    out = x @ x\ntimes = []\nfor _ in range(7):\n    sync()\n    start = time.perf_counter()\n    for _ in range(20):\n        out = x @ x\n    sync()\n    times.append((time.perf_counter() - start) * 1000 / 20)\nprint(device, \"ms per product\", statistics.median(times), min(times), max(times))",
         "ref": "https://docs.pytorch.org/docs/stable/notes/cuda.html#asynchronous-execution",
-        "minutes": 60,
+        "minutes": 85,
         "req": null,
         "credit": "PyTorch · CUDA asynchronous execution and timing",
         "predict": "How many matrix products contribute to the seven timing samples? Why place synchronization before the first clock reading?",
@@ -10227,6 +10754,74 @@
               "reason": "This includes seven milliseconds belonging to an earlier operation. That may describe the wait a caller experiences, but it confounds an isolated operation benchmark."
             }
           ]
+        },
+        "workshop": {
+          "title": "Separate throughput from the latency of one request",
+          "text": "A service reports a faster matrix multiplication after increasing the batch size. Derive the latency and throughput trade-off, then measure completed operations on the device available to you.\n\nA stopwatch around an accelerator call can capture only the time needed to schedule work. A device may still be busy after Python returns. A useful benchmark defines a start and end condition that include completion of the work under study. For a latency measurement, drain earlier work, start the timer, enqueue the operation and wait for the result.\n\nBatching changes the measurement question. Throughput asks how many examples finish per second. Latency asks how long one request waits. A batch can finish more examples per second while taking longer to return the first one. A live service also adds the time needed to form that batch.",
+          "code": "from statistics import median\nfrom time import perf_counter\n\nimport torch\n\ndevice = \"cuda\" if torch.cuda.is_available() else (\n    \"mps\" if torch.backends.mps.is_available() else \"cpu\"\n)\n\ndef synchronize():\n    if device == \"cuda\":\n        torch.cuda.synchronize()\n    elif device == \"mps\":\n        torch.mps.synchronize()\n\ndef time_batches(batch):\n    x = torch.ones(batch, 128, device=device)\n    w = torch.eye(128, device=device)\n    for _ in range(5):\n        y = x @ w\n    torch.testing.assert_close(y.cpu(), x.cpu())\n    samples = []\n    for _ in range(7):\n        synchronize()\n        start = perf_counter()\n        for _ in range(20):\n            y = x @ w\n        synchronize()\n        samples.append(1000 * (perf_counter() - start) / 20)\n    return median(samples)\n\ndef measure(batch):\n    milliseconds = .6 + .04 * batch\n    throughput = 1000 * batch / milliseconds\n    return batch, round(milliseconds, 3), round(throughput, 1), int(milliseconds <= 2)\n\nrows = [measure(n) for n in (1, 10, 32, 64, 100)]\nassert rows[1][2] == 10000\nprobe = measure(35)\nfor n in (1, 32, 100):\n    print(device, n, \"measured ms per batch\", round(time_batches(n), 5))\n\nprint(*['Batch size', 'Model ms', 'Model rows/s', 'Within budget'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Batch size",
+            "Model ms",
+            "Model rows/s",
+            "Within budget"
+          ],
+          "target": 1,
+          "hint": "Substitute 35 into `T(B)`. For the second calculation subtract the gathering time from the available budget before solving for `B`.",
+          "solution": "The predicted service time is `0.6 + 35 × 0.04 = 2` milliseconds. Throughput is `35000/2 = 17500` examples per second. With gathering included the service has 1.6 milliseconds left. The largest batch is `(1.6 − 0.6)/0.04 = 25`.\n\nA production decision needs a distribution of arrival times and completed request latencies. Compare median and tail latency at several loads, and include a timeout for partially filled batches. The model exposes a trade-off. The locally timed program supplies data for examining it on one backend.",
+          "theory": {
+            "title": "Work out a simple timing model",
+            "text": "Assume each batch pays 0.6 milliseconds of fixed overhead and 0.04 milliseconds per example. These are illustrative numbers. The modeled service time is `T(B) = 0.6 + 0.04B` milliseconds. Throughput is `1000B / T(B)` examples per second. The model ignores memory limits, contention and queueing.\n\nAt batch size ten, service time is one millisecond. The service processes ten thousand examples per second. At size 100, service time is 4.6 milliseconds and throughput exceeds 21,700 examples per second. Far larger batches approach `1000/0.04 = 25000` examples per second.\n\nSuppose the service budget is two milliseconds after the batch is formed. The largest allowed batch satisfies `0.6 + 0.04B ≤ 2`, so `B ≤ 35`. A separately measured arrival delay may make that budget tighter."
+          },
+          "plan": {
+            "title": "Compare the model with a local measurement",
+            "text": "The table uses the timing model. The program also times a small matrix multiplication using a monotonic clock and backend-specific synchronization. Warm up first, measure several blocks, and report the median time per batch. Hardware-specific results print separately so they can be compared with the local configuration."
+          },
+          "interpretation": {
+            "title": "Interpret the measured benchmark",
+            "text": "The timed loop measures completed batches per block. Its median estimates sustained service time with the tensors already resident. It excludes input transfers, application preprocessing and time spent waiting for a batch to fill. Synchronizing after every individual call would measure a different operating pattern.\n\nOn one Apple silicon MPS run, the measured medians were 0.022, 0.063 and 0.100 milliseconds per batch for sizes one, 32 and 100. These values describe a different system from the illustrative service model. The identity matrix is chosen for an exact correctness check, and the dimensions are intentionally small. On many devices launch overhead dominates this workload. Try increasing the feature dimension and keeping the batch size fixed. Log the actual device and software versions with the measurements so another student can reproduce the comparison."
+          },
+          "task": {
+            "title": "Meet the service-time limit",
+            "text": "At batch size 35, what service time does the model predict? Calculate its throughput. If gathering the batch takes another 0.4 milliseconds, what is the largest batch that fits a two-millisecond end-to-end budget under this model?"
+          },
+          "rows": [
+            [
+              1,
+              0.64,
+              1562.5,
+              1
+            ],
+            [
+              10,
+              1.0,
+              10000.0,
+              1
+            ],
+            [
+              32,
+              1.88,
+              17021.3,
+              1
+            ],
+            [
+              64,
+              3.16,
+              20253.2,
+              0
+            ],
+            [
+              100,
+              4.6,
+              21739.1,
+              0
+            ]
+          ],
+          "probe": [
+            35,
+            2.0,
+            17500.0,
+            1
+          ]
         }
       },
       {
@@ -10246,7 +10841,7 @@
         "why": "A throughput improvement matters only if the output remains useful.",
         "code": "import torch\n\ntorch.manual_seed(11)\ndevice = \"cuda\" if torch.cuda.is_available() else \"cpu\"\ndtype = torch.float16 if device == \"cuda\" else torch.bfloat16\nx = torch.randn(64, 64, device=device)\nref = x @ x.T\nwith torch.autocast(device_type=device, dtype=dtype):\n    out = x @ x.T\nerr = (out.float() - ref).abs()\nprint(device, out.dtype, err.max().item(), err.mean().item())\nassert torch.isfinite(out).all()",
         "ref": "https://docs.pytorch.org/docs/stable/amp.html",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "PyTorch · Automatic mixed precision",
         "predict": "How many scalar errors are being compared? Must the largest absolute error be at least as large as the mean absolute error?",
@@ -10405,6 +11000,74 @@
               "reason": "The half-precision sum has already returned infinity before the cast. A wider container can hold infinity as well, so it cannot restore the discarded value."
             }
           ]
+        },
+        "workshop": {
+          "title": "Recover a gradient lost in half precision",
+          "text": "A training step has a gradient so small that casting it to float16 produces zero. Use a loss scale to preserve the gradient and identify why an oversized scale can overflow another parameter.\n\nMixed precision saves memory and can accelerate eligible operations. A typical training loop keeps the optimizer’s master parameters in float32 while selected forward and backward operations use a smaller format. Gradients that are too small to survive a low-precision operation can disappear before they reach those parameters.\n\nScaling the loss multiplies every derivative by the same positive factor. If the scaled derivative fits in the intermediate format, it can survive the backward computation. The optimizer needs the original derivative, so divide by the scale after converting to a wider format.",
+          "code": "import torch\n\nsignal = torch.tensor([2.**-28, 64.], dtype=torch.float32)\n\ndef measure(scale):\n    params = torch.ones(2, requires_grad=True)\n    loss = (params * signal).sum()\n    (scaled,) = torch.autograd.grad(loss * scale, params)\n    torch.testing.assert_close(scaled, signal * scale)\n    reduced = scaled.to(torch.float16)\n    restored = reduced.float() / scale\n    finite = torch.isfinite(restored)\n    exact = int((restored == signal).sum())\n    return scale, int(restored[0] != 0), int(finite[1]), exact\n\nrows = [measure(s) for s in (1, 8, 16, 256, 1024)]\nassert rows[0][-1] == 1 and rows[2][-1] == 2\nassert rows[-1][2] == 0\nprobe = measure(512)\n\nprint(*['Scale', 'Small survives', 'Large finite', 'Exact components'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Scale",
+            "Small survives",
+            "Large finite",
+            "Exact components"
+          ],
+          "target": 3,
+          "hint": "Multiplying by 512 adds nine to the exponent. The larger component becomes `64 × 512`. The original tiny gradient cannot fit in float16.",
+          "solution": "The scaled values are `2⁻¹⁹` and 32,768. Both fit and both are recovered, so the count is two. Widening first lets us represent the original small number after division. If we divide in float16 we recreate the underflow and then widen a zero.\n\nTry powers of two between 16 and 512 and inspect the gradients on a real layer before and after unscaling. A useful audit also checks for nonfinite activations. Gradient scaling alone cannot fix an overflowing forward computation.",
+          "theory": {
+            "title": "Find a range of usable scales",
+            "text": "The smallest positive float16 subnormal is `2⁻²⁴`, approximately `5.96 × 10⁻⁸`. A gradient of `2⁻²⁸` rounds to zero. Multiplying it by 16 moves it to `2⁻²⁴`. A gradient of 64 multiplied by the same scale becomes 1,024, which also fits.\n\nA scale of 1,024 would move the larger gradient to 65,536, above the largest finite float16 value of 65,504. One scale can protect a small component while overflowing a larger one. A real training loop monitors finite gradients and adapts the scale as the distribution changes.\n\nThis example models one rounded intermediate rather than every arithmetic operation in a network. Loss scaling cannot repair values that were already lost in the forward pass. It also cannot recover a tiny gradient if the computation first rounded it to zero and only then applied the scale."
+          },
+          "plan": {
+            "title": "Follow both gradient components",
+            "text": "Build a linear objective with a known float32 gradient. Multiply the loss before differentiation. Cast the resulting derivative to float16, then return to float32 before dividing by the scale. Record whether the tiny component survives, whether the larger one is finite and how many components are exactly recovered."
+          },
+          "interpretation": {
+            "title": "Explain the transition at a scale of eight",
+            "text": "At scale eight the tiny component lands exactly halfway between zero and the smallest positive subnormal. Round-to-nearest-even selects zero. At sixteen it reaches the first representable value and is recovered exactly by widening before division.\n\nAn actual training implementation can use `torch.amp.GradScaler` with the appropriate accelerator. Unscale before clipping gradients or inspecting their norms. A skipped optimizer step after overflow can affect the schedule. Check how frequently this happens and whether the learning rate advances on skipped updates."
+          },
+          "task": {
+            "title": "Check the scale of 512",
+            "text": "How many components are recovered exactly at scale 512? Give the two scaled values. Then explain why dividing in float16 before converting back to float32 can undo the benefit."
+          },
+          "rows": [
+            [
+              1,
+              0,
+              1,
+              1
+            ],
+            [
+              8,
+              0,
+              1,
+              1
+            ],
+            [
+              16,
+              1,
+              1,
+              2
+            ],
+            [
+              256,
+              1,
+              1,
+              2
+            ],
+            [
+              1024,
+              1,
+              0,
+              1
+            ]
+          ],
+          "probe": [
+            512,
+            1,
+            1,
+            2
+          ]
         }
       },
       {
@@ -10424,7 +11087,7 @@
         "why": "The selected compute units constrain Core ML scheduling. Unsupported operations may still use CPU.",
         "code": "import platform\n\nimport torch\n\nif platform.system() != \"Darwin\" or platform.machine() != \"arm64\":\n    raise SystemExit(\"Optional lab requires an Apple silicon Mac and coremltools\")\nimport coremltools as ct\n\ntorch.manual_seed(2)\nx = torch.randn(1, 16)\nnet = torch.nn.Sequential(\n    torch.nn.Linear(16, 32), torch.nn.ReLU(), torch.nn.Linear(32, 4)\n).eval()\nprogram = torch.export.export(net, (x,)).run_decompositions()\nconverted = ct.convert(\n    program,\n    inputs=[ct.TensorType(name=\"features\", shape=x.shape)],\n    convert_to=\"mlprogram\",\n    compute_units=ct.ComputeUnit.CPU_AND_NE,\n)\npred = next(iter(converted.predict({\"features\": x.numpy()}).values()))\nprint(pred)\ntorch.testing.assert_close(torch.tensor(pred).float(), net(x), atol=0.005, rtol=0.005)",
         "ref": "https://apple.github.io/coremltools/docs-guides/source/convert-pytorch-workflow.html",
-        "minutes": 60,
+        "minutes": 85,
         "req": "coremltools==9.0",
         "credit": "Apple · Convert a PyTorch model to Core ML",
         "predict": "What shape should the Core ML prediction have? If it agrees with PyTorch, does that identify which processor executed each layer?",
@@ -10663,10 +11326,73 @@
               "reason": "Flipping the last dimension reverses RGB to BGR. The shape and green channel still match. Check the red and blue planes independently with an asymmetric image."
             }
           ]
+        },
+        "workshop": {
+          "title": "Test a converted model at its decision boundary",
+          "text": "An exported model agrees with a PyTorch reference to within a small tolerance. Test whether that agreement also preserves the class selected for inputs close to a decision boundary.\n\nConversion changes the representation of a computation. A deployment pipeline may also change input layout, numerical precision and where operations execute. Check the input and output contract first. Then compare scores and final decisions on the same examples.\n\nConsider a two-class model with logits `[1, 1 + x]`. The predicted class changes at zero. An input of `x = 0.001` is well inside the positive side relative to a score error of 0.0001. The same input is close to the boundary if the error can reach 0.002.",
+          "code": "import os\nimport torch\nfrom torch import nn\n\nmodel = nn.Linear(1, 2).eval()\nwith torch.no_grad():\n    model.weight.copy_(torch.tensor([[0.], [1.]]))\n    model.bias.fill_(1.)\nx = torch.tensor([[-.5], [-.125], [.0625], [.25], [1.]])\nreference = model(x).detach()\nmargin = (reference[:, 0] - reference[:, 1]).abs()\nwinner = reference.argmax(1)\n\ndef measure(error):\n    signs = torch.where(winner[:, None] == torch.arange(2), -1., 1.)\n    altered = reference + error * signs\n    changed = altered.argmax(1) != winner\n    safe = margin > 2 * error\n    assert not (safe & changed).any()\n    return error, int(safe.sum()), int(changed.sum()), int((margin == 2 * error).sum())\n\nrows = [measure(e) for e in (0., .03125, .0625, .25)]\nassert rows[0][1] == len(x)\nprobe = measure(.125)\n\nif os.getenv(\"ATLAS_COREML\") == \"1\":\n    import coremltools as ct\n    exported = torch.export.export(model, (x,)).run_decompositions()\n    for policy in (ct.ComputeUnit.CPU_ONLY, ct.ComputeUnit.CPU_AND_NE):\n        converted = ct.convert(exported, convert_to=\"mlprogram\",\n                               inputs=[ct.TensorType(name=\"features\", shape=x.shape)],\n                               compute_units=policy)\n        output = next(iter(converted.predict({\"features\": x.numpy()}).values()))\n        result = torch.as_tensor(output).float()\n        torch.testing.assert_close(result, reference, atol=.005, rtol=.005)\n        print(policy.name, \"max error\", (result-reference).abs().max().item(),\n              \"changed decisions\", int((result.argmax(1) != winner).sum()))\n\nprint(*['Error bound', 'Safe examples', 'Changed classes', 'Ties'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Error bound",
+            "Safe examples",
+            "Changed classes",
+            "Ties"
+          ],
+          "target": 2,
+          "hint": "Subtract twice the error from each winning margin. The new margin can be positive, zero or negative. PyTorch’s first-maximum rule prefers class zero.",
+          "solution": "The margins are `[0.5, 0.125, 0.0625, 0.25, 1]`. The first and last are safe. The second and third reverse, and the fourth becomes a tie. Its original winner is class one, so the first-maximum rule changes that prediction too. Three classes change.\n\nChoosing the higher class index for a tie would preserve the fourth prediction and leave two changed classes. For deployment, define the decision policy in addition to the numerical tolerances. Test both runtimes on inputs just below, at and just above each important boundary.",
+          "theory": {
+            "title": "Derive the stability condition",
+            "text": "Let the winning reference score exceed the runner-up by margin `m`. If each score changes by at most `ε`, the winner can fall by `ε` and the runner-up can rise by `ε`. The smallest guaranteed new margin is `m − 2ε`. A unique winner is preserved when this quantity is positive.\n\nAt equality a tie is possible. A deterministic rule that chooses the lower class index can change the answer even when there is no reversal. The safe region therefore requires a strict inequality. When errors are correlated the worst case may never occur, so this calculation is a conservative certificate.\n\nWe will measure a constructed perturbation that moves both logits toward the decision boundary. It illustrates how to design a conversion audit. A separate optional experiment runs a real Core ML model and compares outputs without assuming that the synthetic bound describes the runtime."
+          },
+          "plan": {
+            "title": "Build an adversarial set of probes",
+            "text": "Use five inputs on both sides of the boundary. All margins are exact binary fractions so equality is reproducible. The main table runs on any CPU. On an Apple silicon Mac with `coremltools==9.0`, set `ATLAS_COREML=1` and run the downloaded program to convert and test the same layer. The optional path compares CPU-only and CPU-plus-Neural-Engine policies."
+          },
+          "interpretation": {
+            "title": "Distinguish permission from execution",
+            "text": "Allowing CPU and Neural Engine execution lets the Core ML runtime choose placement. A successful prediction and a small difference from PyTorch establish agreement on the selected inputs. To attribute execution to a particular engine, inspect a device performance report or a trace that records where the operations ran.\n\nThe optional comparison on an Apple silicon Mac returned zero maximum absolute error and zero changed decisions on all five probes for both policies. Core ML Tools 9.0 warned that PyTorch 2.16 was newer than its tested range. The simulated perturbations are deliberately stronger than a typical small rounding error. Their purpose is to show how the distance from the boundary controls a decision. For an actual model, collect a representative evaluation set and report score errors, disagreement rates and the distribution of margins."
+          },
+          "task": {
+            "title": "Inspect the equality case",
+            "text": "With an error bound of 0.125, how many of the five predicted classes change in the synthetic test? Identify the example that becomes a tie. If you changed the tie rule to prefer the higher class index, how would the count change?"
+          },
+          "rows": [
+            [
+              0.0,
+              5,
+              0,
+              0
+            ],
+            [
+              0.03125,
+              4,
+              1,
+              1
+            ],
+            [
+              0.0625,
+              3,
+              1,
+              1
+            ],
+            [
+              0.25,
+              1,
+              3,
+              1
+            ]
+          ],
+          "probe": [
+            0.125,
+            2,
+            3,
+            1
+          ]
         }
       }
     ],
-    "demo": "memory"
+    "demo": "memory",
+    "project": "Audit a model on a CPU and an accelerator"
   },
   {
     "title": "Distributed learning",

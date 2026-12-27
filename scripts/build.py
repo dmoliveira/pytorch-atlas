@@ -355,7 +355,10 @@ def build():
                     )
                 )
             else:
-                cells.append(cell("code", code))
+                primary = cell("code", code)
+                if slug == "coreml":
+                    primary["metadata"]["tags"] = ["requires-apple-silicon"]
+                cells.append(primary)
             cells.append(
                 cell(
                     "markdown",

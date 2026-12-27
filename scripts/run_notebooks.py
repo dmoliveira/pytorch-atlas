@@ -39,9 +39,9 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             notebook = nbformat.read(path, as_version=4)
             nbformat.validate(notebook)
-            if not args.mac and n == 10:
+            if not args.mac:
                 for cell in notebook.cells:
-                    if cell.cell_type == "code" and "import coremltools" in cell.source:
+                    if "requires-apple-silicon" in cell.metadata.get("tags", []):
                         cell.metadata.tags = ["skip-execution"]
                         print("Skipping optional Core ML cell", flush=True)
             client = NotebookClient(
