@@ -11,6 +11,8 @@ from figures import build_figures
 from lesson_text import after_lab, before_lab, practice, read_chapter
 from repair_cases import read_repairs, repair_cells
 
+from workshops import DIRECTORY, read_module, workshop_cells
+
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 # Preserve lesson URLs and saved progress when a Python module name has
@@ -151,10 +153,20 @@ def lesson_guide(course):
                 f"### {i:02} · {module['title']}",
                 "",
                 f"[Notebook {i:02}](docs/notebooks/{i:02}.ipynb) · [Coding exercise]({site}#exercise/{i:02}) · [Module review]({site}#practice/{i:02})",
-                "",
-                "| Lesson | Interactive figure | Python experiment | Fix a bug |",
-                "| --- | --- | --- | --- |",
             ]
+        )
+        if "project" in module:
+            lines.extend(
+                [
+                    "",
+                    f"[{module['project']}](workshops/{i:02}.md) · [Start the workshop]({site}#lesson/{module['lessons'][0]['id']}/workshop)",
+                ]
+            )
+        columns = ["Lesson", "Interactive figure", "Python experiment", "Fix a bug"]
+        if "project" in module:
+            columns.append("Workshop")
+        lines.extend(
+            ["", "| " + " | ".join(columns) + " |", "|" + " --- |" * len(columns)]
         )
         for lab in module["lessons"]:
             slug = lab["id"]
@@ -164,6 +176,11 @@ def lesson_guide(course):
                 f"| [{lab['figure']['title']}]({path}/figure) "
                 f"| [{lab['chapter']['experiment']['title']}]({path}/experiment) "
                 f"| [{lab['repair']['title']}]({path}/debug) |"
+                + (
+                    f" [{lab['workshop']['title']}]({path}/workshop) |"
+                    if "workshop" in lab
+                    else ""
+                )
             )
     return "\n".join(lines) + "\n"
 
@@ -223,7 +240,15 @@ def build():
     used = set()
     chapters = set()
     figures = build_figures()
+    measurements = json.loads((DIRECTORY / "results.json").read_text())
     for i, (title, intro, ids, demo, level, extra) in enumerate(catalog()):
+        classic = "guide" in extra
+        module_path = DIRECTORY / f"{i + 1:02}.md"
+        workshops = {}
+        if module_path.exists():
+            project, workshops = read_module(i + 1)
+            assert list(workshops) == ids.split()
+            extra["project"] = project
         repairs = read_repairs(i + 1)
         assert list(repairs) == ids.split()
         lessons = []
@@ -252,16 +277,21 @@ def build():
             compile(code, slug, "exec")
             req = "coremltools==9.0" if slug == "coreml" else EXTENDED.get(slug)
             minutes = (
-                (30 if extra else (15, 25, 35)[i // 4])
+                (30 if classic else (15, 25, 35)[i // 4])
                 + 20  # Worked calculation, second program, debugging and case study
                 + (5 if len(code) > 600 else 0)
-                + (10 if extra and len(code) > 1400 else 0)
+                + (10 if classic and len(code) > 1400 else 0)
             )
             chapter = read_chapter(i + 1, slug)
             chapters.add(ROOT / "chapters" / f"{i + 1:02}" / f"{slug}.md")
             context["chapter"] = chapter
             context["figure"] = figures[slug]
             context["repair"] = repairs[slug]
+            if slug in workshops:
+                workshop = workshops[slug]
+                workshop.update(measurements.pop(slug))
+                context["workshop"] = workshop
+                minutes += 25
             lessons.append(
                 dict(
                     id=slug,
@@ -334,6 +364,8 @@ def build():
             )
             cells.extend(after_lab(chapter, cell))
             cells.extend(repair_cells(repairs[slug], cell))
+            if slug in workshops:
+                cells.extend(workshop_cells(workshops[slug], cell))
             cells.extend(
                 [
                     cell(
@@ -378,6 +410,7 @@ def build():
             DOCS / "notebooks" / f"{i + 1:02}.ipynb",
             json.dumps(nb, ensure_ascii=False, indent=1) + "\n",
         )
+    assert not measurements, f"Unused measurements {sorted(measurements)}"
     files = {lab["file"] for m in course for lab in m["lessons"]}
     assert len(files) == len(used) and files == {
         p.name for p in (DOCS / "labs").glob("*.py")

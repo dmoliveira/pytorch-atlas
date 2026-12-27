@@ -33,6 +33,7 @@ programs = set()
 cases = set()
 questions = set()
 repairs = set()
+workshops = set()
 for i, m in enumerate(course, 1):
     notebook = json.loads((docs / "notebooks" / f"{i:02}.ipynb").read_text())
     assert notebook["nbformat"] == 4 and len(m["lessons"]) == 4
@@ -76,6 +77,24 @@ for i, m in enumerate(course, 1):
         assert repair["code"].splitlines()[repair["line"]].endswith("  # edit")
         for option in repair["options"]:
             assert option["line"] in workbook and option["reason"] in workbook, slug
+        if "workshop" in lab:
+            case = lab["workshop"]
+            assert case["title"] not in workshops and case["title"] in workbook, slug
+            workshops.add(case["title"])
+            assert case["code"] in source and case["code"] != program, slug
+            assert case["text"] in workbook and case["hint"] in workbook, slug
+            assert case["solution"] in workbook and case["solution"] not in source, slug
+            assert all(
+                value in workbook
+                for part in ("theory", "plan", "task", "interpretation")
+                for value in case[part].values()
+            ), slug
+            assert len(case["rows"]) >= 3
+            assert all(
+                len(row) == len(case["labels"])
+                for row in [*case["rows"], case["probe"]]
+            )
+            assert 0 < case["target"] < len(case["labels"])
         figure = lab["figure"]
         assert f"#lesson/{slug}/figure)" in workbook, slug
         assert figure["prompt"] in workbook and figure["title"] in workbook
@@ -104,6 +123,7 @@ for i, m in enumerate(course, 1):
             r"/Users/|Traceback|FAILED|/home/|[A-Za-z]:\\\\", outputs[slug]
         ), slug
 assert len(programs) == len(cases) == len(questions) == len(ids)
+print(f"{len(workshops)} workshops checked against the notebooks")
 print(f"{len(repairs)} debugging starters and their proposed repairs checked")
 print(f"{len(cases)} chapter and notebook pairs with distinct experiments checked")
 films = (
@@ -158,6 +178,13 @@ routes = {
     "",
     "classics",
     "library",
+    "library/workshop",
+    *(
+        f"lesson/{lab['id']}/workshop"
+        for m in course
+        for lab in m["lessons"]
+        if "workshop" in lab
+    ),
     *(
         f"library/{part}"
         for part in (
@@ -213,9 +240,15 @@ for page in docs.parent.glob("*.md"):
             continue
         checked.add(target)
     if page.name == "LESSONS.md":
+        for table in re.findall(r"(?:^\| .*\|$\n)+", body, flags=re.M):
+            assert len(set(r.count("|") for r in table.splitlines())) == 1, table[:100]
         for slug in ids:
             for part in ["", "/figure", "/experiment", "/debug"]:
                 assert f"#lesson/{slug}{part})" in body, (slug, part)
+        for m in course:
+            for lab in m["lessons"]:
+                if "workshop" in lab:
+                    assert f"#lesson/{lab['id']}/workshop)" in body
     if page.name == "CLASSICS.md":
         for m in course:
             if "guide" in m:

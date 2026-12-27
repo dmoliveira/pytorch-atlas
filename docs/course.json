@@ -30,7 +30,7 @@
         "why": "The time dimension disappears, leaving one number per sensor. To retain it, pass keepdim=True.",
         "code": "import torch\n\nx = torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])\nprint(x.shape, x.dtype, x.device)\nprint(\"Second sensor\", x[1])\nprint(\"Sensor means\", x.mean(dim=1))\ncentered = x - x.mean(dim=1, keepdim=True)\nprint(centered)\nassert torch.allclose(centered.mean(1), torch.zeros(2), atol=1e-6)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "PyTorch · Tensor fundamentals",
         "predict": "What shape will the row means have with keepdim=True? Write the second sensor’s three centered readings.",
@@ -327,6 +327,74 @@
               "reason": "The scalar 5 still depends on both instruments. The full matrix sums to zero, which can hide the error. Inspect each row sum separately."
             }
           ]
+        },
+        "workshop": {
+          "title": "Estimate a motor’s temperature over irregular intervals",
+          "text": "A motor controller logs a reading whenever a threshold is crossed. Estimate the average temperature over a run and decide how much of the run the estimate covers.\n\nThe first probe reports 20 °C at the start of the run and 32 °C two seconds later. The next update arrives at second seven. A technician averages the first two readings to get 26 °C. That calculation assigns the same weight to both records. The motor spent more time under the second reading. If it stayed at 32 °C until the next update, the average over those seven seconds is closer to 32.\n\nWe need a rule for what happens between readings. Use a step function that holds each recorded value up to the next timestamp. The final timestamp closes the last interval. A gap of ten minutes should make us less confident than a gap of one second, so add a rule that excludes any interval longer than a chosen limit. The result describes the part of the run we retained. To avoid overselling the estimate, show how many seconds it represents.",
+          "code": "import torch\n\nseconds = torch.tensor([0, 2, 7, 8, 12])\nduration = seconds.diff()\nreadings = torch.tensor([[20., 32., 26., 24.], [18., 29., float(\"nan\"), 21.]])\nassert readings.shape == (2, len(duration))\nassert (duration > 0).all()\n\ndef summarize(limit, clip=False):\n    valid = readings.isfinite()\n    if not clip:\n        valid = valid & (duration <= limit)\n    weights = torch.where(valid, duration.clamp(max=limit), 0)\n    mass = weights.sum(dim=1)\n    if (mass == 0).any():\n        raise ValueError(\"No usable time for at least one probe\")\n    clean = torch.where(valid, readings, 0.)\n    mean = (clean * weights).sum(dim=1) / mass\n    assert mean.shape == mass.shape == (2,)\n    return mean, mass\n\ndef measure(limit, clip=False):\n    mean, mass = summarize(limit, clip)\n    label = f\"{limit} clipped\" if clip else limit\n    return label, round(mean[0].item(), 2), int(mass[0]), int(mass[1])\n\nrows = [measure(limit) for limit in (2, 3, 4, 5, 12)]\nassert [r[2] for r in rows] == [3, 3, 7, 12, 12]\nassert [r[3] for r in rows] == [2, 2, 6, 11, 11]\ntorch.testing.assert_close(summarize(5)[0][0], torch.tensor(322 / 12))\nprobe = measure(3, clip=True)\n\nprint(*['Gap limit (s)', 'A mean (°C)', 'A time (s)', 'B time (s)'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Gap limit (s)",
+            "A mean (°C)",
+            "A time (s)",
+            "B time (s)"
+          ],
+          "target": 1,
+          "hint": "Replace the four durations by their minima with three. The first probe has no missing readings. Sum the new durations before calculating the weighted mean.",
+          "solution": "The clipped durations are `[2, 3, 1, 3]`. Probe A contributes `40 + 96 + 26 + 72 = 234` degree-seconds over nine seconds, giving 26 °C. Probe B covers eight seconds because the third reading is missing. The original rule at limit three retained only three seconds of A. Its mean was 22 °C.\n\nTo implement the change, call `summarize(3, clip=True)`. It uses `readings.isfinite()` as the entire validity test and `duration.clamp(max=3)` as the source of weights. This policy assumes the first part of a long interval still describes the sensor. The validity rule excludes every nonfinite value. Try `float(\"inf\")` and verify that the observed time and the finite estimate stay the same.",
+          "theory": {
+            "title": "Convert timestamps into weights",
+            "text": "The first probes share timestamps at 0, 2, 7, 8 and 12 seconds. Subtract each timestamp from the next one to obtain the interval lengths `[2, 5, 1, 4]`. The tensor of readings has shape `[2, 4]` because each of the two probes reports a value for each interval. A single length vector of shape `[4]` can multiply both rows.\n\nWith a limit of four seconds, probe A keeps entries 0, 2 and 3. Its values are 20, 26 and 24. The weighted sum is `2 × 20 + 1 × 26 + 4 × 24 = 162` degree-seconds. Divide by seven seconds to get about 23.14 °C. If we simply averaged the retained values, we would get 23.33 °C. The two estimators agree whenever all retained durations are equal.\n\nProbe B missed the one-second interval. Its numerator and denominator must both omit that slot. Setting a missing reading to zero while keeping its duration would act as if the probe actually measured zero degrees. Keep the validity mask alongside the readings and check that each probe has some usable time before dividing."
+          },
+          "plan": {
+            "title": "Check the estimate at several gap limits",
+            "text": "Start with the shortest limit and change only the rule for accepting intervals. The program prints a row for each limit. The first two results give the weighted temperature and usable time for probe A. The third gives usable time for probe B. Examine the masks in `summarize` if the two durations surprise you."
+          },
+          "interpretation": {
+            "title": "Locate the source of the jump",
+            "text": "Limits two and three produce the same answer because the logger recorded no three-second interval. At four, the last interval enters the estimate. At five, the five-second interval at 32 °C finally counts. Its duration accounts for five twelfths of the run, which explains the jump from 23.14 to 26.83 °C. Further increases leave the result unchanged.\n\nA lower limit can protect against treating stale readings as current. It can also remove most of a quiet period if the logger reports only changes. In that case the retained time overrepresents rapid changes. The coverage figures let a reviewer see the scale of the omission. To assess bias, compare the logger against a second probe that records at a fixed cadence during the same run."
+          },
+          "task": {
+            "title": "Handle a stricter logging policy",
+            "text": "Change the policy to admit at most three seconds from any interval. Keep the first three seconds of a longer interval and discard only the remainder. Derive the new mean for A to two decimal places. Explain why clipping the durations of valid readings differs from rejecting long gaps."
+          },
+          "rows": [
+            [
+              2,
+              22.0,
+              3,
+              2
+            ],
+            [
+              3,
+              22.0,
+              3,
+              2
+            ],
+            [
+              4,
+              23.14,
+              7,
+              6
+            ],
+            [
+              5,
+              26.83,
+              12,
+              11
+            ],
+            [
+              12,
+              26.83,
+              12,
+              11
+            ]
+          ],
+          "probe": [
+            "3 clipped",
+            26.0,
+            9,
+            8
+          ]
         }
       },
       {
@@ -346,7 +414,7 @@
         "why": "A clone allocates its own storage. Shape alone cannot tell you whether two tensors share memory.",
         "code": "import torch\n\nx = torch.arange(8).reshape(2, 4)\ny = x.T\nz = y.contiguous()\nprint(x.stride(), y.stride(), z.stride())\ny[1, 0] = 99\nprint(x, z)\nassert x[0, 1] == 99 and z[1, 0] == 1",
         "ref": "https://docs.pytorch.org/docs/stable/tensor_view.html",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "PyTorch · Tensor views and contiguity",
         "predict": "When you assign 99 to the transposed view at [1, 0], which element of the original changes? Will the contiguous copy follow?",
@@ -468,6 +536,74 @@
               "reason": "This row already has stride one. A contiguous tensor can be returned unchanged, leaving the preview connected to the archived image."
             }
           ]
+        },
+        "workshop": {
+          "title": "Build overlapping windows without copying a signal",
+          "text": "A vibration classifier needs one feature vector every few samples. Construct overlapping windows, calculate their memory costs and decide when the data must be copied.\n\nThe controller stores a one-dimensional signal. A fault is visible in a six-sample pulse, but we do not know where the pulse begins. Fixed blocks of six could split it across a boundary. Sliding the block by one or two samples gives more chances to capture the entire pulse. Each additional window increases the amount of work the model performs.\n\nA simple implementation copies every window into its own row. A tensor view can represent the same rows with one storage buffer and a different rule for locating elements. For a window length `L` and hop `H`, position `j` within window `i` lives at `i × H + j` in a contiguous signal. The stride along the window index is therefore `H`. The stride within a window is one.\n\nThe view has a cost of its own. A write to a position shared by multiple rows changes every occurrence. A corruption intended for one example could contaminate its neighbors. This matters when augmenting data, normalizing in place or mixing training and validation windows from the same run.",
+          "code": "import torch\n\nx = torch.arange(24, dtype=torch.float32)\nwidth = 6\n\ndef measure(hop):\n    view = x.unfold(0, width, hop)\n    starts = range(0, len(x) - width + 1, hop)\n    expected = torch.stack([x[i:i + width] for i in starts])\n    torch.testing.assert_close(view, expected)\n    assert view.stride() == (hop, 1)\n    assert view.untyped_storage().data_ptr() == x.untyped_storage().data_ptr()\n    copy = view.clone()\n    assert copy.untyped_storage().data_ptr() != x.untyped_storage().data_ptr()\n    indices = torch.arange(len(x)).unfold(0, width, hop)\n    occurrences = torch.bincount(indices.flatten(), minlength=len(x))\n    unused = int((occurrences == 0).sum())\n    return hop, len(view), copy.numel() * copy.element_size(), unused\n\nrows = [measure(hop) for hop in (1, 2, 4, 6, 8)]\nassert rows[0][1] == 19 and rows[3][2] == 96\nprobe = measure(5)\n\nprint(*['Hop (samples)', 'Windows', 'Copy (bytes)', 'Unused samples'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Hop (samples)",
+            "Windows",
+            "Copy (bytes)",
+            "Unused samples"
+          ],
+          "target": 2,
+          "hint": "List multiples of five up to 18. Expand the last start into six indices and multiply the window count by 24 bytes.",
+          "solution": "The starts are 0, 5, 10 and 15. The copy contains four rows of six float32 values, so it needs 96 bytes. The last row ends at index 20. Indices 21, 22 and 23 drop out. Copy size matches hop six, yet coverage differs because hop five repeats a sample at each boundary.\n\nSplit the raw recording at a chosen timestamp before making windows. With a split at index 12, construct training windows from `x[:12]` and evaluation windows from `x[12:]`. The two sets now use disjoint storage positions. Real vibration traces often remain correlated across nearby times, so a stronger evaluation reserves whole runs or motors. For event detection, compute coverage again after splitting and decide how to handle events that straddle a boundary.",
+          "theory": {
+            "title": "Count windows and repeated samples",
+            "text": "The first window starts at zero. The last legal start is `N − L`, where `N` is the signal length. Legal starts are the multiples of `H` from zero through that bound. For `N ≥ L`, the window count is `1 + floor((N − L) / H)`. The calculation deliberately drops a partial final window. Padding or accepting a shorter window would need a separate rule.\n\nFor 24 samples, width six and hop four, the starts are `[0, 4, 8, 12, 16]`. The last block uses indices 16 through 21. Samples 22 and 23 never appear. The five windows describe 30 values, although the original storage holds only 24. With four bytes per float, an independent rectangular copy requires 120 bytes. The view addresses the same 96-byte storage as the original.\n\nA quick way to count reuse is to unfold the index vector with the same settings, then count how often each original index appears. The largest count describes the largest number of windows that could change together after one write."
+          },
+          "plan": {
+            "title": "Measure storage, coverage and aliasing",
+            "text": "Generate a ramp so the correct position of each sample is easy to inspect. Compare a view against an explicit copy made with `clone`. Record the logical size of the copied tensor and the count of unused positions. The memory estimates cover tensor data only. They omit Python objects, allocation overhead and temporary values used in the audit."
+          },
+          "interpretation": {
+            "title": "Check the trade-off against the event length",
+            "text": "Hop one gives 19 possible starts and 456 bytes of copied data. Hop six gives four nonoverlapping windows with no unused samples. At hop eight the blocks start at 0, 8 and 16. The missing samples appear between windows and at the end. A shorter file of windows is only a win if the model still sees the evidence it needs.\n\nSuppose the anomaly occupies two consecutive positions. A hop of six can split these two samples between blocks. With width six and hop five, adjacent blocks overlap by one sample, enough to keep any two-sample event inside one block away from the recording ends. More generally, a complete event of length `E` can fit at `L − E + 1` possible start offsets. A hop no greater than that count covers every interior event."
+          },
+          "task": {
+            "title": "Test a hop of five",
+            "text": "For the same 24 samples and width six, calculate the copied bytes at hop five. Which samples go unobserved? Then design a split for training and evaluation that prevents a single raw measurement from appearing in both sets."
+          },
+          "rows": [
+            [
+              1,
+              19,
+              456,
+              0
+            ],
+            [
+              2,
+              10,
+              240,
+              0
+            ],
+            [
+              4,
+              5,
+              120,
+              2
+            ],
+            [
+              6,
+              4,
+              96,
+              0
+            ],
+            [
+              8,
+              3,
+              72,
+              6
+            ]
+          ],
+          "probe": [
+            5,
+            4,
+            96,
+            3
+          ]
         }
       },
       {
@@ -487,7 +623,7 @@
         "why": "Right alignment puts the two singleton axes over the spatial dimensions.",
         "code": "import torch\n\nx = torch.ones(2, 3, 4, 5)\nmeans = torch.tensor([1.0, 2.0, 3.0])\nout = x - means.view(1, 3, 1, 1)\nprint(out.shape, out[0, :, 0, 0])\nassert torch.equal(out[0, :, 0, 0], 1 - means)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/broadcasting.html",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "PyTorch · Broadcasting semantics",
         "predict": "How many entries does each channel mean affect? Predict the three values at batch 0, row 0, column 0.",
@@ -600,6 +736,74 @@
               "reason": "The explicit [1, 2] row still scales channels. The entry 2 in the first device’s second channel becomes 6, revealing that it used the second gain."
             }
           ]
+        },
+        "workshop": {
+          "title": "Calibrate a batch of motors without mixing channels",
+          "text": "Three motors share a logging format but use different sensors. Convert their raw readings into physical units and compare two plausible gain layouts that produce identical tensor shapes.\n\nA motor returns a temperature channel, a vibration channel and a current channel. Each instrument has a different conversion from raw counts. The coefficient table belongs to the instrument. It should scale readings across all time positions from that instrument, even when the number of time positions changes.\n\nLet `raw` have shape `[B, T, C]` for motor, time and channel. The calibration table has shape `[B, C]`. A change in batch order must permute both the readings and the table. A change in time order should permute only the readings. These two requirements give us tests for the intended mapping before we worry about performance.",
+          "code": "import torch\n\ngain = torch.tensor([[1., 2., 3.], [0.5, 4., 1.], [2., 1., 0.5]])\noffset = torch.tensor([[10., 0., 1.], [10., 2., 0.], [0., 0., 0.]])\n\ndef calibrate(raw, gain, offset):\n    return raw * gain[:, None, :] + offset[:, None, :]\n\ndef measure(times):\n    raw = 20. + 2 * torch.arange(times)[None, :, None].expand(3, times, 3)\n    actual = calibrate(raw, gain, offset)\n    reference = torch.stack([r * g + b for r, g, b in zip(raw, gain, offset)])\n    torch.testing.assert_close(actual, reference)\n    perm = torch.tensor([2, 0, 1])\n    torch.testing.assert_close(\n        calibrate(raw[perm], gain[perm], offset[perm]), actual[perm]\n    )\n    torch.testing.assert_close(calibrate(raw.flip(1), gain, offset), actual.flip(1))\n    compatible = times in (1, len(gain))\n    if compatible:\n        wrong = raw * gain + offset\n        assert wrong.shape[1] == max(times, len(gain))\n    return times, actual[1, -1, 0].item(), actual.numel(), int(compatible)\n\nrows = [measure(t) for t in (1, 2, 3, 4, 8)]\nassert rows[2] == (3, 22., 27, 1)\nprobe = measure(6)\n\nprint(*['Time samples', 'Last temperature (°C)', 'Output values', 'Wrong layout runs'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Time samples",
+            "Last temperature (°C)",
+            "Output values",
+            "Wrong layout runs"
+          ],
+          "target": 1,
+          "hint": "The temperature begins at 20 counts and the ramp advances by two each step. The final time index is five. A time reversal should leave the gain for each motor fixed.",
+          "solution": "The last count is `20 + 2 × 5 = 30`, giving `30 × 0.5 + 10 = 25` °C. The output has `3 × 6 × 3 = 54` elements. A bare gain matrix would try to align three motor rows with six time slots and fail.\n\nOn a square batch the independent reference and time reversal both expose the wrong layout if gains differ. For the faulty expression, reversing time makes the first raw value use the last time position’s gain. Reversing the output after calibration would instead move a value that had used the first time position’s gain. The two disagree. Use unequal gains and offsets so that agreement is meaningful.",
+          "theory": {
+            "title": "Track one coefficient through the tensor",
+            "text": "The affine conversion uses `physical[b,t,c] = raw[b,t,c] × gain[b,c] + offset[b,c]`. A temperature offset can describe the reading at zero counts. A gain describes the change per count. If the raw temperature value changes by two, the converted value changes by twice the gain, regardless of the offset.\n\nFor motor 1, the temperature gain is 0.5 and the offset is 10. A raw temperature of 24 corresponds to 22 °C. For motor 0, the same reading converts to 34 °C because its gain is one. The motor identity is enough to choose the correct conversion. The timestamp should have no effect on which gain applies.\n\nPyTorch aligns axes from the right. A bare gain matrix aligns its first axis with time. A batch with three motors and three time steps makes that operation legal. Inserting an axis in the middle creates shape `[3, 1, 3]` and gives time its own singleton dimension. A second candidate, `[1, 3, 3]`, binds the gain to time and silently changes the interpretation."
+          },
+          "plan": {
+            "title": "Use a permutation as a test",
+            "text": "Hold the gains and offsets fixed. Change the number of time samples and record the last temperature for motor 1. Compare the actual broadcast with a slow reference that selects one motor at a time. The program also tests whether applying the wrong layout is legal. A zero in that column means PyTorch would reject the mismatched lengths."
+          },
+          "interpretation": {
+            "title": "Find a bug that survives a shape check",
+            "text": "One time sample gives nine calibrated values. A bare multiplication also runs, but it broadcasts that one time sample to three positions and returns 27 values. Three time samples are more deceptive. The wrong expression now produces exactly the expected shape and still applies the gain from motor 2 to the final reading of every motor.\n\nThe explicit reference gives a simple regression test on small data. For larger batches, the permutation tests describe a property that should hold under many input sizes. They are useful even if we do not know the outputs beforehand. Run the test with channel permutations too, and permute the coefficient columns along with the raw channels."
+          },
+          "task": {
+            "title": "Validate a different logging cadence",
+            "text": "At six time samples, predict the final temperature on motor 1. Then change the raw readings to a tensor of independent values rather than repeated ramps. Which test would detect the use of the wrong gain layout on a square batch?"
+          },
+          "rows": [
+            [
+              1,
+              20.0,
+              9,
+              1
+            ],
+            [
+              2,
+              21.0,
+              18,
+              0
+            ],
+            [
+              3,
+              22.0,
+              27,
+              1
+            ],
+            [
+              4,
+              23.0,
+              36,
+              0
+            ],
+            [
+              8,
+              27.0,
+              72,
+              0
+            ]
+          ],
+          "probe": [
+            6,
+            25.0,
+            54,
+            0
+          ]
         }
       },
       {
@@ -619,7 +823,7 @@
         "why": "Six weights plus one bias per output gives nine.",
         "code": "import torch\nfrom torch.nn.functional import linear\n\nx = torch.tensor([[1.0, 2.0], [3.0, 4.0]])\nw = torch.tensor([[1.0, 0.0], [0.0, 1.0], [2.0, -1.0]])\nb = torch.tensor([0.0, 0.0, 1.0])\nscores = x @ w.T + b\nprint(scores)\ntorch.testing.assert_close(scores, linear(x, w, b))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Linear.html",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "PyTorch · Linear layer shapes and weights",
         "predict": "For input [3, 4], compute the third score before and after adding the bias. Why is w transposed?",
@@ -778,10 +982,72 @@
               "reason": "Summing the rows first loses the separation between output neurons. It produces two scaled input features. Neither feature collects the two contributions that belong to one neuron."
             }
           ]
+        },
+        "workshop": {
+          "title": "Combine calibration and scoring in one linear layer",
+          "text": "A controller scores each sample for two kinds of stress. Fold its fixed calibration into a linear layer and verify that the resulting layer agrees with the original two-step calculation.\n\nA deployment team has a stream of raw counts and a model trained on calibrated values. The calibration is fixed for a particular motor. It applies an independent gain and offset to each input channel. The model then combines the three calibrated channels into two scores. The team wants to avoid writing a full intermediate feature matrix at runtime.\n\nThere is a mathematical shortcut. Composing two affine maps gives another affine map. If the model uses only the calibrated values in a linear expression, the coefficients and offsets can be combined ahead of time. The calibration must be fixed for the entire batch. A new motor with different gains needs a corresponding set of combined weights.",
+          "code": "import torch\nfrom torch.nn.functional import linear\n\nw = torch.tensor([[2., -1., 1.], [0., 1., -2.]])\nb = torch.tensor([3., 1.])\ng = torch.tensor([0.5, 2., 1.])\nc = torch.tensor([10., 0., 1.])\nfolded_w, folded_b = w * g, b + w @ c\nassert folded_w.shape == (2, 3) and folded_b.shape == (2,)\n\ndef measure(n):\n    raw = torch.tensor([20., 2., 4.]).repeat(n, 1)\n    raw[:, 0] += torch.arange(n)\n    calibrated = raw * g + c\n    baseline = linear(calibrated, w, b)\n    combined = linear(raw, folded_w, folded_b)\n    torch.testing.assert_close(baseline, combined)\n    size = calibrated.numel() * calibrated.element_size()\n    return n, combined[-1, 0].item(), size\n\nrows = [measure(n) for n in (1, 4, 16, 64, 256)]\nassert rows[0] == (1, 44., 12)\nprobe = measure(32)\n\nprint(*['Batch rows', 'Last score', 'Intermediate (bytes)'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Batch rows",
+            "Last score",
+            "Intermediate (bytes)"
+          ],
+          "target": 2,
+          "hint": "The last temperature count is `20 + 31`. A clipped channel has a different slope above the cutoff. Compare its effect on the first output on both sides of the cutoff.",
+          "solution": "There are 96 intermediate values, or 384 bytes in float32. The last score is `51 − 4 + 4 + 24 = 75`. The original pipeline reaches the temperature cutoff at raw count 40. From that point onwards the temperature contributes a fixed 60 to the first score. The combined layer still adds one to that score for each extra raw count.\n\nA single affine function has a constant slope. Matching both slopes requires an extra operation or a restricted input domain. Keep the clipping in the pipeline and add test samples immediately below, at and above the cutoff. In this particular example the two versions agree at 40 counts and diverge at 41, a useful pair for a regression test.",
+          "theory": {
+            "title": "Derive the combined coefficients",
+            "text": "Use row vectors for samples. A batch `X` with shape `[N, 3]` becomes `X * g + c`, with gains `g` and offsets `c` of length three. The score is `(X * g + c) @ W.T + b`. The first output is the sum of three terms `W[0,j] × (X[i,j] × g[j] + c[j])` and one bias.\n\nGroup the terms containing raw values separately from the constants. Each column of the weight matrix is multiplied by the corresponding gain. The bias also receives the contribution of all three offsets. In PyTorch, the resulting parameters are `W * g` and `b + W @ c`. Scaling the rows instead would attach a calibration factor to a score rather than a sensor.\n\nFor the first output use weights `[2, −1, 1]`, gains `[0.5, 2, 1]`, offsets `[10, 0, 1]` and bias 3. The combined weights are `[1, −2, 1]` and the new bias is `3 + 20 + 1 = 24`. An input of `[20, 2, 4]` gives `20 − 4 + 4 + 24 = 44`. Both expressions yield the same score."
+          },
+          "plan": {
+            "title": "Verify the shortcut and measure intermediate storage",
+            "text": "Run the original and combined versions on identical batches. The last channel stays fixed and the raw temperature rises by one count on each row. Compare both outputs, then count the bytes needed to materialize the intermediate calibrated array. This calculation predicts a potential memory saving. It does not measure kernel speed or peak allocator usage."
+          },
+          "interpretation": {
+            "title": "Decide whether combining the operations is worthwhile",
+            "text": "Each extra sample costs twelve bytes in the explicitly calibrated matrix. At 256 samples that matrix occupies 3,072 bytes. The extra parameter computation happens only when calibration changes. On a tiny batch the overhead of managing multiple versions may outweigh the saved memory. Benchmark the actual service at its typical batch sizes before choosing a layout.\n\nEven when the algebra is exact, floating-point evaluation order can change the final digits. Use a tolerance appropriate to the input scale and compare both sides on difficult readings as well as ordinary ones. A useful test includes the all-zero input. It detects a forgotten offset even if the rest of the evaluation data masks a constant error."
+          },
+          "task": {
+            "title": "Review a batch of 32 samples",
+            "text": "How many bytes does the explicitly calibrated matrix occupy for 32 samples? Compute the last score too. A firmware update clips calibrated temperatures to a maximum of 30 °C. Explain why the same combined layer cannot now reproduce the original pipeline over all raw inputs."
+          },
+          "rows": [
+            [
+              1,
+              44.0,
+              12
+            ],
+            [
+              4,
+              47.0,
+              48
+            ],
+            [
+              16,
+              59.0,
+              192
+            ],
+            [
+              64,
+              107.0,
+              768
+            ],
+            [
+              256,
+              299.0,
+              3072
+            ]
+          ],
+          "probe": [
+            32,
+            75.0,
+            384
+          ]
         }
       }
     ],
-    "demo": "tensors"
+    "demo": "tensors",
+    "project": "Instrument a motor test"
   },
   {
     "title": "Gradients & optimization",
