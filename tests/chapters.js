@@ -74,6 +74,7 @@ for (const lesson of lessons) {
     ...lesson.chapter,
     figure: lesson.figure,
     debug: lesson.repair,
+    ...(lesson.workshop ? { workshop: lesson.workshop } : {}),
     lab: { title: lesson.file },
   };
   for (const [id, section] of Object.entries(entries)) {
@@ -87,5 +88,5 @@ assert.equal(find(["faiss"])[0].lesson.id, "faiss_search");
 assert.equal(find(["definitelyabsentinput"]).length, 0);
 assert.equal(find([]).length, lessons.length);
 console.log(
-  "Search finds each of the eight sections in all lessons by its title or filename.",
+  "Search finds every section in all lessons by its title or filename.",
 );

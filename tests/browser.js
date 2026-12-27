@@ -143,6 +143,36 @@ try {
   await page.waitForSelector("#copy");
   assert.match(page.url(), /faiss_search/);
   await go("lesson/shapes", '[data-mark="shapes"]');
+  const firstWorkshop = lessons[0].workshop;
+  await page.click(".workshopLink");
+  await page.waitForSelector("#chapter-workshop:focus");
+  await page.locator(".comparison select").first().selectOption({ index: 2 });
+  await page.locator(".comparison select").last().selectOption({ index: 3 });
+  assert.equal(
+    await page.locator(".comparison dd").first().innerText(),
+    "+3.69",
+  );
+  const answer = page.locator("#workshopValue");
+  await answer.fill("2");
+  await answer.press("Enter");
+  assert.match(await page.innerText("#workshopFeedback"), /Try again/);
+  await answer.fill("234/9");
+  await answer.press("Enter");
+  assert.match(await page.innerText("#workshopFeedback"), /Correct/);
+  await page.click(".workshopProgram summary");
+  const downloadedWorkshop = page.waitForEvent("download");
+  await page.click(".workshopProgram a[download]");
+  const workshopFile = await downloadedWorkshop;
+  assert.equal(workshopFile.suggestedFilename(), "shapes_workshop.py");
+  assert.equal(
+    await readFile(await workshopFile.path(), "utf8"),
+    firstWorkshop.code + "\n",
+  );
+  await page.click("#workshopSolution summary");
+  assert.match(await page.innerText("#workshopSolution"), /234/);
+  await audit();
+  await page.reload();
+  await page.waitForSelector("#workshopPassed");
   const shapeText = lessons.find((l) => l.id === "shapes").chapter;
   for (const [query, part] of [
     ["calibration change", "experiment"],
@@ -303,6 +333,7 @@ try {
   assert.equal(await page.innerText(".note"), "Run <one> & compare");
   assert.match(await page.innerText(".progressMath"), /1 \/ 112/);
   assert.match(await page.innerText(".progressRepairs"), /1 \/ 112/);
+  assert.match(await page.innerText(".progressWorkshops"), /1 \//);
   await page.setInputFiles("input[type=file]", {
     name: "bad.json",
     mimeType: "application/json",
@@ -959,7 +990,10 @@ try {
   for (const l of lessons) {
     await go("lesson/" + l.id, '[data-mark="' + l.id + '"]');
     assert.equal(await page.innerText("h1"), l.title);
-    assert.equal(await page.locator(".lessonMap a").count(), 8);
+    assert.equal(
+      await page.locator(".lessonMap a").count(),
+      l.workshop ? 9 : 8,
+    );
     const variants = await page.evaluate(() => {
       const root = document.querySelector(".debugCase");
       const inspect = () => {
@@ -992,6 +1026,30 @@ try {
       assert.equal(visible.output, opt.output);
       assert(visible.feedback.endsWith(opt.reason));
       assert.equal(visible.marked, rendered[l.repair.line]);
+    }
+    if (l.workshop) {
+      const caseData = l.workshop;
+      const outcomes = await page
+        .locator(".workshopData tbody tr")
+        .evaluateAll((trs) =>
+          trs.map((tr) => [...tr.children].map((td) => td.textContent)),
+        );
+      assert.deepEqual(
+        outcomes,
+        caseData.rows.map((row) => row.map(String)),
+        l.id,
+      );
+      assert.equal(
+        await page.textContent(".workshopProgram pre code"),
+        caseData.code,
+      );
+      const result = await page.evaluate((val) => {
+        const input = document.getElementById("workshopValue");
+        input.value = val;
+        input.form.requestSubmit();
+        return document.getElementById("workshopFeedback").textContent;
+      }, String(caseData.probe[caseData.target]));
+      assert.match(result, /^Correct/, l.id);
     }
     assert.equal(await page.locator(".part-worked table").count(), 1);
     {

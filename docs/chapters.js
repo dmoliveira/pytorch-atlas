@@ -8,6 +8,7 @@ const sections = {
   walkthrough: "Code tour",
   experiment: "Experiment",
   debug: "Debug",
+  workshop: "Workshop",
   challenge: "Practice",
 };
 
@@ -80,7 +81,7 @@ function tableRows(block) {
   );
 }
 
-function markup(text, esc) {
+export function markup(text, esc) {
   const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
   return text
     .split("\n\n")
@@ -133,11 +134,14 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
     <details id="experimentOutput"><summary>Compare with the experiment output</summary>
     <p>Recorded on CPU with Python 3.12.16 on Apple silicon. Library versions and numerical precision can affect the last digits.</p>
     <pre tabindex="0">Loading example…</pre></details>`;
-  const picker = Object.entries(sections).map(
+  const menu = Object.entries(sections).filter(
+    ([key]) => key !== "workshop" || lesson.workshop,
+  );
+  const picker = menu.map(
     ([part, label], index) =>
       `<option value="${part}">0${index + 1} · ${label}</option>`,
   );
-  const steps = Object.entries(sections).map(
+  const steps = menu.map(
     ([part, label], index) =>
       `<a data-section="${part}" href="${link(part)}"><span>0${index + 1}</span>${label}</a>`,
   );
@@ -244,7 +248,7 @@ export function spokenPart(section) {
 
 // Keep hints, answers, student text and raw programs out of narration.
 export function listeningGuide(lesson, order) {
-  const { chapter, figure, repair } = lesson;
+  const { chapter, figure, repair, workshop } = lesson;
   return [
     ["Intro", [lesson.title, lesson.lead, lesson.detail]],
     [sections.idea, spokenPart(chapter.idea)],
@@ -254,6 +258,27 @@ export function listeningGuide(lesson, order) {
     [sections.walkthrough, spokenPart(chapter.walkthrough)],
     [sections.experiment, spokenPart(chapter.experiment)],
     [sections.debug, ["Debugging exercise.", repair.title, repair.prompt]],
+    ...(workshop
+      ? [
+          [
+            sections.workshop,
+            [
+              ...spokenPart(workshop),
+              ...spokenPart(workshop.theory),
+              ...spokenPart(workshop.plan),
+              "Recorded Python results.",
+              ...workshop.rows.map(
+                (row) =>
+                  row
+                    .map((cell, i) => workshop.labels[i] + " " + cell)
+                    .join(", ") + ".",
+              ),
+              ...spokenPart(workshop.interpretation),
+              ...spokenPart(workshop.task),
+            ],
+          ],
+        ]
+      : []),
     [
       sections.challenge,
       [

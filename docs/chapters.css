@@ -19,7 +19,7 @@
   align-items: baseline;
   padding: 13px 0 11px;
   gap: 5px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 620;
   border-bottom: 2px solid transparent;
   transition: none;
@@ -32,7 +32,12 @@
   color: var(--link);
   border-color: var(--accent);
 }
-@container (max-width: 43rem) {
+@container (max-width: 46rem) {
+  .lessonMap .sectionLinks a span {
+    display: none;
+  }
+}
+@container (max-width: 39rem) {
   .sectionLinks {
     display: none;
   }

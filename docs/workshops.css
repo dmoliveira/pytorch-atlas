@@ -1,0 +1,240 @@
+.reader .workshopLink {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: #e8f2ed;
+  color: #184e3f;
+  margin: 22px 0 0;
+  border: 1px solid #c6ddd2;
+}
+.workshopLink small {
+  display: block;
+  color: #286153;
+  margin-bottom: 3px;
+}
+.workshopLink .icon,
+.nextWorkshop .icon {
+  flex: none;
+}
+.workshopLink:hover,
+.nextWorkshop:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reader .workshop {
+  border-top: 2px solid #bcd5c8;
+  padding: 24px 0;
+  margin-top: 36px;
+}
+.workshop > small {
+  color: #286153;
+}
+.reader #chapter-workshop {
+  margin-top: 10px;
+  scroll-margin-top: calc(110px + var(--audio-offset, 0px));
+}
+.reader .workshop h3 {
+  margin: 30px 0 14px;
+  font-size: 23px;
+  color: #184e3f;
+  letter-spacing: -0.025em;
+  text-wrap: pretty;
+}
+.workshopProgram summary {
+  color: #184e3f;
+}
+.workshopProgram .code {
+  border-radius: 10px;
+  overflow: hidden;
+}
+.workshopProgram .code .row {
+  flex-wrap: wrap;
+}
+.workshopData {
+  background: #f0f5f2;
+  border-radius: 14px;
+  border: 1px solid #c6ddd2;
+  padding: 16px;
+  margin: 12px 0 24px;
+}
+.workshopData .tableScroll {
+  margin: 0;
+  border-color: #c6ddd2;
+}
+.workshopData table {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.workshopData caption {
+  font-weight: 660;
+  text-align: left;
+  padding: 12px 16px;
+  background: white;
+  color: #184e3f;
+}
+.workshopData thead {
+  background: #e5eeeb;
+  color: #184e3f;
+}
+.workshopData th,
+.workshopData td {
+  text-align: right;
+}
+.workshopData th:first-child {
+  text-align: left;
+}
+.workshopData .target {
+  background: #d7e9e0;
+  color: #154938;
+  font-weight: 650;
+}
+.comparison .row {
+  margin: 16px 0 8px;
+  align-items: end;
+  gap: 10px 18px;
+}
+.comparison label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 630;
+}
+.comparison select {
+  color: var(--dark);
+  background: white;
+  border: 1px solid #b7cfc2;
+  border-radius: 7px;
+  height: 38px;
+  padding-inline: 9px;
+  min-width: 100px;
+  max-width: 100%;
+  font-size: 16px;
+}
+.comparison .row span {
+  margin-left: auto;
+  color: #286153;
+  font-size: 14px;
+}
+.workshop dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.workshop dl div {
+  background: #fff;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.workshop dt {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.workshop dd {
+  font: 600 17px/1.5 var(--mono);
+  margin: 2px 0 0;
+  color: #184e3f;
+  overflow-wrap: anywhere;
+}
+.workshopTask {
+  border-radius: 14px;
+  background: #f1f5ec;
+  padding: 22px 24px 6px;
+  border: 1px solid #cfdcbe;
+  margin: 27px 0;
+}
+.workshopTask > .row {
+  justify-content: space-between;
+}
+.workshopTask small,
+#workshopPassed {
+  color: #26553e;
+}
+#workshopPassed {
+  font-size: 15px;
+  font-weight: 640;
+}
+.reader .workshopTask h3 {
+  margin-top: 9px;
+}
+#workshopForm label {
+  font-size: 15px;
+  font-weight: 630;
+}
+#workshopForm .row {
+  gap: 10px;
+  margin-top: 7px;
+}
+#workshopValue {
+  background: white;
+  border: 1px solid #b4c9bb;
+  height: 45px;
+  border-radius: 8px;
+  padding: 10px 12px;
+  width: 225px;
+  flex: 1;
+  font-size: 16px;
+}
+#workshopForm button {
+  height: 45px;
+  padding: 0 20px;
+}
+#workshopFeedback {
+  color: #8c3010;
+  font-weight: 550;
+  font-size: 15px;
+  margin: 13px 0;
+}
+#workshopFeedback[data-correct="true"] {
+  color: #145b38;
+}
+.reader .workshopTask details {
+  border-top-color: #cfdcbe;
+}
+.workshopTask summary {
+  color: #184e3f;
+}
+.nextWorkshop {
+  color: var(--link);
+  font-size: 16px;
+  justify-content: start;
+}
+@media (max-width: 640px) {
+  .workshopData,
+  .workshopTask {
+    padding-inline: 13px;
+  }
+  .workshopData .tableScroll table {
+    font-size: 14px;
+  }
+  .workshopData .tableScroll :is(th, td) {
+    padding: 9px;
+    max-width: 110px;
+  }
+  .workshopData .tableScroll th:first-child {
+    min-width: 72px;
+  }
+  .comparison .row {
+    gap: 8px;
+  }
+  .comparison .row span {
+    flex-basis: 100%;
+  }
+  .comparison label {
+    min-width: 0;
+    flex: 1;
+  }
+  .comparison select {
+    width: 100%;
+    min-width: 0;
+  }
+  .reader .workshop h3 {
+    font-size: 21px;
+  }
+  .workshopProgram small {
+    overflow-wrap: anywhere;
+  }
+}

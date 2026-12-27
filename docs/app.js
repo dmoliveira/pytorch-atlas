@@ -18,6 +18,7 @@ import { challenges } from "./experiments.js";
 import { demos, mount } from "./playground.js";
 import { plate } from "./plates.js";
 import { library } from "./library.js";
+import { renderWorkshop, wireWorkshop } from "./workshops.js";
 import { films } from "./films.js";
 import { projects } from "./projects.js";
 const $ = (s) => document.querySelector(s);
@@ -61,6 +62,7 @@ const defaults = () => ({
   solved: [],
   calculated: [],
   repaired: [],
+  investigated: [],
   last: "",
   lastSection: "",
 });
@@ -73,7 +75,7 @@ function validate(s) {
   if (
     s?.version !== 1 ||
     !validReviews(s.reviews, keys) ||
-    ["calculated", "repaired"].some(
+    ["calculated", "repaired", "investigated"].some(
       (key) =>
         s[key] !== undefined &&
         (!Array.isArray(s[key]) || !s[key].every((id) => keys.includes(id))),
@@ -124,6 +126,7 @@ function validate(s) {
     solved: [...new Set(s.solved || [])],
     calculated: [...new Set(s.calculated || [])],
     repaired: [...new Set(s.repaired || [])],
+    investigated: [...new Set(s.investigated || [])],
     last: s.last,
     lastSection: s.lastSection || "",
   };
@@ -345,7 +348,9 @@ function lesson(l) {
  <div class="row"><small>${m.level} / Lesson ${num(l.j)} of 04 · ${l.minutes} min</small>${listen()}${mark(id, l.title)}</div>
  <h1>${l.title}</h1>
  ${l.credit ? `<div class="origin">${icon("book-open", 17)}${external(l.ref, esc(l.credit))}</div>` : ""}
- <p class="lead">${esc(l.lead)}</p>${page.map || ""}<p>${esc(l.detail)}</p>${page.start || ""}<div id="lessonFigure"></div>
+ <p class="lead">${esc(l.lead)}</p>
+ ${l.workshop ? `<a class="workshopLink" href="#lesson/${id}/workshop"><span><small>Workshop · ${esc(m.project)}</small>${esc(l.workshop.title)}</span>${icon("arrow-right", 20)}</a>` : ""}
+ ${page.map || ""}<p>${esc(l.detail)}</p>${page.start || ""}<div id="lessonFigure"></div>
  ${direct ? `<div class="inline-demo"></div>` : `<a class="experiment" href="#play/${m.demo}">${icon("box", 21)} Explore ${esc(demos[m.demo][0])} ${icon("arrow-right")}</a>`}
  ${films[id] ? film(id) : ""}
  ${l.predict ? `<section class="forecast"><h2>Before you run</h2><p>${esc(l.predict)}</p><label>My prediction<input id="prediction" autocomplete="off" placeholder="Write a prediction to compare later" maxlength="1000"></label></section>` : ""}
@@ -367,6 +372,7 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
  ${studyFrom(id)}
  ${page.next || ""}
  ${renderRepair(l, { esc, icon })}
+ ${renderWorkshop(l, m, { esc, syntax, icon })}
  <h2>Try it yourself</h2><p>${esc(l.exercise)}</p>
  <details><summary>Show worked answer</summary><p>${esc(l.answer)}</p></details>
  ${page.challenge || ""}
@@ -413,6 +419,13 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
   };
   $("#copy").onclick = copyCode(l.code);
   $("#copyExperiment").onclick = copyCode(l.chapter.experiment.code);
+  if (l.workshop) {
+    $("#copyWorkshop").onclick = copyCode(l.workshop.code);
+    wireWorkshop(l.workshop, state.investigated.includes(id), () => {
+      state.investigated.push(id);
+      save();
+    });
+  }
   wireRepair(l.repair, state.repaired.includes(id), { syntax, esc }, () => {
     state.repaired.push(id);
     save();
@@ -608,11 +621,16 @@ function progress() {
   );
   const nextCheck = priority.find((id) => !state.calculated.includes(id));
   const nextRepair = priority.find((id) => !state.repaired.includes(id));
+  const workshops = lessons.filter((l) => l.workshop);
+  const nextWorkshop = priority.find(
+    (id) => findLesson(id).workshop && !state.investigated.includes(id),
+  );
   const ready = queue(state, lessons).length;
   main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, review dates, bookmarks, predictions and notes are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
  <div class="summary"><h2>${pct()}% complete</h2><progress aria-label="Course progress" value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of ${keys.length} lessons · ${state.passed.length} checks passed · ${state.solved.length} / ${Object.keys(challenges).length} calculations · ${state.saved.length} bookmarks</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">Continue ${icon("arrow-right")}</a><a class="outline" href="#practice">Quick review${ready ? " · " + ready + " ready" : ""}</a><button class="outline" id="export">${icon("download")} Export</button><button class="outline" id="import">${icon("upload")} Import</button><input type="file" accept=".json" hidden></div></div>
  <div class="row progressMath"><a href="#lesson/${nextCheck || keys[0]}/worked">${icon("circle-check", 18)} ${nextCheck ? "Next worked example" : "Revisit the examples"} ${icon("arrow-right", 15)}</a><span>${state.calculated.length} / ${keys.length} numerical checks passed</span></div>
+ ${workshops.length ? `<div class="row progressWorkshops"><a href="#lesson/${nextWorkshop || workshops[0].id}/workshop">${icon("flask-conical", 18)} ${nextWorkshop ? "Next workshop" : "Revisit the workshops"} ${icon("arrow-right", 15)}</a><span>${state.investigated.length} / ${workshops.length} workshop checks passed · <a href="#library/workshop">Browse all</a></span></div>` : ""}
  <div class="row progressRepairs"><a href="#lesson/${nextRepair || keys[0]}/debug">${icon("flask-conical", 18)} ${nextRepair ? "Next debugging exercise" : "Revisit the debugging exercises"} ${icon("arrow-right", 15)}</a><span>${state.repaired.length} / ${keys.length} programs repaired · <a href="#library/debug">Browse all</a></span></div>
  <div class="row progressExercises"><a href="#exercises">${icon("flask-conical", 18)} Coding exercises ${icon("arrow-right", 15)}</a><span>${state.coded.length} / ${modules.length} marked complete</span></div>
  <div class="path-progress">${[["Core curriculum", core, "#home"], ...studios.map((s) => [s.title, classicModules.filter((m) => m.level === s.title), "#classics/" + s.art])].map(([title, group, url]) => `<a href="${url}"><span>${title}</span><b>${completedIn(group)} / ${lessonsOf(group).length}</b><progress aria-label="${title}" value="${completedIn(group)}" max="${lessonsOf(group).length}"></progress></a>`).join("")}</div>
