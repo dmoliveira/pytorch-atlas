@@ -1092,7 +1092,7 @@ try {
               throw Error(
                 `Invalid bar geometry for ${location.hash} · ${select.value}`,
               );
-            return Number(button.querySelector("b").textContent);
+            return button.querySelector("b").textContent;
           },
         );
       });
@@ -1102,7 +1102,7 @@ try {
       plotted,
       caseData.labels
         .slice(1)
-        .map((_, j) => caseData.rows.map((row) => row[j + 1])),
+        .map((_, j) => caseData.rows.map((row) => String(row[j + 1]))),
       l.id,
     );
     assert.equal(
