@@ -4331,7 +4331,7 @@
         "why": "Differentiating the sum of squared deviations gives zero at the arithmetic mean.",
         "code": "import numpy as np\nfrom sklearn.dummy import DummyRegressor\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_absolute_error\nfrom sklearn.model_selection import train_test_split\n\nrng = np.random.default_rng(5)\nx = rng.uniform(1, 20, (200, 1))\ny = 4 + 2 * x[:, 0] + rng.normal(size=200)\na, b, c, d = train_test_split(x, y, test_size=0.25, random_state=1)\nfor model in (DummyRegressor(strategy=\"median\"), LinearRegression()):\n    pred = model.fit(a, c).predict(b)\n    print(type(model).__name__, \"validation MAE\", mean_absolute_error(d, pred))",
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.dummy.DummyRegressor.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "scikit-learn · Constant regression strategies",
         "predict": "How many examples are available for fitting and validation? What signal does a median-only predictor ignore?",
@@ -4570,6 +4570,81 @@
               "reason": "The most frequent value maximizes the number of exact hits. Absolute error also counts how far away the other orders are. Moving from one to three reduces their total penalty."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure what a constant predictor already knows",
+          "text": "Use a public regression dataset to test how much predictive value a model gets from its features. Compare candidate constants under two scoring rules on a held-out split.\n\nA team reports that its regression model has a mean absolute error of 50. We need the units and a comparison before judging the result. A useful first baseline ignores every feature and predicts a typical training outcome. A second baseline uses a small number of explanatory variables. The difference helps us ask whether a more complex method earns its cost.\n\nThe scikit-learn diabetes dataset contains numeric measurements and a continuous target. This exercise treats it as a regression benchmark. The target is a quantitative measure of disease progression one year after baseline. We use the dataset to study evaluation mechanics and make no clinical recommendations.\n\nWe will reserve a quarter of the records before choosing any constants. The training distribution gives us a family of possible predictions, from the lower quartile to the upper quartile. On validation we will score absolute and squared error separately. A method can win one comparison and lose another.",
+          "code": "import numpy as np\nfrom sklearn.datasets import load_diabetes\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.model_selection import train_test_split\n\nx, y = load_diabetes(return_X_y=True, scaled=False)\ntrain, valid = train_test_split(np.arange(len(y)), test_size=.25, random_state=19)\na, b = y[train], y[valid]\nassert len(set(train) & set(valid)) == 0\n\ndef score(pred, truth):\n    error = pred - truth\n    return np.abs(error).mean(), np.sqrt((error**2).mean())\n\ndef measure(label, value):\n    mae, rmse = score(value, b)\n    return label, round(float(value), 2), round(float(score(value, a)[0]), 2), round(float(mae), 2), round(float(rmse), 2)\n\nrows = [measure(f\"Q{p}\", np.percentile(a, p)) for p in (10, 25, 50, 75, 90)]\nassert rows[2][2] == min(r[2] for r in rows)\nlinear = LinearRegression().fit(x[train], a)\nprint(\"Linear validation MAE and RMSE\", np.round(score(linear.predict(x[valid]), b), 2))\nprobe = measure(\"Mean\", a.mean())\n\nprint(*['Training estimate', 'Constant', 'Train MAE', 'Valid MAE', 'Valid RMSE'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Training estimate",
+            "Constant",
+            "Train MAE",
+            "Valid MAE",
+            "Valid RMSE"
+          ],
+          "target": 1,
+          "hint": "Use `a.sum() / len(a)` with the same split. The validation set is for comparing predictions. The training set supplies the fitted value.",
+          "solution": "The 331 training labels average 148.93. The validation RMSE is 77.03 for this constant and 80.86 for the training median of 134. The validation MAE also favors the mean, at 64.92 against 66.75. The linear model reduces validation MAE to 45.31 on the same 111 rows. These values describe one split. The training optimum follows from the choice of loss.\n\nFitting the constant on validation labels would make the estimate depend on the evaluation data. Instead, fit the constant on training rows and compare several predeclared strategies. If the validation comparison guides your final choice, evaluate once more on an untouched test set. When data are scarce, use an outer cross-validation loop for that final estimate.",
+          "theory": {
+            "title": "Derive the baseline for each metric",
+            "text": "Take the smaller sample `[1, 2, 2, 5, 20]`. At constant two the absolute distances sum to `1 + 0 + 0 + 3 + 18 = 22`. Moving the prediction one step higher increases three distances and decreases two. The total rises by one. A median minimizes the sum of absolute distances because it leaves at most half the observations on either side.\n\nThe squared loss responds differently. For a constant `c` and sample mean `m`, the average squared error equals the average squared distance from `m` plus `(c − m)²`. Expanding the square gives a cross term proportional to the sum of deviations from the mean, which is zero. The mean therefore minimizes training MSE.\n\nFor these five points the mean is six. The outlier affects it substantially. On future data both estimates can be off because the training sample is finite or the target distribution shifts. Use the training values to fit the baseline and the reserved values to judge how much the baseline buys."
+          },
+          "plan": {
+            "title": "Compare training and validation scores",
+            "text": "Load unscaled features and split by row index with a fixed seed. Fit the linear model only on the training rows. For each constant, record its training MAE and its validation MAE and RMSE. Compare with the linear baseline in the program output. The last row is a separate experiment with the arithmetic mean."
+          },
+          "interpretation": {
+            "title": "Inspect the gap between training and validation",
+            "text": "The median is the best training constant for MAE. Compare the rows for Q25, Q50 and Q75. A change of several dozen target units can have a smaller effect on MAE than on RMSE because the squared error gives distant misses extra weight. The linear baseline in the program provides a more demanding benchmark for a neural model.\n\nA useful report includes the sample counts, the split seed, the selected metric and the paired differences in error for each validation row. If a few observations account for most of the gain, inspect those features and residuals. Repeat the comparison on fresh splits before claiming that the result generalizes."
+          },
+          "task": {
+            "title": "Find the squared-error baseline",
+            "text": "Calculate the arithmetic mean of the training labels to two decimal places. Compare the resulting validation RMSE with the median’s. Explain whether any difference justifies using validation labels to choose the constant directly."
+          },
+          "rows": [
+            [
+              "Q10",
+              59.0,
+              92.01,
+              104.32,
+              127.73
+            ],
+            [
+              "Q25",
+              85.0,
+              75.36,
+              85.75,
+              107.94
+            ],
+            [
+              "Q50",
+              134.0,
+              64.71,
+              66.75,
+              80.86
+            ],
+            [
+              "Q75",
+              206.0,
+              83.53,
+              74.82,
+              87.95
+            ],
+            [
+              "Q90",
+              264.0,
+              120.56,
+              108.28,
+              127.44
+            ]
+          ],
+          "probe": [
+            "Mean",
+            148.93,
+            65.64,
+            64.92,
+            77.03
+          ]
         }
       },
       {
@@ -4589,7 +4664,7 @@
         "why": "A comparison loses meaning if one system sees an easier set of examples.",
         "code": "import torch\nfrom sklearn.metrics import mean_absolute_error\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.preprocessing import StandardScaler\nfrom torch import nn\nfrom xgboost import XGBRegressor\n\ntorch.manual_seed(8)\nx = torch.randn(600, 4)\ny = (x[:, 0] > 0).float() * 3 + x[:, 1].square()\na, b, c, d = train_test_split(x.numpy(), y.numpy(), random_state=8)\nscale = StandardScaler().fit(a)\na, b = scale.transform(a), scale.transform(b)\ntree = XGBRegressor(\n    booster=\"gbtree\", max_depth=3, n_estimators=60, n_jobs=1, random_state=8\n)\nprint(\"tree\", mean_absolute_error(d, tree.fit(a, c).predict(b)))\nnet = nn.Sequential(nn.Linear(4, 24), nn.ReLU(), nn.Linear(24, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.03)\nfor _ in range(120):\n    loss = (net(torch.from_numpy(a)).flatten() - torch.from_numpy(c)).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.inference_mode():\n    print(\"net\", mean_absolute_error(d, net(torch.from_numpy(b)).flatten().numpy()))",
         "ref": "https://xgboost.readthedocs.io/en/stable/python/sklearn_estimator.html",
-        "minutes": 50,
+        "minutes": 75,
         "req": "xgboost",
         "credit": "XGBoost · Training with the scikit-learn API",
         "predict": "Hold the last three inputs fixed. How much does the target change when the first coordinate goes from −0.001 to +0.001?",
@@ -4814,6 +4889,68 @@
               "reason": "Sorting makes the procedure deterministic. It still silently changes the test set, so the score difference can reflect easier examples."
             }
           ]
+        },
+        "workshop": {
+          "title": "Compare a boosted tree and a network near a discontinuity",
+          "text": "An integer setting changes a machine’s operating regime at zero. Measure how a tree and a small neural network handle the jump, using identical training examples and the same held-out probes.\n\nAn aggregate score can conceal the question an engineer most cares about. A controller may work for most input values and fail right at the point where a decision changes. A neural network with ReLU layers is continuous in its input. A regression tree can place a discontinuity at a split. Both can approximate smooth sections, with different error patterns.\n\nUse a one-dimensional target `y = x² + 3·1[x ≥ 0]`. The first term changes smoothly. The second changes by three at zero. We will fit each model on a symmetric grid with no point at zero and test it at previously unseen midpoints. This makes the location of the transition visible.",
+          "code": "import numpy as np\nimport torch\nfrom torch import nn\nfrom xgboost import XGBRegressor\n\ndef target(points):\n    return points**2 + 3 * (points >= 0)\n\nx = np.arange(-99, 100, 2, dtype=np.float32)[:, None] / 100\ngrid = np.arange(-98, 99, 2, dtype=np.float32)[:, None] / 100\ny, actual = target(x).ravel(), target(grid).ravel()\nnear = np.abs(grid[:, 0]) <= 0.1\nassert not np.intersect1d(x, grid).size and near.sum() == 11\n\ntorch.manual_seed(3)\nmodel = nn.Sequential(nn.Linear(1, 24), nn.ReLU(), nn.Linear(24, 1))\nopt = torch.optim.Adam(model.parameters(), lr=0.025)\nfor _ in range(300):\n    pred = model(torch.from_numpy(x)).flatten()\n    loss = (pred - torch.from_numpy(y)).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.inference_mode():\n    net = model(torch.from_numpy(grid)).flatten().numpy()\nprint(\"Network MAE overall, near zero\", *(round(float(np.abs(net[m] - actual[m]).mean()), 4)\n                                              for m in (slice(None), near)))\n\ndef measure(depth, radius=0.1):\n    local = np.abs(grid[:, 0]) <= radius\n    tree = XGBRegressor(booster=\"gbtree\", max_depth=depth, n_estimators=40,\n                        learning_rate=0.15, n_jobs=1, random_state=3)\n    pred = tree.fit(x, y).predict(grid)\n    error = np.abs(pred - actual)\n    assert pred.shape == actual.shape and np.isfinite(error).all()\n    return depth, round(float(error.mean()), 4), round(float(error[local].mean()), 4), int(local.sum())\n\nrows = [measure(d) for d in (1, 2, 3, 5)]\nprobe = measure(4, radius=0.04)\n\nprint(*['Tree depth', 'Overall MAE', 'Near-zero MAE', 'Local probes'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Tree depth",
+            "Overall MAE",
+            "Near-zero MAE",
+            "Local probes"
+          ],
+          "target": 3,
+          "hint": "The validation grid includes zero. Start at −0.04 and advance by 0.02, keeping both endpoints. The global score averages many more errors.",
+          "solution": "The count is `1 + (0.04 − (−0.04))/0.02 = 5`. The five points span both regimes. The measured local MAE rises to 0.6024 for these probes while overall MAE stays at 0.044. Depth has no effect on their count. Removing zero removes one fifth of the local score’s denominator and only one ninety-ninth of the global denominator.\n\nTo measure the effect, compare the old and new means using `new_mean = (n × old_mean − error_at_zero)/(n − 1)`. This expression makes the dependence on the boundary error explicit. Preserve the original validation grid when comparing models and reserve a second, finer grid for the sensitivity study.",
+          "theory": {
+            "title": "Work out the competing approximations",
+            "text": "A split between the closest negative and positive training inputs can separate the two regimes. The exact location of the split still depends on how the tree chooses thresholds. In contrast, a continuous piecewise-linear model must connect the two sides through a ramp. Narrowing the ramp can reduce the error near the jump, but the slope must increase.\n\nTake two adjacent training inputs −0.02 and +0.02. Their targets differ by three. A straight segment through those points needs slope `3 / 0.04 = 75`. At zero the interpolated value is halfway between the two targets. The true target jumps to the upper branch there. Measuring only the training points would miss the interpolation error.\n\nFor the comparison, use the same target units and mean absolute error everywhere. Score both models on the full grid and the subset within 0.1 of the discontinuity. Comparing these two numbers reveals whether a good average hides a local problem."
+          },
+          "plan": {
+            "title": "Fit the two models on the same grid",
+            "text": "Change the depth of an XGBoost `gbtree` ensemble while holding its boosting rounds and learning rate fixed. Train the PyTorch network once on the same grid. Use one CPU thread and fixed initialization. This comparison holds the evaluation grid fixed. Eleven probes lie near the discontinuity. A different deployment distribution could weight these locations differently."
+          },
+          "interpretation": {
+            "title": "Interpret two error scales",
+            "text": "For depth two the overall MAE is 0.0464 and the local MAE is 0.2857. The network reaches 0.1073 overall and 0.5995 near zero on this run. The local region is only eleven out of 99 validation probes. A model can have a good overall MAE and still misrepresent the transition. Compare its errors at the two closest probes to zero. Because the rule includes zero in the positive regime, even a threshold just above zero can give a large error there.\n\nA tree’s output is constant within each final partition. Increasing depth can refine its approximation to the quadratic on either side. The network can learn a steep transition, but the fixed grid cannot tell us the true function between observations. If the location of the jump is known by design, supplying an indicator feature is a legitimate way to represent it explicitly."
+          },
+          "task": {
+            "title": "Test a narrower operating region",
+            "text": "Fit a depth-four ensemble and shrink the local region to inputs with absolute value at most 0.04. How many grid points contribute to the new local error? Predict the effect of removing the zero probe on the two scores."
+          },
+          "rows": [
+            [
+              1,
+              0.1298,
+              0.385,
+              11
+            ],
+            [
+              2,
+              0.0464,
+              0.2857,
+              11
+            ],
+            [
+              3,
+              0.044,
+              0.2774,
+              11
+            ],
+            [
+              5,
+              0.0438,
+              0.2766,
+              11
+            ]
+          ],
+          "probe": [
+            4,
+            0.044,
+            0.6024,
+            5
+          ]
         }
       },
       {
@@ -4833,7 +4970,7 @@
         "why": "A lower cutoff includes more cases and cannot reduce recall on a fixed scored sample.",
         "code": "import numpy as np\nfrom sklearn.metrics import confusion_matrix\n\nscores = np.array([0.1, 0.31, 0.4, 0.6, 0.7, 0.9])\ntruth = [0, 1, 0, 0, 1, 1]\nfor t in (0.3, 0.5, 0.8):\n    tn, fp, fn, tp = confusion_matrix(truth, scores >= t, labels=[0, 1]).ravel()\n    print(t, \"cost\", fp + 5 * fn, \"precision\", tp / (tp + fp), \"recall\", tp / (tp + fn))",
         "ref": "https://scikit-learn.org/stable/modules/classification_threshold.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "scikit-learn · Tuning the decision threshold",
         "predict": "At threshold 0.5, count false alarms and missed defects. What is the cost if a miss costs five times as much?",
@@ -4959,6 +5096,81 @@
               "reason": "This objective assigns equal cost to both types of mistakes. It can select a different threshold when the expensive error is rare."
             }
           ]
+        },
+        "workshop": {
+          "title": "Price errors before choosing a classifier threshold",
+          "text": "A service flags images of the digit eight for manual review. Measure how the number of missed eights and unnecessary reviews changes as the threshold moves.\n\nA classifier produces scores and a decision rule turns them into actions. A single model can serve two teams with different budgets by using different thresholds. If an unnecessary review costs one unit and a missed eight costs six, we can compute the total cost of every decision rule on the same validation set.\n\nUse scikit-learn’s bundled handwritten digits. Each 8 × 8 image becomes a vector of 64 pixels. Train a binary logistic classifier to separate eights from all other digits. The problem is deliberately imbalanced. A classifier that always predicts another digit can achieve high accuracy by ignoring the rare class.",
+          "code": "import numpy as np\nfrom sklearn.datasets import load_digits\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import train_test_split\n\nimages, labels = load_digits(return_X_y=True)\nflag = labels == 8\na, b = train_test_split(np.arange(len(flag)), stratify=flag, random_state=12)\nmodel = LogisticRegression(max_iter=500).fit(images[a] / 16, flag[a])\nscores = model.predict_proba(images[b] / 16)[:, 1]\ntruth = flag[b]\n\ndef measure(threshold):\n    review = scores >= threshold\n    fp = int((review & ~truth).sum())\n    fn = int((~review & truth).sum())\n    reviewed = int(review.sum())\n    assert reviewed == fp + int(truth.sum()) - fn\n    label = \"1/7\" if threshold == 1 / 7 else threshold\n    return label, reviewed, fp, fn, fp + 6 * fn\n\nrows = [measure(t) for t in (0.05, 0.1, 0.25, 0.5, 0.9)]\nassert all(a[1] >= b[1] and a[3] <= b[3] for a, b in zip(rows, rows[1:]))\nprobe = measure(1 / 7)\n\nprint(*['Threshold', 'Reviews', 'False positives', 'Misses', 'Cost'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Threshold",
+            "Reviews",
+            "False positives",
+            "Misses",
+            "Cost"
+          ],
+          "target": 4,
+          "hint": "Count examples with `scores ≥ 1/7` and compare with the true flags. Each missed positive costs six. Calibration concerns frequencies over many predictions.",
+          "solution": "The validation run reviewed 71 images, including 27 false positives. It missed none of the 44 eights. The cost is `27 + 6 × 0 = 27`. A threshold of 0.5 would have given only 33 reviews but 13 misses and a cost of 80. The probability argument minimizes expected cost under the calibration assumption. A finite collection of labeled images can favor a different threshold. The number of images near the cutoff is especially important.\n\nGroup validation predictions into probability bands and compare the mean probability with the observed frequency of eights in each band. Report the number of examples in every band, especially around the cutoff. A new camera or a different distribution of digits could change both the calibration and the review load.",
+          "theory": {
+            "title": "Derive a decision from probabilities",
+            "text": "Let `p` be the estimated probability that a particular image contains an eight. Reviewing it has expected error cost `1 × (1 − p)`. Skipping it has expected cost `6p`. The two costs agree when `p = 1/7`. If the estimates are calibrated and the stated costs cover all consequences, review whenever `p ≥ 1/7`.\n\nFor an image with probability 0.2, reviewing has expected cost 0.8 and skipping has expected cost 1.2. A threshold of 0.5 would skip it. This individual calculation depends on calibration. A score of 0.2 from an arbitrary model may not correspond to a twenty percent event frequency.\n\nFor a labeled validation set we can instead count actual mistakes. The empirical cost is `FP + 6 × FN`. A strategy that reduces misses by two at the price of eleven additional reviews saves one unit. Twelve additional reviews would leave cost unchanged."
+          },
+          "plan": {
+            "title": "Evaluate a range of thresholds",
+            "text": "Keep the validation images and their probabilities fixed. A stratified split preserves the approximate frequency of eights. Record the two kinds of errors, total reviews and cost. The new case uses the decision threshold derived from the costs. The code checks that adding false positives and true positives accounts for every reviewed image."
+          },
+          "interpretation": {
+            "title": "Test the chosen rule against a workload limit",
+            "text": "The review count can only decrease as the threshold rises. The miss count can only increase. Cost can move in either direction because the two errors carry different prices. Use the comparison controls to quantify how many unnecessary reviews are removed for each additional missed eight.\n\nIf the queue can accept at most 50 images, filter the candidate thresholds by review count before comparing costs. A quota can also be enforced by ranking images and taking the top 50. That policy adapts the threshold to each batch and needs a tie rule. Use a separate test set to estimate the cost after choosing the operating point."
+          },
+          "task": {
+            "title": "Evaluate the theoretical threshold",
+            "text": "For the threshold `1/7`, compute the validation cost using the same held-out predictions. Is the probability-based rule guaranteed to minimize this sample’s total cost? Explain what evidence would help assess its use on new images."
+          },
+          "rows": [
+            [
+              0.05,
+              110,
+              66,
+              0,
+              66
+            ],
+            [
+              0.1,
+              82,
+              38,
+              0,
+              38
+            ],
+            [
+              0.25,
+              52,
+              13,
+              5,
+              43
+            ],
+            [
+              0.5,
+              33,
+              2,
+              13,
+              80
+            ],
+            [
+              0.9,
+              13,
+              0,
+              31,
+              186
+            ]
+          ],
+          "probe": [
+            "1/7",
+            71,
+            27,
+            0,
+            27
+          ]
         }
       },
       {
@@ -4978,7 +5190,7 @@
         "why": "Even robust statistics can drift when many unusual readings enter the reference.",
         "code": "import numpy as np\nfrom scipy.stats import median_abs_deviation\n\nreference = np.array([8, 9, 9, 10, 11, 11, 12])\nincoming = np.array([10, 12, 35])\nscale = median_abs_deviation(reference, scale=\"normal\")\nif scale == 0:\n    raise ValueError(\"Review the sensor noise floor\")\nz = abs(incoming - np.median(reference)) / scale\nprint(z, incoming[z > 3])\nassert (z > 3).tolist() == [False, False, True]",
         "ref": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "SciPy · Median absolute deviation",
         "predict": "Find the reference median and the median absolute deviation before scaling. Which incoming value is most suspicious?",
@@ -5137,10 +5349,79 @@
               "reason": "The median absolute deviation already has the unit of the measurements. Taking its square root changes the scale and promotes points that should sit on the boundary."
             }
           ]
+        },
+        "workshop": {
+          "title": "Keep a contaminated reference window from hiding faults",
+          "text": "A monitoring system estimates a normal vibration range from recent measurements. Test how many extreme readings the reference window can absorb before a genuine spike stops looking unusual.\n\nA detector needs a center and a scale. A common score subtracts the mean and divides by the standard deviation. This works well when the reference distribution is stable and the center and spread capture the behavior that matters. One extreme observation can increase both statistics and make the next spike less conspicuous.\n\nUse the median and the median absolute deviation as a robust comparison. The latter, called MAD, is the median of the distances from the median. It stays small when a minority of reference values moves far away. Robustness depends on the amount and pattern of contamination. It is possible to make the scale vanish with repeated values.",
+          "code": "import numpy as np\nfrom scipy.stats import median_abs_deviation\n\nclean = np.arange(5., 16.)\ncandidate = 30.\n\ndef measure(count):\n    x = clean.copy()\n    if count:\n        x[-count:] = 50.\n    center = np.median(x)\n    scale = median_abs_deviation(x, scale=\"normal\")\n    if scale <= 0 or x.std() <= 0:\n        raise ValueError(\"A constant reference needs a separate policy\")\n    classical = abs(candidate - x.mean()) / x.std()\n    robust = abs(candidate - center) / scale\n    assert count <= 5 and center == 10\n    assert abs(scale * 0.67448975 - np.median(abs(x - center))) < 1e-6\n    return count, float(center), round(float(classical), 3), round(float(robust), 3)\n\nrows = [measure(n) for n in (0, 1, 2, 4, 5)]\nassert rows[0][2] > 3 and rows[1][2] < 3\nprobe = measure(3)\n\nprint(*['Replaced readings', 'Median', 'Standard score', 'MAD score'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Replaced readings",
+            "Median",
+            "Standard score",
+            "MAD score"
+          ],
+          "target": 3,
+          "hint": "The remaining readings are five through twelve. Sort their distances from ten together with three distances of 40. The median is the sixth distance.",
+          "solution": "The ordered distances begin `[0, 1, 1, 2, 2, 3, 4, 5]` followed by three forties. The unscaled MAD is three. The scaled score is `20 × 0.67448975 / 3 ≈ 4.497`, so the threshold of three still catches the candidate.\n\nWith six values of 50 the median moves to 50. At least six distances are zero, forcing MAD to zero. A production policy can flag the collapsed reference for inspection, use a justified minimum scale based on sensor resolution or compare with a separate reference period. Test the policy on a truly constant healthy signal as well as a frozen sensor.",
+          "theory": {
+            "title": "Calculate both scales on a small window",
+            "text": "For the clean sequence `[8, 9, 10, 11, 12]` the mean and median are ten. The population variance is `(4 + 1 + 0 + 1 + 4)/5 = 2`. The median absolute deviation is one because the ordered distances are `[0, 1, 1, 2, 2]`.\n\nReplace the final reading with 50. The mean rises to 17.6 and the standard deviation becomes much larger. The median remains ten and the distances become `[0, 1, 1, 2, 40]` after sorting. Their median is still one. The next reading of 30 will look far more extreme under the robust rule.\n\nFor roughly Gaussian reference data, dividing MAD by about 0.6745 puts it on a scale comparable to the standard deviation. This factor follows from the median absolute value of a standard normal variable. Using it does not make arbitrary vibration data normal. Choose thresholds from held-out normal and failure periods."
+          },
+          "plan": {
+            "title": "Replace the largest readings one by one",
+            "text": "Build an eleven-reading reference window and replace the largest entries with 50. Score a new value of 30 with both methods. Report the reference median and absolute standardized distances. SciPy computes the scaled MAD. Explicitly reject a zero spread before division."
+          },
+          "interpretation": {
+            "title": "Notice the difference between center and spread",
+            "text": "The median stays ten throughout this experiment because we replace only the largest readings. The robust spread can still change. When a large enough fraction of the reference is contaminated, the sixth smallest distance becomes larger. Robust estimators delay some failure modes and introduce new ones worth testing.\n\nA threshold of three flags the original spike under both scores. After the first replacement, the ordinary score drops below three. If a detector feeds every unreviewed reading back into its reference window, real faults can gradually redefine normal. Compare a rolling window with a fixed clean calibration period and track the rate of rejected observations."
+          },
+          "task": {
+            "title": "Score a partially contaminated window",
+            "text": "Replace the largest three readings. Compute the scaled MAD score of 30 to three decimal places. Then determine what happens if six of the eleven reference readings are identical to 50."
+          },
+          "rows": [
+            [
+              0,
+              10.0,
+              6.325,
+              4.497
+            ],
+            [
+              1,
+              10.0,
+              1.406,
+              4.497
+            ],
+            [
+              2,
+              10.0,
+              0.847,
+              4.497
+            ],
+            [
+              4,
+              10.0,
+              0.332,
+              3.372
+            ],
+            [
+              5,
+              10.0,
+              0.15,
+              2.698
+            ]
+          ],
+          "probe": [
+            3,
+            10.0,
+            0.548,
+            4.497
+          ]
         }
       }
     ],
-    "demo": "threshold"
+    "demo": "threshold",
+    "project": "Evaluate a prediction system before deployment"
   },
   {
     "title": "Computer vision",
