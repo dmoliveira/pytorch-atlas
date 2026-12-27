@@ -74,6 +74,14 @@ function index(lesson, module) {
       },
     ],
     ["challenge", "Practice", chapter.challenge],
+    [
+      "quiz",
+      "Knowledge check",
+      {
+        title: lesson.question,
+        text: lesson.review.setup + " " + lesson.review.variant.question,
+      },
+    ],
   ].map(([part, label, item]) => ({
     part,
     label,
@@ -89,7 +97,7 @@ function index(lesson, module) {
     lesson,
     fields,
     parts,
-    exercises: normalize(lesson.exercise + " " + lesson.question),
+    exercises: normalize(lesson.exercise),
   };
 }
 

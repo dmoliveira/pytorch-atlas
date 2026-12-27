@@ -11,6 +11,7 @@ const sections = {
   workshop: "Workshop",
   apply: "Apply",
   challenge: "Practice",
+  quiz: "Quiz",
 };
 
 export const isLessonSection = (part) =>
@@ -82,16 +83,19 @@ function tableRows(block) {
   );
 }
 
+export function inline(text, esc) {
+  return esc(text)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/^\*\*(-?\d+(?:\.\d+)?)\*\*/, "<strong>$1</strong>");
+}
+
 export function markup(text, esc, tableHeading = "chapter-worked") {
-  const inline = (s) =>
-    esc(s)
-      .replace(/`([^`]+)`/g, "<code>$1</code>")
-      .replace(/^\*\*(-?\d+(?:\.\d+)?)\*\*/, "<strong>$1</strong>");
+  const format = (s) => inline(s, esc);
   return text
     .split("\n\n")
     .map((p) => {
-      if (!p.startsWith("|")) return "<p>" + inline(p) + "</p>";
-      const [header, , ...rows] = tableRows(p).map((row) => row.map(inline));
+      if (!p.startsWith("|")) return "<p>" + format(p) + "</p>";
+      const [header, , ...rows] = tableRows(p).map((row) => row.map(format));
       const headings = header.map((s) => `<th scope="col">${s}</th>`).join("");
       const body = rows
         .map(
@@ -165,6 +169,71 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
       `<details><summary>Get a hint</summary>${prose(challenge.hint)}</details><details><summary>Worked solution</summary>${prose(challenge.solution)}</details>`,
     ),
   };
+}
+
+export function renderQuiz(lesson, order, { esc, icon }, passed) {
+  const { setup, variant } = lesson.review;
+  const choices = (card, key, shift) =>
+    order
+      .map((n, i) => {
+        const index = (n + shift) % 3;
+        return `<button type="button" data-${key}="${index}" aria-pressed="false"><small>${"ABC"[i]}</small><span>${inline(card.choices[index], esc)}</span></button>`;
+      })
+      .join("");
+  return `<section class="quiz lessonQuiz">
+    <h2 id="chapter-quiz" tabindex="-1"><a href="#lesson/${lesson.id}/quiz">Knowledge check</a> <span id="quizPassed" ${passed ? "" : "hidden"}>${icon("circle-check", 21)} Passed</span></h2>
+    <p>${inline(setup, esc)}</p>
+    <p class="quizQuestion">${inline(lesson.question, esc)}</p>
+    ${choices(lesson, "answer", 0)}
+    <div role="status" id="feedback"></div>
+    <details class="quizVariant">
+      <summary>Try another case</summary>
+      <p class="quizQuestion">${inline(variant.question, esc)}</p>
+      ${choices(variant, "variant", 1)}
+      <div role="status" id="variantFeedback"></div>
+    </details>
+  </section>`;
+}
+
+export function wireQuiz(lesson, esc, onPass) {
+  const badge = document.getElementById("quizPassed");
+  const connect = (key, hints, reason, output, passed) => {
+    const buttons = document.querySelectorAll(`[data-${key}]`);
+    for (const button of buttons) {
+      button.onclick = () => {
+        const index = Number(button.dataset[key]);
+        for (const other of buttons) {
+          other.classList.remove("right", "wrong");
+          other.setAttribute("aria-pressed", String(other === button));
+        }
+        button.classList.add(index === 0 ? "right" : "wrong");
+        output.innerHTML =
+          index === 0
+            ? "Correct. " + inline(reason, esc)
+            : "Try again. " + inline(hints[index - 1], esc);
+        if (index === 0) passed?.();
+      };
+    }
+  };
+  connect(
+    "answer",
+    lesson.review.hints,
+    lesson.why,
+    document.getElementById("feedback"),
+    () => {
+      if (badge.hidden) {
+        badge.hidden = false;
+        onPass();
+      }
+    },
+  );
+  const { variant } = lesson.review;
+  connect(
+    "variant",
+    variant.hints,
+    variant.why,
+    document.getElementById("variantFeedback"),
+  );
 }
 
 function renderApplication(lesson, { esc, syntax, icon }) {
@@ -357,15 +426,25 @@ export function listeningGuide(lesson, order) {
     ],
     [
       sections.challenge,
+      ["Try it yourself.", lesson.exercise, ...spokenPart(chapter.challenge)],
+    ],
+    [
+      sections.quiz,
       [
-        "Try it yourself.",
-        lesson.exercise,
-        ...spokenPart(chapter.challenge),
         "Knowledge check.",
+        lesson.review.setup.replaceAll("`", ""),
         lesson.question,
         ...order.map(
           (choice, i) =>
             String.fromCharCode(65 + i) + ". " + lesson.choices[choice],
+        ),
+        "Another case.",
+        lesson.review.variant.question.replaceAll("`", ""),
+        ...order.map(
+          (choice, i) =>
+            String.fromCharCode(65 + i) +
+            ". " +
+            lesson.review.variant.choices[(choice + 1) % 3].replaceAll("`", ""),
         ),
       ],
     ],

@@ -1,5 +1,7 @@
 import {
   renderChapter,
+  renderQuiz,
+  wireQuiz,
   wireCheck,
   wireApplication,
   wireOutline,
@@ -389,8 +391,7 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
  <h2>Try it yourself</h2><p>${esc(l.exercise)}</p>
  <details><summary>Show worked answer</summary><p>${esc(l.answer)}</p></details>
  ${page.challenge || ""}
- <section class="quiz"><h2>Knowledge check ${state.passed.includes(id) ? icon("circle-check", 23) : ""}</h2><p>${esc(l.question)}</p>
- ${order.map((k, j) => `<button data-answer="${k}"><small>${"ABC"[j]}</small>${esc(l.choices[k])}</button>`).join("")}<div role="status" id="feedback"></div></section>
+ ${renderQuiz(l, order, { esc, icon }, state.passed.includes(id))}
  <label class="notes">My notes<textarea placeholder="What did you predict? What changed?" rows="4"></textarea></label>
  <small>Saved in this browser · <a href="#progress">Export progress</a></small>
  ${l.j === 3 ? `<a class="experiment" href="#exercise/${num(i)}">${icon("flask-conical", 18)} Coding exercise · ${esc(m.challenge.title)} ${icon("arrow-right", 18)}</a>` : ""}
@@ -484,24 +485,10 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
     header(m.guide ? "classics" : "home");
     toast(done(id) ? "Lesson complete" : "Lesson marked incomplete");
   };
-  document.querySelectorAll("[data-answer]").forEach(
-    (btn) =>
-      (btn.onclick = () => {
-        const ok = btn.dataset.answer === "0";
-        btn.className = ok ? "right" : "wrong";
-        $("#feedback").textContent = ok
-          ? "Correct. " + l.why
-          : "Try again. " + l.why;
-        if (ok && !state.passed.includes(id)) {
-          state.passed.push(id);
-          save();
-          $(".quiz h2").insertAdjacentHTML(
-            "beforeend",
-            icon("circle-check", 23),
-          );
-        }
-      }),
-  );
+  wireQuiz(l, esc, () => {
+    state.passed.push(id);
+    save();
+  });
   wireLessonVoice($(".reader .listen"), listeningGuide(l, order), toast);
   wireFilm(id);
 }
@@ -624,7 +611,7 @@ function progress() {
   const nextProblem = priority.find((id) => !state.applied.includes(id));
   const ready = queue(state, lessons).length;
   main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, review dates, bookmarks, predictions, notes and project work are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
- <div class="summary"><h2>${pct()}% complete</h2><progress aria-label="Course progress" value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of ${keys.length} lessons · ${state.passed.length} checks passed · ${state.solved.length} / ${Object.keys(challenges).length} calculations · ${state.saved.length} bookmarks</p>
+ <div class="summary"><h2>${pct()}% complete</h2><progress aria-label="Course progress" value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of ${keys.length} lessons · <a class="libraryLink" href="#library/quiz">${state.passed.length} checks passed</a> · ${state.solved.length} / ${Object.keys(challenges).length} calculations · ${state.saved.length} bookmarks</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">Continue ${icon("arrow-right")}</a><a class="outline" href="#practice">Quick review${ready ? " · " + ready + " ready" : ""}</a><button class="outline" id="export">${icon("download")} Export</button><button class="outline" id="import">${icon("upload")} Import</button><input type="file" accept=".json" hidden></div></div>
  <div class="row progressMath"><a href="#lesson/${nextCheck || keys[0]}/worked">${icon("circle-check", 18)} ${nextCheck ? "Next worked example" : "Revisit the examples"} ${icon("arrow-right", 15)}</a><span>${state.calculated.length} / ${keys.length} numerical checks passed</span></div>
  <div class="row progressWorkshops"><a href="#lesson/${nextWorkshop || keys[0]}/workshop">${icon("flask-conical", 18)} ${nextWorkshop ? "Next workshop" : "Revisit the workshops"} ${icon("arrow-right", 15)}</a><span>${state.investigated.length} / ${keys.length} workshop checks passed · <a href="#library/workshop">Browse all</a></span></div>

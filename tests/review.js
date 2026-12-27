@@ -6,6 +6,7 @@ import {
   nextReview,
   queue,
   validReviews,
+  usesVariant,
 } from "../docs/review.js";
 
 for (const [year, month, date] of [
@@ -37,22 +38,31 @@ for (const faulty of [
   { a: { ...good, stage: 2.1 } },
   { a: { ...good, due: "123" } },
   { a: { ...good, extra: true } },
+  { a: { ...good, variant: 1 } },
+  { a: { ...good, variant: false, extra: true } },
 ])
   assert(!validReviews(faulty, ids), JSON.stringify(faulty));
 let record;
 let date = 100;
 for (const [index, span] of [...intervals, 120, 120].entries()) {
   record = nextReview(record, true, date);
-  assert.deepEqual(record, { stage: Math.min(index + 1, 7), due: date + span });
+  assert.equal(record.stage, Math.min(index + 1, 7));
+  assert.equal(record.due, date + span);
+  assert.equal(usesVariant(record), index % 2 === 0);
   assert.deepEqual(nextReview(record, true, date + span - 1), record);
   date += span;
 }
 const miss = nextReview(record, false, date - 14);
-assert.deepEqual(miss, { stage: 0, due: date - 14 });
-assert.deepEqual(nextReview(miss, true, date - 14), {
-  stage: 1,
-  due: date - 13,
-});
+assert.deepEqual(miss, { stage: 0, due: date - 14, variant: true });
+assert(validReviews({ a: miss }, ids));
+const afterRetry = nextReview(miss, true, date - 14);
+assert.equal(afterRetry.stage, 1);
+assert.equal(afterRetry.due, date - 13);
+assert.equal(usesVariant(afterRetry), false);
+assert.equal(usesVariant(nextReview(afterRetry, true, date - 13)), true);
+assert.equal(usesVariant({ stage: 1, due: 100 }), true);
+assert.deepEqual(nextReview(good, false, 100), { stage: 0, due: 100 });
+assert.deepEqual(nextReview(undefined, false, 100), { stage: 0, due: 100 });
 const state = {
   saved: ["module-0", "b", "d"],
   passed: ["a", "b"],

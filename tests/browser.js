@@ -132,6 +132,7 @@ try {
     "debug",
     "workshop",
     "challenge",
+    "quiz",
     "lessons",
   ]) {
     await page.selectOption("#shelfActivity", kind);
@@ -363,10 +364,30 @@ try {
   await snaps("reader");
   await audit();
   await page.click('[data-mark="shapes"]');
+  await page.click('.lessonMap a[data-section="quiz"]');
+  await page.waitForSelector("#chapter-quiz:focus");
   await page.click('[data-answer="1"]');
   assert.match(await page.innerText("#feedback"), /Try again/);
+  assert.equal(
+    await page.textContent("#feedback"),
+    "Try again. " + lessons[0].review.hints[0].replaceAll("`", ""),
+  );
+  await page.click('[data-answer="2"]');
+  assert.equal(
+    await page.textContent("#feedback"),
+    "Try again. " + lessons[0].review.hints[1].replaceAll("`", ""),
+  );
   await page.click('[data-answer="0"]');
   assert.match(await page.innerText("#feedback"), /Correct/);
+  await page.click(".quizVariant summary");
+  await page.click('[data-variant="2"]');
+  assert.equal(
+    await page.textContent("#variantFeedback"),
+    "Try again. " + lessons[0].review.variant.hints[1].replaceAll("`", ""),
+  );
+  await page.click('[data-variant="0"]');
+  assert.match(await page.innerText("#variantFeedback"), /Correct/);
+  await audit();
   await page.fill("textarea", "Run <one> & compare");
   await page.click("#done");
   await page.reload();
@@ -454,10 +475,16 @@ try {
   await page.click(".reviewContext summary");
   await page.click('[data-choice="1"]');
   assert.match(await page.innerText("#rationale"), /Review this one/);
+  assert(
+    (await page.textContent("#rationale")).includes(
+      lessons[0].review.hints[0].replaceAll("`", ""),
+    ),
+  );
   await snaps("review-answer");
   await audit();
   await page.click("#nextReview");
   await page.click("#retryReview");
+  assert.equal(await page.textContent("#reviewTitle"), lessons[0].question);
   await page.click('[data-choice="0"]');
   await page.click("#nextReview");
   assert.match(await page.innerText("#reviewTitle"), /1 of 1 correct/);
@@ -473,7 +500,10 @@ try {
   await go("practice/01", '#deck option[value="01"][selected] >> xpath=..');
   assert.equal(await page.inputValue("#deck"), "01");
   await page.click("#startReview");
+  const prompt = lessons[0].review.variant.question.replaceAll("`", "");
+  const seen = [];
   for (let n = 1; n <= 4; n++) {
+    seen.push(await page.textContent("#reviewTitle"));
     assert.match(
       await page.innerText(".reviewStripe"),
       new RegExp("Question " + n + " of 4", "i"),
@@ -482,6 +512,7 @@ try {
     await page.click("#nextReview");
   }
   assert.match(await page.innerText("#reviewTitle"), /4 of 4 correct/);
+  assert(seen.includes(prompt));
   await page.click('nav a[href="#exercises"]');
   await page.waitForSelector(".exerciseRow");
   await page.locator(".coding .guide-art img").evaluate((el) => el.decode());
@@ -1148,7 +1179,7 @@ try {
   for (const l of lessons) {
     await go("lesson/" + l.id, '[data-mark="' + l.id + '"]');
     assert.equal(await page.innerText("h1"), l.title);
-    assert.equal(await page.locator(".lessonMap a").count(), 10);
+    assert.equal(await page.locator(".lessonMap a").count(), 11);
     const answers = l.application.steps.map((step) => step.answer);
     const checked = await page.evaluate((answers) => {
       const form = document.getElementById("applyForm");
@@ -1318,6 +1349,26 @@ try {
       await page.getAttribute(".code a[download]", "href"),
       "labs/" + l.file,
     );
+    await page.evaluate(({ review, why, id }) => {
+      const verify = (key, target, hints, reason) => {
+        for (const index of [1, 2, 0]) {
+          document.querySelector(`[data-${key}="${index}"]`).click();
+          const text = document.querySelector(target).textContent;
+          const expected = index
+            ? "Try again. " + hints[index - 1]
+            : "Correct. " + reason;
+          if (text !== expected.replaceAll("`", ""))
+            throw Error(id + " " + key + " " + index);
+        }
+      };
+      verify("answer", "#feedback", review.hints, why);
+      verify(
+        "variant",
+        "#variantFeedback",
+        review.variant.hints,
+        review.variant.why,
+      );
+    }, l);
     await fits();
   }
   await go("library/debug", "#shelfActivity");
@@ -1349,7 +1400,7 @@ try {
   assert.match(await page.innerText(".progressWorkshops"), /112 \/ 112/);
   assert.deepEqual(errors, []);
   console.log(
-    `${lessons.length} lessons, workshops and debugging exercises, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, 28 coding exercises, 8 semester projects, quizzes, spaced review, backups, 5 widths and axe checks passed`,
+    `${lessons.length} lessons, workshops and debugging exercises, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, 28 coding exercises, 8 semester projects, both quiz cases, spaced review, backups, 5 widths and axe checks passed`,
   );
 } finally {
   await browser.close();

@@ -77,6 +77,7 @@ for (const lesson of lessons) {
     workshop: lesson.workshop,
     apply: lesson.application,
     lab: { title: lesson.file },
+    quiz: { title: lesson.question },
   };
   for (const [id, section] of Object.entries(entries)) {
     const first = find(normalize(section.title).split(" "))[0];

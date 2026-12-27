@@ -37,7 +37,7 @@
     display: none;
   }
 }
-@container (max-width: 42rem) {
+@container (max-width: 45rem) {
   .sectionLinks {
     display: none;
   }
@@ -519,4 +519,49 @@
   .applyStep input {
     max-width: none;
   }
+}
+
+.reader .lessonQuiz h2 {
+  margin-top: 0;
+}
+.lessonQuiz .quizQuestion {
+  color: var(--dark);
+  font-weight: 610;
+  margin: 14px 0;
+}
+.lessonQuiz code,
+.reviewQuestion code,
+.reviewSetup code,
+.reviewChoices code,
+#rationale code {
+  font: 0.9em/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.lessonQuiz button span,
+.reviewChoices button span {
+  overflow-wrap: anywhere;
+}
+.lessonQuiz .quizVariant {
+  margin-top: 19px;
+  padding-bottom: 0;
+}
+.quizVariant summary {
+  color: var(--link);
+}
+.lessonQuiz #quizPassed {
+  color: #126447;
+  font-size: 16px;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+#variantFeedback:not(:empty) {
+  margin-top: 14px;
+}
+.practice .reviewSetup {
+  margin-bottom: 12px;
+  max-width: 65ch;
+}
+.practice .reviewQuestion {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }

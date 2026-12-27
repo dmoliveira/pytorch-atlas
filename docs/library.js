@@ -12,6 +12,7 @@ const activities = {
   workshop: ["Workshops", (l) => l.workshop.title],
   apply: ["Application problems", (l) => l.application.title],
   challenge: ["Practice problems", (l) => l.chapter.challenge.title],
+  quiz: ["Knowledge checks", (l) => l.question],
 };
 const num = (i) => String(i + 1).padStart(2, "0");
 
@@ -52,16 +53,13 @@ export function library(main, activity, { modules, state, icon, esc, mark }) {
   function draw() {
     const k = kind.value;
     const [, topic] = activities[k];
-    const [records, unit] =
-      k === "debug"
-        ? [state.repaired, "debugging exercise"]
-        : k === "workshop"
-          ? [state.investigated, "workshop check"]
-          : k === "apply"
-            ? [state.applied, "application problem"]
-            : k === "worked"
-              ? [state.calculated, "numerical check"]
-              : [state.done, "lesson"];
+    const [records, unit] = {
+      debug: [state.repaired, "debugging exercise"],
+      workshop: [state.investigated, "workshop check"],
+      apply: [state.applied, "application problem"],
+      worked: [state.calculated, "numerical check"],
+      quiz: [state.passed, "knowledge check"],
+    }[k] || [state.done, "lesson"];
     const terms = normalize(field.value).split(" ").filter(Boolean);
     let count = 0;
     let finished = 0;
@@ -88,6 +86,7 @@ export function library(main, activity, { modules, state, icon, esc, mark }) {
               m.level,
               l.req,
               l.chapter.experiment.packages,
+              k === "quiz" ? l.review.variant.question : "",
             ].join(" "),
           );
           if (!terms.every((term) => index.includes(term))) return "";
