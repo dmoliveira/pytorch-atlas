@@ -2206,7 +2206,7 @@
         "why": "An identifier represents identity. Numeric parsing can erase part of its representation.",
         "code": "from io import BytesIO, StringIO\n\nimport pandas as pd\nimport torch\n\ndf = pd.read_csv(\n    StringIO(\"id,temp,rpm\\n001,18,500\\n002,,700\\n003,22,600\\n\"), dtype={\"id\": \"string\"}\n)\nprint(df.isna().sum())\ndata = BytesIO()\ndf.to_parquet(data, index=False)\nfeatures = pd.read_parquet(data, columns=[\"rpm\"])\nx = torch.from_numpy(features.to_numpy(dtype=\"float32\", copy=True))\nprint(df.id.tolist(), x)\nassert df.id.iloc[0] == \"001\" and x.shape == (3, 1)",
         "ref": "https://pandas.pydata.org/docs/user_guide/io.html",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "pandas · Reading and writing tabular data",
         "predict": "Which column contains the missing value? After projecting only rpm, how many rows and columns reach PyTorch?",
@@ -2305,6 +2305,74 @@
               "reason": "Padding forces both keys into a three-character convention. It would only be justified if the catalog itself declared these two codes equivalent."
             }
           ]
+        },
+        "workshop": {
+          "title": "Audit the cost of a bad join",
+          "text": "A sensor catalog describes each instrument once. The event log contains repeated readings from the same instruments. Build a join that preserves event identity, then measure the damage caused by missing and duplicate keys.\n\nImagine a maintenance team counting high-temperature events per depot. One sensor name appears twice in an older catalog. A second sensor has no entry at all. An ordinary inner join silently repeats the first sensor’s readings and discards the second sensor. A total count that still matches the original can conceal both changes at once.\n\nA table is a collection of records, and a key tells us when two records refer to the same entity. The event ID identifies one measurement. The sensor ID identifies the measuring instrument and can repeat in the log. Each event should match at most one row in the catalog. A left join preserves events without catalog entries so we can make that missingness visible.",
+          "code": "from io import StringIO\n\nimport pandas as pd\n\nlog = pd.read_csv(StringIO(\"event,sensor,temp\\n0,A,17\\n1,A,19\\n2,B,21\\n\"\n                           \"3,C,23\\n4,C,25\\n5,C,27\\n\"))\nassert log[\"event\"].is_unique\n\ndef measure(copies):\n    catalog = pd.DataFrame({\"sensor\": [\"A\"] * copies + [\"B\"],\n                            \"depot\": [\"East\"] * copies + [\"West\"]})\n    inner = log.merge(catalog, on=\"sensor\", how=\"inner\")\n    left = log.merge(catalog, on=\"sensor\", how=\"left\", indicator=True)\n    missing = left.loc[left[\"_merge\"] == \"left_only\", \"event\"].nunique()\n    try:\n        checked = log.merge(catalog, on=\"sensor\", how=\"left\", validate=\"many_to_one\")\n    except pd.errors.MergeError:\n        assert copies > 1\n    else:\n        assert copies <= 1 and checked[\"event\"].is_unique\n    assert left[\"event\"].nunique() == len(log)\n    return copies, len(inner), len(left), int(missing)\n\nrows = [measure(c) for c in (0, 1, 2, 3, 5)]\nassert rows[1] == (1, 3, 6, 3)\nprobe = measure(4)\n\nprint(*['A catalog rows', 'Inner rows', 'Left rows', 'Unmatched IDs'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "A catalog rows",
+            "Inner rows",
+            "Left rows",
+            "Unmatched IDs"
+          ],
+          "target": 2,
+          "hint": "Both A events appear once for each catalog match. Include the unmatched C events in the denominator of the left join.",
+          "solution": "There are eight A rows, one B row and three C rows, giving twelve. A accounts for two thirds of the joined table and only one third of the input log. Treating each joined row as a training example would give A disproportionate influence.\n\nFor dated calibrations, select the latest record with an effective time at or before each event. Reject ambiguous ties and expired records. Test with a calibration that takes effect immediately after a measurement. That future value must have no influence on the earlier event. A plain `drop_duplicates` call could choose the wrong version if file order changes.",
+          "theory": {
+            "title": "Derive the output size from key multiplicities",
+            "text": "For a key with `n` events and `m` catalog rows, the inner join produces `n × m` pairs. The left join produces `n × max(1,m)` rows. If two events match three catalog records, each original event appears three times. The extra four rows can change the weight of that instrument during model fitting.\n\nThe log below has two events from A, one from B and three from C. The reference catalog has A and B. With one additional copy of A, the inner join contains `2 × 2 + 1 × 1 = 5` rows. The left join contains eight, including three unmatched events. A count of eight does not mean we recovered eight distinct measurements.\n\nA defensive pipeline should validate the intended cardinality and keep a count of unmatched original IDs. In a time-versioned catalog, identical sensor IDs may describe valid records from different periods. A correct join would need to choose the calibration in force when the event was recorded."
+          },
+          "plan": {
+            "title": "Build the smallest useful audit",
+            "text": "Read CSV data with pandas, generate a deliberately damaged catalog and try both joins. Record the row counts and the number of unmatched event IDs. The `validate` argument on the guarded join verifies that the catalog side is unique. It does not require every event to match a catalog record."
+          },
+          "interpretation": {
+            "title": "Inspect the failed assumption",
+            "text": "With no A records the left join preserves all six measurements, five of which lack a match. With one A record, the output size is still six but only three are unmatched. A test for unchanged row count cannot distinguish these outcomes. With three A records, the inner join gives seven rows, which can even exceed the six original events despite dropping three of them.\n\nUse the left join with an indicator to quantify missingness before deciding how to handle it. Dropping unmatched rows changes the population the model observes. Replacing the depot with a literal unknown category preserves the event but can create a proxy for a broken ingestion process. Record the count by source file and date."
+          },
+          "task": {
+            "title": "Diagnose an apparently larger dataset",
+            "text": "The catalog has four rows for A. How many rows does the left join emit? Compute the fraction of A records in that result and compare it with the original log. Propose a way to choose a single calibration when the four records have different effective dates."
+          },
+          "rows": [
+            [
+              0,
+              1,
+              6,
+              5
+            ],
+            [
+              1,
+              3,
+              6,
+              3
+            ],
+            [
+              2,
+              5,
+              8,
+              3
+            ],
+            [
+              3,
+              7,
+              10,
+              3
+            ],
+            [
+              5,
+              11,
+              14,
+              3
+            ]
+          ],
+          "probe": [
+            4,
+            9,
+            12,
+            3
+          ]
         }
       },
       {
@@ -2324,7 +2392,7 @@
         "why": "Each fold must learn its own preprocessing inside the training boundary.",
         "code": "import numpy as np\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\n\ntrain = np.array([[1.0], [np.nan], [3.0]])\npipe = make_pipeline(SimpleImputer(strategy=\"median\"), StandardScaler())\nprint(pipe.fit_transform(train))\nprint(pipe.transform([[100.0]]))\nassert pipe[-1].mean_[0] == 2",
         "ref": "https://scikit-learn.org/stable/common_pitfalls.html#data-leakage",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "scikit-learn · Data leakage and preprocessing",
         "predict": "What median will fill the gap between 1 and 3? Estimate the standardized value of the held-out observation 100.",
@@ -2483,6 +2551,68 @@
               "reason": "This slice uses the last two readings, including the future row. It also excludes the earliest training value, which now falls below the fitted minimum."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure leakage from repeated devices",
+          "text": "A maintenance model classifies assets it has never seen. Compare a split by reading with a split by instrument, then explain how a memorized device ID can look like a good predictor.\n\nA fleet produces many observations per device. Nearby records share environmental conditions, calibration and manufacturing history. If a random split puts readings from one device in both sets, the model can exploit that information. Such an evaluation can answer how well the model predicts another reading from a known device. Deployment to entirely new devices requires a different test.\n\nWe will construct a diagnostic dataset with twelve devices and four rows per device. Each device has a constant binary label. Its only feature is a numeric identifier. The labels alternate by device index, and there is no physical interpretation of that ordering. A lookup table returns a training label when it recognizes the device and a fixed fallback otherwise.",
+          "code": "import numpy as np\n\ndevices = np.repeat(np.arange(12), 4)\nlabels = devices % 2\n\ndef measure(held, fallback=0):\n    test = np.zeros(len(devices), dtype=bool)\n    test[:4 * held] = True\n    slots = 12 - 4 * held\n    test[4 * held:4 * held + 4 * slots:4] = True\n    assert test.sum() == 12 and (~test).sum() == 36\n    known = dict(zip(devices[~test], labels[~test]))\n    ids = devices[test]\n    guesses = np.array([known.get(i, fallback) for i in ids])\n    overlap = np.isin(ids, list(known))\n    np.testing.assert_equal(guesses[overlap], labels[test][overlap])\n    hits = int((guesses == labels[test]).sum())\n    label = held if fallback == 0 else f\"{held}, fallback 1\"\n    return label, int(overlap.sum()), hits, round(100 * hits / len(ids), 2)\n\nrows = [measure(h) for h in range(4)]\nassert rows[0][2] == 12 and rows[3][1] == 0\nprobe = measure(1, fallback=1)\n\nprint(*['Held devices', 'Known rows', 'Correct rows', 'Accuracy (%)'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Held devices",
+            "Known rows",
+            "Correct rows",
+            "Accuracy (%)"
+          ],
+          "target": 2,
+          "hint": "The eight familiar rows keep their predictions. The four unfamiliar rows all come from device zero, whose label is zero.",
+          "solution": "The new fallback gets all four unfamiliar rows wrong. The lookup still gets the eight known rows right, so the total is eight and the accuracy is 66.67%. It matches the percentage from the three-device holdout with fallback zero even though the two evaluation populations differ.\n\nReserve entire devices for the new-installation test. For known devices, train on their earlier history and reserve later readings, with a gap if features use overlapping windows. Fit transformations separately inside each training split. Compare each evaluation against its own baseline and aggregate them only with a justified estimate of deployment traffic.",
+          "theory": {
+            "title": "Count the overlap before fitting",
+            "text": "Use a validation set of twelve rows. With one validation row from every device, all twelve can be identified from the remaining training records. With three whole devices reserved, no validation ID appears in training. Both choices use 36 training rows. A difference in score cannot be explained by a difference in training size.\n\nLet `k` denote the number of whole devices held out. Those devices occupy `4k` validation slots. Fill the remaining `12 − 4k` slots with one row each from separate known devices. For `k = 1`, there are eight recognizable validation rows. The other four belong to device zero, whose label happens to match the fallback.\n\nThis explains an important failure of accuracy as an audit tool. The split with one whole device held out can still score perfectly. Inspect how many validation rows are recognizable and report the scores for known and unfamiliar devices separately."
+          },
+          "plan": {
+            "title": "Compare four splits and a different fallback",
+            "text": "Make each validation set before constructing the lookup table. Count its intersection with training IDs and measure accuracy in percentage points. A second pass checks that changing the fallback has no effect on any recognized example. This is intentionally a diagnostic model that makes leakage easy to see."
+          },
+          "interpretation": {
+            "title": "Decide which result answers the deployment question",
+            "text": "With three devices held out, the fallback predicts zero for every validation row. Two of those devices have label zero. The reported 66.67% comes from the label mix of those three devices. It gives no evidence of the ability to distinguish two new assets with different physical properties.\n\nFor a real evaluation, split by device before imputing, scaling or extracting a learned representation. Inspect label proportions across groups and use a group-aware method such as `GroupKFold` for repeated evaluations. With few devices, variation between held-out groups can dominate the result. Report per-device counts and scores as well as a pooled metric."
+          },
+          "task": {
+            "title": "Change only the fallback",
+            "text": "Repeat the one-device holdout with a fallback of one. How many of the twelve validation predictions are correct? Then design an evaluation for a service that predicts both the next reading of a known device and outcomes on newly installed devices."
+          },
+          "rows": [
+            [
+              0,
+              12,
+              12,
+              100.0
+            ],
+            [
+              1,
+              8,
+              12,
+              100.0
+            ],
+            [
+              2,
+              4,
+              8,
+              66.67
+            ],
+            [
+              3,
+              0,
+              8,
+              66.67
+            ]
+          ],
+          "probe": [
+            "1, fallback 1",
+            8,
+            8,
+            66.67
+          ]
         }
       },
       {
@@ -2502,7 +2632,7 @@
         "why": "The collator merges samples after index selection and before the training loop consumes them.",
         "code": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\nfrom torch.utils.data import DataLoader\n\n\ndef collate(rows):\n    ids = pad_sequence(rows, batch_first=True, padding_value=0)\n    return ids, ids.ne(0)\n\n\nrows = [torch.arange(1, n + 1) for n in (1, 2, 3)]\nids, mask = next(iter(DataLoader(rows, batch_size=3, collate_fn=collate)))\nprint(ids, mask, \"waste\", (~mask).sum())\nassert mask.sum() == 6",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pad_sequence.html",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "PyTorch · Padding variable-length sequences",
         "predict": "Three sequences have lengths 1, 2 and 3. How many cells in the padded batch should the mask mark valid?",
@@ -2615,6 +2745,68 @@
               "reason": "An inclusive comparison admits position one for a length-one sequence. That extra pad lowers the mean. Test the shortest and longest records in the same batch."
             }
           ]
+        },
+        "workshop": {
+          "title": "Pack variable-length recordings into a fixed memory budget",
+          "text": "A batch of short and long recordings wastes most of its space on padding. Compare arrival order with length sorting, and verify that packing a batch never loses a real sample.\n\nA batch tensor needs rectangular storage. For recordings of lengths two, five and eleven, padding each to length eleven yields 33 slots even though only 18 contain data. A mask can protect the loss from the 15 unused values. The model may still spend time processing those slots.\n\nOne practical remedy is to group examples of similar length. Sorting every example globally creates efficient batches but changes their order. In training we usually want a mixture of lengths and labels over time. A compromise is to shuffle, divide into pools and sort only within each pool. For evaluation, preserve the original identifiers so predictions can be restored to their original order.",
+          "code": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\n\nlengths = [2, 9, 3, 8, 4, 7, 5, 6]\nsignals = [torch.full((n,), i) for i, n in enumerate(lengths)]\n\ndef measure(size, order):\n    slots = valid = 0\n    seen = []\n    for pos in range(0, len(order), size):\n        ids = order[pos:pos + size]\n        batch = pad_sequence([signals[i] for i in ids], batch_first=True)\n        lens = torch.tensor([lengths[i] for i in ids])\n        mask = torch.arange(batch.size(1))[None, :] < lens[:, None]\n        slots += batch.numel()\n        valid += int(mask.sum())\n        for j, i in enumerate(ids):\n            assert torch.equal(batch[j][mask[j]], signals[i])\n            seen.append(i)\n    assert valid == sum(lengths) and sorted(seen) == list(range(8))\n    return size, slots, slots - valid, round(100 * valid / slots, 2)\n\nordered = sorted(range(8), key=lengths.__getitem__)\nrows = [measure(b, ordered) for b in (1, 2, 4, 8)]\nassert measure(2, list(range(8)))[1] == 60\nprobe = measure(3, ordered)\n\nprint(*['Batch size', 'Slots', 'Unused slots', 'Utilization (%)'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Batch size",
+            "Slots",
+            "Unused slots",
+            "Utilization (%)"
+          ],
+          "target": 2,
+          "hint": "The three groups have lengths `[2, 3, 4]`, `[5, 6, 7]` and `[8, 9]`. Count the final group using its actual size.",
+          "solution": "The slot counts are 12, 21 and 18 for a total of 51. Subtract 44 real readings to obtain seven padding slots. Utilization is `44 / 51 ≈ 86.27%`. Padding to three examples in the last group would introduce an extra nine empty positions.\n\nA budget limits the actual elements processed when the sequence lengths vary widely. For instance, a budget of 20 slots can admit four recordings of length five or two of length ten. When a single sequence exceeds the budget, choose an explicit policy such as splitting it with preserved boundaries. Log the number of optimizer steps because variable batch sizes also change the learning schedule.",
+          "theory": {
+            "title": "Account for each allocated slot",
+            "text": "For a group of `B` sequences with lengths `l₁ … l_B`, the number of slots is `B × max(l)`. The wasted fraction is `1 − sum(l) / (B × max(l))`. Sum the slot counts over batches before computing the overall fraction. A very large batch deserves more weight than a short final batch.\n\nUse eight recordings in arrival order with lengths `[2, 9, 3, 8, 4, 7, 5, 6]`. With batches of two they cost `18 + 16 + 14 + 12 = 60` slots. Sorting first gives sizes `6 + 10 + 14 + 18 = 48`. In both cases the useful count is 44, so sorting cuts the empty space from 16 slots to four.\n\nLength sorting can matter even more for dense attention. A padded sequence of length nine needs a nine-by-nine score matrix for each head. Squaring the lengths makes the longest examples dominate memory. Use actual sequence-length distributions and record the backend before translating slots to throughput."
+          },
+          "plan": {
+            "title": "Validate the batch contents",
+            "text": "Construct tensors whose values encode the recording ID. Allocate padded storage through `pad_sequence`, mask by length and check that every valid value still belongs to its original recording. Compare packing costs under a few batch sizes and inspect what happens to the final incomplete group."
+          },
+          "interpretation": {
+            "title": "Choose a grouping policy",
+            "text": "The size-one run has no padding and makes eight batches. Size eight makes only one batch but allocates 72 slots. A utilization statistic alone would favor single-example batches. Real throughput can improve with larger batches because a processor can do more work in parallel. Measure examples per second and peak memory alongside the wasted fraction.\n\nA second failure arises when batches systematically change class balance. If long recordings mostly represent failures, a sorted epoch may show only failures to the optimizer near its end. Shuffle the batch order, inspect label counts and monitor whether the last training steps consistently favor a particular group."
+          },
+          "task": {
+            "title": "Account for the incomplete group",
+            "text": "Sort the eight recordings and use a batch size of three. How many allocated slots contain padding? Calculate the fraction of useful entries and name one reason that a token budget might be more appropriate than a fixed batch size."
+          },
+          "rows": [
+            [
+              1,
+              44,
+              0,
+              100.0
+            ],
+            [
+              2,
+              48,
+              4,
+              91.67
+            ],
+            [
+              4,
+              56,
+              12,
+              78.57
+            ],
+            [
+              8,
+              72,
+              28,
+              61.11
+            ]
+          ],
+          "probe": [
+            3,
+            51,
+            7,
+            86.27
+          ]
         }
       },
       {
@@ -2634,7 +2826,7 @@
         "why": "Assign the worker ID as the initial offset and the worker count as the stride.",
         "code": "from torch.utils.data import DataLoader, IterableDataset, get_worker_info\n\n\nclass Records(IterableDataset):\n    def __iter__(self):\n        info = get_worker_info()\n        start, step = (info.id, info.num_workers) if info else (0, 1)\n        yield from range(start, 11, step)\n\n\nif __name__ == \"__main__\":\n    ids = list(DataLoader(Records(), batch_size=None, num_workers=2))\n    print(ids)\n    assert sorted(ids) == list(range(11))",
         "ref": "https://docs.pytorch.org/docs/stable/utils/data.html#torch.utils.data.IterableDataset",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "PyTorch · Iterable datasets and worker replicas",
         "predict": "With two workers reading IDs 0 through 10, which IDs will worker 1 produce? Which worker sees an extra row?",
@@ -2847,10 +3039,73 @@
               "reason": "Floor division gives two records per worker and leaves record four unassigned. A count check alone would also miss a dropped record paired with a duplicate. Compare the entire multiset."
             }
           ]
+        },
+        "workshop": {
+          "title": "Partition a stream by records or by files",
+          "text": "A group of workers reads five log files of very different lengths. Compare two ways to distribute the work, and determine how much repeated reading a seemingly balanced assignment requires.\n\nA map-style dataset can usually fetch a particular record by index. A stream may only support sequential iteration. Two workers that open the same stream and independently iterate to the end will produce duplicate records unless each has an ownership rule. Even with correct ownership, every worker may still decode every record.\n\nThe choice of granularity matters. Assigning entire files avoids repeated reads, but one giant file can keep a worker busy long after the others finish. Assigning records in turn can give nearly equal output counts. If workers cannot seek directly to their records, the cost of visiting the stream can outweigh the benefit of balanced output.",
+          "code": "sizes = [8, 5, 4, 2, 1]\nfiles = [[(f, j) for j in range(n)] for f, n in enumerate(sizes)]\nevents = [record for part in files for record in part]\n\ndef measure(workers):\n    file_jobs = [[] for _ in range(workers)]\n    for i, part in enumerate(files):\n        file_jobs[i % workers].extend(part)\n    record_jobs = [events[i::workers] for i in range(workers)]\n    for jobs in (file_jobs, record_jobs):\n        assert sorted(item for job in jobs for item in job) == sorted(events)\n    longest = max(map(len, file_jobs))\n    record_peak = max(map(len, record_jobs))\n    scanned = workers * len(events)\n    assert record_peak * workers >= len(events)\n    return workers, longest, record_peak, scanned\n\nrows = [measure(n) for n in (1, 2, 3, 5)]\nassert rows[1] == (2, 13, 10, 40)\nprobe = measure(4)\n\nprint(*['Workers', 'Largest file load', 'Largest record load', 'Sequential reads'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Workers",
+            "Largest file load",
+            "Largest record load",
+            "Sequential reads"
+          ],
+          "target": 3,
+          "hint": "Four workers each scan the same twenty events. For whole-file assignment, worker zero gets both the first and the last file in round-robin order.",
+          "solution": "The sequential scan performs 80 visits and emits 20 records, five per worker. The file loads are `[9, 5, 4, 2]`. Move the one-record file to worker three. The new loads are `[8, 5, 4, 3]`, and every event still appears once.\n\nThe eight-record file gives a lower bound for any whole-file assignment, so the revised plan reaches that bound. A source with an index that supports byte-range reads can change the comparison. Test the same manifest with direct access and count how many bytes each worker actually requests.",
+          "theory": {
+            "title": "Derive an idealized cost model",
+            "text": "Use files containing `[8, 5, 4, 2, 1]` records. With two workers and round-robin file assignment, the first handles files 0, 2 and 4 for a total of 13 records. The second handles seven. If each record costs one unit to read, the job takes at least 13 units under this plan. We assume equal rates and ignore scheduling overhead.\n\nFor a record-level partition, enumerate all 20 events and send index `i` to worker `i % workers`. The output counts differ by at most one. With two workers each emits ten. If both must scan everything, total reads become 40 and each worker spends 20 units reading. Worker balance and elapsed time answer different questions.\n\nA better file plan can sort files by size and assign each to the currently lightest worker. With two workers, placing 8 and 5 first, then 4, 2 and 1, yields two loads of ten. This improves balance without repeated reads. The same greedy strategy need not be optimal for every manifest."
+          },
+          "plan": {
+            "title": "Simulate ownership and verify coverage",
+            "text": "Represent a record by its file number and its position within that file. For each strategy, flatten worker outputs and compare with the complete sorted list. The scan count models a sequential source and includes records that a worker discards. No multiprocessing or disk access is needed to test these ownership rules."
+          },
+          "interpretation": {
+            "title": "Interpret flat throughput",
+            "text": "Five workers can each take one file. The largest still holds eight records. Adding workers beyond five will leave workers idle unless a file can be subdivided. The record strategy now emits four records per worker but performs 100 visits in total. With a shared disk, those extra visits can make the whole job slower.\n\nIn an iterable PyTorch dataset, use the loader’s worker information to compute ownership. When training across several ranks, include rank and worker ID in that calculation. For an actual benchmark, measure bytes read, decoded records and wall time. A report of only the emitted record count misses most of the cost we modeled."
+          },
+          "task": {
+            "title": "Inspect four workers",
+            "text": "How many sequential record visits do four workers make under the record strategy? Calculate the largest file load for the same worker count and give a different assignment that improves it without duplicating records."
+          },
+          "rows": [
+            [
+              1,
+              20,
+              20,
+              20
+            ],
+            [
+              2,
+              13,
+              10,
+              40
+            ],
+            [
+              3,
+              10,
+              7,
+              60
+            ],
+            [
+              5,
+              8,
+              4,
+              100
+            ]
+          ],
+          "probe": [
+            4,
+            9,
+            5,
+            80
+          ]
         }
       }
     ],
-    "demo": "shards"
+    "demo": "shards",
+    "project": "Prepare a fleet of telemetry files for training"
   },
   {
     "title": "Neural networks",
@@ -2883,7 +3138,7 @@
         "why": "An [N] target and [N, 1] prediction can broadcast to [N, N].",
         "code": "import torch\n\ntorch.manual_seed(7)\nx = torch.linspace(-1, 1, 32)[:, None]\ny = 2 * x + 1\nmodel = torch.nn.Linear(1, 1)\nopt = torch.optim.SGD(model.parameters(), lr=0.2)\nfor _ in range(100):\n    loss = (model(x) - y).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(model.weight.item(), model.bias.item(), loss.item())\nassert loss.item() < 1e-6",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "PyTorch · Fitting a model by minimizing loss",
         "predict": "What slope and intercept can give zero error? What should the fitted model predict at x = −0.5?",
@@ -3072,6 +3327,81 @@
               "reason": "A row and a column form an all-pairs matrix under broadcasting. The diagonal is zero, while each off-diagonal entry compares two different examples."
             }
           ]
+        },
+        "workshop": {
+          "title": "Fit a calibration line and check the residuals",
+          "text": "A load sensor needs a calibration curve. Fit a line to five observations and use a held-out reading to distinguish optimization error from an imperfect model.\n\nA straight line represents a gain and a constant intercept. The gain says how many units of predicted load change for an extra unit of input. The intercept says what the model predicts at zero. For a physical sensor, it can represent an offset that remains even when the input has been centered.\n\nUse inputs `[−2, −1, 0, 1, 2]` and target loads `[−2, 0, 3, 4, 5]`. The third observation looks high and the last one looks low. If a training run fails to reach zero error, we need to know whether another optimizer step could help or whether these points simply cannot lie on one line.",
+          "code": "import torch\nfrom torch import nn\n\nx = torch.tensor([-2., -1., 0., 1., 2.]).reshape(-1, 1)\ny = torch.tensor([-2., 0., 3., 4., 5.]).reshape(-1, 1)\n\ndef fit(steps):\n    model = nn.Linear(1, 1)\n    with torch.no_grad():\n        model.weight.zero_()\n        model.bias.zero_()\n    optimizer = torch.optim.SGD(model.parameters(), lr=0.25)\n    for _ in range(steps):\n        optimizer.zero_grad()\n        loss = (model(x) - y).square().mean()\n        loss.backward()\n        optimizer.step()\n    return model\n\ndef measure(steps):\n    model = fit(steps)\n    with torch.inference_mode():\n        mse = (model(x) - y).square().mean().item()\n        prediction = model(torch.tensor([[3.]])).item()\n    assert mse >= 0.32 - 1e-6\n    return steps, round(model.weight.item(), 4), round(model.bias.item(), 4), round(mse, 4), round(prediction, 4)\n\nrows = [measure(n) for n in (0, 1, 2, 5, 12)]\nassert rows[-1][3] == 0.32\nprobe = measure(3)\n\nprint(*['Updates', 'Gain', 'Offset', 'Training MSE', 'Load at 3'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Updates",
+            "Gain",
+            "Offset",
+            "Training MSE",
+            "Load at 3"
+          ],
+          "target": 4,
+          "hint": "Each step halves the intercept error. The cross term between the optimal residuals and a constant shift vanishes because the residuals sum to zero.",
+          "solution": "The intercept moves through 1, 1.5 and 1.75. The third prediction at input three is `3 × 1.8 + 1.75 = 7.15`. The model still has an intercept error of −0.25. Its MSE is `0.32 + 0.25² = 0.3825`.\n\nTranslating the inputs changes their mean and the second moment. The two gradients become coupled. At initialization the first weight update becomes `0.5 × (18/5 + 10 × 2) = 11.8`, far larger than before. The same target line can be written using slope 1.8 and intercept −16 in translated coordinates. Centering again or reducing the step size would make the fit easier to control.",
+          "theory": {
+            "title": "Find the best possible loss",
+            "text": "For predictions `w x + b` the residual on row `i` is `rᵢ = w xᵢ + b − yᵢ`. The mean squared loss has derivatives `2 mean(r x)` and `2 mean(r)`. Setting both derivatives to zero forces the mean residual and its average product with the input to vanish. These are the normal equations for this problem.\n\nThe input mean is zero, so the best intercept is the target mean, two. The sum of squared inputs is ten. The sum of products `xᵢ yᵢ` is `4 + 0 + 0 + 4 + 10 = 18`. Dividing gives the best slope 1.8. The residuals are `[0.4, 0.2, −1, −0.2, 0.6]`. Their squares sum to 1.6, so the minimum MSE is 0.32.\n\nThis is a global minimum because the squared loss is convex in these parameters. The distinct inputs also make the parameter pair unique. We can now test the training loop against a known target, including the nonzero loss it should approach."
+          },
+          "plan": {
+            "title": "Compare training budgets",
+            "text": "Start a `Linear` layer at zero and train with full-batch SGD. The optimizer uses a rate of 0.25. Evaluate at an unseen input of three without including it in the loss. Compare the weight, bias and training error after several budgets, including the untrained baseline."
+          },
+          "interpretation": {
+            "title": "Explain the remaining error",
+            "text": "The gain reaches 1.8 in a single update. Centering the inputs uncouples the two gradients. The gain gradient at initialization is `−2 × 18/5 = −7.2` and the update adds 1.8. The offset gradient initially equals −4 and the first update adds one. Each later update closes half the remaining offset gap.\n\nThe unseen input of three lies outside the fitted range. Its prediction is an extrapolation. A small training error cannot establish that the sensor stays linear at that load. If the real reading there is six, the final model overshoots by about 1.4. Collect calibration points beyond the original range before relying on that prediction."
+          },
+          "task": {
+            "title": "Predict the third update",
+            "text": "What load does the model predict at three after exactly three updates? Derive the training MSE at that step. Then explain what changes if you translate every input by ten while retaining the same learning rate and initialization."
+          },
+          "rows": [
+            [
+              0,
+              0.0,
+              0.0,
+              10.8,
+              0.0
+            ],
+            [
+              1,
+              1.8,
+              1.0,
+              1.32,
+              6.4
+            ],
+            [
+              2,
+              1.8,
+              1.5,
+              0.57,
+              6.9
+            ],
+            [
+              5,
+              1.8,
+              1.9375,
+              0.3239,
+              7.3375
+            ],
+            [
+              12,
+              1.8,
+              1.9995,
+              0.32,
+              7.3995
+            ]
+          ],
+          "probe": [
+            3,
+            1.8,
+            1.75,
+            0.3825,
+            7.15
+          ]
         }
       },
       {
@@ -3091,7 +3421,7 @@
         "why": "The sigmoid of zero is one half, so sign gives the decision at this threshold.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(3)\nx = torch.tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])\ny = torch.tensor([[0.0], [1.0], [1.0], [0.0]])\nnet = nn.Sequential(nn.Linear(2, 16), nn.ReLU(), nn.Linear(16, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.05)\nfor _ in range(200):\n    loss = nn.BCEWithLogitsLoss()(net(x), y)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(net(x).sigmoid().detach().flatten())\nassert ((net(x) > 0) == y.bool()).all()",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/buildmodel_tutorial.html",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "PyTorch · Layers and nonlinear activations",
         "predict": "In the listed input order, which of the four probabilities should approach one? What shape should the logits have?",
@@ -3352,6 +3682,74 @@
               "reason": "Absolute value changes both signs to positive before the sum, counting the same mismatch twice. The labels at a threshold of 0.5 still look right, so also test the output scale."
             }
           ]
+        },
+        "workshop": {
+          "title": "Model a sensor that saturates",
+          "text": "A sensor tracks load accurately in the middle of its range and saturates at both ends. Build a ReLU network with an interpretable pair of breakpoints, then test how a mistaken breakpoint moves the errors.\n\nA linear layer has one slope everywhere. A sensor with mechanical stops has three regimes. Below its lower limit it reads zero. Inside its range each additional unit of input adds one unit to the reading. Above the upper limit the output remains fixed. The rate of change has two discontinuities even though the reading itself is continuous.\n\nA rectified linear unit computes `max(0,x)`. Shift its input by a threshold and it becomes a hinge. Before the threshold its output is zero. Beyond it, the output rises with slope one. Subtracting a second hinge from the first cancels the slope above the second threshold.",
+          "code": "import torch\nfrom torch import nn\n\nx = torch.arange(-2., 9.).reshape(-1, 1)\nactual = x.clamp(0, 3)\n\n@torch.no_grad()\ndef sensor(limit):\n    model = nn.Sequential(nn.Linear(1, 2), nn.ReLU(), nn.Linear(2, 1))\n    model[0].weight.fill_(1.)\n    model[0].bias.copy_(torch.tensor([0., -float(limit)]))\n    model[2].weight.copy_(torch.tensor([[1., -1.]]))\n    model[2].bias.zero_()\n    return model\n\n@torch.no_grad()\ndef measure(limit):\n    output = sensor(limit)(x)\n    torch.testing.assert_close(output, x.clamp(0, limit))\n    error = (actual - output).abs()\n    return limit, int((error > 0).sum()), error.max().item(), round(error.mean().item(), 3)\n\nrows = [measure(limit) for limit in (1, 2, 3, 5, 8)]\nassert rows[2][1:] == (0, 0., 0.)\nprobe = measure(4)\n\nprint(*['Upper limit', 'Wrong readings', 'Max error', 'Mean error'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Upper limit",
+            "Wrong readings",
+            "Max error",
+            "Mean error"
+          ],
+          "target": 1,
+          "hint": "Every input above three changes the prediction. Above four the two candidate networks differ by one. A single sufficiently large input can distinguish the three given functions.",
+          "solution": "Inputs 4, 5, 6, 7 and 8 all yield one unit of error. Five readings differ and the mean absolute error is `5/11 ≈ 0.455`. The test at input five gives 5 for the linear model, 3 for the first capped model and 4 for the second. Under the stated assumptions, that single probe is enough.\n\nPair it with input two to verify the common unit slope. If the slope and offset are both unknown, more probes inside the linear region are needed to identify them. Use the experiment to decide what parameters the data can actually constrain before increasing the network size.",
+          "theory": {
+            "title": "Derive the three regions",
+            "text": "Let the upper limit be `c > 0`. Define `f(x) = ReLU(x) − ReLU(x − c)`. For negative inputs both terms vanish. Between zero and `c` only the first survives. Above `c` the terms have the same slope, and their difference is exactly `c`. A linear layer with two outputs, ReLU and a final row `[1, −1]` realizes this function.\n\nFor a limit of three, the values at inputs `[−1, 1, 3, 5]` are `[0, 1, 3, 3]`. A model with a limit of four gives `[0, 1, 3, 4]`. The first three inputs agree. Data restricted to that range cannot distinguish the two limits.\n\nThe upper breakpoint is encoded in the second hidden bias. Moving that bias by one moves the breakpoint in the opposite direction. This direct relationship allows a simple sensitivity check without fitting the entire network again."
+          },
+          "plan": {
+            "title": "Compare candidate breakpoints",
+            "text": "Construct each model by setting its weights once. Use a grid from −2 through eight, with the true response clipped at three. Record the largest absolute error and the number of grid points with a nonzero error. A separate check verifies the network’s output against an explicit clamp for every candidate."
+          },
+          "interpretation": {
+            "title": "Locate where the model fails",
+            "text": "A limit of two misses the readings at 3 through 8. The error for all six is one. A limit of five misses only five readings, but its maximum error is two. Counting errors and measuring their magnitude can select different models. The choice depends on the downstream decision, such as whether the controller tolerates small discrepancies.\n\nInspect the weight initialization of a learned model and count how often each hidden unit is active. A unit that stays inactive over the training range cannot help locate a threshold there. A useful evaluation extends beyond both expected limits and includes inputs just to either side of each breakpoint."
+          },
+          "task": {
+            "title": "Test the limit of four",
+            "text": "How many readings differ at a limit of four? Compute the mean absolute error over the eleven inputs. Then propose a minimal pair of probes distinguishing a full-range linear model, a limit of three and a limit of four, assuming unit gain and zero intercept."
+          },
+          "rows": [
+            [
+              1,
+              7,
+              2.0,
+              1.182
+            ],
+            [
+              2,
+              6,
+              1.0,
+              0.545
+            ],
+            [
+              3,
+              0,
+              0.0,
+              0.0
+            ],
+            [
+              5,
+              5,
+              2.0,
+              0.818
+            ],
+            [
+              8,
+              5,
+              5.0,
+              1.364
+            ]
+          ],
+          "probe": [
+            4,
+            5,
+            1.0,
+            0.455
+          ]
         }
       },
       {
@@ -3371,7 +3769,7 @@
         "why": "Evaluation mode makes the dropout module an identity. Seeding only controls the random sequence.",
         "code": "import torch\n\ntorch.manual_seed(9)\nmodel = torch.nn.Dropout(0.5)\nx = torch.ones(12)\nwith torch.inference_mode():\n    print(model(x), model(x))\n    model.eval()\n    print(model(x))\n    torch.testing.assert_close(model(x), x)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/autograd.html#evaluation-mode-nn-module-eval",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "PyTorch · Evaluation mode and gradient recording",
         "predict": "While dropout is in training mode, what two values can an input of one produce? What is its expected output?",
@@ -3514,6 +3912,68 @@
               "reason": "Freezing parameters changes which parameters can receive gradients. Dropout has no learned weights, and its training flag remains true."
             }
           ]
+        },
+        "workshop": {
+          "title": "Estimate how dropout changes a prediction",
+          "text": "A regression model gives stable estimates after training. During training its outputs fluctuate. Derive that variability and check why evaluation mode changes the distribution even with gradients disabled.\n\nA dropout layer retains each activation independently with probability `q` and scales retained values by `1/q`. On average, the original activation survives this operation. An individual forward pass can still differ sharply from the average. A classifier that relies on one dominant feature may become much more sensitive to dropout than one using several smaller features.\n\nTake two hidden activations with contributions three and one to the final score. With `q = 0.5` there are four equally likely masks. If both survive, the score is eight. If both disappear, the score is zero. If only the stronger term survives the score is six, while keeping only the weaker one gives two.",
+          "code": "from itertools import product\n\nimport torch\nfrom torch import nn\n\nx = torch.tensor([3., 1.], dtype=torch.float64)\n\ndef measure(q):\n    layer = nn.Dropout(p=1 - q)\n    with torch.no_grad():\n        baseline = layer.eval()(x).sum().item()\n        sample = layer.train()(x)\n    assert baseline == 4 and all(v == 0 or abs(v - a/q) < 1e-8\n                                 for v, a in zip(sample, x))\n    scores, weights = [], []\n    for keep in product([0, 1], repeat=2):\n        mask = torch.tensor(keep)\n        scores.append((x * mask).sum().item() / q)\n        weights.append(q**sum(keep) * (1-q)**(2-sum(keep)))\n    mean = sum(a*p for a, p in zip(scores, weights))\n    var = sum((a-mean)**2*p for a, p in zip(scores, weights))\n    assert abs(mean - baseline) < 1e-10\n    assert abs(var - 10*(1-q)/q) < 1e-10\n    return q, round(mean, 3), round(var, 3), round(max(scores), 3)\n\nrows = [measure(q) for q in (0.2, 0.5, 0.8, 1.0)]\nassert rows[1][2] == 10.\nprobe = measure(0.4)\n\nprint(*['Keep probability', 'Mean score', 'Variance', 'Largest mask score'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Keep probability",
+            "Mean score",
+            "Variance",
+            "Largest mask score"
+          ],
+          "target": 2,
+          "hint": "For independent masks, both features disappear with probability `(1 − q)²`. For a shared mask, use one term of size four in the variance formula.",
+          "solution": "The variance is `10 × 0.6 / 0.4 = 15`. Both features disappear with probability 0.36. The shared mask gives variance `16 × 0.6 / 0.4 = 24` and zero probability 0.6. The larger variance reflects the positive correlation between the two contributions.\n\nTry a probabilistic classification head instead of the linear readout. Average the probabilities over the four masks and compare with the probability computed from the average logit. The sigmoid is nonlinear, so these two expectations can differ. This test prevents an incorrect generalization of the mean-preservation argument.",
+          "theory": {
+            "title": "Calculate the prediction variance",
+            "text": "The four scores average to four. Their squared deviations from four are 16, 16, 4 and 4, giving a population variance of ten. The standard deviation is the square root of ten, about 3.16. A single evaluation pass returns the original sum of four, with no mask variation.\n\nFor a contribution `a`, the retained value `a/q` occurs with probability `q` and zero otherwise. Its second moment is `a²/q`. Subtracting the squared mean gives variance `a²(1 − q)/q`. Independent contributions add their variances. Here the result is `(3² + 1²)(1 − q)/q`.\n\nIf one mask controls the entire vector, the two contributions vary together and the variance is `4²(1 − q)/q`. The expected score stays fixed in both cases. This is why it matters whether a layer drops individual activations, channels or whole paths."
+          },
+          "plan": {
+            "title": "Enumerate masks and check a PyTorch layer",
+            "text": "The program computes the exact distribution for every keep rate, then compares it with a deterministic check in evaluation mode. Enumeration avoids the sampling error of estimating variance from a handful of training passes. A separate training call checks that dropout produces only the permitted activation values."
+          },
+          "interpretation": {
+            "title": "Connect the result to training",
+            "text": "At a keep probability of 0.2, the expected score is still four. The variance rises to 40. The rare mask that retains both activations produces 20. With keep probability one, every mask with nonzero probability keeps both units and the variance disappears.\n\nGradient recording and training mode control different aspects of computation. The training call inside `no_grad` still samples a mask. For a validation pass, put the model into evaluation mode and separately disable gradient recording. If you deliberately sample dropout for an uncertainty study, isolate the dropout modules so that batch normalization buffers stay fixed."
+          },
+          "task": {
+            "title": "Test a different keep rate",
+            "text": "At a keep probability of 0.4, what is the exact score variance? Compute the probability that the model returns zero and compare the result with a single shared dropout mask applied to the two features together."
+          },
+          "rows": [
+            [
+              0.2,
+              4.0,
+              40.0,
+              20.0
+            ],
+            [
+              0.5,
+              4.0,
+              10.0,
+              8.0
+            ],
+            [
+              0.8,
+              4.0,
+              2.5,
+              5.0
+            ],
+            [
+              1.0,
+              4.0,
+              0.0,
+              4.0
+            ]
+          ],
+          "probe": [
+            0.4,
+            4.0,
+            15.0,
+            10.0
+          ]
         }
       },
       {
@@ -3533,7 +3993,7 @@
         "why": "Parameter names can match even when a different activation changes the function.",
         "code": "from io import BytesIO\n\nimport torch\n\ntorch.manual_seed(4)\nnet = torch.nn.Linear(2, 1)\nbuf = BytesIO()\ntorch.save(net.state_dict(), buf)\nbuf.seek(0)\nrestored = torch.nn.Linear(2, 1)\nrestored.load_state_dict(torch.load(buf, map_location=\"cpu\", weights_only=True))\nx = torch.tensor([[3.0, 4.0]])\nprint(restored(x))\ntorch.testing.assert_close(net(x), restored(x))",
         "ref": "https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html",
-        "minutes": 35,
+        "minutes": 60,
         "req": null,
         "credit": "PyTorch · Saving and reloading model state",
         "predict": "How many scalar parameters must be restored for a two-input, one-output linear layer? Which output equality should hold?",
@@ -3772,10 +4232,73 @@
               "reason": "A new mapping protects changes to the keys. It still contains references to the same tensor storage, so the in-place update also changes the apparent checkpoint."
             }
           ]
+        },
+        "workshop": {
+          "title": "Restore the best model and reproduce its predictions",
+          "text": "A training run has a low validation error halfway through and a worse error at the final step. Save an independent snapshot, restore it to a fresh model and check the result on a reference input.\n\nA checkpoint answers a specific question about the training history. For inference we usually need a model state and enough metadata to reconstruct its architecture and preprocessing. To resume training faithfully we also need optimizer state, the step number, and any relevant random state or data-order information.\n\nIn this controlled example a one-weight model predicts `y = w x`. Its training label at `x = 1` is two. A separate validation reading at the same input has label 1.5. The disagreement represents a shift between the training and validation targets. We can calculate which update should give the best validation prediction before starting the optimizer.",
+          "code": "from io import BytesIO\n\nimport torch\nfrom torch import nn\n\ndef measure(budget):\n    model = nn.Linear(1, 1, bias=False)\n    nn.init.zeros_(model.weight)\n    optimizer = torch.optim.SGD(model.parameters(), lr=0.5)\n    x = torch.ones(1, 1)\n    best_error = float(\"inf\")\n    for step in range(1, budget + 1):\n        optimizer.zero_grad()\n        loss = (model(x) - 2).square().sum() / 2\n        loss.backward()\n        optimizer.step()\n        with torch.no_grad():\n            error = abs(model(x).item() - 1.5)\n        if error < best_error:\n            best_error, best_step = error, step\n            snapshot = BytesIO()\n            torch.save(model.state_dict(), snapshot)\n\n    restored = nn.Linear(1, 1, bias=False)\n    snapshot.seek(0)\n    restored.load_state_dict(torch.load(snapshot, weights_only=True))\n    with torch.no_grad():\n        final = model(4 * x).item()\n        saved = restored(4 * x).item()\n    assert abs(saved / 4 - 1.5) == best_error\n    return budget, best_step, round(final, 4), saved\n\nrows = [measure(n) for n in (1, 2, 3, 6)]\nassert rows[-1][1] == 2 and rows[-1][-1] == 6\nprobe = measure(4)\n\nprint(*['Training steps', 'Selected step', 'Final prediction', 'Restored prediction'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Training steps",
+            "Selected step",
+            "Final prediction",
+            "Restored prediction"
+          ],
+          "target": 3,
+          "hint": "The validation target is reached after two steps. Momentum carries information from earlier gradients into the next update.",
+          "solution": "The selected checkpoint contains weight 1.5 and predicts six. The live weight reaches 1.875 and predicts 7.5. The difference is 1.5 load units. If the snapshot had accidentally retained shared storage, both predictions would be 7.5.\n\nSave and restore the optimizer’s state, including its momentum buffer, at the same update as the model. Preserve the learning-rate scheduler state, step counter and the data sequence when relevant. A useful regression test resumes from a snapshot, applies one fixed batch and compares both the updated weights and momentum with an uninterrupted run.",
+          "theory": {
+            "title": "Predict when validation peaks",
+            "text": "Start with weight zero and use half squared training error. Its derivative is `w − 2`. A step of 0.5 replaces the old weight by its midpoint with two. The first four weights are 1, 1.5, 1.75 and 1.875. The training loss falls at every step. The validation residual reaches zero at step two and then grows again.\n\nA snapshot taken at step two must retain the value 1.5 after the model continues training. Calling `state_dict()` returns a mapping to tensors whose storage can still be shared with the live parameters. A later update can change those tensors. Copy the values or serialize the state immediately when the score improves.\n\nA round trip tests more than the file’s existence. Reconstruct the architecture, restore the state and compare the predictions on several fixed probes. Include a nonzero input. At zero every weight here produces the same output and a broken restoration could escape detection."
+          },
+          "plan": {
+            "title": "Save snapshots by validation score",
+            "text": "Run several training budgets. Track the best validation error and serialize the selected weights to an in-memory file. Restore into a distinct layer. The example saves only tensors, then checks predictions at a new input of four. Inspect both the live and restored predictions to see when they diverge."
+          },
+          "interpretation": {
+            "title": "Distinguish selection from training",
+            "text": "For a one-step budget the only available checkpoint predicts four on the new input. From step two onward the selected checkpoint predicts six. A longer run improves the training objective but moves the live prediction farther from the selected one. In a real project, validation labels can be noisy, so compare across a meaningful sample before using the apparent minimum.\n\nA separate test set should remain untouched through checkpoint selection. Every evaluation that influences the stopping rule spends information about the validation data. Report the criterion used to select the best checkpoint, the number of attempts and the final metric on held-out examples."
+          },
+          "task": {
+            "title": "Verify the state after four updates",
+            "text": "At a budget of four, what value does the restored model predict at input four? Compare the live prediction. If the optimizer used momentum, which additional state would you need to reproduce the next training update?"
+          },
+          "rows": [
+            [
+              1,
+              1,
+              4.0,
+              4.0
+            ],
+            [
+              2,
+              2,
+              6.0,
+              6.0
+            ],
+            [
+              3,
+              2,
+              7.0,
+              6.0
+            ],
+            [
+              6,
+              2,
+              7.875,
+              6.0
+            ]
+          ],
+          "probe": [
+            4,
+            2,
+            7.5,
+            6.0
+          ]
         }
       }
     ],
-    "demo": "fit"
+    "demo": "fit",
+    "project": "Train and restore a small sensor model"
   },
   {
     "title": "Prediction & decision trees",
