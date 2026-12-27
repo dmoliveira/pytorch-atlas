@@ -9838,7 +9838,7 @@
         "why": "The embedding controls one lookup table. Later operations still need a padding policy.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(3)\nvocab = {\"blue\": 2, \"sky\": 3}\nids = torch.tensor([vocab.get(t, 1) for t in \"blue sky blue\".split()] + [0])\nword = nn.Embedding(4, 8, padding_idx=0)\nposition = nn.Embedding(4, 8)\nx = word(ids) + position(torch.arange(len(ids)))\nx = x.masked_fill(ids.eq(0)[:, None], 0)\nprint(ids, x)\nassert x[-1].abs().sum() == 0",
         "ref": "https://arxiv.org/abs/1706.03762",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Vaswani et al. · Attention Is All You Need",
         "predict": "The same word appears twice. Which rows are equal before positions are added? What should the padded row look like afterward?",
@@ -10016,6 +10016,26 @@
             0.0,
             6.0
           ]
+        },
+        "application": {
+          "title": "Align word labels with subword tokens",
+          "text": "A tagging task labels three words. The tokenizer splits the first into two pieces, the second into one and the third into three. A start token and an end token surround the six pieces. The batch pads this sequence to ten positions.\n\nTraining uses only the first piece of each word. The remaining pieces, special tokens and padding receive an ignored target. The attention mask keeps every real token, including the special tokens. These two masks serve different purposes.",
+          "steps": [
+            {
+              "label": "Positions with attention",
+              "question": "How many positions are marked as real in the attention mask? Include both boundary tokens and every subword piece.",
+              "hint": "Add the three piece counts and the two special tokens. Padding occupies the remaining positions.",
+              "answer": "8"
+            },
+            {
+              "label": "Final supervised index",
+              "question": "What is the zero-based index of the first piece of the third word? Count from the start token at position zero.",
+              "hint": "Skip the start token and the pieces of the first two words. The final word begins at the next index.",
+              "answer": "4"
+            }
+          ],
+          "solution": "**8** positions participate in attention. The subword count is `2 + 1 + 3 = 6`. Adding the boundaries gives eight. Positions eight and nine are padding.\n\n**4** is the last supervised index. The first pieces occur at positions one, three and four. Positions two, five and six participate in attention but carry ignored labels. The start and end positions also have ignored labels.\n\nIf the loss mask were used as the attention mask, the model could lose evidence from later pieces of a split word. If the attention mask were used as the loss mask, the training loop would need labels for positions that have none.",
+          "code": "pieces = [2, 1, 3]\nfirst = sum(pieces) + 2\nstarts = [1 + sum(pieces[:i]) for i in range(len(pieces))]\nsecond = starts[-1]\n\nprint('Positions with attention', first)\nprint('Final supervised index', second)"
         }
       },
       {
@@ -10035,7 +10055,7 @@
         "why": "Softmax over the last dimension creates one probability distribution per query.",
         "code": "import torch\nfrom torch.nn.functional import scaled_dot_product_attention\n\ntorch.manual_seed(7)\nq, k, v = torch.randn(3, 1, 1, 4, 8)\nscores = q @ k.transpose(-1, -2) / 8**0.5\nallowed = torch.ones(4, 4, dtype=torch.bool).tril()\np = scores.masked_fill(~allowed, -torch.inf).softmax(-1)\nprint(p[0, 0])\ntorch.testing.assert_close(p @ v, scaled_dot_product_attention(q, k, v, is_causal=True))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "PyTorch · Scaled dot-product attention",
         "predict": "With four causal tokens, how many entries in the 4 × 4 attention matrix must be zero? What is the first row?",
@@ -10286,6 +10306,26 @@
             0.7311,
             7.3106
           ]
+        },
+        "application": {
+          "title": "Compose a causal mask with a padding mask",
+          "text": "A decoder batch contains one sequence with left padding. Its tokens are `[PAD, PAD, A, B, C]`. The scores for the query at B are `[9, 5, log(3), 0, log(6)]`. The corresponding scalar values are `[40, 30, 2, 8, 20]`.\n\nThe query may read only nonpadding positions at or before its own index. Apply both restrictions before softmax. The large scores on the first two positions and on C make it easy to detect a mask that allows the wrong keys.",
+          "steps": [
+            {
+              "label": "Eligible keys",
+              "question": "How many keys can query B attend to? Include its own position under the causal rule.",
+              "hint": "The real positions are A, B and C. Remove any token later than B.",
+              "answer": "2"
+            },
+            {
+              "label": "Attention output",
+              "question": "What scalar value does the query return after normalizing the eligible scores and taking the weighted sum of their values?",
+              "hint": "The surviving exponential weights are three and one. Use values two and eight.",
+              "answer": "3.5"
+            }
+          ],
+          "solution": "**2** keys remain. The causal mask permits the first four positions. The padding mask removes the first two. Their intersection leaves just A and B.\n\n**3.5** is the output. The weights on A and B are `3/4` and `1/4`. The weighted value is `(3 × 2 + 1 × 8)/4 = 3.5`. If C were accidentally admitted, its weight would be six out of ten and the result would rise to 13.4.\n\nA useful test replaces every masked value with a large number and checks that the result stays fixed. Repeat the test for padded queries as well, using the implementation’s explicit handling of rows with no eligible keys.",
+          "code": "from math import exp\n\nweights = [exp(9), exp(5), 3, 1, 6]\nvalues = [40, 30, 2, 8, 20]\nkeys = [i for i in range(len(values)) if 2 <= i <= 3]\nfirst = len(keys)\nsecond = sum(weights[i]*values[i] for i in keys) / sum(weights[i] for i in keys)\n\nprint('Eligible keys', first)\nprint('Attention output', second)"
         }
       },
       {
@@ -10305,7 +10345,7 @@
         "why": "Each head gets an equal slice of the model dimension in this implementation.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(2)\nblock = nn.TransformerEncoderLayer(\n    8, 2, dim_feedforward=16, batch_first=True, dropout=0.0\n).eval()\nx = torch.randn(1, 3, 8)\npad = torch.tensor([[False, False, True]])\ny = block(x, src_key_padding_mask=pad)\nchanged = x.clone()\nchanged[:, 2] += 50\nz = block(changed, src_key_padding_mask=pad)\nprint(y[:, :2].mean(1))\ntorch.testing.assert_close(y[:, :2], z[:, :2])",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.TransformerEncoderLayer.html",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "PyTorch · Transformer encoder layers",
         "predict": "The third token is marked as padding. If you add 50 to its coordinates, which outputs does the assertion require to stay unchanged?",
@@ -10724,6 +10764,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Pool a sentence without diluting its representation",
+          "text": "A bidirectional encoder produces a two-coordinate hidden vector for each token. The sentence contains three real tokens with vectors `[1, 3]`, `[2, 6]` and `[6, 0]`. Padding fills a batch width of six. For this experiment the three padding vectors are all zero.\n\nA downstream classifier uses the mean of the real vectors, followed by the score `2u₁ − u₂`. A new batching policy doubles the original sequence length by padding it to six positions. The prediction should still describe the same sentence.",
+          "steps": [
+            {
+              "label": "Correct sentence score",
+              "question": "What score does the classifier assign after averaging only the three real token vectors? Compute both coordinates of the mean.",
+              "hint": "Each coordinate sums to nine. Divide by the number of real tokens.",
+              "answer": "3"
+            },
+            {
+              "label": "Score with unmasked averaging",
+              "question": "What score does the same classifier produce if it averages over all six positions, including the three zero vectors?",
+              "hint": "The numerator stays the same. The denominator doubles.",
+              "answer": "1.5"
+            }
+          ],
+          "solution": "**3** is the correct score. The masked mean is `[3, 3]`. The classifier returns `2 × 3 − 3 = 3`.\n\n**1.5** is the unmasked score. The embedding becomes `[1.5, 1.5]`. Including the zero vectors halves both coordinates, so the linear score also halves. With a decision threshold of two this would reverse the classification.\n\nA real encoder can return nonzero hidden states for padding, even when padding keys are masked. The pooling operation needs its own valid-token mask. Audit it with the same sentence in batches of different maximum lengths.",
+          "code": "tokens = [[1, 3], [2, 6], [6, 0]]\ndef pooled_score(rows):\n    a, b = (sum(col) / len(rows) for col in zip(*rows))\n    return 2 * a - b\n\nfirst = pooled_score(tokens)\nsecond = pooled_score(tokens + [[0, 0]] * 3)\n\nprint('Correct sentence score', first)\nprint('Score with unmasked averaging', second)"
         }
       },
       {
@@ -10743,7 +10803,7 @@
         "why": "Constructing from configuration initializes fresh parameters. Loading weights is a separate operation.",
         "code": "import torch\nfrom transformers import BertConfig, BertForSequenceClassification\n\ntorch.manual_seed(7)\ncfg = BertConfig(\n    vocab_size=24,\n    hidden_size=16,\n    num_hidden_layers=1,\n    num_attention_heads=2,\n    intermediate_size=32,\n    num_labels=2,\n)\nmodel = BertForSequenceClassification(cfg)\nmodel.bert.requires_grad_(False).eval()\nids = torch.tensor([[2, 5, 3, 0], [2, 9, 7, 3]])\nopt = torch.optim.AdamW(model.classifier.parameters(), lr=0.01)\nfor _ in range(4):\n    out = model(\n        input_ids=ids, attention_mask=ids.ne(0).long(), labels=torch.tensor([0, 1])\n    )\n    opt.zero_grad()\n    out.loss.backward()\n    opt.step()\ntrainable = sum(p.numel() for p in model.parameters() if p.requires_grad)\nprint(out.logits.detach(), trainable)\nassert trainable == 34 and torch.isfinite(out.logits).all()",
         "ref": "https://huggingface.co/docs/transformers/model_doc/bert#transformers.BertForSequenceClassification",
-        "minutes": 85,
+        "minutes": 100,
         "req": "transformers>=4.48,<5",
         "credit": "Hugging Face · BERT for sequence classification",
         "predict": "For the two input rows, how many tokens in each row should the keep mask mark active? What shape should the classification logits have?",
@@ -10964,6 +11024,26 @@
             4754,
             36
           ]
+        },
+        "application": {
+          "title": "Budget a classifier that learns one pooled representation",
+          "text": "A small BERT-style encoder emits a 32-dimensional vector for each sentence. You are classifying sentences into four classes. The pretrained encoder remains frozen while a linear head with one bias per class is trained.\n\nYour optimizer uses AdamW with float32 parameters, gradients and two moment buffers. Count these four arrays for the trainable head only. Ignore allocator overhead, activations, frozen parameters and scalar optimizer metadata.",
+          "steps": [
+            {
+              "label": "Trainable scalars",
+              "question": "How many scalars does the linear classification head train? Include one weight for each input coordinate and output class, plus the biases.",
+              "hint": "There are four output rows with 32 coefficients and one bias per row.",
+              "answer": "132"
+            },
+            {
+              "label": "Head training bytes",
+              "question": "How many bytes do the four float32 arrays require together? Use four bytes per scalar in each array.",
+              "hint": "Each trainable scalar needs storage in the parameter, gradient and two moment arrays.",
+              "answer": "2112"
+            }
+          ],
+          "solution": "**132** scalars are trainable. The head contains `4 × 32 = 128` weights and four biases. The number of tokens in a sentence does not affect the size of this pooled classification head.\n\n**2112** bytes are required for the stated arrays. Each takes `132 × 4 = 528` bytes, and four copies take `4 × 528` bytes.\n\nThis is a budget for the head’s training state. The frozen encoder still has weights and must process the sequence. If the encoder is fixed and used in evaluation mode, caching its pooled features can save repeated work across epochs.",
+          "code": "width, classes = 32, 4\nfirst = classes * (width + 1)\nsecond = first * 4 * 4\n\nprint('Trainable scalars', first)\nprint('Head training bytes', second)"
         }
       }
     ],
@@ -11001,7 +11081,7 @@
         "why": "Metal Performance Shaders is a GPU path. Core ML provides a separate route to eligible Neural Engine inference.",
         "code": "import os\n\nimport torch\n\ntorch.manual_seed(3)\nauto = (\n    \"cuda\"\n    if torch.cuda.is_available()\n    else \"mps\"\n    if torch.backends.mps.is_available()\n    else \"cpu\"\n)\ndevice = torch.device(os.getenv(\"ATLAS_DEVICE\", auto))\nx = torch.randn(16, 4)\nmodel = torch.nn.Linear(4, 2).eval()\nwith torch.inference_mode():\n    reference = model(x)\n    out = model.to(device)(x.to(device))\n    print(torch.__version__, out.device, out.shape)\n    torch.testing.assert_close(out.cpu(), reference, atol=1e-3, rtol=1e-3)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/mps.html",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "PyTorch · GPU acceleration with Metal",
         "predict": "Will changing the device alter the number of output features? Predict the output shape from the input batch and layer definition.",
@@ -11213,6 +11293,26 @@
             9216,
             11296
           ]
+        },
+        "application": {
+          "title": "Estimate when avoiding a transfer changes the batch time",
+          "text": "A vision model receives a batch of eight images of shape `[3, 256, 256]`. The inputs are stored as float32. A CPU produces the batch, moves it to a GPU and receives eight scalar predictions. Assume the transfer bandwidth is 8 GB/s in decimal units and the kernel takes 0.6 milliseconds.\n\nFor this exercise, ignore the tiny output transfer and all launch overhead. The input copy and kernel run sequentially. Compare the batch time with a pipeline that generates the same tensor directly on the accelerator.",
+          "steps": [
+            {
+              "label": "Input bytes",
+              "question": "How many bytes must be transferred for the eight images? Count every channel and spatial position, using four bytes per element.",
+              "hint": "Multiply `8 × 3 × 256 × 256`, then multiply by four.",
+              "answer": "6291456"
+            },
+            {
+              "label": "Batch time (ms)",
+              "question": "What is the estimated time for one copy followed by one kernel, rounded to four decimal places? Convert the transfer time from seconds to milliseconds before adding the kernel time.",
+              "hint": "Divide the input bytes by eight billion bytes per second and multiply by one thousand.",
+              "answer": "1.3864"
+            }
+          ],
+          "solution": "**6291456** bytes are transferred. There are 1,572,864 float32 values. The total is six mebibytes, where a mebibyte contains 1,048,576 bytes.\n\n**1.3864** milliseconds is the estimated batch time. The copy takes `6291456 / 8000000000 × 1000 = 0.786432` milliseconds. Adding the 0.6-millisecond kernel gives 1.386432 milliseconds.\n\nUnder these assumptions, producing the input directly on the device removes 0.786432 milliseconds of copy time. The new producer also costs time. Measure that cost, the actual bandwidth and any overlap before treating the estimate as an observed speedup.",
+          "code": "first = 8 * 3 * 256 * 256 * 4\nsecond = first / 8_000_000_000 * 1000 + .6\n\nprint('Input bytes', first)\nprint('Batch time (ms)', second)"
         }
       },
       {
@@ -11232,7 +11332,7 @@
         "why": "Without the synchronization a host stopwatch can miss queued work.",
         "code": "import os\nimport statistics\nimport time\n\nimport torch\n\nauto = (\n    \"cuda\"\n    if torch.cuda.is_available()\n    else \"mps\"\n    if torch.backends.mps.is_available()\n    else \"cpu\"\n)\ndevice = torch.device(os.getenv(\"ATLAS_DEVICE\", auto))\n\n\ndef sync():\n    if device.type == \"cuda\":\n        torch.cuda.synchronize(device)\n    elif device.type == \"mps\":\n        torch.mps.synchronize()\n\n\nx = torch.randn(256, 256, device=device)\nfor _ in range(5):\n    out = x @ x\ntimes = []\nfor _ in range(7):\n    sync()\n    start = time.perf_counter()\n    for _ in range(20):\n        out = x @ x\n    sync()\n    times.append((time.perf_counter() - start) * 1000 / 20)\nprint(device, \"ms per product\", statistics.median(times), min(times), max(times))",
         "ref": "https://docs.pytorch.org/docs/stable/notes/cuda.html#asynchronous-execution",
-        "minutes": 85,
+        "minutes": 100,
         "req": null,
         "credit": "PyTorch · CUDA asynchronous execution and timing",
         "predict": "How many matrix products contribute to the seven timing samples? Why place synchronization before the first clock reading?",
@@ -11462,6 +11562,26 @@
             17500.0,
             1
           ]
+        },
+        "application": {
+          "title": "Explain why a faster median can still miss the deadline",
+          "text": "An inference service measures ten synchronized request times in milliseconds after warm-up. The sorted times are `[3, 3, 4, 4, 4, 5, 5, 5, 7, 18]`. The service target requires at least 95 percent of requests to finish within eight milliseconds.\n\nUse the nearest-rank percentile rule. For n measurements and a percentile fraction p, choose rank `⌈pn⌉` in the sorted list, counting from one. A different percentile convention can interpolate between neighboring observations, so state the rule in the report.",
+          "steps": [
+            {
+              "label": "Median latency (ms)",
+              "question": "What is the median request time using the nearest-rank convention at the fiftieth percentile?",
+              "hint": "Half of ten is five. Read the fifth entry of the sorted list.",
+              "answer": "4"
+            },
+            {
+              "label": "95th percentile (ms)",
+              "question": "What is the nearest-rank latency at the 95th percentile? Check whether this sample meets the eight-millisecond target.",
+              "hint": "Round `0.95 × 10` up to the next integer. Use that rank in the same list.",
+              "answer": "18"
+            }
+          ],
+          "solution": "**4** milliseconds is the nearest-rank median. The fifth measurement is four. The average of the two middle observations would be 4.5, illustrating the importance of specifying the convention.\n\n**18** milliseconds is the 95th percentile under the stated rule. The tenth measurement sets that percentile. Nine out of ten requests meet the deadline, so the observed success rate is ninety percent.\n\nTen measurements give very little information about the tail of the latency distribution. Collect a larger set of requests under realistic concurrency and report the warm-up policy, synchronization boundary and percentile estimator.",
+          "code": "from math import ceil\n\ntimes = [3, 3, 4, 4, 4, 5, 5, 5, 7, 18]\nfirst, second = [times[ceil(p * len(times)) - 1] for p in (.5, .95)]\n\nprint('Median latency (ms)', first)\nprint('95th percentile (ms)', second)"
         }
       },
       {
@@ -11481,7 +11601,7 @@
         "why": "A throughput improvement matters only if the output remains useful.",
         "code": "import torch\n\ntorch.manual_seed(11)\ndevice = \"cuda\" if torch.cuda.is_available() else \"cpu\"\ndtype = torch.float16 if device == \"cuda\" else torch.bfloat16\nx = torch.randn(64, 64, device=device)\nref = x @ x.T\nwith torch.autocast(device_type=device, dtype=dtype):\n    out = x @ x.T\nerr = (out.float() - ref).abs()\nprint(device, out.dtype, err.max().item(), err.mean().item())\nassert torch.isfinite(out).all()",
         "ref": "https://docs.pytorch.org/docs/stable/amp.html",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "PyTorch · Automatic mixed precision",
         "predict": "How many scalar errors are being compared? Must the largest absolute error be at least as large as the mean absolute error?",
@@ -11708,6 +11828,26 @@
             1,
             2
           ]
+        },
+        "application": {
+          "title": "Show how the order of addition changes a half-precision sum",
+          "text": "Three terms for a reduction are 2,048, one and −2,048. Every input is representable in IEEE binary16. The exact sum is one. Assume each addition is rounded to binary16 using nearest rounding with ties to even.\n\nNear 2,048 the next larger representable number is 2,050. The value 2,049 lies exactly halfway. In a mixed-precision layer, accumulating in a wider type before converting the result can prevent this loss of a small term.",
+          "steps": [
+            {
+              "label": "Small term added first",
+              "question": "What result is obtained by adding one to 2,048 first, rounding that intermediate sum, then adding −2,048?",
+              "hint": "The halfway case rounds to 2,048 because its least significant stored bit is even.",
+              "answer": "0"
+            },
+            {
+              "label": "Large terms canceled first",
+              "question": "What result is obtained by adding the two large terms first, then adding one to their rounded sum?",
+              "hint": "The first sum is exactly zero. One is exactly representable.",
+              "answer": "1"
+            }
+          ],
+          "solution": "**0** is the first result. The intermediate sum 2,049 rounds to 2,048. Adding −2,048 then gives zero, losing the contribution from the small term.\n\n**1** is the second result. The large numbers cancel exactly before the small term enters the calculation. A float32 accumulator would also preserve the intermediate 2,049 in this example.\n\nParallel reductions can use different addition orders as the batch size or hardware changes. A useful numerical check compares the result with a wider reference and includes inputs whose magnitudes differ substantially.",
+          "code": "from struct import pack, unpack\n\ndef half(x):\n    return unpack(\"e\", pack(\"e\", x))[0]\n\nfirst = half(half(2048 + 1) - 2048)\nsecond = half(half(2048 - 2048) + 1)\n\nprint('Small term added first', first)\nprint('Large terms canceled first', second)"
         }
       },
       {
@@ -11727,7 +11867,7 @@
         "why": "The selected compute units constrain Core ML scheduling. Unsupported operations may still use CPU.",
         "code": "import platform\n\nimport torch\n\nif platform.system() != \"Darwin\" or platform.machine() != \"arm64\":\n    raise SystemExit(\"Optional lab requires an Apple silicon Mac and coremltools\")\nimport coremltools as ct\n\ntorch.manual_seed(2)\nx = torch.randn(1, 16)\nnet = torch.nn.Sequential(\n    torch.nn.Linear(16, 32), torch.nn.ReLU(), torch.nn.Linear(32, 4)\n).eval()\nprogram = torch.export.export(net, (x,)).run_decompositions()\nconverted = ct.convert(\n    program,\n    inputs=[ct.TensorType(name=\"features\", shape=x.shape)],\n    convert_to=\"mlprogram\",\n    compute_units=ct.ComputeUnit.CPU_AND_NE,\n)\npred = next(iter(converted.predict({\"features\": x.numpy()}).values()))\nprint(pred)\ntorch.testing.assert_close(torch.tensor(pred).float(), net(x), atol=0.005, rtol=0.005)",
         "ref": "https://apple.github.io/coremltools/docs-guides/source/convert-pytorch-workflow.html",
-        "minutes": 85,
+        "minutes": 100,
         "req": "coremltools==9.0",
         "credit": "Apple · Convert a PyTorch model to Core ML",
         "predict": "What shape should the Core ML prediction have? If it agrees with PyTorch, does that identify which processor executed each layer?",
@@ -12028,6 +12168,26 @@
             3,
             1
           ]
+        },
+        "application": {
+          "title": "Audit a converted classifier near its decision boundary",
+          "text": "A deployment team compares five scalar logits from PyTorch and a converted model. Both classify a case as positive when its logit is at least zero. The table gives the five pairs from a hypothetical validation run.\n\n| Case | PyTorch | Converted |\n| --- | --- | --- |\n| A | 0.50 | 0.49 |\n| B | −0.20 | −0.23 |\n| C | 0.01 | −0.01 |\n| D | −0.005 | 0.005 |\n| E | 0.80 | 0.81 |\n\nThe release rule requires an absolute logit error of at most 0.04 and identical class decisions. Check the two requirements independently. No timing or device-placement information is available in the table.",
+          "steps": [
+            {
+              "label": "Largest absolute error",
+              "question": "What is the largest absolute discrepancy between the two sets of logits? Look across all five cases.",
+              "hint": "Subtract the two values in each row and take the largest magnitude. Case B has the largest difference.",
+              "answer": "0.03"
+            },
+            {
+              "label": "Changed decisions",
+              "question": "How many predictions change class at the zero threshold? Count each sign crossing once.",
+              "hint": "The threshold can be crossed by a much smaller numerical error when the original score is close to zero.",
+              "answer": "2"
+            }
+          ],
+          "solution": "**0.03** is the largest discrepancy. It occurs at B, where both predictions remain negative. The numerical tolerance is satisfied for every example.\n\n**2** decisions change. Case C goes from positive to negative and D goes from negative to positive. The model fails the class-agreement requirement even though every absolute error is within the tolerance.\n\nTest additional examples near the threshold and inspect how the model applies preprocessing and rounding. Numerical agreement and hardware placement answer separate questions. A device trace is needed to identify where the converted operations ran.",
+          "code": "pairs = [(.5, .49), (-.2, -.23), (.01, -.01), (-.005, .005), (.8, .81)]\nfirst = max(abs(a - b) for a, b in pairs)\nsecond = sum((a >= 0) != (b >= 0) for a, b in pairs)\n\nprint('Largest absolute error', first)\nprint('Changed decisions', second)"
         }
       }
     ],
@@ -12065,7 +12225,7 @@
         "why": "Different ranks take different slices of a common order.",
         "code": "from torch.utils.data import DistributedSampler\n\ndata = list(range(10))\nfor epoch in (0, 1):\n    shards = []\n    for rank in range(3):\n        sampler = DistributedSampler(data, num_replicas=3, rank=rank, seed=5)\n        sampler.set_epoch(epoch)\n        shards.append(list(sampler))\n    print(shards)\n    assert len(set().union(*shards)) == 10",
         "ref": "https://docs.pytorch.org/docs/stable/utils/data.html#torch.utils.data.distributed.DistributedSampler",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "PyTorch · DistributedSampler and epoch shuffling",
         "predict": "With ten records and three ranks, how many index slots will the default sampler allocate? How many are repeats?",
@@ -12300,6 +12460,26 @@
             4,
             1
           ]
+        },
+        "application": {
+          "title": "Undo duplicate validation records across ranks",
+          "text": "A validation dataset contains seven records, numbered zero through six. Three ranks use a distributed sampler with shuffling disabled and padding enabled. The sampler appends the first two IDs to reach a length divisible by three.\n\nEach rank reads every third entry, starting at its rank number. The model makes errors only on IDs zero and five. Every appearance of a given ID has the same prediction. The team reports accuracy from all sampled rows, including repeated rows.",
+          "steps": [
+            {
+              "label": "Padded accuracy",
+              "question": "What is the accuracy when every emitted row is counted? Express the result as a fraction of one, rounded to four decimal places.",
+              "hint": "Write the padded order `[0, 1, 2, 3, 4, 5, 6, 0, 1]`. Count the appearances of both error IDs.",
+              "answer": "0.6667"
+            },
+            {
+              "label": "Unique-record accuracy",
+              "question": "What is the corrected accuracy after retaining one result per ID? Give the answer to four decimal places.",
+              "hint": "There are seven original IDs and two distinct errors. Remove the repeated appearances before dividing.",
+              "answer": "0.7143"
+            }
+          ],
+          "solution": "**0.6667** is the padded accuracy. ID zero is counted twice and ID five once. Six of the nine sampled rows are correct, giving `6/9 = 2/3`.\n\n**0.7143** is the unique-record accuracy. There are five correct predictions among seven original records. One repeated error has been removed, along with one repeated success.\n\nThe ranks see `[0, 3, 6]`, `[1, 4, 0]` and `[2, 5, 1]`. Because duplicates cross rank boundaries, removing repeats only inside each rank would not fix this report. Aggregate by stable record ID or exclude known padding before reducing counts.",
+          "code": "ids = list(range(7))\npadded = ids + ids[:2]\nerrors = {0, 5}\nfirst = sum(i not in errors for i in padded) / len(padded)\nsecond = sum(i not in errors for i in ids) / len(ids)\n\nprint('Padded accuracy', first)\nprint('Unique-record accuracy', second)"
         }
       },
       {
@@ -12319,7 +12499,7 @@
         "why": "Partitioning at the file boundary saves network and decoding work.",
         "code": "from itertools import chain\n\nfiles = [f\"part-{n:02}.parquet\" for n in range(19)]\nranks, workers = 3, 2\nparts = []\nfor r in range(ranks):\n    for w in range(workers):\n        reader = r * workers + w\n        part = files[reader :: ranks * workers]\n        parts.append(part)\n        print(reader, part)\nassert sorted(chain.from_iterable(parts)) == sorted(files)",
         "ref": "https://docs.pytorch.org/docs/stable/utils/data.html#multi-process-data-loading",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "PyTorch · Multi-process data loading",
         "predict": "Nineteen files are split across three ranks and two workers per rank. What files go to rank 1, worker 0?",
@@ -12494,6 +12674,26 @@
             12,
             12
           ]
+        },
+        "application": {
+          "title": "Split one large file to meet a training deadline",
+          "text": "Two readers process four files with estimated durations `[14, 6, 4, 2]` seconds. A file must stay on one reader unless it is explicitly split. Each reader runs its assigned files in sequence, and the epoch finishes when the slower reader completes.\n\nFirst assign files in round-robin order as listed. Then suppose you can repartition the fourteen-second file into two independent seven-second chunks. Ignore overhead and find the best completion time after repartitioning.",
+          "steps": [
+            {
+              "label": "Round-robin time (s)",
+              "question": "How many seconds does the original round-robin assignment take? Start by assigning the fourteen-second file to reader zero.",
+              "hint": "Reader zero receives the first and third files. Reader one receives the second and fourth.",
+              "answer": "18"
+            },
+            {
+              "label": "Best split time (s)",
+              "question": "What is the shortest possible completion time when the large file is split and all chunks can be reassigned? Give a schedule attaining the lower bound.",
+              "hint": "Total duration is twenty-six seconds. Each reader needs thirteen seconds of work to attain the lower bound. Pair a seven-second chunk with the six-second file.",
+              "answer": "13"
+            }
+          ],
+          "solution": "**18** seconds is the round-robin time. The reader loads are `14 + 4 = 18` and `6 + 2 = 8`. The second reader spends ten seconds waiting.\n\n**13** seconds is the best split time. One reader handles `7 + 6 = 13` seconds of work and the other handles `7 + 4 + 2 = 13`. No schedule can finish faster because the total work is twenty-six seconds.\n\nWith the file intact, even an optimal schedule needs at least fourteen seconds. Assigning the other three files to the second reader achieves that limit. Splitting the file buys at most one more second compared with this better assignment. Check that the overhead stays below the saving.",
+          "code": "from itertools import product\n\ndurations = [14, 6, 4, 2]\nfirst = max(sum(durations[::2]), sum(durations[1::2]))\nsplit = [7, 7, 6, 4, 2]\nloads = [sum(d for d, use in zip(split, mask) if use) for mask in product((0, 1), repeat=5)]\nsecond = min(max(a, sum(split) - a) for a in loads)\n\nprint('Round-robin time (s)', first)\nprint('Best split time (s)', second)"
         }
       },
       {
@@ -12513,7 +12713,7 @@
         "why": "Each replica evaluates its own input and participates in matching gradient reductions.",
         "code": "from pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nimport torch\nimport torch.distributed as dist\nfrom torch.nn.parallel import DistributedDataParallel\n\n\ndef train(rank, uri):\n    dist.init_process_group(\"gloo\", init_method=uri, rank=rank, world_size=2)\n    try:\n        net = torch.nn.Linear(1, 1, bias=False)\n        torch.nn.init.zeros_(net.weight)\n        ddp = DistributedDataParallel(net)\n        x = torch.arange(1.0, 5.0).view(-1, 1).chunk(2)[rank]\n        opt = torch.optim.SGD(ddp.parameters(), lr=0.01)\n        (ddp(x) - 2 * x).square().mean().backward()\n        opt.step()\n        print(rank, net.weight.item())\n        torch.testing.assert_close(net.weight, torch.tensor([[0.3]]))\n    finally:\n        dist.destroy_process_group()\n\n\nif __name__ == \"__main__\":\n    with TemporaryDirectory() as tmp:\n        uri = (Path(tmp) / \"init\").as_uri()\n        torch.multiprocessing.spawn(train, args=(uri,), nprocs=2)",
         "ref": "https://docs.pytorch.org/tutorials/intermediate/ddp_tutorial.html",
-        "minutes": 85,
+        "minutes": 100,
         "req": null,
         "credit": "PyTorch · Distributed data parallel training",
         "predict": "For w = 0 and target 2x, compute the local mean gradient on each rank. What is the first synchronized weight?",
@@ -12710,6 +12910,26 @@
             -38.0,
             -30.3333
           ]
+        },
+        "application": {
+          "title": "Weight a gradient by the number of valid tokens",
+          "text": "Two ranks train a sequence classifier. The first has three valid tokens and a local mean gradient of two. The second has nine valid tokens and a local mean gradient of six. Padding is ignored. The desired loss is the mean over all valid tokens.\n\nThe distributed optimizer averages the two rank gradients. To recover the global token mean, each rank can multiply its local mean loss by a factor before backward. Derive the correct average and the factor for the second rank.",
+          "steps": [
+            {
+              "label": "Global gradient",
+              "question": "What gradient would a single worker obtain by averaging over all twelve valid tokens? Use the token counts as weights.",
+              "hint": "Reconstruct the rank sums by multiplying each local mean by its number of valid tokens.",
+              "answer": "5"
+            },
+            {
+              "label": "Rank one loss multiplier",
+              "question": "What factor should multiply the second rank’s local mean loss before its gradient enters the two-rank average?",
+              "hint": "The second rank should contribute nine twelfths of the final gradient. The reducer divides its contribution by two.",
+              "answer": "1.5"
+            }
+          ],
+          "solution": "**5** is the global gradient. The rank sums are `3 × 2 = 6` and `9 × 6 = 54`. Together they give `60/12 = 5`. An ordinary mean of the two local means would give four.\n\n**1.5** is the second multiplier. Its desired fraction is `9/12`, so the local gradient must be scaled by `2 × 9/12`. The first rank uses `2 × 3/12 = 0.5`. The reducer then returns `(0.5 × 2 + 1.5 × 6)/2 = 5`.\n\nWhen token counts vary from batch to batch, calculate the denominator for the current step. A fixed multiplier derived from the first batch can silently change the objective on later ones.",
+          "code": "counts, means = [3, 9], [2, 6]\nfirst = sum(n * g for n, g in zip(counts, means)) / sum(counts)\nsecond = len(counts) * counts[1] / sum(counts)\n\nprint('Global gradient', first)\nprint('Rank one loss multiplier', second)"
         }
       },
       {
@@ -12729,7 +12949,7 @@
         "why": "Sum absolute residuals and divide by the number of evaluated observations.",
         "code": "import torch\nimport torch.distributed as dist\n\n\ndef aggregate(counts):\n    total = counts.clone()\n    if dist.is_initialized():\n        dist.all_reduce(total, op=dist.ReduceOp.SUM)\n    return total[0] / total[1]\n\n\nparts = torch.tensor([[2, 2], [40, 100]])\nprint(\"Unweighted\", (parts[:, 0] / parts[:, 1]).mean())\nprint(\"Global\", aggregate(parts.sum(0)))",
         "ref": "https://docs.pytorch.org/docs/stable/distributed.html#torch.distributed.all_reduce",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "PyTorch · All-reduce collective",
         "predict": "One worker is correct on 2 of 2 examples and another on 40 of 100. Should global accuracy be closer to 40% or 100%?",
@@ -12966,6 +13186,26 @@
             0.75,
             0.5263
           ]
+        },
+        "application": {
+          "title": "Reduce a confusion matrix before reporting precision",
+          "text": "Two validation workers care about the same positive class. Their predictions contain different numbers of positives. A dashboard averages their local precision values, giving each worker the same influence.\n\n| Worker | True positives | False positives | False negatives |\n| --- | --- | --- | --- |\n| 0 | 3 | 1 | 2 |\n| 1 | 7 | 9 | 1 |\n\nThe deployment report should describe the union of both validation shards. Compute the precision the dashboard would display and the global precision obtained by combining the counts.",
+          "steps": [
+            {
+              "label": "Mean local precision",
+              "question": "What is the unweighted mean of the two worker precisions? Use true positives divided by all predicted positives on each worker.",
+              "hint": "The two denominators are four and sixteen. Average the two resulting fractions.",
+              "answer": "0.59375"
+            },
+            {
+              "label": "Global precision",
+              "question": "What is precision across the combined validation set? Add the relevant counts before calculating the fraction.",
+              "hint": "There are ten true positives and ten false positives across both ranks. False negatives affect recall.",
+              "answer": "0.5"
+            }
+          ],
+          "solution": "**0.59375** is the dashboard result. The local values are `3/4 = 0.75` and `7/16 = 0.4375`. Averaging gives `19/32`.\n\n**0.5** is the global precision. The union has twenty predicted positives, of which ten are correct. Worker one contributes four times as many predictions to its denominator as worker zero.\n\nThe correct local-precision weights would be `4/20` and `16/20`. Reducing the underlying counts also handles a worker that makes no positive predictions, where local precision is undefined. If there are no predicted positives anywhere, report the chosen convention explicitly.",
+          "code": "shards = [(3, 1), (7, 9)]\nfirst = sum(tp / (tp + fp) for tp, fp in shards) / len(shards)\ntp, fp = map(sum, zip(*shards))\nsecond = tp / (tp + fp)\n\nprint('Mean local precision', first)\nprint('Global precision', second)"
         }
       }
     ],
@@ -13003,7 +13243,7 @@
         "why": "A paired design reduces variation due to different starting parameters.",
         "code": "import json\nfrom pathlib import Path\n\nimport torch\n\nout = Path(\"runs\")\nout.mkdir(exist_ok=True)\nx = torch.linspace(-1, 1, 100)[:, None]\ntrain = torch.arange(100) % 5 != 0\ny = 2 * x + 1\nrows = []\nfor seed in range(5):\n    for lr in (0.01, 0.1):\n        torch.manual_seed(seed)\n        m = torch.nn.Linear(1, 1)\n        opt = torch.optim.SGD(m.parameters(), lr=lr)\n        for step in range(30):\n            opt.zero_grad()\n            (m(x[train]) - y[train]).square().mean().backward()\n            opt.step()\n        mse = (m(x[~train]) - y[~train]).square().mean().item()\n        rows.append(dict(seed=seed, lr=lr, mse=mse, torch=torch.__version__))\n(out / \"sweep.json\").write_text(json.dumps(rows, indent=2))\nprint(rows)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/randomness.html",
-        "minutes": 85,
+        "minutes": 100,
         "req": null,
         "credit": "PyTorch · Reproducibility and randomness",
         "predict": "How many fitted models and optimizer updates are needed for the whole sweep? What is shared within a seed pair?",
@@ -13321,6 +13561,26 @@
             0.04154,
             4
           ]
+        },
+        "application": {
+          "title": "Choose a setting before looking at the test set",
+          "text": "A team runs three learning rates with the same two random seeds. The table contains validation losses. Smaller values are better. The team chooses the lowest mean validation loss and reserves a separate set of seeds for confirmation.\n\n| Rate | Seed 1 | Seed 2 |\n| --- | --- | --- |\n| 0.001 | 0.32 | 0.30 |\n| 0.010 | 0.22 | 0.26 |\n| 0.100 | 0.18 | 0.38 |\n\nThere is time to run the chosen setting and a fixed baseline on five new seeds. Each model fit costs twelve minutes. All runs are sequential.",
+          "steps": [
+            {
+              "label": "Selected learning rate",
+              "question": "Which rate minimizes the two-seed mean validation loss? Compare the result with the rate that achieved the smallest individual loss.",
+              "hint": "The three averages are 0.31, 0.24 and 0.28. The single best run has loss 0.18.",
+              "answer": "0.01"
+            },
+            {
+              "label": "Confirmation budget (minutes)",
+              "question": "How many minutes will the paired confirmation take? Count both the chosen setting and the baseline on every new seed.",
+              "hint": "There are two fits per seed and five seeds. Multiply the total fits by twelve minutes.",
+              "answer": "120"
+            }
+          ],
+          "solution": "**0.01** is the selected rate. Its mean is 0.24. The rate of 0.1 has the best individual result but also the worst individual result. Its mean is 0.28.\n\n**120** minutes are required for confirmation. Five paired seeds give ten fits. The original screen cost another `3 × 2 × 12 = 72` minutes, so the complete experiment occupies 192 minutes on one worker.\n\nUsing matched seeds helps distinguish the effect of a learning rate from the effect of an initialization. Preserve the chosen rule and evaluate the fixed comparison on the confirmation runs. Reopening the search after every disappointing result changes the meaning of that comparison.",
+          "code": "losses = {.001: [.32, .30], .01: [.22, .26], .1: [.18, .38]}\nfirst = min(losses, key=lambda rate: sum(losses[rate]) / len(losses[rate]))\nsecond = 5 * 2 * 12\n\nprint('Selected learning rate', first)\nprint('Confirmation budget (minutes)', second)"
         }
       },
       {
@@ -13340,7 +13600,7 @@
         "why": "A Python float is sufficient for plotting and carries no backward graph.",
         "code": "from pathlib import Path\n\nimport matplotlib\n\nmatplotlib.use(\"Agg\")\nimport matplotlib.pyplot as plt\nimport torch\nfrom torch import nn\n\ntorch.manual_seed(5)\nx = torch.linspace(-1, 1, 12)[:, None]\ny = (4 * x).sin() + 0.3 * torch.randn_like(x)\nv = torch.linspace(-1, 1, 101)[:, None]\nnet = nn.Sequential(nn.Linear(1, 32), nn.Tanh(), nn.Linear(32, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.03)\ntraining, valid = [], []\nfor _ in range(300):\n    opt.zero_grad()\n    (net(x) - y).square().mean().backward()\n    opt.step()\n    with torch.no_grad():\n        training.append((net(x) - y).square().mean().item())\n        valid.append((net(v) - (4 * v).sin()).square().mean().item())\nplt.plot(range(1, 301), training, label=\"Noisy training\")\nplt.plot(range(1, 301), valid, label=\"Clean validation\")\nplt.xlabel(\"Update\")\nplt.ylabel(\"MSE\")\nplt.legend()\nPath(\"runs\").mkdir(exist_ok=True)\nplt.savefig(\"runs/curves.png\")\nprint(\"Best validation update\", 1 + valid.index(min(valid)))",
         "ref": "https://matplotlib.org/stable/users/explain/quick_start.html",
-        "minutes": 85,
+        "minutes": 100,
         "req": null,
         "credit": "Matplotlib · Figures, axes and labels",
         "predict": "What are the smallest and largest possible update numbers printed by the script? Why might the best one be earlier than the final update?",
@@ -13525,6 +13785,26 @@
             2.0,
             1.8889
           ]
+        },
+        "application": {
+          "title": "Put two learning curves on the same compute axis",
+          "text": "Two runs each contain three epochs. Run A takes one hundred optimizer updates per epoch. Run B uses a larger batch and takes fifty updates per epoch. Their validation losses after each epoch are `[0.48, 0.36, 0.30]` and `[0.52, 0.43, 0.35]` respectively.\n\nAn epoch-based plot puts both third points at the same horizontal position. The experiment asks which model had lower validation loss after exactly one hundred optimizer updates. Both curves include an observation at that budget.",
+          "steps": [
+            {
+              "label": "Matching epoch for B",
+              "question": "Which epoch of B finishes at the same number of optimizer updates as the first epoch of A?",
+              "hint": "Divide one hundred updates by B’s fifty updates per epoch.",
+              "answer": "2"
+            },
+            {
+              "label": "Matched loss advantage",
+              "question": "At that update count, how much lower is B’s validation loss than A’s? Subtract B’s loss from A’s.",
+              "hint": "Read the first point for A and the matching point for B. Use the values at exactly one hundred updates.",
+              "answer": "0.05"
+            }
+          ],
+          "solution": "**2** is the matching epoch for B. The two series reach one hundred updates after one epoch for A and two epochs for B.\n\n**0.05** is B’s advantage at that point. A has loss 0.48 and B has loss 0.43. At equal first epochs, A would appear ahead by 0.04. Changing the horizontal axis changes which observations are compared.\n\nThe matched-update comparison answers a particular question. If the larger batch processes more examples per update, matching update counts can leave the data budgets unequal. Include elapsed time or processed examples when those quantities govern the deployment decision.",
+          "code": "a, b = [.48, .36, .30], [.52, .43, .35]\nfirst = 100 // 50\nsecond = a[0] - b[first - 1]\n\nprint('Matching epoch for B', first)\nprint('Matched loss advantage', second)"
         }
       },
       {
@@ -13544,7 +13824,7 @@
         "why": "Each resampled case contributes both models’ errors on exactly the same target.",
         "code": "import numpy as np\nfrom scipy.stats import bootstrap\n\na = np.array([2.0, 3, 2, 4, 2, 7, 1, 4, 2, 3])\nb = np.array([1.0, 2, 2, 3, 1, 5, 2, 3, 1, 2])\ndelta = b - a\nresult = bootstrap(\n    (delta,), np.mean, method=\"percentile\", n_resamples=5000, random_state=3\n)\nprint(\"B minus A\", delta.mean(), result.confidence_interval)",
         "ref": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "SciPy · Paired bootstrap intervals",
         "predict": "What is the mean of the ten paired differences B minus A? If the numbers are errors, which method looks better on this sample?",
@@ -13949,6 +14229,26 @@
             0.0,
             7.0711
           ]
+        },
+        "application": {
+          "title": "Check whether the apparent improvement survives a paired interval",
+          "text": "Four independent benchmark tasks were evaluated with both an old and a new model. The improvements in percentage points are `[2, 4, 0, 2]`. The benchmark owner wants an interval for the mean paired improvement.\n\nUse a two-sided Student interval with critical value 3.182 for three degrees of freedom. Assume the paired differences are independent draws from a normal population. The small sample makes these assumptions important.",
+          "steps": [
+            {
+              "label": "Mean improvement",
+              "question": "What is the mean improvement across the four paired tasks? Keep the result in percentage points.",
+              "hint": "Add the four changes and divide by the number of tasks.",
+              "answer": "2"
+            },
+            {
+              "label": "Lower interval endpoint",
+              "question": "What is the lower endpoint of the interval, rounded to three decimal places? Use the sample standard deviation with denominator three and divide by the square root of four for the standard error.",
+              "hint": "The squared deviations from the mean sum to eight. Subtract `3.182 × √(8/3)/2` from the mean.",
+              "answer": "-0.598"
+            }
+          ],
+          "solution": "**2** percentage points is the mean improvement. The four deviations are `[0, 2, −2, 0]`. The sample variance is `8/3` and the standard error is about 0.8165.\n\n**-0.598** percentage points is the lower endpoint. The margin is about 2.598, giving an interval from roughly −0.598 to 4.598. The observed average is positive, but zero remains compatible with this small experiment under the stated model.\n\nRepeated measurements from the same task would not automatically add independent evidence. If tasks are the unit of inference, preserve all paired outcomes within each task when resampling or estimating uncertainty.",
+          "code": "from statistics import mean, stdev\n\nchanges = [2, 4, 0, 2]\nfirst = mean(changes)\nsecond = first - 3.182 * stdev(changes) / len(changes)**.5\n\nprint('Mean improvement', first)\nprint('Lower interval endpoint', second)"
         }
       },
       {
@@ -13968,7 +14268,7 @@
         "why": "A reference case with distinct feature values and weights tests the whole preprocessing path.",
         "code": "import torch\n\nschema = (\"distance_km\", \"stops\")\n\n\n@torch.inference_mode()\ndef predict(row):\n    if set(row) != set(schema):\n        raise ValueError(\"Wrong features\")\n    x = torch.tensor([row[k] for k in schema], dtype=torch.float32)\n    if x.shape != (2,) or not torch.isfinite(x).all():\n        raise ValueError(\"Expected two finite scalars\")\n    return (x @ torch.tensor([2.0, 3.0]) + 1).item()\n\n\nprint(predict({\"stops\": 1, \"distance_km\": 5}))\nassert predict({\"stops\": 1, \"distance_km\": 5}) == 14\nfor bad in ({\"stops\": 1}, {\"stops\": 1, \"distance_km\": float(\"nan\")}):\n    try:\n        predict(bad)\n    except ValueError:\n        continue\n    raise AssertionError(\"Bad input accepted\")",
         "ref": "https://docs.pytorch.org/tutorials/intermediate/torch_export_tutorial.html",
-        "minutes": 85,
+        "minutes": 100,
         "req": null,
         "credit": "PyTorch · Exported program input constraints",
         "predict": "The input dictionary lists stops first. What value should the service return for one stop and five kilometers?",
@@ -14205,6 +14505,26 @@
             1.5,
             0.0
           ]
+        },
+        "application": {
+          "title": "Detect a unit conversion applied twice",
+          "text": "A regression service expects a temperature in degrees Celsius. Training standardizes it using mean twenty and scale five, then predicts `3z + 2` from the standardized value z. A client supplies 77 degrees Fahrenheit.\n\nThe gateway already converts Fahrenheit to Celsius using `(F − 32) × 5/9`. A newly deployed wrapper repeats that conversion on the gateway’s Celsius output. Compare the correct and faulty predictions for this request.",
+          "steps": [
+            {
+              "label": "Correct score",
+              "question": "What score should the service produce after exactly one conversion? Calculate the Celsius value and then the standardized feature.",
+              "hint": "The gateway converts 77 to 25 degrees Celsius. Subtract twenty and divide by five.",
+              "answer": "5"
+            },
+            {
+              "label": "Double-conversion score",
+              "question": "What score results when the wrapper converts the gateway’s Celsius value a second time? Give the answer to four decimal places.",
+              "hint": "Apply the Fahrenheit formula to 25, then standardize the resulting number and evaluate the same linear model.",
+              "answer": "-12.3333"
+            }
+          ],
+          "solution": "**5** is the correct score. One conversion yields 25, the standardized value is one and the model returns `3 × 1 + 2 = 5`.\n\n**-12.3333** is the faulty score. The second conversion yields `(25 − 32) × 5/9 = −35/9`. Standardizing gives `−43/9`. The final score is `3 × (−43/9) + 2 = −37/3`.\n\nThe model weights and input shape both match the training contract. The error occurs in the interpretation of the feature. A serving test should include the raw request, expected intermediate feature and final prediction so the location of an unexpected transformation is visible.",
+          "code": "def celsius(value):\n    return (value - 32) * 5 / 9\n\ndef predict(value):\n    return 3 * (value - 20) / 5 + 2\n\nconverted = celsius(77)\nfirst = predict(converted)\nsecond = predict(celsius(converted))\n\nprint('Correct score', first)\nprint('Double-conversion score', second)"
         }
       }
     ],
