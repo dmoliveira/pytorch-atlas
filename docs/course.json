@@ -17157,7 +17157,7 @@
         "workshop": {
           "title": "Follow two directions through the same deep network",
           "text": "An initialization preserves the average squared length of a signal. Is that enough to ensure that the network preserves useful differences between examples? Follow two orthogonal directions through a stack of linear maps.\n\nA singular value describes how strongly a matrix stretches one input direction. A large value can amplify a small perturbation, and a small value can hide a meaningful distinction. Averages over directions can conceal both effects.\n\nUse a linear model first. Its Jacobian is the same at every input, making it possible to see the effect of depth separately from activation functions. Later you can extend the experiment to a nonlinear network by evaluating the Jacobian at individual inputs.",
-          "code": "import torch\n\nstretch = torch.tensor([1.5, .5], dtype=torch.float64).sqrt()\n\ndef jacobian(depth, alternate):\n    def forward(x):\n        for i in range(depth):\n            x = x * (stretch.flip(0) if alternate and i % 2 else stretch)\n        return x\n    x = torch.ones(2, dtype=stretch.dtype, requires_grad=True)\n    j = torch.autograd.functional.jacobian(forward, x)\n    grad = torch.autograd.grad(forward(x)[0], x)[0]\n    torch.testing.assert_close(grad, j[0])\n    return j\n\ndef measure(depth):\n    j = jacobian(depth, False)\n    alt = jacobian(depth, True)\n    if depth % 2 == 0:\n        torch.testing.assert_close(alt, torch.eye(2, dtype=j.dtype) * .75**(depth/4))\n    return (depth, round(j.square().sum().item() / 2, 4),\n            round(torch.linalg.cond(j).item(), 4),\n            round(torch.linalg.cond(alt).item(), 4))\n\nrows = [measure(n) for n in (1, 2, 4, 8, 12)]\nprobe = measure(6)\nviews = {\"Aligned at depth 4\": jacobian(4, False).tolist(),\n         \"Alternating at depth 4\": jacobian(4, True).tolist()}\n\nprint(*['Depth', 'Mean squared norm', 'Aligned ratio', 'Alternating ratio'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "code": "import torch\n\nstretch = torch.tensor([1.5, .5], dtype=torch.float64).sqrt()\n\ndef jacobian(depth, alternate):\n    def forward(x):\n        for i in range(depth):\n            x = x * (stretch.flip(0) if alternate and i % 2 else stretch)\n        return x\n    x = torch.ones(2, dtype=stretch.dtype, requires_grad=True)\n    j = torch.autograd.functional.jacobian(forward, x)\n    grad = torch.autograd.grad(forward(x)[0], x)[0]\n    torch.testing.assert_close(grad, j[0])\n    return j\n\ndef measure(depth):\n    j = jacobian(depth, False)\n    alt = jacobian(depth, True)\n    if depth % 2 == 0:\n        torch.testing.assert_close(alt, torch.eye(2, dtype=j.dtype) * .75**(depth/4))\n    return (depth, round(j.square().sum().item() / 2, 4),\n            round(torch.linalg.cond(j).item(), 4),\n            round(torch.linalg.cond(alt).item(), 4))\n\nrows = [measure(n) for n in (1, 2, 4, 8, 12)]\nprobe = measure(6)\nviews = {\"Aligned at depth 4\": jacobian(4, False).round(decimals=4).tolist(),\n         \"Alternating at depth 4\": jacobian(4, True).round(decimals=4).tolist()}\n\nprint(*['Depth', 'Mean squared norm', 'Aligned ratio', 'Alternating ratio'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
           "labels": [
             "Depth",
             "Mean squared norm",
@@ -17224,12 +17224,12 @@
           "views": {
             "Aligned at depth 4": [
               [
-                2.249999999999999,
+                2.25,
                 0.0
               ],
               [
                 0.0,
-                0.25000000000000006
+                0.25
               ]
             ],
             "Alternating at depth 4": [
@@ -18083,7 +18083,7 @@
         "why": "Multiplication by ten scales the column mean and standard deviation by ten too. Standardized differences stay the same.",
         "code": "from sklearn.datasets import load_iris\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import confusion_matrix\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\n\nflowers = load_iris()\ntrain, test, y, truth = train_test_split(\n    flowers.data,\n    flowers.target,\n    stratify=flowers.target,\n    test_size=0.3,\n    random_state=22,\n)\nprint(\"rows true, columns predicted\", flowers.target_names)\nfor model in (KNeighborsClassifier(n_neighbors=5), LogisticRegression(max_iter=500)):\n    pipe = make_pipeline(StandardScaler(), model).fit(train, y)\n    pred = pipe.predict(test)\n    table = confusion_matrix(truth, pred)\n    print(type(model).__name__, f\"{(truth == pred).mean():.3f}\")\n    print(table)\n    assert table.sum() == 45 and table.trace() == (truth == pred).sum()",
         "ref": "https://archive.ics.uci.edu/dataset/53/iris",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Fisher · Iris dataset (1936), UCI Machine Learning Repository",
         "predict": "Which species is likely to be easier to distinguish if its petals are much shorter than those of the other two?",
@@ -18263,6 +18263,132 @@
               "reason": "Dividing a squared difference by an unsquared scale leaves an extra factor of ten on the first feature. A change of measurement units can still change the winner."
             }
           ]
+        },
+        "workshop": {
+          "title": "Let a classifier decline an uncertain flower",
+          "text": "A botanist can classify some specimens by hand. The classifier should answer automatically when several close reference flowers agree and send the ambiguous ones to the botanist. How many manual reviews would that policy require?\n\nA nearest-neighbor model supplies more than a winning species. The votes also tell us whether the majority is decisive. A vote threshold gives a simple rejection rule. As the required agreement rises, fewer cases get automatic predictions.\n\nEvaluate the policy on a fixed set of flowers from the Iris dataset. Use the same 105 training rows and 45 test rows as the lesson. Treat the number of flowers sent for review as a cost and mistakes among the accepted predictions as a separate outcome.",
+          "code": "import numpy as np\nfrom sklearn.datasets import load_iris\nfrom sklearn.model_selection import train_test_split\n\ndata = load_iris()\ntenths = np.rint(10 * data.data).astype(int)\nx, query, y, truth = train_test_split(\n    tenths, data.target, stratify=data.target, test_size=.3, random_state=22)\nsq = ((query[:, None, :] - x[None, :, :])**2).sum(axis=2)\nref = np.argsort(sq, axis=1, kind=\"stable\")[:, :7]\nvotes = np.eye(3, dtype=int)[y[ref]].sum(axis=1)\nassert (votes.sum(axis=1) == 7).all()\nsupport = votes.max(axis=1)\nwrong = votes.argmax(axis=1) != truth\n\ndef measure(needed):\n    accept = support >= needed\n    accepted = int(accept.sum())\n    errors = int((accept & wrong).sum())\n    return needed, accepted, len(truth) - accepted, errors\n\nrows = [measure(t) for t in (1, 4, 5, 7)]\nassert rows[0][3] == int(wrong.sum())\nassert all(a[1] >= b[1] and a[3] >= b[3] for a, b in zip(rows, rows[1:]))\nprobe = measure(6)\nviews = {\"Votes for the first 12 queries\": votes[:12].tolist()}\n\nprint(*['Required votes', 'Accepted', 'Review queue', 'Accepted errors'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Required votes",
+            "Accepted",
+            "Review queue",
+            "Accepted errors"
+          ],
+          "target": 2,
+          "hint": "Count the rows in `votes` whose largest entry is below six. For the cost, add ten units for each wrong answer among the remaining rows.",
+          "solution": "At six votes, 41 flowers are accepted and four go to review. All 41 automatic predictions are correct, giving a total cost of `4 + 10 × 0 = 4`. Requiring five votes would have cost just two units on these data. Without rejection, one prediction is wrong for a cost of ten. A specimen with five votes for the correct answer still enters the queue. The botanist may therefore need to inspect several correctly predicted flowers to catch a single mistake.\n\nAn agreement threshold describes local consensus. If the closest reference specimens all come from an unrepresentative part of the population, they can agree on the wrong answer. Measure the error rate on a new collection from the environment where the classifier will be used.",
+          "theory": {
+            "title": "Turn a vote into a decision",
+            "text": "With seven neighbors, consider vote counts `[0, 4, 3]`. The second species wins. Its support is `4/7`. Requiring at least five agreeing neighbors sends this case to review. Counts `[0, 6, 1]` pass the same test.\n\nThe acceptance rate is the number automatically classified divided by all queries. The error rate among accepted examples divides their errors by the accepted count. If no examples are accepted, that error rate is undefined. Keep the counts visible to avoid an apparent perfect score for a system that answers nothing.\n\nDistance ties need a rule. Here the raw measurements are in tenths of a centimeter. Convert them to integer tenths and use squared Euclidean distance. For equal distances, the earlier training row wins. This keeps the experiment reproducible even when several flowers have identical recorded measurements."
+          },
+          "plan": {
+            "title": "Audit a selective classifier",
+            "text": "Construct the neighbor votes once and apply several review thresholds to those same votes. Compare the counts of accepted errors with the total number of errors before rejection. Verify that tightening the threshold never increases the number of automatic decisions."
+          },
+          "interpretation": {
+            "title": "Price a review",
+            "text": "A higher threshold can reject a correct prediction as well as an incorrect one. Compare the rows for five and seven votes. For each extra review, calculate the change in accepted errors. This helps decide whether stricter agreement is worth the additional work.\n\nSuppose reviewing one specimen costs one unit and accepting a wrong answer costs ten units. Add the review queue length to ten times the number of accepted errors. Choose a threshold on a validation set, then evaluate that fixed policy on fresh data. Repeatedly selecting the cheapest row on the test set would give the policy an optimistic estimate."
+          },
+          "task": {
+            "title": "Staff a six-vote policy",
+            "text": "Require at least six votes for an automatic decision. How many of the 45 flowers go to review? Calculate the cost under the one-unit and ten-unit prices. Explain why the number sent to review can exceed the number of mistakes the policy avoids."
+          },
+          "rows": [
+            [
+              1,
+              45,
+              0,
+              1
+            ],
+            [
+              4,
+              45,
+              0,
+              1
+            ],
+            [
+              5,
+              43,
+              2,
+              0
+            ],
+            [
+              7,
+              40,
+              5,
+              0
+            ]
+          ],
+          "probe": [
+            6,
+            41,
+            4,
+            0
+          ],
+          "views": {
+            "Votes for the first 12 queries": [
+              [
+                7,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                7
+              ],
+              [
+                7,
+                0,
+                0
+              ],
+              [
+                7,
+                0,
+                0
+              ],
+              [
+                0,
+                2,
+                5
+              ],
+              [
+                0,
+                6,
+                1
+              ],
+              [
+                0,
+                7,
+                0
+              ],
+              [
+                7,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                7
+              ],
+              [
+                7,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                7
+              ],
+              [
+                7,
+                0,
+                0
+              ]
+            ]
+          }
         }
       },
       {
@@ -18282,7 +18408,7 @@
         "why": "A pass without updates leaves the weights unchanged and tests every point against that same separator.",
         "code": "import numpy as np\n\nx = np.array([[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 1]])\nfor name, y in [(\"AND\", [-1, -1, -1, 1]), (\"XOR\", [-1, 1, 1, -1])]:\n    w = np.zeros(x.shape[1])\n    mistakes = []\n    for _ in range(20):\n        updates = 0\n        for row, label in zip(x, y):\n            if label * (row @ w) <= 0:\n                w += label * row\n                updates += 1\n        mistakes.append(updates)\n        if not updates:\n            break\n    print(name, \"updates\", mistakes)\n    print(\"signed margins\", (y * (x @ w)).tolist())\n    assert (mistakes[-1] == 0) == (name == \"AND\")",
         "ref": "https://web.stanford.edu/class/psych209a/ReadingsByDate/01_30/Rosenblatt58Perceptron.pdf",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "Rosenblatt · The Perceptron (1958)",
         "predict": "The weights start at zero. On the first negative example [0, 0, 1], what is the first update?",
@@ -18390,6 +18516,81 @@
               "reason": "Clipping turns the negative label into zero. The update disappears exactly where the point should push the boundary away. Keep the signed label convention consistent."
             }
           ]
+        },
+        "workshop": {
+          "title": "Recover a stable rule from contradictory labels",
+          "text": "An online classifier sees a familiar positive example several times, then receives a contradictory negative example. The last update flips its decision. Which prediction would it make if it averaged the weights it had used along the way?\n\nThe averaged perceptron keeps a running sum of the parameter vectors after each observation. At prediction time it uses their mean. Time spent at a weight matters. A correct prediction that triggers no update still contributes another copy of the current weight to the average.\n\nBuild a one-dimensional problem with a single feature value of one on every row. Use blocks of repeated positive labels followed by a single negative label. Since the input is identical, every classifier that sees only this feature must choose a single label for the entire block.",
+          "code": "from statistics import mean\n\ndef measure(repeats):\n    stream = ([1] * repeats + [-1]) * 4\n    trajectory = []\n    w = updates = 0\n    for y in stream:\n        if y * w <= 0:\n            w += y\n            updates += 1\n        trajectory.append(w)\n    averaged = mean(trajectory)\n    assert trajectory[repeats::repeats+1] == [0] * 4\n    assert updates == 8 and averaged == repeats / (repeats + 1)\n\n    def correct(weight):\n        prediction = 1 if weight > 0 else -1\n        return stream.count(prediction)\n\n    return repeats, updates, round(averaged, 4), correct(w), correct(averaged)\n\nrows = [measure(n) for n in (1, 2, 3, 7, 11)]\nprobe = measure(5)\n\nprint(*['Positives per block', 'Updates', 'Mean weight', 'Final correct', 'Averaged correct'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Positives per block",
+            "Updates",
+            "Mean weight",
+            "Final correct",
+            "Averaged correct"
+          ],
+          "target": 4,
+          "hint": "The weight is one for the first five observations of each block and zero for the last. Every feature vector is identical.",
+          "solution": "The average weight is `20/24 = 5/6`. It predicts positive on every row and gets twenty correct. The resulting accuracy is also `5/6`. A fixed negative prediction would get four correct. Since the inputs are identical, twenty is the highest attainable count.\n\nReversing the order within each block changes the online trajectory. With a negative label first, the first two updates bring the weight to −1 and then zero. Examine how many positive examples are needed before the mean becomes positive under this new order.",
+          "theory": {
+            "title": "Compute a trajectory by hand",
+            "text": "Start at zero. For each observation, update by adding its label when `y w ≤ 0`. With labels `[+1, +1, +1, −1]` the post-update weights are `[1, 1, 1, 0]`. The first positive label brings the weight to one. The last negative takes it back to zero.\n\nWith a strict prediction rule that chooses positive only for `w > 0`, the final model predicts negative. Its score on the block is one out of four. The averaged weight is `3/4`, so the averaged model predicts positive and gets three out of four.\n\nAveraging the weights at update times alone would give `(1 + 0)/2`. That value is independent of the number of repeated positive examples. Including every observation preserves the duration of each stable prediction."
+          },
+          "plan": {
+            "title": "Compare the online record with the final decision",
+            "text": "Repeat each block four times. Save the trajectory and count how many labels the final weight and the averaged weight classify correctly when replayed over the full stream. Check that every block begins and ends at the same weight."
+          },
+          "interpretation": {
+            "title": "Distinguish updates from predictions",
+            "text": "The update count stays at eight. Each block starts with a zero score and ends with a disagreement. Meanwhile the average weight approaches one as the run of positive labels grows. The two models can have radically different replay accuracy despite sharing every training update.\n\nA trajectory average is a useful response to oscillation. It has a cost when the data distribution changes over time. A long history of positive labels can overwhelm a relevant change in the most recent observations. Try replacing the last two blocks with mostly negative labels and compare a full-history mean with a short moving average."
+          },
+          "task": {
+            "title": "Change the class balance",
+            "text": "Use five positive observations followed by one negative observation in each of the four blocks. How many of the twenty-four labels does the averaged model classify correctly? Compute its weight and the best possible accuracy for a deterministic classifier on this feature."
+          },
+          "rows": [
+            [
+              1,
+              8,
+              0.5,
+              4,
+              4
+            ],
+            [
+              2,
+              8,
+              0.6667,
+              4,
+              8
+            ],
+            [
+              3,
+              8,
+              0.75,
+              4,
+              12
+            ],
+            [
+              7,
+              8,
+              0.875,
+              4,
+              28
+            ],
+            [
+              11,
+              8,
+              0.9167,
+              4,
+              44
+            ]
+          ],
+          "probe": [
+            5,
+            8,
+            0.8333,
+            4,
+            20
+          ]
         }
       },
       {
@@ -18409,7 +18610,7 @@
         "why": "The penalty is max(0, 1 − signed score). Misclassified points have signed score below zero and cost more than one.",
         "code": "import numpy as np\nfrom sklearn.svm import SVC\n\nx = np.array([[-3, 1], [-2, -1], [-2, 1], [2, -1], [2, 1], [3, 0], [-1.4, 0]])\ny = np.array([-1, -1, -1, 1, 1, 1, 1])\nlosses = []\nfor cost in (0.05, 20.0):\n    model = SVC(kernel=\"linear\", C=cost, tol=1e-8).fit(x, y)\n    w = model.coef_[0]\n    signed = y * model.decision_function(x)\n    loss = np.maximum(0, 1 - signed).sum()\n    losses.append(loss)\n    print(f\"C={cost:g}   width={2 / np.linalg.norm(w):.3f}   hinge={loss:.3f}\")\n    print(\"support rows\", sorted(model.support_.tolist()))\n    np.testing.assert_allclose(signed, y * (x @ w + model.intercept_[0]), atol=1e-7)\nassert losses[1] <= losses[0] + 1e-5",
         "ref": "https://homepages.math.uic.edu/~lreyzin/papers/cortes95.pdf",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Cortes & Vapnik · Support-Vector Networks (1995)",
         "predict": "If the signed score of a point is 0.4, is it classified correctly and how much hinge loss does it incur?",
@@ -18648,6 +18849,80 @@
               "reason": "Dividing by the squared norm overcorrects. Doubling the same decision function halves the reported distance, violating a basic geometric invariance."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure the smallest sensor error that can change a decision",
+          "text": "A switch reads two sensors and uses a linear classifier. Its nominal score is positive. The manufacturer guarantees each sensor within an absolute tolerance. How large can that tolerance be before the prediction becomes ambiguous?\n\nThe geometric margin measures the shortest straight-line displacement to the boundary. A specification that limits the error of each coordinate separately describes a box. The farthest corner of that box in the unfavorable direction can reach the boundary before a displacement of the same Euclidean length can.\n\nWe can certify this simple classifier exactly. First derive the worst score over all permitted measurement errors. Then enumerate the corners and check that one really achieves the bound.",
+          "code": "from itertools import product\nimport numpy as np\n\nw = np.array([3, -4])\nx = np.array([[2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1]])\nnominal = x @ w - 1\ncorners = np.array(list(product((-1, 1), repeat=2)))\n\ndef measure(eps):\n    worst = nominal - eps * np.abs(w).sum()\n    corner_scores = nominal[:, None] + eps * (corners @ w)\n    np.testing.assert_allclose(worst, corner_scores.min(axis=1), atol=1e-12)\n    robust = int((worst > 0).sum())\n    return eps, round(float(worst.min()), 3), robust, len(x) - robust\n\nrows = [measure(eps) for eps in (0., .25, .5, 1., 1.5, 2.)]\nprobe = measure(.75)\n\nprint(*['Tolerance', 'Lowest score', 'Certified points', 'At risk'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Tolerance",
+            "Lowest score",
+            "Certified points",
+            "At risk"
+          ],
+          "target": 2,
+          "hint": "The nominal scores are `[1, 4, 7, 10, 13, 16]`. Subtract seven times the tolerance from each score and count strictly positive results.",
+          "solution": "The maximum score drop is `7 × 0.75 = 5.25`. The last four measurements have scores greater than this drop, so four are certified. The second measurement can fall to `4 − 5.25 = −1.25` at `[2.25, 1.75]`.\n\nA common sensor offset of at most 0.75 would change both readings by the same amount. The score would then change by `(3 − 4)δ = −δ`. Even the first measurement would remain positive in that error model.",
+          "theory": {
+            "title": "Project a box onto the classifier",
+            "text": "Let the score be `f(x) = 3x₁ − 4x₂ − 1`. At `x = [3, 1]` the score is four. The normal vector has length five, so the Euclidean distance to the boundary is `4/5 = 0.8`.\n\nIf each coordinate can move by at most `ε`, the smallest possible score uses `Δx₁ = −ε` and `Δx₂ = +ε`. The score drops by `3ε + 4ε = 7ε`. The first possible tie occurs at `ε = 4/7`. Both coordinates move, so the Euclidean length of that displacement is `√2 × 4/7`.\n\nIn general, the maximum decrease over a coordinate box is `ε Σ |wᵢ|`. A vector of independent sensor tolerances replaces this expression with `Σ εᵢ |wᵢ|`. The sign of each weight determines which endpoint is unfavorable."
+          },
+          "plan": {
+            "title": "Verify the certificate on six measurements",
+            "text": "Use six points with positive nominal scores. For each tolerance, count how many remain strictly positive under every permitted perturbation. A tie fails the certificate. Compare the analytical lower bound with the minimum over all four corners for every point."
+          },
+          "interpretation": {
+            "title": "Read a margin as a guarantee",
+            "text": "The first measurement has a score of one. A tolerance of 0.25 already allows a drop of 1.75. The nominal prediction is still positive, but an allowed sensor reading can cross the boundary. The last measurement has far more room to move before its prediction changes.\n\nA certificate is specific to the allowed error model. If the two readings must move together, the corner `[−ε, +ε]` may be physically impossible. Recalculate the permitted directions from the sensor specification before using the count to make an engineering decision."
+          },
+          "task": {
+            "title": "Find the safe measurements",
+            "text": "Each sensor is accurate to within 0.75 units. How many of the six measurements remain positive for every allowed pair of errors? Find the worst-case score for the second measurement and identify the coordinate changes that produce it."
+          },
+          "rows": [
+            [
+              0.0,
+              1.0,
+              6,
+              0
+            ],
+            [
+              0.25,
+              -0.75,
+              5,
+              1
+            ],
+            [
+              0.5,
+              -2.5,
+              5,
+              1
+            ],
+            [
+              1.0,
+              -6.0,
+              3,
+              3
+            ],
+            [
+              1.5,
+              -9.5,
+              2,
+              4
+            ],
+            [
+              2.0,
+              -13.0,
+              1,
+              5
+            ]
+          ],
+          "probe": [
+            0.75,
+            -4.25,
+            4,
+            2
+          ]
         }
       },
       {
@@ -18667,7 +18942,7 @@
         "why": "Expanding (x₁x₂ + y₁y₂)² yields the same three terms as the lifted inner product.",
         "code": "import numpy as np\nfrom sklearn.datasets import make_circles\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.svm import SVC\n\n\ndef lift(x):\n    a, b = x.T\n    return np.column_stack([a * a, np.sqrt(2) * a * b, b * b])\n\n\npoints, labels = make_circles(n_samples=200, factor=0.42, noise=0.05, random_state=9)\nx, test, y, truth = train_test_split(points, labels, random_state=1, stratify=labels)\nnp.testing.assert_allclose(lift(x) @ lift(test).T, (x @ test.T) ** 2, atol=1e-12)\nlinear = SVC(kernel=\"linear\").fit(x, y)\nexplicit = SVC(kernel=\"linear\", tol=1e-8).fit(lift(x), y)\nimplicit = SVC(kernel=\"poly\", degree=2, gamma=1, coef0=0, tol=1e-8).fit(x, y)\nprint(\n    \"linear\",\n    linear.score(test, truth),\n    \"lifted\",\n    explicit.score(lift(test), truth),\n    \"kernel\",\n    implicit.score(test, truth),\n)\nnp.testing.assert_allclose(\n    explicit.decision_function(lift(test)), implicit.decision_function(test), atol=1e-5\n)",
         "ref": "https://scikit-learn.org/stable/modules/svm.html",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "scikit-learn · Support vector machines and kernels",
         "predict": "Which vector in the three-dimensional feature space computes squared radius by a dot product?",
@@ -18870,6 +19145,81 @@
               "reason": "This creates an axis-aligned square boundary. Both coordinates of the first point are smaller than one, even though its Euclidean distance exceeds one."
             }
           ]
+        },
+        "workshop": {
+          "title": "Test how far a kernel can extrapolate",
+          "text": "A support vector classifier separates a small ring from a larger ring. Its predictions look excellent on the observed points. What class does it assign to a sensor reading much farther away than anything in the training set?\n\nAn RBF kernel assigns similarity `exp(−γ ‖x − z‖²)` to two inputs. Increasing γ makes this similarity fall faster with distance. In a fitted classifier the score is a weighted sum of these similarities plus an intercept.\n\nThat intercept matters for unfamiliar inputs. When a point is far from all training examples, all the kernel terms can become tiny. The prediction then depends mainly on the intercept. A circular-looking decision region on a plot can hide this behavior beyond the plot boundaries.",
+          "code": "import numpy as np\nfrom sklearn.svm import SVC\n\nangles = np.arange(8) * np.pi / 4\nunit = np.column_stack([np.cos(angles), np.sin(angles)])\nx = np.vstack([unit, 3 * unit])\ny = np.repeat([-1, 1], len(unit))\nmid = np.column_stack([np.cos(angles + np.pi/8), np.sin(angles + np.pi/8)])\nbetween_rings = np.vstack([r * mid for r in (1.7, 1.8, 1.9, 2.)])\nquery = np.vstack([mid, 3 * mid, between_rings, [[20., 0.]]])\n\ndef measure(power):\n    gamma = power * np.log(2)\n    model = SVC(C=100, gamma=gamma, tol=1e-10).fit(x, y)\n    sq = ((query[:, None] - model.support_vectors_)**2).sum(-1)\n    kernel = np.exp(-gamma * sq)\n    scores = kernel @ model.dual_coef_.ravel() + model.intercept_[0]\n    np.testing.assert_allclose(scores, model.decision_function(query), atol=1e-12)\n    assert abs(scores[-1] - model.intercept_[0]) < 1e-8\n    correct = int(((scores[:16] > 0) == (y > 0)).sum())\n    between = int((scores[16:-1] > 0).sum())\n    return power, round(float(1 / np.sqrt(power)), 4), correct, between, round(float(scores[-1]), 4)\n\nrows = [measure(n) for n in (.25, 1, 4, 8, 16)]\nprobe = measure(9)\n\nprint(*['γ / log 2', 'Half radius', 'Ring correct', 'Outer of 32', 'Far score'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "γ / log 2",
+            "Half radius",
+            "Ring correct",
+            "Outer of 32",
+            "Far score"
+          ],
+          "target": 1,
+          "hint": "Rewrite the kernel at this setting as `2^(−9d²)`, where d is ordinary Euclidean distance. The half-similarity condition has exponent −1.",
+          "solution": "Solving `9d² = 1` gives `d = 1/3`, or approximately 0.3333. At distance one the similarity is `2⁻⁹ = 1/512`. The intercept and the signed coefficients are fitted from the entire training set. Neither is determined by the half-similarity radius.\n\nRepeat the fit after increasing the number of examples on the outer ring. This changes the gaps between observations while leaving the kernel width fixed. Test whether denser coverage recovers the predictions between training angles.",
+          "theory": {
+            "title": "Locate the effective neighborhood",
+            "text": "Use a reference at the origin. With `γ = log(2)` the similarity at distance one is one half. At distance two it is `2⁻⁴ = 1/16`. At distance three it is `2⁻⁹ = 1/512`. Moving three times as far multiplies the exponent by nine.\n\nThe distance at which similarity falls to one half is `√(log(2)/γ)`. Multiplying γ by four halves this distance. A kernel with a very small effective radius can isolate every training point, creating a collection of small islands of influence.\n\nA signed support coefficient can be positive or negative. The largest kernel entry alone cannot determine the classification. The full score must account for every coefficient and the intercept."
+          },
+          "plan": {
+            "title": "Reconstruct the fitted decision function",
+            "text": "Place eight examples on each of two circles. Fit a classifier using the scikit-learn RBF kernel at several widths. Independently reconstruct the score for each query on the two rings and a distant point using only the support vectors, signed dual coefficients and intercept. Between the two training rings, place additional queries at radii 1.7, 1.8, 1.9 and 2.0. Count how many of those queries the classifier assigns to the outer ring. Compare with its classification of the sixteen off-axis points on the rings."
+          },
+          "interpretation": {
+            "title": "Compare the ring with empty space",
+            "text": "The test angles lie halfway between neighboring training angles. At large γ, even the correct ring can look unfamiliar. The three-unit ring has larger gaps between examples than the one-unit ring, so the same kernel width covers a smaller fraction of its circumference.\n\nAll five fitted models classify the sixteen ring queries correctly. The number of intermediate queries assigned to the outer class changes from eight to thirty-two. The labels on the observed rings leave considerable freedom in how the classifier treats the space between them.\n\nThe far score measures the contribution of the intercept when similarities are negligible. It can be close to zero, making the sign sensitive to small solver differences. Inspect its magnitude and test predictions at several distances before interpreting a distant label as a confident extrapolation."
+          },
+          "task": {
+            "title": "Choose a kernel neighborhood",
+            "text": "Set γ to nine times the natural logarithm of two. At what distance does a support vector’s similarity fall to one half? Calculate the similarity one unit away. Explain why the first quantity alone cannot predict the far score of the fitted model."
+          },
+          "rows": [
+            [
+              0.25,
+              2.0,
+              16,
+              8,
+              0.9612
+            ],
+            [
+              1,
+              1.0,
+              16,
+              24,
+              0.5166
+            ],
+            [
+              4,
+              0.5,
+              16,
+              24,
+              0.1674
+            ],
+            [
+              8,
+              0.3536,
+              16,
+              32,
+              0.0374
+            ],
+            [
+              16,
+              0.25,
+              16,
+              32,
+              0.0015
+            ]
+          ],
+          "probe": [
+            9,
+            0.3333,
+            16,
+            32,
+            0.0252
+          ]
         }
       }
     ],
@@ -18878,7 +19228,8 @@
       "summary": "Work from Fisher’s iris measurements to uncertainty sets. Compare the boundaries, assumptions and costs of competing models.",
       "art": "geometry",
       "prerequisite": "splits"
-    }
+    },
+    "project": "Test what a decision boundary gets right and where it fails"
   },
   {
     "title": "Unsupervised structure",
@@ -18911,7 +19262,7 @@
         "why": "The projected training column equals a unit left singular vector scaled by its singular value. Squaring and summing gives that value squared.",
         "code": "import numpy as np\nfrom sklearn.datasets import load_digits\nfrom sklearn.model_selection import train_test_split\n\nx, test = train_test_split(load_digits().data / 16, test_size=0.25, random_state=8)\nmu = x.mean(0)\n_, s, basis = np.linalg.svd(x - mu, full_matrices=False)\nprevious = np.inf\nfor k in (0, 2, 8, 24, 64):\n    code = (test - mu) @ basis[:k].T\n    decoded = mu + code @ basis[:k]\n    mse = np.mean((test - decoded) ** 2)\n    fraction = (s[:k] ** 2).sum() / (s**2).sum()\n    print(f\"k={k:2d}   variance={fraction:.3f}   held-out MSE={mse:.5f}\")\n    assert mse <= previous + 1e-12\n    previous = mse\nnp.testing.assert_allclose(decoded, test, atol=1e-12)",
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "scikit-learn · Principal component analysis",
         "predict": "What would a decoder with zero retained directions show for every image?",
@@ -19134,6 +19485,336 @@
               "reason": "This projection uses an uncentered input and then adds the mean. The component of the mean along the retained direction is counted twice, producing 23."
             }
           ]
+        },
+        "workshop": {
+          "title": "Use a low-dimensional projection to remove noise",
+          "text": "An eight-by-eight digit arrives with independent noise on every pixel. A basis learned from clean digits can remove much of that noise. How many principal components should the reconstruction use?\n\nKeeping more directions improves the fit to the observed image. That image contains both the clean digit and the noise. A faithful copy can preserve every unwanted fluctuation. The target of this experiment is the original clean image.\n\nStart with a training set of clean digits and an independent set of test digits. Corrupt the test set once and use the same noisy pixels for every choice of rank. This pairing makes it possible to attribute differences in the reconstructions to the projection.",
+          "code": "import numpy as np\nfrom sklearn.datasets import load_digits\nfrom sklearn.decomposition import PCA\nfrom sklearn.model_selection import train_test_split\n\ntrain, clean = train_test_split(load_digits().data / 16, test_size=.25, random_state=8)\npca = PCA(svd_solver=\"full\").fit(train)\ncentered = clean - pca.mean_\nnoise = np.random.default_rng(52).normal(0, .2, clean.shape)\n\ndef project(x, k):\n    basis = pca.components_[:k]\n    return x @ basis.T @ basis\n\ndef measure(k):\n    detail = centered - project(centered, k)\n    leaked = project(noise, k)\n    mse = np.mean((project(centered + noise, k) - centered)**2)\n    np.testing.assert_allclose(mse, np.mean(detail**2) + np.mean(leaked**2))\n    return (k, round(float(np.mean(detail**2)), 5), round(float(mse), 5),\n            round(float(np.mean(leaked**2)), 5), round(k * .2**2 / 64, 5))\n\nrows = [measure(k) for k in (0, 4, 8, 16, 32, 64)]\nprobe = measure(24)\nviews = {}\nfor name, images in [(\"Clean\", clean), (\"Noisy\", clean + noise),\n                     (\"16 components\", pca.mean_ + project(centered + noise, 16))]:\n    views[name] = images[0].reshape(8, 8).round(3).tolist()\n\nprint(*['Components', 'Lost detail', 'Total MSE', 'Actual noise', 'Expected noise'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Components",
+            "Lost detail",
+            "Total MSE",
+            "Actual noise",
+            "Expected noise"
+          ],
+          "target": 4,
+          "hint": "Each additional component admits 0.04 expected squared noise across the entire image. Divide the result by the number of pixels.",
+          "solution": "Twenty-four directions contribute `24 × 0.04/64 = 0.015` per pixel. Rank 16 contributes 0.01. The extra directions must remove more than 0.005 of the clean reconstruction error per pixel for rank 24 to be better in expectation. In this run, lost detail falls from 0.01133 to 0.00548, a reduction of 0.00585. The measured MSE at rank 24 is 0.02007.\n\nUse a validation split with representative corruption to choose the rank. Reserve fresh noisy images for the final report. If the noise instead affects entire rows together, different directions can carry very different noise energies. The simple count of components then needs to be replaced by the projected noise covariance.",
+          "theory": {
+            "title": "Decompose the reconstruction error",
+            "text": "Write the centered clean image as `x`, the noise as `e` and the projection onto k principal directions as `P`. The error of the reconstructed image is `P(x + e) − x = Pe − (I − P)x`. The retained noise lies in the component space. The discarded clean detail is perpendicular to that space.\n\nConsequently, the squared length of the error is the sum of the two squared lengths. This holds for each individual image, even before averaging over noise. For independent zero-mean noise with variance `σ²` per pixel, every retained unit direction has expected noise energy `σ²`.\n\nThe expected noise contribution to mean squared error per pixel is therefore `kσ²/64`. With noise standard deviation 0.2, retaining sixteen directions contributes `16 × 0.04/64 = 0.01`. Discarded clean detail adds another term that must be measured from the images."
+          },
+          "plan": {
+            "title": "Measure both error sources",
+            "text": "Fit a full PCA basis using only clean training images. Project the held-out images and a fixed realization of Gaussian noise separately. Verify the orthogonal decomposition numerically. Inspect the original, noisy and reconstructed versions of one held-out digit on the same intensity scale."
+          },
+          "interpretation": {
+            "title": "Find the useful rank",
+            "text": "At zero components, every image becomes the mean digit. All noise disappears, along with every detail that distinguishes one digit from another. At full rank, the projection retains the entire noisy input. The lowest total error lies where keeping another direction stops paying for the extra noise it admits.\n\nThe measured MSE falls from 0.03944 for the noisy image to 0.02120 with sixteen components. At 32 components it rises to 0.02208. Inspect the rank-24 run in the exercise to see whether it improves on both.\n\nCompare the actual and expected noise terms. They are close because the experiment averages many independent draws. The exact values differ because a finite set of noisy images need not have precisely the expected energy. Keep the projection linear during this check. Clipping pixels to the display range changes the error decomposition."
+          },
+          "task": {
+            "title": "Estimate the cost of keeping more detail",
+            "text": "At rank 24, what is the expected noise contribution to the per-pixel MSE? How much clean detail must the extra eight components recover for this choice to beat rank 16 in expectation?"
+          },
+          "rows": [
+            [
+              0,
+              0.07306,
+              0.07306,
+              0.0,
+              0.0
+            ],
+            [
+              4,
+              0.03766,
+              0.04008,
+              0.00242,
+              0.0025
+            ],
+            [
+              8,
+              0.02404,
+              0.0289,
+              0.00485,
+              0.005
+            ],
+            [
+              16,
+              0.01133,
+              0.0212,
+              0.00986,
+              0.01
+            ],
+            [
+              32,
+              0.00249,
+              0.02208,
+              0.01959,
+              0.02
+            ],
+            [
+              64,
+              0.0,
+              0.03944,
+              0.03944,
+              0.04
+            ]
+          ],
+          "probe": [
+            24,
+            0.00548,
+            0.02007,
+            0.01459,
+            0.015
+          ],
+          "views": {
+            "Clean": [
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.5,
+                0.625,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.188,
+                0.938,
+                0.312,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.438,
+                0.812,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.438,
+                0.875,
+                0.312,
+                0.062,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.375,
+                1.0,
+                1.0,
+                1.0,
+                0.188,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.375,
+                1.0,
+                0.438,
+                0.812,
+                0.5,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.125,
+                0.938,
+                0.438,
+                0.938,
+                0.438,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.438,
+                0.938,
+                0.75,
+                0.0,
+                0.0
+              ]
+            ],
+            "Noisy": [
+              [
+                -0.165,
+                0.049,
+                -0.013,
+                0.481,
+                0.69,
+                0.133,
+                0.038,
+                0.036
+              ],
+              [
+                -0.227,
+                0.116,
+                0.122,
+                1.135,
+                0.575,
+                -0.327,
+                0.266,
+                -0.136
+              ],
+              [
+                -0.208,
+                -0.046,
+                0.497,
+                1.014,
+                0.564,
+                -0.293,
+                -0.073,
+                0.075
+              ],
+              [
+                -0.106,
+                -0.344,
+                0.392,
+                0.87,
+                0.391,
+                -0.016,
+                0.27,
+                0.044
+              ],
+              [
+                0.159,
+                -0.206,
+                -0.135,
+                1.156,
+                1.072,
+                1.14,
+                0.218,
+                -0.06
+              ],
+              [
+                -0.047,
+                0.206,
+                0.227,
+                0.946,
+                0.434,
+                0.881,
+                0.943,
+                -0.102
+              ],
+              [
+                0.508,
+                0.035,
+                0.132,
+                0.853,
+                0.624,
+                1.277,
+                0.263,
+                -0.016
+              ],
+              [
+                -0.046,
+                -0.105,
+                -0.194,
+                0.529,
+                1.093,
+                0.816,
+                -0.096,
+                0.053
+              ]
+            ],
+            "16 components": [
+              [
+                0.0,
+                -0.001,
+                -0.102,
+                0.498,
+                0.653,
+                0.165,
+                0.221,
+                0.07
+              ],
+              [
+                -0.0,
+                -0.0,
+                0.207,
+                1.212,
+                0.869,
+                -0.335,
+                0.251,
+                0.07
+              ],
+              [
+                0.0,
+                -0.046,
+                0.429,
+                1.042,
+                0.448,
+                -0.454,
+                0.195,
+                0.03
+              ],
+              [
+                0.0,
+                -0.087,
+                0.246,
+                0.818,
+                0.679,
+                0.133,
+                -0.011,
+                0.001
+              ],
+              [
+                -0.0,
+                -0.039,
+                0.196,
+                0.965,
+                1.13,
+                1.07,
+                0.159,
+                -0.0
+              ],
+              [
+                0.002,
+                -0.019,
+                0.323,
+                0.807,
+                0.237,
+                1.0,
+                0.513,
+                0.012
+              ],
+              [
+                0.004,
+                0.003,
+                0.228,
+                0.81,
+                0.645,
+                1.059,
+                0.565,
+                0.022
+              ],
+              [
+                0.0,
+                0.001,
+                -0.106,
+                0.556,
+                1.176,
+                0.767,
+                0.102,
+                -0.025
+              ]
+            ]
+          }
         }
       },
       {
@@ -19153,7 +19834,7 @@
         "why": "Setting the derivative to zero makes the signed offsets sum to zero. Absolute distance uses a median instead.",
         "code": "import numpy as np\n\naddresses = np.array([0.0, 1.0, 2.0, 7.0, 8.0, 9.0, 15.0])\ncenters = np.array([0.0, 1.0])\nprevious = np.inf\nfor step in range(10):\n    distances = (addresses[:, None] - centers) ** 2\n    label = distances.argmin(1)\n    assigned = distances.min(1).sum()\n    new = np.array(\n        [\n            addresses[label == i].mean() if (label == i).any() else c\n            for i, c in enumerate(centers)\n        ]\n    )\n    moved = ((addresses - new[label]) ** 2).sum()\n    print(step, \"assign\", round(assigned, 2), \"move\", round(moved, 2), \"depots\", new)\n    assert moved <= assigned + 1e-9 and assigned <= previous + 1e-9\n    if np.allclose(new, centers):\n        break\n    previous, centers = moved, new",
         "ref": "https://evasion.inrialpes.fr/Membres/Franck.Hetroy/Teaching/ProjetsImage/2007/Bib/lloyd-1982.pdf",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Lloyd · Least Squares Quantization in PCM (1982)",
         "predict": "All addresses assigned to one depot lie at 0, 1 and 8. Which location minimizes squared distance? Would absolute distance give the same answer?",
@@ -19271,6 +19952,74 @@
               "reason": "The midpoint makes the extreme distances equal. It ignores the duplicate at zero, which matters to the sum of squared distances. Compare this value with the objective at three."
             }
           ]
+        },
+        "workshop": {
+          "title": "Move a depot when one address represents many deliveries",
+          "text": "A road contains five distinct delivery addresses. One of them receives several packages per day. Should its coordinate be entered once, or should it have the influence of every delivery?\n\nK-means can treat repeated coordinates as separate observations. It can also store the unique coordinates and give each a weight equal to its frequency. These two approaches have the same squared-distance objective, provided the assignment rule and tie handling are identical.\n\nFor a weighted assignment, every observation still chooses its closest center when its weight is positive. Multiplying all distances for one observation by the same positive number leaves their order intact. The weights matter when updating the centers.",
+          "code": "import numpy as np\n\npoints = np.array([0., 1., 4., 10., 11.])\n\ndef solve(x, count):\n    center = np.array([0., 10.])\n    previous = np.inf\n    for _ in range(20):\n        group = np.abs(x[:, None] - center).argmin(axis=1)\n        cost = np.dot(count, (x - center[group])**2)\n        assert cost <= previous + 1e-10\n        updated = np.array([np.average(x[group == j], weights=count[group == j])\n                            for j in range(2)])\n        if np.allclose(updated, center):\n            return center, cost\n        center, previous = updated, cost\n    raise RuntimeError(\"No convergence\")\n\ndef measure(m):\n    count = np.array([1, 1, m, 1, 1])\n    center, cost = solve(points, count)\n    expanded = np.repeat(points, count)\n    other, other_cost = solve(expanded, np.ones_like(expanded))\n    np.testing.assert_allclose(center, other)\n    np.testing.assert_allclose(cost, other_cost)\n    return m, len(expanded), round(float(center[0]), 4), round(float(cost), 4)\n\nrows = [measure(m) for m in (1, 2, 4, 8, 16)]\nprobe = measure(6)\n\nprint(*['Deliveries at 4', 'Total deliveries', 'First depot', 'Squared cost'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Deliveries at 4",
+            "Total deliveries",
+            "First depot",
+            "Squared cost"
+          ],
+          "target": 2,
+          "hint": "The first group contains eight deliveries. Its weighted coordinate sum is `0 + 1 + 6 × 4`. Average the new center with 10.5 for the boundary.",
+          "solution": "The first center is `25/8 = 3.125`. The boundary is `(3.125 + 10.5)/2 = 6.8125`. Addresses zero, one and four stay on its left. The expanded dataset contains ten rows, including the two deliveries to the second depot.\n\nA weight gives a compact way to represent repeated observations. For a warehouse that handles a million packages at one address, store the frequency and accumulate weighted costs directly. Exclude zero-weight groups or define what happens when a depot has no assigned weight before attempting to compute its mean.",
+          "theory": {
+            "title": "Derive the weighted center",
+            "text": "Suppose one depot serves addresses zero, one and four. The first two receive one delivery each and the third receives m. Placing the depot at c incurs cost `c² + (c − 1)² + m(c − 4)²`.\n\nThe derivative is `2[(m + 2)c − (1 + 4m)]`. Setting it to zero gives `c = (1 + 4m)/(m + 2)`. With one delivery at each address, the center is `5/3`. With four deliveries at address four, the center is `17/6`.\n\nIn a two-depot problem, the other depot can stay fixed while the first moves. Its movement changes the midpoint where the two depots compete. Check the assignments after the update before assuming that the old groups remain optimal."
+          },
+          "plan": {
+            "title": "Compare weighted observations with duplicates",
+            "text": "Start the depots at zero and ten. Change the frequency of deliveries at address four. Fit on the weighted addresses and the explicitly repeated list. Compare the locations and costs, including the cost after the first reassignment."
+          },
+          "interpretation": {
+            "title": "Separate total cost from average cost",
+            "text": "As the frequency increases, the first depot moves toward address four. The other depot stays at 10.5. The original partition is stable because the midpoint between the fitted centers stays between four and ten for every tested frequency.\n\nCompare total squared cost with cost per delivery. The total can rise as more deliveries arrive, even while the typical delivery gets closer to its depot. Divide by the number of deliveries before comparing average service quality across schedules with different workloads."
+          },
+          "task": {
+            "title": "Plan for a busier address",
+            "text": "Six deliveries go to address four. Calculate the first depot’s location and the assignment boundary. Check that the original three addresses still use the first depot. How many delivery records would a program have to store if it expanded the weights?"
+          },
+          "rows": [
+            [
+              1,
+              5,
+              1.6667,
+              9.1667
+            ],
+            [
+              2,
+              6,
+              2.25,
+              13.25
+            ],
+            [
+              4,
+              8,
+              2.8333,
+              17.3333
+            ],
+            [
+              8,
+              12,
+              3.3,
+              20.6
+            ],
+            [
+              16,
+              20,
+              3.6111,
+              22.7778
+            ]
+          ],
+          "probe": [
+            6,
+            10,
+            3.125,
+            19.375
+          ]
         }
       },
       {
@@ -19290,7 +20039,7 @@
         "why": "The expected complete-data objective includes each observation once per component with its posterior probability as a coefficient.",
         "code": "import numpy as np\nfrom scipy.special import logsumexp\nfrom scipy.stats import norm\n\nx = np.array([-2.2, -1.8, -1.2, -0.6, 0.0, 0.8, 1.1, 1.8, 2.4])[:, None]\nmu, variance, mass = np.array([-1.0, 1.0]), np.ones(2), np.array([0.5, 0.5])\nlast = -np.inf\nfor step in range(15):\n    joint = norm.logpdf(x, loc=mu, scale=variance**0.5) + np.log(mass)\n    logp = logsumexp(joint, axis=1, keepdims=True)\n    r = np.exp(joint - logp)\n    if step in (0, 1, 5, 14):\n        print(\n            step, \"log L\", round(logp.sum(), 4), \"zero responsibilities\", r[4].round(3)\n        )\n    assert logp.sum() >= last - 1e-8\n    np.testing.assert_allclose(r.sum(1), 1)\n    last = logp.sum()\n    n = r.sum(0)\n    mass = n / len(x)\n    mu = (r * x).sum(0) / n\n    variance = np.maximum((r * (x - mu) ** 2).sum(0) / n, 1e-6)",
         "ref": "https://scikit-learn.org/stable/modules/mixture.html",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "scikit-learn · Gaussian mixture models and EM",
         "predict": "If both Gaussians have equal variance and equal prior mass, how much responsibility does each take for a point exactly halfway between their means?",
@@ -19521,6 +20270,80 @@
               "reason": "The prior alone assigns every point the same responsibilities. It would make both components update toward the same global mean regardless of the actual data."
             }
           ]
+        },
+        "workshop": {
+          "title": "Diagnose a component that has collapsed onto one point",
+          "text": "A Gaussian mixture assigns one component to a single isolated reading. The component’s center is exactly at that reading and its fitted standard deviation keeps shrinking. The training likelihood rises on every step. Should this be considered a better fit?\n\nThe normal density at its own mean is `1/(σ√(2π))`. A narrower distribution can assign an arbitrarily large density to the exact observation at its center. A mixture with one spare component can take advantage of this property while another component continues to explain the rest of the data.\n\nThis is a useful case for studying the difference between a density and a probability. A density may exceed one. The probability of an interval is the integral of the density over that interval, and the entire distribution still integrates to one.",
+          "code": "import numpy as np\nfrom scipy.special import logsumexp\nfrom scipy.stats import norm\n\ntrain = np.array([-1.5, -1., -.8, -.5, 0., .3, .6, 1., 1.4, 6.])\n\ndef density(x, sigma):\n    joint = norm.logpdf(np.asarray(x)[..., None], [0., 6.], [1., sigma])\n    return logsumexp(joint + np.log([.9, .1]), axis=-1)\n\ndef measure(sigma):\n    center = float(density(6., sigma))\n    nearby = float(density(6.1, sigma))\n    train_score = float(density(train, sigma).sum())\n    peak = 1 / (sigma * np.sqrt(2 * np.pi))\n    np.testing.assert_allclose(np.exp(center), .9 * norm.pdf(6.) + .1 * peak)\n    return sigma, round(float(peak), 4), round(train_score, 4), round(nearby, 4)\n\nrows = [measure(s) for s in (.5, .2, .1, .05, .02, .01)]\nassert all(a[2] < b[2] for a, b in zip(rows, rows[1:]))\nprobe = measure(.025)\n\nprint(*['Narrow σ', 'Peak density', 'Train log L', 'Nearby log p'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Narrow σ",
+            "Peak density",
+            "Train log L",
+            "Nearby log p"
+          ],
+          "target": 1,
+          "hint": "Use the Gaussian density at the mean. The neighbor is four standard deviations away, so its height relative to the peak is `exp(−4²/2)`.",
+          "solution": "The peak is `1/(0.025√(2π)) ≈ 15.9577`. Multiplying by the component weight gives about 1.5958 in the mixture. The broad component contributes a tiny additional density at that location.\n\nAt 6.1 the narrow component has only `exp(−8) ≈ 0.000335` of its peak height. The training point and its close neighbor therefore receive very different scores. This contrast explains why an isolated observation can dominate the training objective as the component narrows.",
+          "theory": {
+            "title": "Calculate the gain from shrinking",
+            "text": "Give the narrow component mass 0.1 and center six. The broad component has mass 0.9, center zero and unit standard deviation. At six its weighted density is tiny. Almost all of the mixture density there comes from the narrow component.\n\nHalving the narrow standard deviation doubles its density at six. Its contribution to log likelihood increases by `log(2)`. At a reading of 6.1, the narrow component also contains the factor `exp(−0.1² / (2σ²))`. As the scale approaches zero, that factor decreases much faster than the leading `1/σ` grows.\n\nIn an EM fit the effective count of the narrow component can approach one. A single assigned observation produces zero sample spread. A variance floor or a prior on the variance can keep the fitted component from becoming arbitrarily narrow."
+          },
+          "plan": {
+            "title": "Score the point and its neighbor",
+            "text": "Use nine observations around zero and one point at six. Keep the two means and mixture weights fixed. Vary the narrow scale and score both the training sample and a nearby reading that was absent from the data. Use log space to avoid underflow when the nearby reading is many standard deviations away."
+          },
+          "interpretation": {
+            "title": "Check how the fit treats a small measurement change",
+            "text": "The peak column describes the narrow Gaussian alone. The final column describes the entire mixture. Near 6.1, shrinking the narrow component first improves the score and then makes the neighbor increasingly implausible. Eventually the broad component accounts for nearly all of the remaining density.\n\nAt a scale of 0.1, the held-out reading has log density −1.4189. At 0.01, it has log density −19.6293 even as training log likelihood improves by about 2.30. The change is visible in the score of a single plausible neighbor.\n\nA variance floor should reflect the resolution and noise of the measurements. If the sensor reads to the nearest tenth, a component with standard deviation 0.001 deserves careful examination. Inspect effective sample sizes and held-out likelihood alongside the training objective before interpreting such a component as a discovered population."
+          },
+          "task": {
+            "title": "Compute the height of a narrow spike",
+            "text": "At standard deviation 0.025, what is the peak density of the narrow component alone, rounded to four decimal places? How much does that peak contribute to the mixture? Estimate its relative height at the nearby reading 6.1."
+          },
+          "rows": [
+            [
+              0.5,
+              0.7979,
+              -15.5221,
+              -2.5484
+            ],
+            [
+              0.2,
+              1.9947,
+              -14.6058,
+              -1.7371
+            ],
+            [
+              0.1,
+              3.9894,
+              -13.9126,
+              -1.4189
+            ],
+            [
+              0.05,
+              7.9788,
+              -13.2195,
+              -2.2258
+            ],
+            [
+              0.02,
+              19.9471,
+              -12.3032,
+              -11.8091
+            ],
+            [
+              0.01,
+              39.8942,
+              -11.61,
+              -19.6293
+            ]
+          ],
+          "probe": [
+            0.025,
+            15.9577,
+            -12.5263,
+            -7.5326
+          ]
         }
       },
       {
@@ -19540,7 +20363,7 @@
         "why": "Swapping cluster zero and one preserves every pairwise grouping. Adjusted Rand compares those groupings and corrects for chance.",
         "code": "import numpy as np\nfrom scipy.sparse.csgraph import connected_components, laplacian\nfrom sklearn.cluster import KMeans\nfrom sklearn.datasets import make_moons\nfrom sklearn.metrics import adjusted_rand_score\nfrom sklearn.neighbors import kneighbors_graph\n\nx, labels = make_moons(n_samples=240, noise=0.04, random_state=5)\nedges = kneighbors_graph(x, n_neighbors=8, include_self=False)\nedges = edges.maximum(edges.T)\nL = laplacian(edges).toarray()\nvalues, vectors = np.linalg.eigh(L)\nparts = connected_components(edges, directed=False, return_labels=False)\nprint(\"components\", parts, \"eigenvalues\", values[:4].round(5))\nassert (np.abs(values) < 1e-8).sum() == parts\nfor name, features in [(\"raw\", x), (\"spectral\", vectors[:, :2])]:\n    predicted = KMeans(2, n_init=10, random_state=3).fit_predict(features)\n    print(name, \"adjusted Rand\", round(adjusted_rand_score(labels, predicted), 3))",
         "ref": "https://arxiv.org/abs/0711.0189",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "von Luxburg · A Tutorial on Spectral Clustering (2007)",
         "predict": "What happens to a constant vector when multiplied by the Laplacian?",
@@ -19801,6 +20624,177 @@
               "reason": "A penalty of one works only if some other point is closer than one. All the off-diagonal distances exceed that threshold here. Exclusion should hold regardless of distance units."
             }
           ]
+        },
+        "workshop": {
+          "title": "Choose a cut that respects the size of each community",
+          "text": "Two groups of four vertices have dense internal links and one bridge between them. A ninth vertex has only a weak connection to the first group. A cut that minimizes the weight of crossing edges could separate the single vertex. Does that reveal the two communities?\n\nThe plain cut objective adds edge weights across the proposed partition. The normalized cut divides that weight by each side’s volume, then adds the two ratios. Volume is the sum of vertex degrees, counting internal edges twice and crossing edges once on that side.\n\nA tiny isolated group has little volume. Even a cheap cut can account for all its connections. Penalizing that fraction makes it possible to prefer a meaningful community split over an inexpensive way to peel off one vertex.",
+          "code": "import numpy as np\n\ndef graph(bridge):\n    a = np.zeros((9, 9))\n    for start in (0, 4):\n        a[start:start+4, start:start+4] = 1 - np.eye(4)\n    a[3, 4] = a[4, 3] = bridge\n    a[0, 8] = a[8, 0] = .1\n    return a\n\ndef cut(a, group):\n    d = a.sum(axis=1)\n    cross = a[np.ix_(group, ~group)].sum()\n    z = group.astype(float)\n    np.testing.assert_allclose(z @ (np.diag(d) - a) @ z, cross)\n    return float(cross * (1 / d[group].sum() + 1 / d[~group].sum()))\n\ndef measure(bridge):\n    a = graph(bridge)\n    leaf = np.arange(9) == 8\n    clique = np.isin(np.arange(9), [4, 5, 6, 7])\n    return (bridge, round(cut(a, leaf), 4), round(cut(a, clique), 4),\n            round(float(a.sum()), 4))\n\nrows = [measure(w) for w in (.05, .1, .5, 1., 2.)]\nprobe = measure(.4)\nviews = {\"Adjacency at bridge weight 1\": graph(1).tolist()}\n\nprint(*['Bridge', 'Isolate leaf', 'Split cliques', 'Total volume'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Bridge",
+            "Isolate leaf",
+            "Split cliques",
+            "Total volume"
+          ],
+          "target": 2,
+          "hint": "The second clique has volume `12 + 0.4`. The first clique and its extra vertex together have volume `12 + 0.4 + 2 × 0.1`.",
+          "solution": "The volumes are 12.4 and 12.6. The normalized cost is `0.4/12.4 + 0.4/12.6 ≈ 0.0640`. Isolating the leaf costs just 0.1 in raw weight, compared with 0.4 for the clique split. Its normalized cost exceeds one because the leaf loses its entire volume.\n\nThe clique split wins under the normalized objective. This conclusion compares two candidates. To see whether it is globally optimal on this tiny graph, enumerate the nonempty subsets containing vertex zero and exclude the full graph. This avoids counting each partition twice.",
+          "theory": {
+            "title": "Compare two candidate partitions",
+            "text": "Each four-vertex clique has six unit-weight edges and internal volume twelve. Connect the two cliques with one edge of weight one. Attach the extra vertex to the first clique with an edge of weight 0.1.\n\nIsolating the extra vertex costs 0.1. Its volume is also 0.1, so the first normalized term is exactly one. The remaining vertices have volume 26.1. The normalized cut is therefore `1 + 0.1/26.1`.\n\nSeparating the second clique from the first clique and its extra vertex costs one. The volumes are thirteen and 13.2. The normalized cut is `1/13 + 1/13.2 ≈ 0.1527`. A tenfold increase in raw cut weight gives a much lower normalized cost."
+          },
+          "plan": {
+            "title": "Build a graph and enumerate the cuts",
+            "text": "Construct the adjacency matrix and compute the two costs for several bridge weights. Use the Laplacian quadratic form of the indicator vector as an independent calculation of the cut weight. The displayed graph shows the two cliques and the extra vertex at the end."
+          },
+          "interpretation": {
+            "title": "Connect the cut to spectral clustering",
+            "text": "The indicator vector of a group jumps by one on each crossing edge. The Laplacian charges the sum of the crossing weights. Searching over all disjoint groups quickly becomes expensive. Spectral clustering relaxes the discrete indicator into a real-valued vector, then uses the resulting coordinates to propose groups.\n\nThe normalized objective tracks how much of each side’s volume crosses the boundary. Compare bridge weights of 0.05 and two. A stronger bridge increases the cost of separating the two cliques, even though each clique keeps exactly the same internal edges."
+          },
+          "task": {
+            "title": "Compute a normalized cut",
+            "text": "Set the bridge weight to 0.4. Calculate the normalized cost of separating the cliques, rounded to four decimal places. Which candidate cut has the smaller raw weight? Which has the smaller normalized weight?"
+          },
+          "rows": [
+            [
+              0.05,
+              1.0041,
+              0.0082,
+              24.3
+            ],
+            [
+              0.1,
+              1.0041,
+              0.0164,
+              24.4
+            ],
+            [
+              0.5,
+              1.004,
+              0.0794,
+              25.2
+            ],
+            [
+              1.0,
+              1.0038,
+              0.1527,
+              26.2
+            ],
+            [
+              2.0,
+              1.0036,
+              0.2837,
+              28.2
+            ]
+          ],
+          "probe": [
+            0.4,
+            1.004,
+            0.064,
+            25.0
+          ],
+          "views": {
+            "Adjacency at bridge weight 1": [
+              [
+                0.0,
+                1.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.1
+              ],
+              [
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.1,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            ]
+          }
         }
       }
     ],
@@ -19809,7 +20803,8 @@
       "summary": "Work from Fisher’s iris measurements to uncertainty sets. Compare the boundaries, assumptions and costs of competing models.",
       "art": "geometry",
       "prerequisite": "splits"
-    }
+    },
+    "project": "Discover structure in noisy and repeated observations"
   },
   {
     "title": "Trees & ensembles",
