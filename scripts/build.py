@@ -133,14 +133,14 @@ def lesson_guide(course):
     lines = [
         "# PyTorch Atlas · Lesson library",
         "",
-        "Follow a lesson in order, or go straight to a figure, an experiment or a debugging exercise. "
+        "Follow a lesson in order, or choose a figure, a Python experiment, a debugging exercise or a workshop. "
         "Each notebook contains all four lessons in its module. Notes link to the source text, including the worked solutions.",
         "",
         " · ".join(
             f"[{level}](#{level.lower().replace(' ', '-')})" for level in levels
         ),
         "",
-        f"[Filter the lesson library]({site}#library) · [Python setup](README.md#-run-your-first-lab) · [Original readings](CLASSICS.md) · [Coding exercises](EXERCISES.md) · [Project briefs](PROJECTS.md)",
+        f"[Filter the lesson library]({site}#library) · [Browse workshops]({site}#library/workshop) · [Python setup](README.md#-run-your-first-lab) · [Original readings](CLASSICS.md) · [Coding exercises](EXERCISES.md) · [Project briefs](PROJECTS.md)",
     ]
     previous = None
     for i, module in enumerate(course, 1):
@@ -155,18 +155,14 @@ def lesson_guide(course):
                 f"[Notebook {i:02}](docs/notebooks/{i:02}.ipynb) · [Coding exercise]({site}#exercise/{i:02}) · [Module review]({site}#practice/{i:02})",
             ]
         )
-        if "project" in module:
-            lines.extend(
-                [
-                    "",
-                    f"[{module['project']}](workshops/{i:02}.md) · [Start the workshop]({site}#lesson/{module['lessons'][0]['id']}/workshop)",
-                ]
-            )
-        columns = ["Lesson", "Interactive figure", "Python experiment", "Fix a bug"]
-        if "project" in module:
-            columns.append("Workshop")
         lines.extend(
-            ["", "| " + " | ".join(columns) + " |", "|" + " --- |" * len(columns)]
+            [
+                "",
+                f"[{module['project']}](workshops/{i:02}.md) · [Start the workshop]({site}#lesson/{module['lessons'][0]['id']}/workshop)",
+                "",
+                "| Lesson | Interactive figure | Python experiment | Fix a bug | Workshop |",
+                "| --- | --- | --- | --- | --- |",
+            ]
         )
         for lab in module["lessons"]:
             slug = lab["id"]
@@ -175,12 +171,8 @@ def lesson_guide(course):
                 f"| [{lab['title']}]({path})<br>[Notes](chapters/{i:02}/{slug}.md) · [Lab](docs/labs/{lab['file']}) "
                 f"| [{lab['figure']['title']}]({path}/figure) "
                 f"| [{lab['chapter']['experiment']['title']}]({path}/experiment) "
-                f"| [{lab['repair']['title']}]({path}/debug) |"
-                + (
-                    f" [{lab['workshop']['title']}]({path}/workshop) |"
-                    if "workshop" in lab
-                    else ""
-                )
+                f"| [{lab['repair']['title']}]({path}/debug) "
+                f"| [{lab['workshop']['title']}]({path}/workshop) |"
             )
     return "\n".join(lines) + "\n"
 
@@ -243,12 +235,9 @@ def build():
     measurements = json.loads((DIRECTORY / "results.json").read_text())
     for i, (title, intro, ids, demo, level, extra) in enumerate(catalog()):
         classic = "guide" in extra
-        module_path = DIRECTORY / f"{i + 1:02}.md"
-        workshops = {}
-        if module_path.exists():
-            project, workshops = read_module(i + 1)
-            assert list(workshops) == ids.split()
-            extra["project"] = project
+        project, workshops = read_module(i + 1)
+        assert list(workshops) == ids.split()
+        extra["project"] = project
         repairs = read_repairs(i + 1)
         assert list(repairs) == ids.split()
         lessons = []
@@ -287,11 +276,10 @@ def build():
             context["chapter"] = chapter
             context["figure"] = figures[slug]
             context["repair"] = repairs[slug]
-            if slug in workshops:
-                workshop = workshops[slug]
-                workshop.update(measurements.pop(slug))
-                context["workshop"] = workshop
-                minutes += 25
+            workshop = workshops[slug]
+            workshop.update(measurements.pop(slug))
+            context["workshop"] = workshop
+            minutes += 25
             lessons.append(
                 dict(
                     id=slug,
@@ -329,7 +317,7 @@ def build():
             if req:
                 info = (
                     "The conversion cell requires an Apple silicon Mac. "
-                    "On other systems, skip it and run the independent CPU experiment below. "
+                    "On other systems, skip it and run the independent CPU experiment and workshop below. "
                     if slug == "coreml"
                     else ""
                 )
@@ -367,8 +355,7 @@ def build():
             )
             cells.extend(after_lab(chapter, cell))
             cells.extend(repair_cells(repairs[slug], cell))
-            if slug in workshops:
-                cells.extend(workshop_cells(slug, workshops[slug], cell))
+            cells.extend(workshop_cells(slug, workshop, cell))
             cells.extend(
                 [
                     cell(

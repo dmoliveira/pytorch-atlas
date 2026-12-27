@@ -71,12 +71,13 @@ def read_module(number):
             f"print(*{labels!r}, sep=' | ')\n"
             "for row in rows:\n"
             "    print(*row, sep=' | ')\n"
-            "print('New case', *probe, sep=' | ')"
+            "if '--reveal' in sys.argv:\n"
+            "    print('New case', *probe, sep=' | ')"
         )
         # Spawned workers import this file. Only the parent prints results.
         if slug == "parallel":
             report = indent(report, "    ")
-        program = code + "\n\n" + report
+        program = "import sys\n" + code + "\n\n" + report
         compile(program, slug, "exec")
         workshops[slug] = dict(
             title=heading,
@@ -97,16 +98,22 @@ def workshop_cells(slug, workshop, cell):
         return f"#### {part['title']}\n\n{part['text']}"
 
     program = [cell("code", workshop["code"])]
+    reveal = "print('New case', *probe, sep=' | ')"
     if slug in ISOLATED:
+        # Keep native libraries and spawned workers out of the notebook kernel.
+        # Collect the answer in that same run and show it after the exercise.
+        reveal = "print(new_case)"
         filename = f"atlas_{slug}_workshop.py"
         program = [
             cell("code", f"%%writefile {filename}\n" + workshop["code"]),
             cell(
                 "code",
                 f"""import subprocess, sys
-result = subprocess.run([sys.executable, '{filename}'], capture_output=True, text=True)
-print(result.stdout, result.stderr)
-result.check_returncode()""",
+result = subprocess.run([sys.executable, '{filename}', '--reveal'], capture_output=True, text=True)
+result.check_returncode()
+*lines, new_case = result.stdout.strip().splitlines()
+assert new_case.startswith('New case | ')
+print(*lines, sep='\\n')""",
             ),
         ]
     images = []
@@ -147,7 +154,8 @@ plt.close(fig)""",
         ),
         cell(
             "code",
-            "# Change one assumption or add a trial here. Compare your prediction with the result.",
+            f"# Record your prediction for {workshop['labels'][workshop['target']]} before running this cell.\n"
+            + reveal,
         ),
         cell(
             "markdown",

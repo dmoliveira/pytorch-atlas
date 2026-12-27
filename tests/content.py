@@ -37,6 +37,7 @@ workshops = set()
 for i, m in enumerate(course, 1):
     notebook = json.loads((docs / "notebooks" / f"{i:02}.ipynb").read_text())
     assert notebook["nbformat"] == 4 and len(m["lessons"]) == 4
+    assert m["project"] and (docs.parent / "workshops" / f"{i:02}.md").is_file()
     restricted = [
         "".join(cell["source"])
         for cell in notebook["cells"]
@@ -88,34 +89,37 @@ for i, m in enumerate(course, 1):
         assert repair["code"].splitlines()[repair["line"]].endswith("  # edit")
         for option in repair["options"]:
             assert option["line"] in workbook and option["reason"] in workbook, slug
-        if "workshop" in lab:
-            case = lab["workshop"]
-            assert case["title"] not in workshops and case["title"] in workbook, slug
-            workshops.add(case["title"])
-            assert case["code"] in source and case["code"] != program, slug
-            assert case["text"] in workbook and case["hint"] in workbook, slug
-            assert case["solution"] in workbook and case["solution"] not in source, slug
+        case = lab["workshop"]
+        assert case["title"] not in workshops and case["title"] in workbook, slug
+        workshops.add(case["title"])
+        assert case["code"] in source and case["code"] != program, slug
+        assert case["text"] in workbook and case["hint"] in workbook, slug
+        assert "--reveal" in case["code"], slug
+        prompt_at = workbook.index(case["task"]["text"])
+        attempt_at = workbook.index("# Record your prediction for", prompt_at)
+        assert attempt_at < workbook.index(case["solution"], prompt_at), slug
+        assert case["solution"] in workbook and case["solution"] not in source, slug
+        assert all(
+            value in workbook
+            for part in ("theory", "plan", "task", "interpretation")
+            for value in case[part].values()
+        ), slug
+        assert len(case["rows"]) >= 3
+        assert all(
+            len(row) == len(case["labels"])
+            for row in [*case["rows"], case["probe"]]
+        )
+        assert 0 < case["target"] < len(case["labels"])
+        if slug in {"faiss_search", "parallel"}:
+            assert f"%%writefile atlas_{slug}_workshop.py" in source
+            assert f"sys.executable, 'atlas_{slug}_workshop.py'" in source
+        if "views" in case:
+            assert "axis.imshow(grid" in source
+            assert "views" in case["code"]
             assert all(
-                value in workbook
-                for part in ("theory", "plan", "task", "interpretation")
-                for value in case[part].values()
+                len(grid) >= 2 and all(len(row) == len(grid[0]) for row in grid)
+                for grid in case["views"].values()
             ), slug
-            assert len(case["rows"]) >= 3
-            assert all(
-                len(row) == len(case["labels"])
-                for row in [*case["rows"], case["probe"]]
-            )
-            assert 0 < case["target"] < len(case["labels"])
-            if slug in {"faiss_search", "parallel"}:
-                assert f"%%writefile atlas_{slug}_workshop.py" in source
-                assert f"sys.executable, 'atlas_{slug}_workshop.py'" in source
-            if "views" in case:
-                assert "axis.imshow(grid" in source
-                assert "views" in case["code"]
-                assert all(
-                    len(grid) >= 2 and all(len(row) == len(grid[0]) for row in grid)
-                    for grid in case["views"].values()
-                ), slug
         figure = lab["figure"]
         assert f"#lesson/{slug}/figure)" in workbook, slug
         assert figure["prompt"] in workbook and figure["title"] in workbook
@@ -143,7 +147,7 @@ for i, m in enumerate(course, 1):
         assert outputs[slug].strip() and not re.search(
             r"/Users/|Traceback|FAILED|/home/|[A-Za-z]:\\\\", outputs[slug]
         ), slug
-assert len(programs) == len(cases) == len(questions) == len(ids)
+assert len(programs) == len(cases) == len(questions) == len(workshops) == len(ids)
 print(f"{len(workshops)} workshops checked against the notebooks")
 print(f"{len(repairs)} debugging starters and their proposed repairs checked")
 print(f"{len(cases)} chapter and notebook pairs with distinct experiments checked")
@@ -201,10 +205,7 @@ routes = {
     "library",
     "library/workshop",
     *(
-        f"lesson/{lab['id']}/workshop"
-        for m in course
-        for lab in m["lessons"]
-        if "workshop" in lab
+        f"lesson/{lab['id']}/workshop" for m in course for lab in m["lessons"]
     ),
     *(
         f"library/{part}"
@@ -264,12 +265,8 @@ for page in docs.parent.glob("*.md"):
         for table in re.findall(r"(?:^\| .*\|$\n)+", body, flags=re.M):
             assert len(set(r.count("|") for r in table.splitlines())) == 1, table[:100]
         for slug in ids:
-            for part in ["", "/figure", "/experiment", "/debug"]:
+            for part in ["", "/figure", "/experiment", "/debug", "/workshop"]:
                 assert f"#lesson/{slug}{part})" in body, (slug, part)
-        for m in course:
-            for lab in m["lessons"]:
-                if "workshop" in lab:
-                    assert f"#lesson/{lab['id']}/workshop)" in body
     if page.name == "CLASSICS.md":
         for m in course:
             if "guide" in m:

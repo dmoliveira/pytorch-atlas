@@ -1,10 +1,10 @@
 # PyTorch Atlas · Lesson library
 
-Follow a lesson in order, or go straight to a figure, an experiment or a debugging exercise. Each notebook contains all four lessons in its module. Notes link to the source text, including the worked solutions.
+Follow a lesson in order, or choose a figure, a Python experiment, a debugging exercise or a workshop. Each notebook contains all four lessons in its module. Notes link to the source text, including the worked solutions.
 
 [Foundations](#foundations) · [Applied](#applied) · [Advanced](#advanced) · [From scratch](#from-scratch) · [Classical ML](#classical-ml) · [Architectures](#architectures) · [Modern methods](#modern-methods)
 
-[Filter the lesson library](https://dmoliveira.github.io/pytorch-atlas/#library) · [Python setup](README.md#-run-your-first-lab) · [Original readings](CLASSICS.md) · [Coding exercises](EXERCISES.md) · [Project briefs](PROJECTS.md)
+[Filter the lesson library](https://dmoliveira.github.io/pytorch-atlas/#library) · [Browse workshops](https://dmoliveira.github.io/pytorch-atlas/#library/workshop) · [Python setup](README.md#-run-your-first-lab) · [Original readings](CLASSICS.md) · [Coding exercises](EXERCISES.md) · [Project briefs](PROJECTS.md)
 
 ## Foundations
 

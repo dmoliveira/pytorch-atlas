@@ -36,6 +36,7 @@ def measure(slug, workshop):
     rows = [list(row) for row in namespace["rows"]]
     assert 3 <= len(rows) <= 10, slug
     trial = list(namespace["probe"])
+    print("New case", *trial, sep=" | ")
     for row in [*rows, trial]:
         assert len(row) == len(workshop["labels"]), (slug, row)
         assert isinstance(row[0], (int, float, str)), (slug, row)
