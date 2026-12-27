@@ -62,21 +62,17 @@ function index(lesson, module) {
         code: lesson.workshop.code,
       },
     ],
-    ...(lesson.application
-      ? [
-          [
-            "apply",
-            "Apply",
-            {
-              title: lesson.application.title,
-              text: [
-                lesson.application.text,
-                ...lesson.application.steps.map((step) => step.question),
-              ].join(" "),
-            },
-          ],
-        ]
-      : []),
+    [
+      "apply",
+      "Apply",
+      {
+        title: lesson.application.title,
+        text: [
+          lesson.application.text,
+          ...lesson.application.steps.map((step) => step.question),
+        ].join(" "),
+      },
+    ],
     ["challenge", "Practice", chapter.challenge],
   ].map(([part, label, item]) => ({
     part,

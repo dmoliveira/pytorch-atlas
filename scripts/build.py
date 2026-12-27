@@ -157,18 +157,13 @@ def lesson_guide(course):
                 f"[Notebook {i:02}](docs/notebooks/{i:02}.ipynb) · [Coding exercise]({site}#exercise/{i:02}) · [Module review]({site}#practice/{i:02})",
             ]
         )
-        has_cases = "application" in module["lessons"][0]
-        cases = (
-            f" · [Application problems](applications/{i:02}.md)" if has_cases else ""
-        )
         lines.extend(
             [
                 "",
-                f"[{module['project']}](workshops/{i:02}.md) · [Start the workshop]({site}#lesson/{module['lessons'][0]['id']}/workshop){cases}",
+                f"[{module['project']}](workshops/{i:02}.md) · [Start the workshop]({site}#lesson/{module['lessons'][0]['id']}/workshop) · [Application problems](applications/{i:02}.md)",
                 "",
-                "| Lesson | Interactive figure | Python experiment | Fix a bug | Workshop |"
-                + (" Apply |" if has_cases else ""),
-                "| --- | --- | --- | --- | --- |" + (" --- |" if has_cases else ""),
+                "| Lesson | Interactive figure | Python experiment | Fix a bug | Workshop | Apply |",
+                "| --- | --- | --- | --- | --- | --- |",
             ]
         )
         for lab in module["lessons"]:
@@ -180,11 +175,7 @@ def lesson_guide(course):
                 f"| [{lab['chapter']['experiment']['title']}]({path}/experiment) "
                 f"| [{lab['repair']['title']}]({path}/debug) "
                 f"| [{lab['workshop']['title']}]({path}/workshop) |"
-                + (
-                    f" [{lab['application']['title']}]({path}/apply) |"
-                    if has_cases
-                    else ""
-                )
+                f" [{lab['application']['title']}]({path}/apply) |"
             )
     return "\n".join(lines) + "\n"
 
@@ -247,10 +238,8 @@ def build():
     measurements = json.loads((DIRECTORY / "results.json").read_text())
     for i, (title, intro, ids, demo, level, extra) in enumerate(catalog()):
         classic = "guide" in extra
-        applications = {}
-        if (APPLICATIONS / f"{i + 1:02}.md").exists():
-            applications = read_applications(i + 1)
-            assert list(applications) == ids.split()
+        applications = read_applications(i + 1)
+        assert list(applications) == ids.split()
         project, workshops = read_module(i + 1)
         assert list(workshops) == ids.split()
         extra["project"] = project
@@ -296,9 +285,8 @@ def build():
             workshop.update(measurements.pop(slug))
             context["workshop"] = workshop
             minutes += 25
-            if slug in applications:
-                context["application"] = applications[slug]
-                minutes += 15
+            context["application"] = applications[slug]
+            minutes += 15
             lessons.append(
                 dict(
                     id=slug,
@@ -375,8 +363,7 @@ def build():
             cells.extend(after_lab(chapter, cell))
             cells.extend(repair_cells(repairs[slug], cell))
             cells.extend(workshop_cells(slug, workshop, cell))
-            if slug in applications:
-                cells.extend(application_cells(applications[slug], cell))
+            cells.extend(application_cells(applications[slug], cell))
             cells.extend(
                 [
                     cell(
@@ -426,9 +413,10 @@ def build():
     assert len(files) == len(used) and files == {
         p.name for p in (DOCS / "labs").glob("*.py")
     }
-    assert {p.stem for p in (ROOT / "repairs").glob("*.md")} == {
-        f"{i + 1:02}" for i in range(len(course))
-    }
+    for directory in (ROOT / "repairs", DIRECTORY, APPLICATIONS):
+        assert {p.stem for p in directory.glob("*.md")} == {
+            f"{i + 1:02}" for i in range(len(course))
+        }, directory
     assert figures.keys() == used, figures.keys() ^ used
     stray = set((ROOT / "chapters").glob("*/*.md")) - chapters
     assert not stray, f"Chapters outside the course: {sorted(stray)}"

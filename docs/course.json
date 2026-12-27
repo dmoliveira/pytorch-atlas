@@ -30563,7 +30563,7 @@
         "why": "A lucky first success may keep a weaker arm in use. Paired opportunities and repeated trials help separate this variation from differences between policies.",
         "code": "import numpy as np\n\nmeans = np.array([0.4, 0.55, 0.7])\ntrials, rounds = 300, 300\nrng = np.random.default_rng(4)\noutcomes = rng.random((rounds, trials, 3)) < means\nrandom_arm = rng.integers(3, size=(rounds, trials))\ncoin = rng.random((rounds, trials))\nrows = np.arange(trials)\nfor eps in (0.0, 0.1, 1.0):\n    estimate = np.zeros((trials, 3))\n    counts = np.zeros_like(estimate)\n    regret = np.zeros(trials)\n    for t in range(rounds):\n        action = (\n            np.full(trials, t)\n            if t < 3\n            else np.where(coin[t] < eps, random_arm[t], estimate.argmax(1))\n        )\n        reward = outcomes[t, rows, action]\n        counts[rows, action] += 1\n        estimate[rows, action] += (reward - estimate[rows, action]) / counts[\n            rows, action\n        ]\n        regret += means.max() - means[action]\n    print(\n        f\"epsilon {eps:.1f}   mean regret {regret.mean():.2f}   standard error {regret.std(ddof=1) / trials**0.5:.2f}\"\n    )\n    assert np.all(counts.sum(1) == rounds)",
         "ref": "https://www.stat.cmu.edu/~brian/peem/brainstorming%20talk%20I%20gave%20in%20networkshop/Reinforcement%20Learning/RLbook2018.pdf",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Sutton & Barto · Reinforcement Learning, An Introduction (2nd ed., 2018)",
         "predict": "For true means 0.4, 0.55 and 0.7, what is the one-step pseudo-regret of choosing the first route if it succeeds?",
@@ -30898,6 +30898,26 @@
             4,
             61
           ]
+        },
+        "application": {
+          "title": "Decide which uncertain action deserves another trial",
+          "text": "A bandit has two actions. Action A has average reward 0.7 from sixteen trials. Action B has average reward 0.5 from four trials. A greedy policy would choose A. A confidence-based policy adds a bonus for uncertainty.\n\nUse score `mean + √(log(t)/n)` with natural logarithm. Here n is the number of times the action was tried and t is the total number of trials so far, twenty. Compare the two scores for the next decision.",
+          "steps": [
+            {
+              "label": "Score for A",
+              "question": "What is A’s score, rounded to four decimal places? Use all twenty completed trials inside the logarithm.",
+              "hint": "Add the bonus `√(log(20)/16)` to the observed mean of 0.7.",
+              "answer": "1.1327"
+            },
+            {
+              "label": "Score for B",
+              "question": "What is B’s score under the same rule, rounded to four decimal places? Identify the action selected by the larger score.",
+              "hint": "With only four observations, B’s uncertainty bonus is twice A’s bonus.",
+              "answer": "1.3654"
+            }
+          ],
+          "solution": "**1.1327** is A’s score. The bonus is about 0.4327, so the total is approximately 1.1327.\n\n**1.3654** is B’s score. Its bonus is approximately 0.8654. The confidence rule chooses B despite its lower average reward.\n\nThe scores are action-selection indices. They can exceed one even for rewards bounded by one. A new arm with zero trials needs an initialization rule before this formula applies. One simple procedure tries each action once before computing any index.",
+          "code": "from math import log, sqrt\n\ndef index(mean, count):\n    return mean + sqrt(log(20) / count)\n\nfirst, second = index(.7, 16), index(.5, 4)\n\nprint('Score for A', first)\nprint('Score for B', second)"
         }
       },
       {
@@ -30917,7 +30937,7 @@
         "why": "A terminal state has no future return. Including another unit of value there would count the goal twice.",
         "code": "import numpy as np\n\nwall, goal, gamma = 4, 8, 0.9\n\n\ndef neighbors(i):\n    row, col = divmod(i, 3)\n    for r, c in [(row - 1, col), (row + 1, col), (row, col - 1), (row, col + 1)]:\n        if 0 <= r < 3 and 0 <= c < 3 and 3 * r + c != wall:\n            yield 3 * r + c\n\n\nvalue = np.zeros(9)\nfor step in range(1, 6):\n    new = value.copy()\n    for i in range(9):\n        if i not in (wall, goal):\n            new[i] = max(float(j == goal) + gamma * value[j] for j in neighbors(i))\n    print(step, \"start\", round(new[0], 4), \"changed\", np.count_nonzero(new != value))\n    value = new\nprint(value.reshape(3, 3))\nnp.testing.assert_allclose(value[0], gamma**3)",
         "ref": "https://www.davidsilver.uk/teaching/",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "David Silver · Reinforcement Learning, Planning by Dynamic Programming",
         "predict": "At discount 0.9, what value reaches the upper-left corner after four sweeps?",
@@ -31157,6 +31177,26 @@
             3.75,
             1
           ]
+        },
+        "application": {
+          "title": "Choose a route when a reward is delayed",
+          "text": "A delivery robot can stop now for a reward of five or take two actions to earn eight. The first of those actions pays a cost of one, represented by reward −1. The second delivers eight and ends the episode.\n\nUse a discount factor of 0.9 per action. The immediate reward has no discount. A colleague treats the delayed payout as if it arrived now, making the route appear more attractive than it really is.",
+          "steps": [
+            {
+              "label": "Discounted route value",
+              "question": "What is the return from the two-action route, including the immediate cost? Compare it with the certain reward of five.",
+              "hint": "The cost occurs now. The reward of eight is discounted once.",
+              "answer": "6.2"
+            },
+            {
+              "label": "Break-even discount",
+              "question": "At what discount factor do the two options have equal value? Solve for the factor that makes the two-action return equal to five.",
+              "hint": "Solve `−1 + 8γ = 5`.",
+              "answer": "0.75"
+            }
+          ],
+          "solution": "**6.2** is the route value at the stated discount. The calculation is `−1 + 0.9 × 8 = 6.2`. Taking the route is preferable to stopping for five.\n\n**0.75** is the break-even discount. The delayed reward must contribute six to offset the cost and equal the alternative. Dividing six by eight gives 0.75.\n\nA third action with zero immediate reward inserted before delivery would add another discount factor. The new return would be `−1 + 8γ²`. Check the timing of rewards whenever the environment’s step definition changes.",
+          "code": "cost, payout, immediate = 1, 8, 5\nfirst = -cost + .9 * payout\nsecond = (immediate + cost) / payout\n\nprint('Discounted route value', first)\nprint('Break-even discount', second)"
         }
       },
       {
@@ -31176,7 +31216,7 @@
         "why": "The update adds the learning rate times target minus current estimate. A small rate retains more of the old estimate.",
         "code": "import numpy as np\n\nrng = np.random.default_rng(5)\nq = np.zeros((5, 2))\ngamma = 0.9\nfor _ in range(500):\n    s = 0\n    for _ in range(40):\n        best = np.flatnonzero(q[s] == q[s].max())\n        a = rng.integers(2) if rng.random() < 0.2 else rng.choice(best)\n        nxt = max(0, s + 2 * a - 1)\n        done = nxt == 4\n        target = 1.0 if done else gamma * q[nxt].max()\n        q[s, a] += 0.3 * (target - q[s, a])\n        if done:\n            break\n        s = nxt\nprint(\"left and right values\", q[:4].round(3))\nprint(\"greedy moves\", q[:4].argmax(1))\nnp.testing.assert_allclose(q[:4, 1], gamma ** np.arange(3, -1, -1), atol=1e-4)",
         "ref": "https://www.gatsby.ucl.ac.uk/~dayan/papers/cjch.pdf",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Watkins & Dayan · Q-learning (1992)",
         "predict": "A walker at square three goes right. Should the target include a discounted estimate of a next action?",
@@ -31634,6 +31674,26 @@
             2.45,
             0.36
           ]
+        },
+        "application": {
+          "title": "Separate a true terminal state from a time limit",
+          "text": "A walker’s current action value is two. It receives reward one and reaches a state whose largest estimated action value is six. Use discount 0.9 and learning rate 0.5.\n\nThe recording stops because a data collection time limit is reached. The underlying task continues beyond the recording, and the final observation is available. Compare the update with one that mistakenly treats this cutoff as an absorbing terminal state.",
+          "steps": [
+            {
+              "label": "Continued-task update",
+              "question": "What is the new Q-value when the time-limited transition still bootstraps from the next state?",
+              "hint": "The target is `1 + 0.9 × 6`. Move halfway from the old estimate of two toward this target.",
+              "answer": "4.2"
+            },
+            {
+              "label": "Terminal update",
+              "question": "What value would the learner obtain if the same transition were treated as a true terminal transition with no future reward?",
+              "hint": "The target becomes the immediate reward of one. Use the same learning rate.",
+              "answer": "1.5"
+            }
+          ],
+          "solution": "**4.2** is the continued-task update. The target is 6.4. Moving halfway from two toward 6.4 adds 2.2 to the previous value.\n\n**1.5** is the terminal update. The target is one and the previous value is two, so the update subtracts 0.5. The mistaken terminal flag removes 2.7 units from the resulting estimate.\n\nA finite-horizon task whose deadline is part of the objective can genuinely terminate at the horizon. Distinguish that task definition from a collector that merely stops recording. Preserve the final observation needed for bootstrapping.",
+          "code": "old, reward, future = 2, 1, 6\ndef update(terminal):\n    target = reward if terminal else reward + .9 * future\n    return old + .5 * (target - old)\n\nfirst, second = update(False), update(True)\n\nprint('Continued-task update', first)\nprint('Terminal update', second)"
         }
       },
       {
@@ -31653,7 +31713,7 @@
         "why": "Gather indexes the action actually stored in replay. The detached target uses the best estimated next action for bootstrapping.",
         "code": "import copy\n\nimport torch\nfrom torch import nn\n\ntorch.manual_seed(5)\ntorch.set_num_threads(1)\nx = torch.eye(5)\ns = torch.arange(4).repeat_interleave(2)\na = torch.tensor([0, 1] * 4)\nnxt = (s + 2 * a - 1).clamp_min(0)\ndone = nxt == 4\nonline = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 2))\nfrozen = copy.deepcopy(online).requires_grad_(False)\nopt = torch.optim.Adam(online.parameters(), lr=0.01)\nfor step in range(600):\n    i = torch.randint(8, (24,))\n    estimate = online(x[s[i]]).gather(1, a[i, None]).squeeze(1)\n    future = frozen(x[nxt[i]]).max(1).values\n    target = torch.where(done[i], 1.0, 0.9 * future)\n    loss = nn.functional.smooth_l1_loss(estimate, target)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n    if (step + 1) % 30 == 0:\n        frozen.load_state_dict(online.state_dict())\npred = online(x[:4]).detach()\nprint(\"greedy actions\", pred.argmax(1).tolist())\nprint(\"right values\", [round(v, 3) for v in pred[:, 1].tolist()])\nassert (pred.argmax(1) == 1).all() and not target.requires_grad",
         "ref": "https://arxiv.org/abs/1312.5602",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Mnih et al. · Playing Atari with Deep Reinforcement Learning (2013)",
         "predict": "If a sample enters square four, can arbitrary network predictions for square four change its target?",
@@ -31999,6 +32059,26 @@
             0.0,
             0.7875
           ]
+        },
+        "application": {
+          "title": "Measure how priority sampling changes a batch",
+          "text": "A replay buffer holds four transitions. Their absolute temporal-difference errors are `[1, 1, 2, 6]`. A new sampler draws with replacement using probabilities proportional to these errors. The goal is to estimate an expectation under the original uniform distribution.\n\nFor the highest-error transition, compute its sampling probability. Then calculate the unnormalized importance factor that restores its contribution to the uniform expectation. Every transition has positive sampling probability.",
+          "steps": [
+            {
+              "label": "Sampling probability",
+              "question": "What is the chance of drawing the highest-error transition on a single draw?",
+              "hint": "Divide its priority of six by the sum of all four priorities.",
+              "answer": "0.6"
+            },
+            {
+              "label": "Importance factor",
+              "question": "What factor multiplies its sampled loss to recover the uniform expectation? Give four decimal places.",
+              "hint": "The target probability is one quarter. Divide that value by the sampling probability from the first step.",
+              "answer": "0.4167"
+            }
+          ],
+          "solution": "**0.6** is the sampling probability. The priority sum is ten and the largest term is six. This transition is therefore drawn more than twice as often as under a uniform policy.\n\n**0.4167** is the importance factor, from `0.25/0.6 = 5/12`. Its expected contribution is `0.6 × 5/12 = 0.25` times the loss, the same as under uniform sampling.\n\nThe two smallest priorities each receive a factor of 2.5. Full correction can increase the variance of individual updates. Normalizing or clipping the factors changes their interpretation, so state the exact rule when comparing replay policies.",
+          "code": "priority = [1, 1, 2, 6]\nfirst = max(priority) / sum(priority)\nsecond = 1 / (len(priority) * first)\n\nprint('Sampling probability', first)\nprint('Importance factor', second)"
         }
       }
     ],
@@ -32041,7 +32121,7 @@
         "why": "The standard deviation is the square root of the variance. Taking a square root multiplies its logarithm by one half.",
         "code": "import torch\n\ntorch.manual_seed(4)\nmu = torch.tensor(0.7, requires_grad=True)\nlogvar = torch.tensor(0.0, requires_grad=True)\nnoise = torch.randn(100000)\nz = mu + (logvar / 2).exp() * noise\nsample = torch.autograd.grad(z.square().mean(), (mu, logvar))\nexact = torch.stack((2 * mu, logvar.exp())).detach()\nkl = 0.5 * (mu.square() + logvar.exp() - 1 - logvar)\nprint(\"sample gradient\", torch.stack(sample))\nprint(\"population\", exact, \"KL\", round(kl.item(), 4))\ntorch.testing.assert_close(torch.stack(sample), exact, rtol=0, atol=0.03)",
         "ref": "https://arxiv.org/abs/1312.6114",
-        "minutes": 75,
+        "minutes": 90,
         "req": null,
         "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)",
         "predict": "At mean 0.7 and log variance zero, what are the two population derivatives?",
@@ -32348,6 +32428,26 @@
             76.838,
             77.0
           ]
+        },
+        "application": {
+          "title": "Recover the derivative with respect to log variance",
+          "text": "A Gaussian encoder predicts mean `μ = 1` and log variance `v = log(4)`. For a saved standard normal draw `ε = −0.5`, its latent sample is `z = μ + exp(v/2)ε`. A downstream decoder incurs loss `(z − 3)²/2`.\n\nDifferentiate with the same noise draw held fixed. The requested derivative is with respect to the log variance. This matters because the standard deviation is the square root of the variance.",
+          "steps": [
+            {
+              "label": "Sampled latent value",
+              "question": "What latent value does this saved noise draw produce for the given mean and log variance?",
+              "hint": "The standard deviation is `exp(log(4)/2) = 2`. Multiply it by the noise and add the mean.",
+              "answer": "0"
+            },
+            {
+              "label": "Log-variance derivative",
+              "question": "What is the derivative of the decoder loss with respect to v at this sample?",
+              "hint": "The derivative of z with respect to v is `exp(v/2)ε/2`. Multiply it by the prediction error `z − 3`.",
+              "answer": "1.5"
+            }
+          ],
+          "solution": "**0** is the latent sample. The offset is `2 × (−0.5) = −1`, which cancels the mean of one.\n\n**1.5** is the log-variance derivative. The derivative of z is −0.5 and the loss derivative with respect to z is −3. Multiplying gives `(−3) × (−0.5) = 1.5`.\n\nA positive gradient would reduce the log variance on a descent step. This observation describes a particular noise draw. Repeating the calculation with independent noise can yield different signs, so estimate the expected gradient across draws before interpreting the training direction.",
+          "code": "from math import exp, log\n\nmu, log_var, noise = 1, log(4), -.5\nscale = exp(log_var / 2)\nfirst = mu + scale * noise\nsecond = (first - 3) * scale * noise / 2\n\nprint('Sampled latent value', first)\nprint('Log-variance derivative', second)"
         }
       },
       {
@@ -32367,7 +32467,7 @@
         "why": "At generation time there is no input to encode. The learned decoder consumes a draw from the prior.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(7)\ntorch.set_num_threads(1)\npatterns = torch.tensor([[1.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 1.0]])\nx = patterns.repeat(32, 1)\nencoder = nn.Linear(4, 2)\ndecoder = nn.Sequential(nn.Linear(1, 12), nn.Tanh(), nn.Linear(12, 4))\nopt = torch.optim.Adam([*encoder.parameters(), *decoder.parameters()], lr=0.02)\nfor step in range(401):\n    mu, logvar = encoder(x).chunk(2, 1)\n    z = mu + (logvar / 2).exp() * torch.randn_like(mu)\n    reconstruction = F.binary_cross_entropy_with_logits(\n        decoder(z), x, reduction=\"sum\"\n    ) / len(x)\n    kl = 0.5 * (mu.square() + logvar.exp() - 1 - logvar).mean()\n    loss = reconstruction + kl\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n    if step in (0, 200, 400):\n        print(step, f\"reconstruction {reconstruction.item():.3f}   KL {kl.item():.3f}\")\nwith torch.no_grad():\n    sample = torch.bernoulli(decoder(torch.randn(1000, 1)).sigmoid())\n    count = (sample[:, None, :] == patterns).all(-1).sum(0)\n    print(\"pattern counts\", count.tolist(), \"valid\", count.sum().item(), \"/ 1000\")\n    assert torch.isfinite(loss) and 0 <= count.sum() <= 1000",
         "ref": "https://arxiv.org/abs/1312.6114",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)",
         "predict": "If four independent fair bits were generated without using the data, what fraction of the 16 possible strings would be valid?",
@@ -32681,6 +32781,26 @@
             3.0,
             0.14384
           ]
+        },
+        "application": {
+          "title": "Find the KL weight that changes the preferred encoder",
+          "text": "Two candidate encoders have been evaluated on the same inputs with the same decoder. Encoder A has mean reconstruction cost two nats and mean KL divergence of three nats. Encoder B has reconstruction cost four and KL divergence one.\n\nThe training objective is the reconstruction cost plus β times the KL divergence. Compare the candidates at `β = 0.5`, then find the value at which the optimizer would be indifferent between them.",
+          "steps": [
+            {
+              "label": "Objective for A",
+              "question": "What is A’s objective when the KL weight is one half?",
+              "hint": "Add two to one half of three. Compare this with B’s objective under the same weight.",
+              "answer": "3.5"
+            },
+            {
+              "label": "Break-even KL weight",
+              "question": "What value of β makes the two objective values equal for these encoders?",
+              "hint": "Solve `2 + 3β = 4 + β`.",
+              "answer": "1"
+            }
+          ],
+          "solution": "**3.5** is the objective for A. Encoder B has objective `4 + 0.5 × 1 = 4.5`. At this setting, A’s reconstruction advantage outweighs its larger KL penalty.\n\n**1** is the break-even weight. Moving the two KL terms to one side gives `2β = 2`. At that point both objectives equal five. Any larger weight favors B under these fixed measurements.\n\nChanging β in a real training loop also changes the encoder and decoder that are learned. This comparison concerns two already evaluated candidates. To study the training effect, fit each setting independently and report both components on a shared validation set.",
+          "code": "a, b = (2, 3), (4, 1)\nfirst = a[0] + .5 * a[1]\nsecond = (b[0] - a[0]) / (a[1] - b[1])\n\nprint('Objective for A', first)\nprint('Break-even KL weight', second)"
         }
       },
       {
@@ -32700,7 +32820,7 @@
         "why": "The derivative of negative log sigmoid approaches −1 as the score becomes very negative.",
         "code": "import torch\nfrom torch.nn.functional import softplus\n\ns = torch.tensor([-10.0, -3.0, 0.0, 3.0, 10.0], requires_grad=True)\nminimax = -softplus(s)\nnon_saturating = softplus(-s)\n(g1,) = torch.autograd.grad(minimax.sum(), s)\n(g2,) = torch.autograd.grad(non_saturating.sum(), s)\nfor score, a, b in zip(s.tolist(), g1.tolist(), g2.tolist()):\n    print(f\"logit {score:4.0f}   minimax {a:.5f}   non-saturating {b:.5f}\")\ntorch.testing.assert_close(g1, -s.sigmoid())\ntorch.testing.assert_close(g2, s.sigmoid() - 1)",
         "ref": "https://arxiv.org/abs/1406.2661",
-        "minutes": 75,
+        "minutes": 90,
         "req": null,
         "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)",
         "predict": "At a fake logit of −10, which objective gives a derivative with magnitude close to one?",
@@ -33007,6 +33127,26 @@
             0.6,
             -0.6
           ]
+        },
+        "application": {
+          "title": "Quantify the gradient reaching the generator",
+          "text": "A generator produces a scalar sample x. The discriminator gives a logit `s = 2x + b`. At the current sample its probability of being real is 0.1. The generator’s parameter θ changes x with derivative `dx/dθ = 0.25`.\n\nCompare the original minimax generator objective `log(1 − D)` with the non-saturating objective `−log D`. Hold the discriminator fixed while calculating both derivatives with respect to θ.",
+          "steps": [
+            {
+              "label": "Minimax derivative",
+              "question": "What signed derivative reaches θ from the minimax loss? Multiply the score derivative by the two local derivatives of the path to the parameter.",
+              "hint": "The derivative with respect to the logit is `−D`. The score slope with respect to x is two.",
+              "answer": "-0.05"
+            },
+            {
+              "label": "Non-saturating derivative",
+              "question": "What signed derivative reaches the generator parameter θ from the non-saturating loss?",
+              "hint": "Replace the logit derivative with `D − 1`. The path from the logit to θ is identical.",
+              "answer": "-0.45"
+            }
+          ],
+          "solution": "**-0.05** is the minimax derivative. The score derivative is −0.1, and the chain from the score to θ contributes `2 × 0.25 = 0.5`.\n\n**-0.45** is the non-saturating derivative. The score derivative is −0.9, so the full product is `−0.9 × 0.5`. Its magnitude is nine times larger.\n\nBoth descent steps would increase θ locally. If the discriminator’s input slope fell to zero, both derivatives would vanish. Check the individual factors of the chain rule before attributing a stalled generator to the choice of loss alone.",
+          "code": "d, discriminator_slope, generator_slope = .1, 2, .25\npath = discriminator_slope * generator_slope\nfirst = -d * path\nsecond = (d - 1) * path\n\nprint('Minimax derivative', first)\nprint('Non-saturating derivative', second)"
         }
       },
       {
@@ -33026,7 +33166,7 @@
         "why": "Disabling gradients for the discriminator’s parameters preserves its input derivative. Disabling graph recording for the whole forward pass removes that derivative.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn.functional import softplus\n\ntorch.manual_seed(8)\ntorch.set_num_threads(1)\nshift = nn.Parameter(torch.tensor(0.0))\njudge = nn.Linear(1, 1)\ng_opt = torch.optim.Adam([shift], lr=0.02, betas=(0.5, 0.99))\nd_opt = torch.optim.Adam(judge.parameters(), lr=0.03, betas=(0.5, 0.99))\nfor step in range(501):\n    real = 2 + torch.randn(128, 1)\n    fake = shift + torch.randn(128, 1)\n    judge.requires_grad_(True)\n    d_loss = (softplus(-judge(real)) + softplus(judge(fake.detach()))).mean()\n    d_opt.zero_grad()\n    d_loss.backward()\n    d_opt.step()\n\n    judge.requires_grad_(False)\n    g_loss = softplus(-judge(fake)).mean()\n    g_opt.zero_grad()\n    g_loss.backward()\n    g_opt.step()\n    if step in (0, 100, 250, 500):\n        print(\n            f\"{step}   shift {shift.item():.3f}   D loss {d_loss.item():.3f}   G loss {g_loss.item():.3f}\"\n        )\nassert torch.isfinite(shift) and shift.grad is not None",
         "ref": "https://arxiv.org/abs/1406.2661",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)",
         "predict": "If both distributions have the same unit variance, which shift would make them identical?",
@@ -33371,6 +33511,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Diagnose a generator that matches the mean and misses a mode",
+          "text": "The target distribution puts equal mass on `−2` and `+2`. A generator always emits zero. A second generator emits either `−2` or `+2` with equal probability. A discriminator constrained to a linear logit is trained with equal real and fake class weights.\n\nThe two generators have the same mean. A simple nonlinear feature, the square of the sample, can reveal how their output distributions differ. Compare the target and the collapsed generator using that feature.",
+          "steps": [
+            {
+              "label": "Difference in means",
+              "question": "What is the target mean minus the collapsed generator’s mean? Use the given probabilities exactly.",
+              "hint": "The two target values cancel. The collapsed generator always returns zero.",
+              "answer": "0"
+            },
+            {
+              "label": "Difference in second moments",
+              "question": "What is the target’s expected squared value minus the collapsed generator’s expected squared value?",
+              "hint": "Square each possible value before averaging. Both target modes then give the same result.",
+              "answer": "4"
+            }
+          ],
+          "solution": "**0** is the difference in means. The target’s two equally weighted values average to zero, matching the collapsed generator’s output.\n\n**4** is the difference in second moments. Both target modes have squared value four. The collapsed generator has squared value zero. Its samples have no spread even though its mean is correct.\n\nA linear logistic discriminator with balanced classes has zero weight and bias gradients at the zero-logit solution because the class means agree. Adding a squared feature enables a threshold on distance from zero. This example shows how the discriminator’s representation can determine which generator errors are visible.",
+          "code": "real, fake = [-2, 2], [0, 0]\ndef moment(values, power):\n    return sum(x**power for x in values) / len(values)\n\nfirst = moment(real, 1) - moment(fake, 1)\nsecond = moment(real, 2) - moment(fake, 2)\n\nprint('Difference in means', first)\nprint('Difference in second moments', second)"
         }
       }
     ],
@@ -33413,7 +33573,7 @@
         "why": "Each step multiplies the previous signal by a square root. The product of those factors is the square root of their product.",
         "code": "import numpy as np\n\nrng = np.random.default_rng(6)\nn = 50000\nretention = np.linspace(0.995, 0.88, 20)\nx = np.full(n, 2.0)\nfor a in retention:\n    x = np.sqrt(a) * x + np.sqrt(1 - a) * rng.normal(size=n)\nbar = retention.prod()\nmean, variance = 2 * np.sqrt(bar), 1 - bar\ndirect = mean + np.sqrt(variance) * rng.normal(size=n)\nprint(f\"theory   mean {mean:.3f}   variance {variance:.3f}\")\nfor name, sample in [(\"chain\", x), (\"direct\", direct)]:\n    print(f\"{name:6}   mean {sample.mean():.3f}   variance {sample.var():.3f}\")\n    np.testing.assert_allclose(\n        [sample.mean(), sample.var()], [mean, variance], atol=0.025\n    )",
         "ref": "https://arxiv.org/abs/2006.11239",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)",
         "predict": "If the cumulative retention ᾱ is 0.25 and x₀ is 2, what mean and variance should the noisy observations have?",
@@ -33727,6 +33887,26 @@
             -0.00026,
             1.0
           ]
+        },
+        "application": {
+          "title": "Translate a signal-to-noise ratio into a training example",
+          "text": "A diffusion trainer uses `xₜ = √a x₀ + √(1 − a) ε`. The clean input and noise are independent, centered and have unit variance. The desired signal-to-noise ratio is three, measured as signal variance divided by noise variance.\n\nFor a particular training example, the clean value is two and the noise draw is −1. Find the retention a, then construct the noisy observation using that exact draw.",
+          "steps": [
+            {
+              "label": "Signal retention",
+              "question": "What value of a gives the requested ratio of three?",
+              "hint": "The signal contributes variance a and the noise contributes variance `1 − a`. Solve `a/(1 − a) = 3`.",
+              "answer": "0.75"
+            },
+            {
+              "label": "Noisy observation",
+              "question": "What scalar does the training example contain after applying the corruption rule? Give the answer to four decimal places.",
+              "hint": "Use the square roots of the two variance fractions as amplitude coefficients. Multiply them by two and minus one respectively.",
+              "answer": "1.2321"
+            }
+          ],
+          "solution": "**0.75** is the signal retention. The equation `a = 3(1 − a)` gives `4a = 3`. One quarter of the variance is due to noise.\n\n**1.2321** is the resulting observation. The exact value is `2√0.75 − √0.25 = √3 − 0.5`. The amplitude coefficients are approximately 0.866 and 0.5.\n\nThe signal-to-noise calculation describes the population. This particular sample contains a negative noise contribution that reduces the observed value. Treating a as an amplitude would give a different observation and a different population variance.",
+          "code": "snr = 3\nfirst = snr / (1 + snr)\nsecond = first**.5 * 2 - (1 - first)**.5\n\nprint('Signal retention', first)\nprint('Noisy observation', second)"
         }
       },
       {
@@ -33746,7 +33926,7 @@
         "why": "A mean can lie between support points. Zero balances the expected squared errors of two equally likely values.",
         "code": "import numpy as np\nfrom scipy.special import softmax\nfrom scipy.stats import norm\n\na, sigma = 0.8, 0.6\nclean = np.array([-1.0, 1.0])\ny = np.array([-1.0, -0.25, 0.0, 0.25, 1.0])\nlog_density = norm.logpdf(y[:, None], loc=a * clean, scale=sigma)\nprobability = softmax(log_density, axis=1)\nestimate = probability @ clean\nclosed = np.tanh(a * y / sigma**2)\nnp.testing.assert_allclose(estimate, closed, atol=1e-12)\nprint(\"observations\", y)\nprint(\"P(positive)\", probability[:, 1].round(3))\nprint(\"posterior mean\", estimate.round(3))\nprint(\"estimated noise\", ((y - a * estimate) / sigma).round(3))",
         "ref": "https://arxiv.org/abs/2208.11970",
-        "minutes": 75,
+        "minutes": 90,
         "req": null,
         "credit": "Luo · Understanding Diffusion Models, A Unified Perspective (2022)",
         "predict": "What should the estimate be at y = 0, and is that estimate a possible clean sample?",
@@ -34092,6 +34272,26 @@
             0.0,
             1.0
           ]
+        },
+        "application": {
+          "title": "Decide whether an uncertain denoiser should return a sign",
+          "text": "A clean signal takes values −1 and +1. Given a noisy observation, its posterior probability of +1 is 0.8. A downstream task can accept any real-valued estimate. Compare the squared error of the conditional mean with the error of always choosing the more likely sign.\n\nEvaluate both estimates under this single posterior distribution. The result concerns expected error for this observation. It does not require sampling any additional noise.",
+          "steps": [
+            {
+              "label": "Conditional mean",
+              "question": "What is the optimal estimate under squared error? Weight each possible clean value by its posterior probability.",
+              "hint": "Multiply +1 by 0.8 and −1 by 0.2. Add the two contributions.",
+              "answer": "0.6"
+            },
+            {
+              "label": "Excess error of the sign decision",
+              "question": "How much additional expected squared error comes from choosing +1 instead of the conditional mean?",
+              "hint": "Choosing +1 costs four on a negative outcome and zero on a positive outcome. The mean estimate has error variance `1 − mean²`.",
+              "answer": "0.16"
+            }
+          ],
+          "solution": "**0.6** is the conditional mean. It lies between the two possible clean values because both have nonzero probability. Its expected squared error is `1 − 0.6² = 0.64`.\n\n**0.16** is the excess error. Always choosing +1 incurs expected squared error `0.2 × 4 = 0.8`. The difference from 0.64 is 0.16.\n\nFor a classification task limited to the two legal signs, +1 minimizes the probability of a mistake, which is 0.2. The correct output depends on the loss and whether the downstream system permits an intermediate value.",
+          "code": "probability = .8\nfirst = probability - (1 - probability)\ndef risk(value):\n    return probability * (1-value)**2 + (1-probability) * (-1-value)**2\n\nsecond = risk(1) - risk(first)\n\nprint('Conditional mean', first)\nprint('Excess error of the sign decision', second)"
         }
       },
       {
@@ -34111,7 +34311,7 @@
         "why": "The squared loss trains a conditional mean noise estimate. The timestep helps the model interpret the observed coordinates.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(12)\ntorch.set_num_threads(1)\n\n\ndef draw(n):\n    clean = 2 * torch.randint(2, (n, 2)).float() - 1 + 0.05 * torch.randn(n, 2)\n    t = torch.rand(n, 1) * 0.98 + 0.01\n    eps = torch.randn_like(clean)\n    noisy = (1 - t).sqrt() * clean + t.sqrt() * eps\n    return torch.cat([noisy, t], dim=1), eps\n\n\ntest, truth = draw(4096)\nmodel = nn.Sequential(\n    nn.Linear(3, 64), nn.SiLU(), nn.Linear(64, 64), nn.SiLU(), nn.Linear(64, 2)\n)\nopt = torch.optim.Adam(model.parameters(), lr=0.005)\nfor _ in range(600):\n    x, target = draw(128)\n    loss = (model(x) - target).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.no_grad():\n    error = (model(test) - truth).square().mean(1)\n    low, high = test[:, 2] < 0.2, test[:, 2] > 0.8\n    print(f\"zero {truth.square().mean():.3f}   model {error.mean():.3f}\")\n    print(f\"low noise {error[low].mean():.3f}   high noise {error[high].mean():.3f}\")\n    assert error.mean() < truth.square().mean()",
         "ref": "https://arxiv.org/abs/2006.11239",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Ho, Jain & Abbeel · Denoising Diffusion Probabilistic Models (2020)",
         "predict": "Near pure noise, should a good predictor return something closer to the noisy input or to zero?",
@@ -34402,6 +34602,26 @@
             0.36,
             0.09
           ]
+        },
+        "application": {
+          "title": "Convert a noise-prediction error into a clean-image error",
+          "text": "A diffusion model receives an observation `y = 0.6x + 0.8ε`. The clean scalar is two, and its actual noise draw is −0.5. The model predicts noise −0.2 instead.\n\nEstimate x from the observed value and predicted noise. Then evaluate how much the noise prediction error changes the reconstructed clean value. Use the signed error convention `estimate − truth`.",
+          "steps": [
+            {
+              "label": "Observed value",
+              "question": "What value y is passed to the network for this example?",
+              "hint": "Multiply two by 0.6 and add the noise contribution `0.8 × (−0.5)`.",
+              "answer": "0.8"
+            },
+            {
+              "label": "Signed reconstruction error",
+              "question": "What is the clean estimate minus the true value? Rearrange the observation equation using the predicted noise.",
+              "hint": "Subtract `0.8 × (−0.2)` from y and divide by 0.6. Compare the result with two.",
+              "answer": "-0.4"
+            }
+          ],
+          "solution": "**0.8** is the observation. The clean contribution is 1.2 and the noise contribution is −0.4.\n\n**-0.4** is the signed reconstruction error. The estimated clean value is `(0.8 + 0.16)/0.6 = 1.6`. Subtracting two gives −0.4.\n\nThe noise estimate is 0.3 too high. The conversion multiplies that error by `−0.8/0.6`. A small error can grow when the clean coefficient becomes small. Examine errors at each noise level before interpreting a single averaged loss.",
+          "code": "clean, actual, predicted = 2, -.5, -.2\nfirst = .6 * clean + .8 * actual\nsecond = (first - .8 * predicted) / .6 - clean\n\nprint('Observed value', first)\nprint('Signed reconstruction error', second)"
         }
       },
       {
@@ -34421,7 +34641,7 @@
         "why": "At zero stochasticity each step is a deterministic function of the current value and the selected signal strengths.",
         "code": "import numpy as np\n\ninitial = np.random.default_rng(42).standard_normal(4096)\n\n\ndef sample(start, steps):\n    x = start.copy()\n    schedule = np.linspace(0.01, 1.0, steps + 1)\n    for a, b in zip(schedule, schedule[1:]):\n        sigma = np.sqrt(1 - a * a)\n        clean = np.tanh(a * x / sigma**2)\n        noise = (x - a * clean) / sigma\n        x = b * clean + np.sqrt(1 - b * b) * noise\n    return x\n\n\nfor steps in (1, 4, 16, 64):\n    generated = sample(initial, steps)\n    distance = np.abs(np.abs(generated) - 1).mean()\n    print(\n        f\"{steps:2} steps   distance {distance:.4f}   positive {(generated > 0).mean():.3f}\"\n    )\n    np.testing.assert_array_equal(generated, sample(initial, steps))\n    assert np.isfinite(generated).all()",
         "ref": "https://arxiv.org/abs/2010.02502",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Song, Meng & Ermon · Denoising Diffusion Implicit Models (2020)",
         "predict": "With a single jump from almost pure noise to a clean estimate, will most samples land near zero or near the valid modes?",
@@ -34702,6 +34922,26 @@
             0.421875,
             0.578125
           ]
+        },
+        "application": {
+          "title": "Compare two schedules when the denoiser is exact",
+          "text": "A deterministic sampler begins with a scalar observation `y = 1.4` at signal amplitude 0.6 and noise amplitude 0.8. The denoiser correctly recovers the clean value one. There is no extra random noise added during sampling.\n\nThe sampler can jump directly to the clean endpoint or stop first at a level with signal amplitude 0.8 and noise amplitude 0.6. Reuse the inferred noise when forming that intermediate state. At the intermediate state the denoiser again returns the exact clean value.",
+          "steps": [
+            {
+              "label": "Inferred noise",
+              "question": "What noise value is consistent with the initial observation and the exact clean value?",
+              "hint": "Subtract the initial clean contribution `0.6 × 1` from 1.4 and divide by 0.8.",
+              "answer": "1"
+            },
+            {
+              "label": "Intermediate state",
+              "question": "What scalar does the sampler produce at the intermediate level? Use the same clean and noise estimates.",
+              "hint": "Combine the clean estimate with amplitude 0.8 and the inferred noise with amplitude 0.6.",
+              "answer": "1.4"
+            }
+          ],
+          "solution": "**1** is the inferred noise. The initial observation is `0.6 × 1 + 0.8 × 1 = 1.4`.\n\n**1.4** is the intermediate state. Its two contributions are `0.8 × 1` and `0.6 × 1`. The amplitudes have changed, but this particular combination produces the same observed number.\n\nThe final clean endpoint is one for either route because the denoiser is exact and the final noise coefficient is zero. A learned denoiser may assign different estimates at the two levels even when the observed value is the same. Time conditioning is essential to distinguish those inputs.",
+          "code": "initial, clean = 1.4, 1.\nfirst = (initial - .6*clean) / .8\nsecond = .8*clean + .6*first\n\nprint('Inferred noise', first)\nprint('Intermediate state', second)"
         }
       }
     ],
@@ -34744,7 +34984,7 @@
         "why": "With a probability target, kl_div takes log predictions first and target probabilities second. Batchmean averages the summed per-class divergences over examples.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(5)\ntorch.set_num_threads(1)\nx = torch.tensor([[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]])\nteacher = torch.tensor(\n    [[7.0, 3.0, 0.0], [0.0, 6.0, 2.0], [0.0, 2.0, 6.0], [4.0, 0.0, 2.0]]\n)\ntemperature = 3.0\ntarget = (teacher / temperature).softmax(-1)\nstudent = nn.Linear(2, 3)\nopt = torch.optim.Adam(student.parameters(), lr=0.05)\nfor step in range(151):\n    logits = student(x)\n    soft = (\n        F.kl_div((logits / temperature).log_softmax(-1), target, reduction=\"batchmean\")\n        * temperature**2\n    )\n    hard = F.cross_entropy(logits, teacher.argmax(1))\n    loss = 0.7 * soft + 0.3 * hard\n    if step in (0, 50, 150):\n        hits = (logits.argmax(1) == teacher.argmax(1)).sum().item()\n        print(\n            f\"{step}   scaled KL {soft.item():.3f}   hard CE {hard.item():.3f}   agreement {hits}/4\"\n        )\n    if step == 0:\n        start = loss.item()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nassert loss.item() < start",
         "ref": "https://arxiv.org/abs/1503.02531",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Hinton, Vinyals & Dean · Distilling the Knowledge in a Neural Network (2015)",
         "predict": "For teacher scores [7, 3, 0], which of the two losing classes should receive more probability after smoothing?",
@@ -35028,6 +35268,26 @@
             -0.119048,
             -0.47619
           ]
+        },
+        "application": {
+          "title": "Combine teacher and label gradients for a difficult example",
+          "text": "A student assigns probabilities `[0.5, 0.3, 0.2]` to three classes. Its teacher assigns `[0.7, 0.2, 0.1]`. The labeled answer is the second class. At temperature one, the objective gives weight 0.75 to the teacher loss and 0.25 to the ordinary cross-entropy.\n\nFor this example, both losses have logit gradients equal to the student probabilities minus the corresponding target distribution. The teacher and the hard label disagree about the most likely class.",
+          "steps": [
+            {
+              "label": "Effective first target",
+              "question": "What target probability does the combined objective assign to the first class?",
+              "hint": "The hard target gives the first class probability zero. The teacher gives it 0.7.",
+              "answer": "0.525"
+            },
+            {
+              "label": "Second logit gradient",
+              "question": "What is the derivative of the combined loss with respect to the second student logit?",
+              "hint": "The effective second target is `0.75 × 0.2 + 0.25 × 1`. Subtract that target from the student’s second probability.",
+              "answer": "-0.1"
+            }
+          ],
+          "solution": "**0.525** is the effective first target. The weighted sum of the two target distributions is `[0.525, 0.4, 0.075]`. Its entries add to one.\n\n**-0.1** is the gradient for the second logit. The student gives that class probability 0.3, while the combined target is 0.4. A gradient descent step would raise the second logit.\n\nThe other two derivatives are −0.025 and 0.125. They sum with the second derivative to zero. At a different distillation temperature, the two loss terms can involve different student distributions and the simple target mixture may no longer apply.",
+          "code": "teacher, hard, student = [.7, .2, .1], [0, 1, 0], [.5, .3, .2]\ntarget = [.75*t + .25*y for t, y in zip(teacher, hard)]\nfirst = target[0]\nsecond = student[1] - target[1]\n\nprint('Effective first target', first)\nprint('Second logit gradient', second)"
         }
       },
       {
@@ -35047,7 +35307,7 @@
         "why": "Matrix multiplication distributes over addition. Agreement tests the implementation and says nothing on its own about task quality.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(20)\nbase = torch.randn(12, 16)\ntarget = base + torch.randn(12, 2) @ torch.randn(2, 16)\nx, test = torch.randn(128, 16), torch.randn(32, 16)\na = nn.Parameter(0.1 * torch.randn(2, 16))\nb = nn.Parameter(torch.zeros(12, 2))\nopt = torch.optim.Adam([a, b], lr=0.05)\n\n\ndef adapted(x):\n    return x @ base.T + (x @ a.T) @ b.T\n\n\nfor _ in range(300):\n    loss = (adapted(x) - x @ target.T).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nwith torch.no_grad():\n    merged = base + b @ a\n    torch.testing.assert_close(adapted(test), test @ merged.T, atol=1e-5, rtol=1e-5)\n    print(\"trainable\", a.numel() + b.numel(), \"full\", base.numel())\n    print(f\"target MSE {(adapted(test) - test @ target.T).square().mean():.7f}\")\n    print(f\"merge max error {(adapted(test) - test @ merged.T).abs().max():.2g}\")",
         "ref": "https://arxiv.org/abs/2106.09685",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Hu et al. · LoRA, Low-Rank Adaptation of Large Language Models (2021)",
         "predict": "With 16 inputs, 12 outputs and rank two, how many weights can the adapter train? How many would a full update need?",
@@ -35355,6 +35615,26 @@
               ]
             ]
           }
+        },
+        "application": {
+          "title": "Check a merged adapter against the original projection",
+          "text": "A frozen two-input, two-output layer has weight matrix `W = [[1, 0], [0, 2]]`. A rank-one adapter has `A = [1, −1]` and column `B = [2, 1]ᵀ`. Its scale is `α/r = 0.5`. The input column vector is `[4, 2]ᵀ`.\n\nThe inference service wants to merge the adapter into the base matrix. It should compute `W + 0.5 BA`. Before deploying, compare the adapter’s intermediate value with the first output from the merged projection.",
+          "steps": [
+            {
+              "label": "Adapter bottleneck value",
+              "question": "What single number does the adapter produce after applying A to the input, before applying B or the scale?",
+              "hint": "Multiply `[1, −1]` by the input column vector. Subtract the second coordinate from the first.",
+              "answer": "2"
+            },
+            {
+              "label": "First merged output",
+              "question": "What is the first coordinate of the final adapted output, including the original layer?",
+              "hint": "The base layer gives four on that coordinate. Add the scaled correction from the first row of B.",
+              "answer": "6"
+            }
+          ],
+          "solution": "**2** is the bottleneck value. The adapter extracts the input difference `4 − 2`. Multiplying by B gives `[4, 2]ᵀ`, and scaling by one half gives the correction `[2, 1]ᵀ`.\n\n**6** is the first merged output. The base output is `[4, 4]ᵀ`, so the adapted output is `[6, 5]ᵀ`. The merged matrix is `[[2, −1], [0.5, 1.5]]` and gives the same result.\n\nA merge that omits the scale would return eight in the first coordinate. A second accidental application of an already merged adapter would produce the same error here. Check several inputs and ensure each update is applied once.",
+          "code": "x = [4, 2]\na, b = [1, -1], [2, 1]\nfirst = sum(w*v for w,v in zip(a, x))\nsecond = x[0] + .5 * b[0] * first\n\nprint('Adapter bottleneck value', first)\nprint('First merged output', second)"
         }
       },
       {
@@ -35374,7 +35654,7 @@
         "why": "Every float32 scale occupies four bytes. Packed weights and scales both belong in the storage budget.",
         "code": "import torch\n\ntorch.manual_seed(11)\nw = torch.randn(8, 32)\nw[0] *= 100\nw[1] *= 0.01\nw[2] = 0\nx = torch.randn(128, 32)\nfor per_row in (False, True):\n    limit = w.abs().amax(1, keepdim=True) if per_row else w.abs().max()\n    scale = torch.where(limit > 0, limit / 127, torch.ones_like(limit))\n    codes = (w / scale).round().clamp(-127, 127).to(torch.int8)\n    restored = codes.float() * scale\n    error = (x @ restored.T - x @ w.T).square().mean(0)\n    total = codes.numel() * codes.element_size() + scale.numel() * scale.element_size()\n    print(\n        \"per row\",\n        per_row,\n        \"bytes\",\n        total,\n        \"small row nonzeros\",\n        codes[1].count_nonzero().item(),\n    )\n    print(f\"small row MSE {error[1]:.3g}   mean MSE {error.mean():.3g}\")\n    assert (w - restored).abs().le(scale / 2 + 1e-5).all()",
         "ref": "https://arxiv.org/abs/1712.05877",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Jacob et al. · Quantization and Training of Neural Networks (2017)",
         "predict": "If the largest magnitude is 127, which weights round to zero under a single tensor-wide scale?",
@@ -35611,6 +35891,26 @@
             0.0016,
             0.136931
           ]
+        },
+        "application": {
+          "title": "Reconstruct a quantized dot product with nonzero offsets",
+          "text": "A quantized input uses integer codes `[13, 8, 12]`, zero point ten and scale 0.2. A weight row uses integer codes `[4, −1, 2]`, zero point one and scale 0.1. For each input or weight, recover its real value with `scale × (code − zero point)`.\n\nA runtime subtracts both zero points, accumulates the integer products and rescales the sum. There is no bias. Check the integer accumulator and the resulting real-valued output.",
+          "steps": [
+            {
+              "label": "Integer accumulator",
+              "question": "What sum does the runtime obtain after subtracting the two zero points and multiplying the corresponding integer entries?",
+              "hint": "The centered codes are `[3, −2, 2]` and `[3, −2, 1]`.",
+              "answer": "15"
+            },
+            {
+              "label": "Real output",
+              "question": "What is the real dot product after applying the input and weight scales to the integer accumulator?",
+              "hint": "Each product contains one input scale and one weight scale. Their product is 0.02.",
+              "answer": "0.3"
+            }
+          ],
+          "solution": "**15** is the accumulator. The three products are `3 × 3 = 9`, `(−2) × (−2) = 4` and `2 × 1 = 2`. Their sum is fifteen.\n\n**0.3** is the real output. Multiply by `0.2 × 0.1 = 0.02`. Equivalently, the restored input `[0.6, −0.4, 0.4]` and weights `[0.3, −0.2, 0.1]` give `0.18 + 0.08 + 0.04`.\n\nAn implementation that multiplies raw codes would produce a sum of 68. The product of the two scales alone cannot correct that offset error. A test with nonzero zero points catches a defect that a symmetric encoding can hide.",
+          "code": "codes, weights = [13, 8, 12], [4, -1, 2]\nfirst = sum((x-10) * (w-1) for x,w in zip(codes, weights))\nsecond = first * .2 * .1\n\nprint('Integer accumulator', first)\nprint('Real output', second)"
         }
       },
       {
@@ -35630,7 +35930,7 @@
         "why": "Each generated position contributes one more key and one more value per head. A cache trades memory for reuse.",
         "code": "import torch\nfrom torch.nn import functional as F\n\ntorch.manual_seed(8)\nq, k, v = torch.randn(3, 1, 2, 6, 4)\nfull = F.scaled_dot_product_attention(q, k, v, is_causal=True)\nkeys, values = k[:, :, :0], v[:, :, :0]\nout = []\nfor t in range(q.size(2)):\n    keys = torch.cat([keys, k[:, :, t : t + 1]], dim=2)\n    values = torch.cat([values, v[:, :, t : t + 1]], dim=2)\n    latest = F.scaled_dot_product_attention(\n        q[:, :, t : t + 1], keys, values, is_causal=False\n    )\n    out.append(latest)\ncached = torch.cat(out, dim=2)\ntorch.testing.assert_close(cached, full)\nprint(\"cache bytes\", sum(t.numel() * t.element_size() for t in (keys, values)))\nprint(\"max error\", f\"{(cached - full).abs().max():.2g}\")",
         "ref": "https://huggingface.co/docs/transformers/en/cache_explanation",
-        "minutes": 80,
+        "minutes": 95,
         "req": null,
         "credit": "Hugging Face Transformers · How caching works",
         "predict": "For batch one, two heads, six positions, head width four and float32, how many bytes do the keys and values together occupy?",
@@ -35870,6 +36170,26 @@
             4224,
             6.5
           ]
+        },
+        "application": {
+          "title": "Fit a decoder cache under a memory ceiling",
+          "text": "A decoder stores keys and values for twelve layers. Each layer has eight query heads and two shared key-value heads. The head width is 64 and each cached scalar uses two bytes. The batch contains one sequence.\n\nReserve 48 mebibytes exclusively for the cache. One mebibyte is `2²⁰` bytes. Ignore padding, metadata and allocator overhead. Find the memory cost of one token and the longest sequence that fits.",
+          "steps": [
+            {
+              "label": "Cache bytes per token",
+              "question": "How many bytes do the keys and values for one token occupy across all twelve layers?",
+              "hint": "Count two tensors, two key-value heads, 64 coordinates, two bytes and twelve layers.",
+              "answer": "6144"
+            },
+            {
+              "label": "Maximum cached tokens",
+              "question": "How many complete token positions fit in the 48-mebibyte budget?",
+              "hint": "Convert the budget to bytes and divide by the per-token cost. Keep only whole positions.",
+              "answer": "8192"
+            }
+          ],
+          "solution": "**6144** bytes are needed per token. Each layer stores `2 × 2 × 64 = 256` scalars for keys and values. That is 512 bytes per layer and `12 × 512` bytes across the whole decoder.\n\n**8192** tokens fit. The budget is `48 × 1048576 = 50331648` bytes. Dividing by 6,144 gives 8,192.\n\nUsing eight independent key-value heads would quadruple the cache cost and reduce the limit to 2,048 positions. This calculation budgets only the stored keys and values. A real serving system also needs space for weights, active requests and temporary computation.",
+          "code": "layers, kv_heads, width, bytes_per_scalar = 12, 2, 64, 2\nfirst = 2 * layers * kv_heads * width * bytes_per_scalar\nsecond = (48 * 2**20) // first\n\nprint('Cache bytes per token', first)\nprint('Maximum cached tokens', second)"
         }
       }
     ],

@@ -258,7 +258,7 @@ function catalog() {
 function home() {
   main.innerHTML = `<section class="hero wrap"><div class="intro"><div class="kicker">Interactive deep learning course</div>
  <h1>PyTorch <em>Atlas</em></h1>
- <p>From your first tensor to a working GPT. Derive a result, test it in Python and debug your models in <a class="libraryLink" href="#library/workshop">${keys.length} workshops</a>.</p>
+ <p>From your first tensor to a working GPT. Test your ideas in <a class="libraryLink" href="#library/workshop">${keys.length} workshops</a> and apply them to <a class="libraryLink" href="#library/apply">realistic problems</a>.</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">${state.last ? "Continue learning" : "Start learning"} ${icon("arrow-right")}</a><a class="outline" href="#play">${icon("box", 19)} Open playground</a></div>
  <div class="stats">${icon("layers-3", 17)} ${modules.length} modules <span></span> <a class="libraryLink" href="#library">${icon("book-open", 17)} ${keys.length} lessons</a> <span></span> ${icon("circle-play", 17)} ${Object.keys(films).length} films</div></div>
  <a class="heroart machine" href="#classics"><img src="assets/editions/machine.webp" width="1500" height="844" fetchpriority="high" alt="A paper tape curls into a cutaway neural computer with a loss surface on its screen"><div><small>FEATURE</small> Classic experiments ${icon("arrow-up-right", 15)}</div></a></section>
@@ -428,13 +428,11 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
     state.investigated.push(id);
     save();
   });
-  if (l.application) {
-    $("#copyApplication").onclick = copyCode(l.application.code);
-    wireApplication(l.application, state.applied.includes(id), () => {
-      state.applied.push(id);
-      save();
-    });
-  }
+  $("#copyApplication").onclick = copyCode(l.application.code);
+  wireApplication(l.application, state.applied.includes(id), () => {
+    state.applied.push(id);
+    save();
+  });
   wireRepair(l.repair, state.repaired.includes(id), { syntax, esc }, () => {
     state.repaired.push(id);
     save();
@@ -631,17 +629,14 @@ function progress() {
   const nextCheck = priority.find((id) => !state.calculated.includes(id));
   const nextRepair = priority.find((id) => !state.repaired.includes(id));
   const nextWorkshop = priority.find((id) => !state.investigated.includes(id));
-  const problems = lessons.filter((l) => l.application);
-  const nextProblem = priority.find(
-    (id) => findLesson(id).application && !state.applied.includes(id),
-  );
+  const nextProblem = priority.find((id) => !state.applied.includes(id));
   const ready = queue(state, lessons).length;
   main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, review dates, bookmarks, predictions and notes are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
  <div class="summary"><h2>${pct()}% complete</h2><progress aria-label="Course progress" value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of ${keys.length} lessons · ${state.passed.length} checks passed · ${state.solved.length} / ${Object.keys(challenges).length} calculations · ${state.saved.length} bookmarks</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">Continue ${icon("arrow-right")}</a><a class="outline" href="#practice">Quick review${ready ? " · " + ready + " ready" : ""}</a><button class="outline" id="export">${icon("download")} Export</button><button class="outline" id="import">${icon("upload")} Import</button><input type="file" accept=".json" hidden></div></div>
  <div class="row progressMath"><a href="#lesson/${nextCheck || keys[0]}/worked">${icon("circle-check", 18)} ${nextCheck ? "Next worked example" : "Revisit the examples"} ${icon("arrow-right", 15)}</a><span>${state.calculated.length} / ${keys.length} numerical checks passed</span></div>
  <div class="row progressWorkshops"><a href="#lesson/${nextWorkshop || keys[0]}/workshop">${icon("flask-conical", 18)} ${nextWorkshop ? "Next workshop" : "Revisit the workshops"} ${icon("arrow-right", 15)}</a><span>${state.investigated.length} / ${keys.length} workshop checks passed · <a href="#library/workshop">Browse all</a></span></div>
- ${problems.length ? `<div class="row progressApplications"><a href="#lesson/${nextProblem || problems[0].id}/apply">${icon("flask-conical", 18)} ${nextProblem ? "Next application problem" : "Revisit application problems"} ${icon("arrow-right", 15)}</a><span>${state.applied.length} / ${problems.length} problems solved · <a href="#library/apply">Browse all</a></span></div>` : ""}
+ <div class="row progressApplications"><a href="#lesson/${nextProblem || keys[0]}/apply">${icon("flask-conical", 18)} ${nextProblem ? "Next application problem" : "Revisit application problems"} ${icon("arrow-right", 15)}</a><span>${state.applied.length} / ${keys.length} problems solved · <a href="#library/apply">Browse all</a></span></div>
  <div class="row progressRepairs"><a href="#lesson/${nextRepair || keys[0]}/debug">${icon("flask-conical", 18)} ${nextRepair ? "Next debugging exercise" : "Revisit the debugging exercises"} ${icon("arrow-right", 15)}</a><span>${state.repaired.length} / ${keys.length} programs repaired · <a href="#library/debug">Browse all</a></span></div>
  <div class="row progressExercises"><a href="#exercises">${icon("flask-conical", 18)} Coding exercises ${icon("arrow-right", 15)}</a><span>${state.coded.length} / ${modules.length} marked complete</span></div>
  <div class="path-progress">${[["Core curriculum", core, "#home"], ...studios.map((s) => [s.title, classicModules.filter((m) => m.level === s.title), "#classics/" + s.art])].map(([title, group, url]) => `<a href="${url}"><span>${title}</span><b>${completedIn(group)} / ${lessonsOf(group).length}</b><progress aria-label="${title}" value="${completedIn(group)}" max="${lessonsOf(group).length}"></progress></a>`).join("")}</div>

@@ -138,9 +138,7 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
     <details id="experimentOutput"><summary>Compare with the experiment output</summary>
     <p>Recorded on CPU with Python 3.12.16 on Apple silicon. Library versions and numerical precision can affect the last digits.</p>
     <pre tabindex="0">Loading example…</pre></details>`;
-  const menu = Object.entries(sections).filter(
-    ([part]) => part !== "apply" || lesson.application,
-  );
+  const menu = Object.entries(sections);
   const picker = menu.map(
     ([part, label], index) =>
       `<option value="${part}">${String(index + 1).padStart(2, "0")} · ${label}</option>`,
@@ -161,9 +159,7 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
     lab: title("lab", "Python lab"),
     tour: section("walkthrough"),
     next: section("experiment", code + prose(experiment.after)),
-    apply: lesson.application
-      ? renderApplication(lesson, { esc, syntax, icon })
-      : "",
+    apply: renderApplication(lesson, { esc, syntax, icon }),
     challenge: section(
       "challenge",
       `<details><summary>Get a hint</summary>${prose(challenge.hint)}</details><details><summary>Worked solution</summary>${prose(challenge.solution)}</details>`,
@@ -349,20 +345,16 @@ export function listeningGuide(lesson, order) {
         ...spokenPart(workshop.task),
       ],
     ],
-    ...(lesson.application
-      ? [
-          [
-            sections.apply,
-            [
-              ...spokenPart(lesson.application),
-              ...lesson.application.steps.flatMap((step) => [
-                step.label,
-                step.question,
-              ]),
-            ],
-          ],
-        ]
-      : []),
+    [
+      sections.apply,
+      [
+        ...spokenPart(lesson.application),
+        ...lesson.application.steps.flatMap((step) => [
+          step.label,
+          step.question,
+        ]),
+      ],
+    ],
     [
       sections.challenge,
       [

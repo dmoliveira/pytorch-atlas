@@ -126,12 +126,11 @@ export function renderWorkshop(lesson, module, { esc, syntax, icon }) {
         ${prose(w.solution)}
       </details>
     </section>
+    <a class="nextWorkshop" href="#lesson/${id}/apply">Apply · ${esc(lesson.application.title)} ${icon("arrow-right", 16)}</a>
     ${
-      lesson.application
-        ? `<a class="nextWorkshop" href="#lesson/${id}/apply">Apply · ${esc(lesson.application.title)} ${icon("arrow-right", 16)}</a>`
-        : following
-          ? `<a class="nextWorkshop" href="#lesson/${following.id}/workshop">Next workshop · ${esc(following.workshop.title)} ${icon("arrow-right", 16)}</a>`
-          : `<a class="nextWorkshop" href="#exercise/${String(lesson.i + 1).padStart(2, "0")}">Module coding exercise ${icon("arrow-right", 16)}</a>`
+      following
+        ? `<a class="nextWorkshop" href="#lesson/${following.id}/workshop">Next workshop · ${esc(following.workshop.title)} ${icon("arrow-right", 16)}</a>`
+        : `<a class="nextWorkshop" href="#exercise/${String(lesson.i + 1).padStart(2, "0")}">Module coding exercise ${icon("arrow-right", 16)}</a>`
     }
   </section>`;
 }

@@ -120,24 +120,23 @@ for i, m in enumerate(course, 1):
                 len(grid) >= 2 and all(len(row) == len(grid[0]) for row in grid)
                 for grid in case["views"].values()
             ), slug
-        if "application" in lab:
-            problem = lab["application"]
-            assert (
-                problem["title"] in workbook and problem["title"] not in applications
+        problem = lab["application"]
+        assert (
+            problem["title"] in workbook and problem["title"] not in applications
+        ), slug
+        applications.add(problem["title"])
+        assert problem["text"] in workbook and problem["code"] in source, slug
+        assert (
+            problem["solution"] in workbook and problem["solution"] not in source
+        ), slug
+        assert len(problem["steps"]) == 2, slug
+        for step in problem["steps"]:
+            assert all(
+                step[key] in workbook for key in ("label", "question", "hint")
             ), slug
-            applications.add(problem["title"])
-            assert problem["text"] in workbook and problem["code"] in source, slug
-            assert (
-                problem["solution"] in workbook and problem["solution"] not in source
-            ), slug
-            assert len(problem["steps"]) == 2, slug
-            for step in problem["steps"]:
-                assert all(
-                    step[key] in workbook for key in ("label", "question", "hint")
-                ), slug
-            assert workbook.index(problem["steps"][1]["question"]) < workbook.index(
-                problem["solution"]
-            ), slug
+        assert workbook.index(problem["steps"][1]["question"]) < workbook.index(
+            problem["solution"]
+        ), slug
         figure = lab["figure"]
         assert f"#lesson/{slug}/figure)" in workbook, slug
         assert figure["prompt"] in workbook and figure["title"] in workbook
@@ -166,7 +165,7 @@ for i, m in enumerate(course, 1):
             r"/Users/|Traceback|FAILED|/home/|[A-Za-z]:\\\\", outputs[slug]
         ), slug
 assert len(programs) == len(cases) == len(questions) == len(workshops) == len(ids)
-assert len(applications) == 4 * len(list((docs.parent / "applications").glob("*.md")))
+assert len(applications) == len(ids)
 print(f"{len(applications)} application problems checked against the notebooks")
 print(f"{len(workshops)} workshops checked against the notebooks")
 print(f"{len(repairs)} debugging starters and their proposed repairs checked")
@@ -229,7 +228,6 @@ routes = {
         f"lesson/{lab['id']}/apply"
         for m in course
         for lab in m["lessons"]
-        if "application" in lab
     ),
     *(f"lesson/{lab['id']}/workshop" for m in course for lab in m["lessons"]),
     *(
@@ -290,12 +288,8 @@ for page in docs.parent.glob("*.md"):
         for table in re.findall(r"(?:^\| .*\|$\n)+", body, flags=re.M):
             assert len(set(r.count("|") for r in table.splitlines())) == 1, table[:100]
         for slug in ids:
-            for part in ["", "/figure", "/experiment", "/debug", "/workshop"]:
+            for part in ["", "/figure", "/experiment", "/debug", "/workshop", "/apply"]:
                 assert f"#lesson/{slug}{part})" in body, (slug, part)
-        for m in course:
-            for lab in m["lessons"]:
-                if "application" in lab:
-                    assert f"#lesson/{lab['id']}/apply)" in body
     if page.name == "CLASSICS.md":
         for m in course:
             if "guide" in m:

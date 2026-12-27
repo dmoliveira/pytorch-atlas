@@ -67,7 +67,6 @@ export function library(main, activity, { modules, state, icon, esc, mark }) {
       if (track.value && track.value !== m.level) return "";
       const rows = m.lessons
         .map((l, j) => {
-          if (k === "apply" && !l.application) return "";
           const complete = records.includes(l.id);
           if (
             (progress.value === "open" && complete) ||

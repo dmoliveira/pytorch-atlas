@@ -135,12 +135,11 @@ try {
     );
   }
   await page.selectOption("#shelfActivity", "apply");
-  const applications = lessons.filter((l) => l.application);
   assert.deepEqual(
     await page
       .locator(".shelfModule li a")
       .evaluateAll((links) => links.map((a) => a.getAttribute("href"))),
-    applications.map((l) => `#lesson/${l.id}/apply`),
+    lessons.map((l) => `#lesson/${l.id}/apply`),
   );
   await page.click(".library .back");
   await page.click('[data-level="Advanced"]');
@@ -383,7 +382,7 @@ try {
   assert.match(await page.innerText(".progressWorkshops"), /1 \/ 112/);
   assert.match(
     await page.innerText(".progressApplications"),
-    new RegExp(`1 / ${applications.length}`),
+    new RegExp(`1 / ${lessons.length}`),
   );
   await page.setInputFiles("input[type=file]", {
     name: "bad.json",
@@ -1041,29 +1040,24 @@ try {
   for (const l of lessons) {
     await go("lesson/" + l.id, '[data-mark="' + l.id + '"]');
     assert.equal(await page.innerText("h1"), l.title);
-    assert.equal(
-      await page.locator(".lessonMap a").count(),
-      l.application ? 10 : 9,
-    );
-    if (l.application) {
-      const answers = l.application.steps.map((step) => step.answer);
-      const checked = await page.evaluate((answers) => {
-        const form = document.getElementById("applyForm");
-        form.querySelectorAll("input").forEach((field, i) => {
-          field.value = answers[i];
-        });
-        form.requestSubmit();
-        return Array.from(
-          form.querySelectorAll('[role="status"]'),
-          (e) => e.textContent,
-        );
-      }, answers);
-      assert.deepEqual(checked, ["Correct", "Correct"], l.id);
-      assert.equal(
-        await page.textContent(".applicationSolution pre code"),
-        l.application.code,
+    assert.equal(await page.locator(".lessonMap a").count(), 10);
+    const answers = l.application.steps.map((step) => step.answer);
+    const checked = await page.evaluate((answers) => {
+      const form = document.getElementById("applyForm");
+      form.querySelectorAll("input").forEach((field, i) => {
+        field.value = answers[i];
+      });
+      form.requestSubmit();
+      return Array.from(
+        form.querySelectorAll('[role="status"]'),
+        (e) => e.textContent,
       );
-    }
+    }, answers);
+    assert.deepEqual(checked, ["Correct", "Correct"], l.id);
+    assert.equal(
+      await page.textContent(".applicationSolution pre code"),
+      l.application.code,
+    );
     const variants = await page.evaluate(() => {
       const root = document.querySelector(".debugCase");
       const inspect = () => {
@@ -1235,13 +1229,13 @@ try {
   assert(await page.isVisible(".shelfResults p"));
   await go("library/apply", "#shelfActivity");
   await page.selectOption("#shelfState", "finished");
-  assert.equal(await page.locator(".shelfDone").count(), applications.length);
+  assert.equal(await page.locator(".shelfDone").count(), lessons.length);
   await page.selectOption("#shelfState", "open");
   assert(await page.isVisible(".shelfResults p"));
   await go("progress", ".progressRepairs");
   assert.match(
     await page.innerText(".progressApplications"),
-    new RegExp(`${applications.length} / ${applications.length}`),
+    new RegExp(`${lessons.length} / ${lessons.length}`),
   );
   assert.match(await page.innerText(".progressRepairs"), /112 \/ 112/);
   assert.match(await page.innerText(".progressWorkshops"), /112 \/ 112/);
