@@ -1,5 +1,24 @@
 # Validation record
 
+## Workshops and application problems
+
+Each of the [112 lessons](LESSONS.md) now includes a workshop and a two-part application problem. The study times allow an estimated 25 minutes for a workshop and 15 minutes for the application. The reference runs used an Apple silicon Mac with Python 3.12.16, PyTorch 2.16.0, NumPy 2.5.5, SciPy 1.18.1, scikit-learn 1.10.0 and the [extended libraries](extended.txt). The [course workflow](https://github.com/dmoliveira/pytorch-atlas/actions/workflows/course.yml) also runs the portable programs on Linux.
+
+| Check | Observed result |
+| --- | --- |
+| `python scripts/run_workshops.py` | All 112 programs reproduced the [reference measurements](workshops/results.json). This covers 540 comparison settings, 112 additional cases and 39 matrices. The transfer experiment permits one prediction to change near the decision boundary across CPU libraries. |
+| `python scripts/applications.py` | Recomputed all 224 answers from the supplied inputs and compared them with the worked solutions at the displayed precision. |
+| `python scripts/build.py --check` and `python tests/content.py` | Confirmed the generated lesson data, code, predictions, hints and solutions in 28 notebooks. Checked 1,204 distinct course and repository links. |
+| `python tests/calculations.py` and `python tests/figures.py` | Independently checked 112 numerical targets and 1,385 figure settings. |
+| `python scripts/run_notebooks.py` | All 28 modules passed with fresh Jupyter kernels on Linux. Modules 01, 08, 11, 15, 21 and 28 also passed locally. After a 180-second timeout in the LeNet cell, `python scripts/run_notebooks.py 21 28` passed both modules. The optional Apple conversion runs separately. |
+| `npm test` and `ATLAS_URL=https://dmoliveira.github.io/pytorch-atlas/ npm test` | The local preview and GitHub Pages passed the Chromium suite. This includes the plots, downloads, numerical grading, search, direct links, hints, solutions, saved answers, backup restoration and accessibility checks. |
+
+The browser review also checked all 112 application layouts at 320, 390, 850, 1,240 and 1,440 pixels. A separate plot check covered 1,764 bars across 365 measurement columns at five widths. The published files matched the build byte for byte, including all 28 notebooks and all 14 video files. The video files also served partial requests.
+
+`python scripts/run_workshops.py 11` compared two Gloo workers against a single full batch. With one row on rank zero and five on rank one, the average of the two local gradients was −19. Scaling by the global count recovered the full-batch gradient of −30.3333.
+
+`ATLAS_COREML=1 python scripts/run_workshops.py 10` selected MPS for the PyTorch device checks. Core ML matched all five reference outputs and decisions with both `CPU_ONLY` and `CPU_AND_NE`. Actual operator placement remains unverified. Core ML Tools 9.0 reported that the installed PyTorch and XGBoost versions were newer than its tested versions.
+
 ## Expanded lessons
 
 The following checks cover the [112 chapters](LESSONS.md), their figures, companion programs and debugging exercises. The extra Python programs ran on an Apple silicon Mac using Python 3.12.16, PyTorch 2.16.0 on CPU, NumPy 2.5.5, pandas 3.1.2, SciPy 1.18.1 and scikit-learn 1.10.0. The reader was checked with Chromium and Playwright.

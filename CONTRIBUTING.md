@@ -25,6 +25,26 @@ Start with [the first tensor chapter](chapters/01/shapes.md). The [chapter parse
 
 After rebuilding, follow the [lesson index](LESSONS.md) to check the article, links and notebook. Verify that search finds the new heading and that the library links to the correct activity. Keep the existing lesson and section IDs stable so saved links and progress remain valid.
 
+## Write a workshop
+
+Each module has four workshops in `workshops/NN.md`. Start with [the motor measurements](workshops/01.md) and [the parser](scripts/workshops.py). Keep the lesson IDs in module order. Give the module one title and each workshop a heading of the form `## slug · Title`.
+
+1. Introduce a concrete question in at least three paragraphs. Use the next two headings to derive a result and describe the experiment before the student runs it.
+2. Supply a standalone Python block with an assertion that checks the underlying idea. Put three to ten settings in `rows` and one new setting in `probe`. Each row begins with a unique setting followed by two to four finite Python numbers. Use a single table header and mark the quantity to predict in bold. When a grid of values helps explain the result, add a `views` dictionary of named rectangular matrices.
+3. Explain the measured pattern. Ask for the new case, add a hint as a blockquote, then give the numerical derivation under `### Worked solution`. Include a follow-up question that changes an assumption.
+4. Run `python scripts/run_workshops.py 1 --record candidate.json` with a fresh path and the relevant module number. Review the results before copying those entries into [the reference measurements](workshops/results.json). Rebuild with `python scripts/build.py`, then run `python scripts/run_workshops.py 1` to verify the result.
+5. Check the lesson on a narrow screen. Open the plot, select a quantity and compare two rows. Test the download with and without `--reveal`. In the notebook the prediction and reveal cell follows the exercise.
+
+## Write an application problem
+
+Add the four problems for a module to `applications/NN.md` using [the tensor examples](applications/01.md). The [application parser](scripts/applications.py) builds the web questions and notebook cells from the same source.
+
+1. Give each case a heading of the form `## slug · Title` in module order. Introduce a concrete situation, specify the available data and name the assumptions needed to solve it.
+2. Add two `###` headings using the names and units of the quantities to calculate. Under each heading, write one question and a separate hint as a blockquote. Make the second question use or interpret the first quantity.
+3. Under `### Worked solution`, start the two explanation paragraphs with the numerical answers in bold. The number of decimal places controls grading. Derive both results and explain how a changed assumption would affect the conclusion.
+4. Finish the case with a short Python block that computes `first` and `second` from the inputs. Use standard library tools so the checks run in the static reader job. Keep the calculation independent of previously executed notebook cells.
+5. Run `python scripts/applications.py 1` for a single module or `python scripts/applications.py` for the full collection. Rebuild and check the direct lesson link, search result and notebook. Test a partially correct answer and confirm the completion badge appears only after both answers are correct.
+
 ## Maintain a coding exercise
 
 The [reference directory](solutions/) contains one file per module. Its four opening paragraphs supply the title, problem, hint and explanation. Then come imports, the reference function with a one-line signature, a `check(fn)` function and the script entry point. Keep the problem self-contained. Test a normal input, a boundary case and a plausible error. State required shapes, conventions and tie rules.
@@ -40,8 +60,10 @@ python scripts/build.py --check
 python tests/content.py
 python tests/calculations.py
 python tests/figures.py
+python scripts/applications.py
 python scripts/run_experiments.py
 python scripts/check_repairs.py
+python scripts/run_workshops.py
 python tests/exercises.py
 python scripts/run_labs.py --core
 python -m pip install -r extended.txt
