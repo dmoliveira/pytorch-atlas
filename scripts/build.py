@@ -13,6 +13,7 @@ from repair_cases import read_repairs, repair_cells
 
 from applications import DIRECTORY as APPLICATIONS
 from applications import application_cells, read_applications
+from projects import publish_projects
 from workshops import DIRECTORY, read_module, workshop_cells
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,6 +116,21 @@ def cell(kind, text):
     extra = dict(execution_count=None, outputs=[]) if kind == "code" else {}
     return dict(
         cell_type=kind, metadata={}, source=text.splitlines(keepends=True), **extra
+    )
+
+
+def notebook(path, cells):
+    nb = dict(
+        nbformat=4,
+        nbformat_minor=2,
+        metadata=dict(
+            kernelspec=dict(display_name="Python 3", language="python", name="python3")
+        ),
+        cells=cells,
+    )
+    emit(
+        path,
+        json.dumps(nb, ensure_ascii=False, indent=1) + "\n",
     )
 
 
@@ -394,20 +410,7 @@ def build():
                 **extra,
             )
         )
-        nb = dict(
-            nbformat=4,
-            nbformat_minor=2,
-            metadata=dict(
-                kernelspec=dict(
-                    display_name="Python 3", language="python", name="python3"
-                )
-            ),
-            cells=cells,
-        )
-        emit(
-            DOCS / "notebooks" / f"{i + 1:02}.ipynb",
-            json.dumps(nb, ensure_ascii=False, indent=1) + "\n",
-        )
+        notebook(DOCS / "notebooks" / f"{i + 1:02}.ipynb", cells)
     assert not measurements, f"Unused measurements {sorted(measurements)}"
     files = {lab["file"] for m in course for lab in m["lessons"]}
     assert len(files) == len(used) and files == {
@@ -421,6 +424,7 @@ def build():
     stray = set((ROOT / "chapters").glob("*/*.md")) - chapters
     assert not stray, f"Chapters outside the course: {sorted(stray)}"
     emit(DOCS / "course.json", json.dumps(course, ensure_ascii=False, indent=2) + "\n")
+    publish_projects(course, cell, emit, notebook)
     emit(ROOT / "LESSONS.md", lesson_guide(course))
     emit(ROOT / "CLASSICS.md", reading_guide(course))
     emit(ROOT / "EXERCISES.md", exercise_index(course))

@@ -14,7 +14,7 @@ import { wireLessonVoice, stopSpeech, wireNarration } from "./narration.js";
 import { exerciseList, exercise } from "./coding.js";
 import { review, validReviews, queue } from "./review.js";
 import { live } from "./live.js";
-import { study, studyLinks, studyFrom, boostingCurve } from "./studies.js";
+import { study, studyFrom, boostingCurve } from "./studies.js";
 import { challenges } from "./experiments.js";
 import { demos, mount } from "./playground.js";
 import { plate } from "./plates.js";
@@ -22,6 +22,13 @@ import { library } from "./library.js";
 import { renderWorkshop, wireWorkshop } from "./workshops.js";
 import { films } from "./films.js";
 import { projects } from "./projects.js";
+import {
+  projectIndex,
+  projectPage,
+  projectLinks,
+  projectProgress,
+  projectRecords,
+} from "./project.js";
 const $ = (s) => document.querySelector(s);
 const repo = "https://github.com/dmoliveira/pytorch-atlas",
   forum = repo + "/discussions",
@@ -65,6 +72,7 @@ const defaults = () => ({
   repaired: [],
   investigated: [],
   applied: [],
+  projects: {},
   last: "",
   lastSection: "",
 });
@@ -130,6 +138,7 @@ function validate(s) {
     repaired: [...new Set(s.repaired || [])],
     investigated: [...new Set(s.investigated || [])],
     applied: [...new Set(s.applied || [])],
+    projects: projectRecords(s.projects),
     last: s.last,
     lastSection: s.lastSection || "",
   };
@@ -385,6 +394,7 @@ python docs/labs/${filename}</pre><p>On Windows use <code>py</code> and activate
  <label class="notes">My notes<textarea placeholder="What did you predict? What changed?" rows="4"></textarea></label>
  <small>Saved in this browser · <a href="#progress">Export progress</a></small>
  ${l.j === 3 ? `<a class="experiment" href="#exercise/${num(i)}">${icon("flask-conical", 18)} Coding exercise · ${esc(m.challenge.title)} ${icon("arrow-right", 18)}</a>` : ""}
+ ${projectLinks(id, icon)}
  <div class="reading">${external(l.ref, l.credit ? "Read the original" : "Further reading")} <a class="reviewLink" href="#practice/${num(i)}">Review this module →</a> ${external(forum + "/categories/show-and-tell", "Share a result")}</div>
  <div class="row finish">${prev ? `<a href="#lesson/${prev}">${icon("arrow-left")} Previous</a>` : ""}<button class="outline" id="done">${icon("check")} ${done(id) ? "Completed" : "Mark complete"}</button><a class="primary" href="${next ? "#lesson/" + next : "#projects"}">${next ? "Next lesson" : "Projects"} ${icon("arrow-right")}</a></div></article></div>`;
   renderFigure($("#lessonFigure"), l, { esc, icon, repo, toast });
@@ -592,24 +602,6 @@ function play(id) {
       }
     };
 }
-function projectPage() {
-  main.innerHTML = `<div class="wrap narrow">${head("Eight semester projects", "Projects", "A suggested four-year path. Each semester, extend a lab into an independent investigation and ask a classmate to reproduce it.")}
- <a class="codingEntry" href="#exercises">Try a shorter coding exercise ${icon("arrow-right", 17)}</a>
- <h2>Replay a study</h2><p>Try the controls, inspect the measured results and reproduce the experiment in Python.</p>
- <div class="studyLinks">${studyLinks}</div><h2>Choose a semester</h2>
- ${projects
-   .map(
-     ([title, ids, brief, plan, submit], i) =>
-       `<details class="project" ${i === 0 ? "open" : ""}><summary><small>Year ${Math.floor(i / 2) + 1} · Semester ${1 + (i % 2)}</small>${title}</summary><p>${brief}</p><h3>Investigation</h3><p>${plan}</p><h3>Review criteria</h3><p>${submit}</p><div class="pills">${ids
-         .split(" ")
-         .map((id) => `<a href="#lesson/${id}">${findLesson(id).title}</a>`)
-         .join(
-           "",
-         )}</div>${i === 5 || i === 6 ? external(repo + "/blob/main/examples/" + (i === 5 ? "next_symbol" : "distributed_fit") + ".py", "Python starter") : ""}${external(forum + "/categories/show-and-tell", "Share your report")}</details>`,
-   )
-   .join("")}
- <section class="endblock"><h2>Peer review rubric</h2><p>Score each dimension from 0 to 2. A missing result earns 0, partial evidence earns 1 and reproducible evidence earns 2. Review data separation, baseline fairness, code correctness, uncertainty and communication. Include a command you ran and a finding that surprised you.</p>${external(repo + "/blob/main/PROJECTS.md", "Semester schedule and report template")}</section></div>`;
-}
 function saved() {
   main.innerHTML = `<div class="wrap">${head("Your library", "Bookmarks", "Return to saved modules and lessons. Use the bookmark icon to add or remove an item.")}
  <div class="cards grid">${modules.map((m, i) => (state.saved.includes(moduleKeys[i]) ? card(i) : "")).join("")}</div>
@@ -631,7 +623,7 @@ function progress() {
   const nextWorkshop = priority.find((id) => !state.investigated.includes(id));
   const nextProblem = priority.find((id) => !state.applied.includes(id));
   const ready = queue(state, lessons).length;
-  main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, review dates, bookmarks, predictions and notes are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
+  main.innerHTML = `<div class="wrap narrow">${head("Student dashboard", "My progress", storage ? "Progress, review dates, bookmarks, predictions, notes and project work are stored only in this browser. Export a copy before clearing site data or switching devices." : "Storage is unavailable. Export your data before closing this tab.")}
  <div class="summary"><h2>${pct()}% complete</h2><progress aria-label="Course progress" value="${state.done.length}" max="${keys.length}"></progress><p>${state.done.length} of ${keys.length} lessons · ${state.passed.length} checks passed · ${state.solved.length} / ${Object.keys(challenges).length} calculations · ${state.saved.length} bookmarks</p>
  <div class="row"><a class="primary" href="#lesson/${resume()}">Continue ${icon("arrow-right")}</a><a class="outline" href="#practice">Quick review${ready ? " · " + ready + " ready" : ""}</a><button class="outline" id="export">${icon("download")} Export</button><button class="outline" id="import">${icon("upload")} Import</button><input type="file" accept=".json" hidden></div></div>
  <div class="row progressMath"><a href="#lesson/${nextCheck || keys[0]}/worked">${icon("circle-check", 18)} ${nextCheck ? "Next worked example" : "Revisit the examples"} ${icon("arrow-right", 15)}</a><span>${state.calculated.length} / ${keys.length} numerical checks passed</span></div>
@@ -639,6 +631,7 @@ function progress() {
  <div class="row progressApplications"><a href="#lesson/${nextProblem || keys[0]}/apply">${icon("flask-conical", 18)} ${nextProblem ? "Next application problem" : "Revisit application problems"} ${icon("arrow-right", 15)}</a><span>${state.applied.length} / ${keys.length} problems solved · <a href="#library/apply">Browse all</a></span></div>
  <div class="row progressRepairs"><a href="#lesson/${nextRepair || keys[0]}/debug">${icon("flask-conical", 18)} ${nextRepair ? "Next debugging exercise" : "Revisit the debugging exercises"} ${icon("arrow-right", 15)}</a><span>${state.repaired.length} / ${keys.length} programs repaired · <a href="#library/debug">Browse all</a></span></div>
  <div class="row progressExercises"><a href="#exercises">${icon("flask-conical", 18)} Coding exercises ${icon("arrow-right", 15)}</a><span>${state.coded.length} / ${modules.length} marked complete</span></div>
+ ${projectProgress(state, icon)}
  <div class="path-progress">${[["Core curriculum", core, "#home"], ...studios.map((s) => [s.title, classicModules.filter((m) => m.level === s.title), "#classics/" + s.art])].map(([title, group, url]) => `<a href="${url}"><span>${title}</span><b>${completedIn(group)} / ${lessonsOf(group).length}</b><progress aria-label="${title}" value="${completedIn(group)}" max="${lessonsOf(group).length}"></progress></a>`).join("")}</div>
  <details class="progress-questions"><summary>Playground calculations <small>${state.solved.length}/${Object.keys(challenges).length}</small></summary><div class="pills">${Object.keys(
    challenges,
@@ -685,7 +678,7 @@ function progress() {
       const s = validate(JSON.parse(await f.text()));
       if (
         !confirm(
-          "Replace your progress, reviews, predictions, notes and bookmarks with this backup?",
+          "Replace your progress, project work, reviews, predictions, notes and bookmarks with this backup?",
         )
       )
         return;
@@ -762,10 +755,23 @@ function search() {
           })
           .join("")
       : "";
+    const projectMatches = terms.length
+      ? projects
+          .filter((p) => {
+            const name = normalize("semester projects " + p.id + " " + p.title);
+            return terms.every((q) => name.includes(q));
+          })
+          .map(
+            (p) =>
+              `<a href="#project/${p.id}"><small>Semester project</small>${esc(p.title)}</a>`,
+          )
+          .join("")
+      : "";
     const preferCoding = terms.some((q) => ["exercise", "coding"].includes(q));
     $("#hits").scrollTop = 0;
     $("#hits").innerHTML =
       modelLinks +
+        projectMatches +
         (preferCoding ? codingLinks : "") +
         hit
           .map(({ lesson: l, section }) => {
@@ -814,7 +820,7 @@ function render() {
         ? "exercises"
         : page === "live"
           ? "play"
-          : page === "study"
+          : page === "study" || page === "project"
             ? "projects"
             : page || "home",
   );
@@ -829,6 +835,17 @@ function render() {
     toggle,
     toast,
   };
+  const projectTools = {
+    state,
+    findLesson,
+    esc,
+    icon,
+    external,
+    repo,
+    forum,
+    save,
+    syntax,
+  };
   const routes = {
     home,
     library: (activity) =>
@@ -841,7 +858,8 @@ function render() {
     practice: (id) =>
       review(main, id, { state, modules, lessons, esc, syntax, save }),
     saved,
-    projects: projectPage,
+    projects: () => projectIndex(main, projectTools),
+    project: (id) => projectPage(main, id, projectTools),
     exercises: () => exerciseList(main, coding),
     exercise: (id) => exercise(main, id, coding),
   };

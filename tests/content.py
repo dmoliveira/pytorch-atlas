@@ -215,6 +215,32 @@ assert sum(c["target"] == c["generated"] for c in study["completions"]) == 34
 assert study["history"][-1]["validation"] < study["bigram"]
 print("Paired digit trials, all saved predictions and GPT training history checked")
 
+# Project sources, programs, workbooks and measured tables must agree.
+project_data = (
+    (docs / "projects.js").read_text().split("export const projects = ", 1)[1]
+)
+projects = json.loads(project_data.rstrip().removesuffix(";"))
+project_ids = {p["id"] for p in projects}
+measurements = json.loads((docs.parent / "projects/results.json").read_text())
+assert len(projects) == len(project_ids) == 8 and project_ids == measurements.keys()
+for extension in ("py", "ipynb"):
+    assert {p.stem for p in (docs / "projects").glob("*." + extension)} == project_ids
+for p in projects:
+    project = docs / "projects" / p["id"]
+    notebook = json.loads(project.with_suffix(".ipynb").read_text())
+    assert notebook["nbformat"] == 4
+    body = "\n".join("".join(c["source"]) for c in notebook["cells"])
+    assert project.with_suffix(".py").read_text() in body
+    assert p["rows"] == measurements[p["id"]] and len(p["steps"]) == 6
+    assert set(p["lessons"]) <= ids and all(
+        f"#lesson/{key}" in body for key in p["lessons"]
+    )
+    for step in [p["design"], p["lab"], p["analysis"], *p["steps"]]:
+        assert step["title"] in body and step["text"] in body
+    assert p["check"]["hint"] in body and p["check"]["solution"] in body
+    assert body.index(p["check"]["prompt"]) < body.index(p["check"]["solution"])
+print(f"{len(projects)} project workbooks, scripts and measurement tables checked")
+
 # Check the authored guide links against the published routes and repository files.
 site = "https://dmoliveira.github.io/pytorch-atlas/"
 paths = {m["guide"]["art"] for m in course if "guide" in m}
@@ -249,6 +275,7 @@ routes = {
     *(f"exercise/{i + 1:02}" for i in range(len(course))),
     *(f"practice/{i + 1:02}" for i in range(len(course))),
     "projects",
+    *(f"project/{slug}" for slug in project_ids),
     "study/digits",
     "live/digits",
     "live/language",

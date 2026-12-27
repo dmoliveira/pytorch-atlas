@@ -23,6 +23,9 @@ def main():
         "--mac", action="store_true", help="Execute optional Apple silicon cells"
     )
     parser.add_argument(
+        "--projects", action="store_true", help="Run the semester workbooks"
+    )
+    parser.add_argument(
         "numbers", nargs="*", type=int, help=f"Module numbers from 1 to {count}"
     )
     args = parser.parse_args()
@@ -34,8 +37,17 @@ def main():
         OPENBLAS_NUM_THREADS="1",
         MPLBACKEND="Agg",
     )
-    for n in args.numbers or range(1, count + 1):
-        path = ROOT / "docs/notebooks" / f"{n:02}.ipynb"
+    if args.projects:
+        if args.numbers or args.mac:
+            parser.error("Use --projects on its own for the semester workbooks")
+        paths = sorted((ROOT / "docs/projects").glob("*.ipynb"))
+        assert paths, "Generate the project notebooks with scripts/build.py"
+    else:
+        paths = [
+            ROOT / "docs/notebooks" / f"{n:02}.ipynb"
+            for n in args.numbers or range(1, count + 1)
+        ]
+    for path in paths:
         with tempfile.TemporaryDirectory() as tmp:
             notebook = nbformat.read(path, as_version=4)
             nbformat.validate(notebook)
