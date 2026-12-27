@@ -2,7 +2,7 @@ name: Course checks
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'chapters/**', 'repairs/**', 'workshops/**', 'examples/**', 'solutions/**', 'scripts/**', 'tests/**', '*.txt', '*.md', 'package*.json', '.github/workflows/course.yml']
+    paths: ['docs/**', 'chapters/**', 'repairs/**', 'workshops/**', 'applications/**', 'examples/**', 'solutions/**', 'scripts/**', 'tests/**', '*.txt', '*.md', 'package*.json', '.github/workflows/course.yml']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -22,6 +22,7 @@ jobs:
       - run: |
           python3 scripts/build.py --check
           python3 tests/content.py
+          python3 scripts/applications.py
           python3 tests/calculations.py
           python3 tests/figures.py
       - run: npm ci

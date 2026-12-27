@@ -10,6 +10,7 @@ const activities = {
   experiment: ["Experiments", (l) => l.chapter.experiment.title],
   debug: ["Debugging exercises", (l) => l.repair.title],
   workshop: ["Workshops", (l) => l.workshop.title],
+  apply: ["Application problems", (l) => l.application.title],
   challenge: ["Practice problems", (l) => l.chapter.challenge.title],
 };
 const num = (i) => String(i + 1).padStart(2, "0");
@@ -54,9 +55,11 @@ export function library(main, activity, { modules, state, icon, esc, mark }) {
         ? [state.repaired, "debugging exercise"]
         : k === "workshop"
           ? [state.investigated, "workshop check"]
-          : k === "worked"
-            ? [state.calculated, "numerical check"]
-            : [state.done, "lesson"];
+          : k === "apply"
+            ? [state.applied, "application problem"]
+            : k === "worked"
+              ? [state.calculated, "numerical check"]
+              : [state.done, "lesson"];
     const terms = normalize(field.value).split(" ").filter(Boolean);
     let count = 0;
     let finished = 0;
@@ -64,6 +67,7 @@ export function library(main, activity, { modules, state, icon, esc, mark }) {
       if (track.value && track.value !== m.level) return "";
       const rows = m.lessons
         .map((l, j) => {
+          if (k === "apply" && !l.application) return "";
           const complete = records.includes(l.id);
           if (
             (progress.value === "open" && complete) ||

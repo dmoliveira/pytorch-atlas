@@ -9,6 +9,7 @@ const sections = {
   experiment: "Experiment",
   debug: "Debug",
   workshop: "Workshop",
+  apply: "Apply",
   challenge: "Practice",
 };
 
@@ -81,8 +82,11 @@ function tableRows(block) {
   );
 }
 
-export function markup(text, esc) {
-  const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+export function markup(text, esc, tableHeading = "chapter-worked") {
+  const inline = (s) =>
+    esc(s)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/^\*\*(-?\d+(?:\.\d+)?)\*\*/, "<strong>$1</strong>");
   return text
     .split("\n\n")
     .map((p) => {
@@ -95,7 +99,7 @@ export function markup(text, esc) {
             `<tr><th scope="row">${label}</th>${cells.map((s) => `<td>${s}</td>`).join("")}</tr>`,
         )
         .join("");
-      return `<div class="tableScroll" tabindex="0" role="region" aria-labelledby="chapter-worked"><table aria-labelledby="chapter-worked"><thead><tr>${headings}</tr></thead><tbody>${body}</tbody></table></div>`;
+      return `<div class="tableScroll" tabindex="0" role="region" aria-labelledby="${tableHeading}"><table aria-labelledby="${tableHeading}"><thead><tr>${headings}</tr></thead><tbody>${body}</tbody></table></div>`;
     })
     .join("");
 }
@@ -134,14 +138,16 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
     <details id="experimentOutput"><summary>Compare with the experiment output</summary>
     <p>Recorded on CPU with Python 3.12.16 on Apple silicon. Library versions and numerical precision can affect the last digits.</p>
     <pre tabindex="0">Loading example…</pre></details>`;
-  const menu = Object.entries(sections);
+  const menu = Object.entries(sections).filter(
+    ([part]) => part !== "apply" || lesson.application,
+  );
   const picker = menu.map(
     ([part, label], index) =>
-      `<option value="${part}">0${index + 1} · ${label}</option>`,
+      `<option value="${part}">${String(index + 1).padStart(2, "0")} · ${label}</option>`,
   );
   const steps = menu.map(
     ([part, label], index) =>
-      `<a data-section="${part}" href="${link(part)}"><span>0${index + 1}</span>${label}</a>`,
+      `<a data-section="${part}" href="${link(part)}"><span>${String(index + 1).padStart(2, "0")}</span>${label}</a>`,
   );
   return {
     map: `<div role="navigation" aria-label="In this lesson" class="lessonMap">
@@ -155,10 +161,81 @@ export function renderChapter(lesson, { esc, syntax, icon }) {
     lab: title("lab", "Python lab"),
     tour: section("walkthrough"),
     next: section("experiment", code + prose(experiment.after)),
+    apply: lesson.application
+      ? renderApplication(lesson, { esc, syntax, icon })
+      : "",
     challenge: section(
       "challenge",
       `<details><summary>Get a hint</summary>${prose(challenge.hint)}</details><details><summary>Worked solution</summary>${prose(challenge.solution)}</details>`,
     ),
+  };
+}
+
+function renderApplication(lesson, { esc, syntax, icon }) {
+  const { application: problem, id } = lesson;
+  const prose = (text) => markup(text, esc, "chapter-apply");
+  const questions = problem.steps.map((step, i) => {
+    const places = step.answer.split(".")[1]?.length;
+    const rounding = places
+      ? ` · Round to ${places} decimal ${places === 1 ? "place" : "places"}`
+      : "";
+    return `<div class="applyStep">
+      <h3>${esc(step.label)}</h3>
+      <div id="applyPrompt${i}">${prose(step.question)}</div>
+      <div class="row">
+        <input aria-label="${esc(step.label)}${rounding}" aria-describedby="applyPrompt${i}" autocomplete="off" maxlength="80" placeholder="Number or fraction">
+        <span role="status"></span>
+      </div>
+      ${places ? `<small>Round to ${places} decimal ${places === 1 ? "place" : "places"}</small>` : ""}
+      <details><summary>Hint</summary>${prose(step.hint)}</details>
+    </div>`;
+  });
+  return `<section class="lessonPart application" aria-labelledby="chapter-apply">
+    <div class="row"><small>Apply what you learned</small><span id="applyPassed" hidden>${icon("circle-check", 16)} Passed</span></div>
+    <h2 id="chapter-apply" tabindex="-1"><a href="#lesson/${id}/apply">${esc(problem.title)}</a></h2>
+    ${prose(problem.text)}
+    <form id="applyForm">${questions.join("")}<button class="primary">Check both answers</button></form>
+    <details class="applicationSolution"><summary>Worked solution</summary>
+      ${prose(problem.solution)}
+      <div class="code"><div class="row"><small>Python check</small>
+      <button type="button" id="copyApplication" aria-label="Copy Python check">${icon("copy", 15)} Copy</button></div>
+      <pre tabindex="0"><code>${syntax(problem.code)}</code></pre></div>
+    </details>
+  </section>`;
+}
+
+export function wireApplication(problem, passed, onPass) {
+  const form = document.getElementById("applyForm");
+  const badge = document.getElementById("applyPassed");
+  badge.hidden = !passed;
+  const fields = [...form.querySelectorAll("input")];
+  const messages = [...form.querySelectorAll('[role="status"]')];
+  fields.forEach((field, i) => {
+    field.oninput = () => {
+      messages[i].textContent = "";
+      field.removeAttribute("aria-invalid");
+    };
+  });
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const results = fields.map((field, i) => {
+      const result = gradeQuantity(field.value, {
+        answer: problem.steps[i].answer,
+        question: "round to",
+      });
+      messages[i].textContent =
+        result === null
+          ? "Enter a number or fraction."
+          : result
+            ? "Correct"
+            : "Try again";
+      field.setAttribute("aria-invalid", String(!result));
+      return result;
+    });
+    if (results.every(Boolean) && badge.hidden) {
+      badge.hidden = false;
+      onPass();
+    }
   };
 }
 
@@ -272,6 +349,20 @@ export function listeningGuide(lesson, order) {
         ...spokenPart(workshop.task),
       ],
     ],
+    ...(lesson.application
+      ? [
+          [
+            sections.apply,
+            [
+              ...spokenPart(lesson.application),
+              ...lesson.application.steps.flatMap((step) => [
+                step.label,
+                step.question,
+              ]),
+            ],
+          ],
+        ]
+      : []),
     [
       sections.challenge,
       [

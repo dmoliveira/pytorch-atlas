@@ -30,7 +30,7 @@
         "why": "The time dimension disappears, leaving one number per sensor. To retain it, pass keepdim=True.",
         "code": "import torch\n\nx = torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])\nprint(x.shape, x.dtype, x.device)\nprint(\"Second sensor\", x[1])\nprint(\"Sensor means\", x.mean(dim=1))\ncentered = x - x.mean(dim=1, keepdim=True)\nprint(centered)\nassert torch.allclose(centered.mean(1), torch.zeros(2), atol=1e-6)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Tensor fundamentals",
         "predict": "What shape will the row means have with keepdim=True? Write the second sensor’s three centered readings.",
@@ -395,6 +395,26 @@
             9,
             8
           ]
+        },
+        "application": {
+          "title": "Find the machine with the largest temperature rise",
+          "text": "Two machines each have three probes. A short test records every probe at the start and end of a shift. The readings form a tensor with axes `[machine, probe, time]`. Each pair below gives the start and end temperatures in degrees Celsius.\n\n| Machine | Probe A | Probe B | Probe C |\n| --- | --- | --- | --- |\n| 0 | 18, 22 | 28, 30 | 38, 44 |\n| 1 | 21, 28 | 20, 23 | 25, 30 |\n\nThe technician wants to select the machine with the largest average rise, then check how much the readings on that machine vary. A hot machine can have a small rise if its probes started hot. Work with paired readings before combining the probes.",
+          "steps": [
+            {
+              "label": "Largest mean rise (°C)",
+              "question": "Subtract the start reading of each probe from its end reading. What is the larger of the two machine-level mean rises? Identify the machine as part of your reasoning.",
+              "hint": "Subtraction removes the time axis. The resulting matrix has two rows of three changes. Average across each row.",
+              "answer": "5"
+            },
+            {
+              "label": "Range of rises (°C)",
+              "question": "On the machine selected above, how far apart are the largest and smallest probe rises? Use the changes for that machine alone.",
+              "hint": "Keep the row that produced the larger mean. Subtract its smallest change from its largest.",
+              "answer": "4"
+            }
+          ],
+          "solution": "**5** degrees is the larger mean rise. Machine zero has changes `[4, 2, 6]` with mean four. Machine one has changes `[7, 3, 5]` with mean five. The result of `x[:, :, 1] - x[:, :, 0]` has shape `[2, 3]`, and averaging on axis one gives `[4, 5]`.\n\n**4** degrees is the range on machine one. Its smallest rise is three and its largest is seven. The largest final temperature belongs to machine zero. A selection based on final temperature would pick a different machine.\n\nA diagnostic for a tensor program is to permute the probe order and check that the two mean rises stay fixed. If the program takes the mean across machines by mistake, the output changes order when probes are permuted.",
+          "code": "readings = [[(18, 22), (28, 30), (38, 44)], [(21, 28), (20, 23), (25, 30)]]\nrises = [[end - start for start, end in row] for row in readings]\nwinner = max(rises, key=lambda row: sum(row) / len(row))\nfirst = sum(winner) / len(winner)\nsecond = max(winner) - min(winner)\n\nprint('Largest mean rise (°C)', first)\nprint('Range of rises (°C)', second)"
         }
       },
       {
@@ -414,7 +434,7 @@
         "why": "A clone allocates its own storage. Shape alone cannot tell you whether two tensors share memory.",
         "code": "import torch\n\nx = torch.arange(8).reshape(2, 4)\ny = x.T\nz = y.contiguous()\nprint(x.stride(), y.stride(), z.stride())\ny[1, 0] = 99\nprint(x, z)\nassert x[0, 1] == 99 and z[1, 0] == 1",
         "ref": "https://docs.pytorch.org/docs/stable/tensor_view.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Tensor views and contiguity",
         "predict": "When you assign 99 to the transposed view at [1, 0], which element of the original changes? Will the contiguous copy follow?",
@@ -604,6 +624,26 @@
             96,
             3
           ]
+        },
+        "application": {
+          "title": "Find a pixel in a padded camera buffer",
+          "text": "A camera sends a grayscale image with four visible rows and six visible columns. Its driver reserves eight 16-bit slots for each row so that each new row starts on a 16-byte boundary. The last two slots of each row are padding.\n\nAn inspection routine uses `crop = frame[1:4, 1:6:2]`. The crop shares the original buffer. It contains rows one through three and columns one, three and five. The first element of the original frame starts at byte offset zero.",
+          "steps": [
+            {
+              "label": "Pixel byte offset",
+              "question": "Where does crop entry `[2, 1]` start in the original camera buffer, measured in bytes from the beginning of the buffer?",
+              "hint": "Convert the crop indices to parent row and column. Use eight slots per row, then multiply the slot index by two.",
+              "answer": "54"
+            },
+            {
+              "label": "Next row jump (bytes)",
+              "question": "From this entry, how many bytes backward must you move to reach the entry in the previous crop row at the same column? Give the positive distance.",
+              "hint": "A vertical step in the crop moves one complete parent row. The horizontal sampling interval affects the column stride only.",
+              "answer": "16"
+            }
+          ],
+          "solution": "**54** bytes is the offset. The entry uses parent row `1 + 2 = 3` and column `1 + 2 × 1 = 3`. Its slot number is `3 × 8 + 3 = 27`. Each slot occupies two bytes.\n\n**16** bytes separates it from the same column of the previous row. The previous entry starts at byte 38. In element units the crop has offset nine and strides `[8, 2]`. Its logical shape is `[3, 3]`.\n\nIf you copy the crop into a contiguous buffer, the same logical entry is seven slots from the start of the new buffer. Comparing the two byte offsets is a useful check on a custom image reader.",
+          "code": "stride = 8\nslots = [[r * stride + c for c in range(1, 6, 2)] for r in range(1, 4)]\nfirst = 2 * slots[2][1]\nsecond = first - 2 * slots[1][1]\n\nprint('Pixel byte offset', first)\nprint('Next row jump (bytes)', second)"
         }
       },
       {
@@ -623,7 +663,7 @@
         "why": "Right alignment puts the two singleton axes over the spatial dimensions.",
         "code": "import torch\n\nx = torch.ones(2, 3, 4, 5)\nmeans = torch.tensor([1.0, 2.0, 3.0])\nout = x - means.view(1, 3, 1, 1)\nprint(out.shape, out[0, :, 0, 0])\nassert torch.equal(out[0, :, 0, 0], 1 - means)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/broadcasting.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Broadcasting semantics",
         "predict": "How many entries does each channel mean affect? Predict the three values at batch 0, row 0, column 0.",
@@ -804,6 +844,26 @@
             54,
             0
           ]
+        },
+        "application": {
+          "title": "Calibrate each channel before checking a limit",
+          "text": "A batch contains two recordings. Each recording has two channels and three samples per channel. The first recording is `[[1, 3, 5], [4, 6, 8]]`. The second is `[[2, 4, 6], [3, 5, 7]]`. The axes are `[recording, channel, sample]`.\n\nFor each channel, subtract its baseline before multiplying by its gain. The baselines are `[1, 4]` and the gains are `[2, 0.5]`. The same calibration is used for every recording. A diagnostic counts every calibrated sample strictly above four.",
+          "steps": [
+            {
+              "label": "Calibrated sample",
+              "question": "What value should appear at `[1, 1, 2]` after calibration? Write down the raw value and the channel’s two calibration constants.",
+              "hint": "The second channel uses baseline four and gain one half. Take the last sample of the second recording.",
+              "answer": "1.5"
+            },
+            {
+              "label": "Samples over the limit",
+              "question": "How many of the twelve calibrated values exceed four? Count all recordings and channels, keeping the comparison strict.",
+              "hint": "Apply the first channel’s calibration to both first rows. Check whether a value of exactly four qualifies.",
+              "answer": "3"
+            }
+          ],
+          "solution": "**1.5** is the calibrated value. The raw sample is seven, so the result is `(7 − 4) × 0.5`. The baseline and gain must each have shape `[1, 2, 1]` to vary across the channel axis and remain constant across recordings and samples.\n\n**3** values exceed four. The calibrated recordings are `[[0, 4, 8], [0, 1, 2]]` and `[[2, 6, 10], [−0.5, 0.5, 1.5]]`. Only eight, six and ten pass the test.\n\nThe recording and channel axes both have length two. Accidentally using calibration tensors of shape `[2, 1, 1]` would also run. A test that duplicates a recording should produce two identical calibrated copies, which helps expose this mistake.",
+          "code": "recordings = [[[1, 3, 5], [4, 6, 8]], [[2, 4, 6], [3, 5, 7]]]\ncalibration = [(1, 2), (4, .5)]\nvalues = [[[(x - base) * gain for x in channel]\n           for channel, (base, gain) in zip(row, calibration)] for row in recordings]\nfirst = values[1][1][2]\nsecond = sum(x > 4 for row in values for channel in row for x in channel)\n\nprint('Calibrated sample', first)\nprint('Samples over the limit', second)"
         }
       },
       {
@@ -823,7 +883,7 @@
         "why": "Six weights plus one bias per output gives nine.",
         "code": "import torch\nfrom torch.nn.functional import linear\n\nx = torch.tensor([[1.0, 2.0], [3.0, 4.0]])\nw = torch.tensor([[1.0, 0.0], [0.0, 1.0], [2.0, -1.0]])\nb = torch.tensor([0.0, 0.0, 1.0])\nscores = x @ w.T + b\nprint(scores)\ntorch.testing.assert_close(scores, linear(x, w, b))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Linear.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Linear layer shapes and weights",
         "predict": "For input [3, 4], compute the third score before and after adding the bias. Why is w transposed?",
@@ -1043,6 +1103,26 @@
             75.0,
             384
           ]
+        },
+        "application": {
+          "title": "Find the bottleneck for a new batch of orders",
+          "text": "A workshop makes two products. Each product consumes time at a mill and at an inspection station. A batch manager has the following per-unit times in minutes.\n\n| Product | Mill | Inspection |\n| --- | --- | --- |\n| A | 3 | 2 |\n| B | 1 | 4 |\n\nThe manager wants to produce four A units and three B units. Each station has twenty minutes available. The sales team requests more units of B. A matrix product can turn a row of quantities into the workload of each station.",
+          "steps": [
+            {
+              "label": "Inspection time (minutes)",
+              "question": "How many inspection minutes are needed for the original batch? Calculate the mill workload as well so that you can check both capacity constraints.",
+              "hint": "Multiply the order vector `[4, 3]` by the second column of the time matrix for inspection.",
+              "answer": "20"
+            },
+            {
+              "label": "Additional B units",
+              "question": "How many extra whole units of B can the shop produce without exceeding either station’s twenty-minute limit? Assume all original units must be made.",
+              "hint": "Subtract each station’s current workload from twenty. Divide each remaining capacity by that station’s cost per B unit and take the smaller whole number.",
+              "answer": "0"
+            }
+          ],
+          "solution": "**20** minutes are needed for inspection. Multiplying `[4, 3]` by the matrix gives workloads `[4 × 3 + 3 × 1, 4 × 2 + 3 × 4] = [15, 20]`. The input has one entry per product and the result has one per station.\n\n**0** additional B units fit. The mill has five minutes left, enough for five more units of B, but no inspection time remains. The second station is the bottleneck.\n\nTry moving four minutes of inspection to the next shift. With inspection capacity increased to twenty-four minutes, one additional B unit fits. The multiplication is unchanged. The new decision comes from comparing the work vector with a different capacity vector.",
+          "code": "times = [[3, 2], [1, 4]]\norder = [4, 3]\nwork = [sum(n * t for n, t in zip(order, column)) for column in zip(*times)]\nfirst = work[1]\nsecond = min((20 - used) // cost for used, cost in zip(work, times[1]))\n\nprint('Inspection time (minutes)', first)\nprint('Additional B units', second)"
         }
       }
     ],
@@ -1080,7 +1160,7 @@
         "why": "Backward accumulates gradients. An optimizer performs the update separately.",
         "code": "import torch\n\n\ndef loss(w):\n    return (3 * w - 6) ** 2\n\n\nw = torch.tensor(1.0, dtype=torch.float64, requires_grad=True)\nloss(w).backward()\nh = 1e-5\nestimate = (loss(w.detach() + h) - loss(w.detach() - h)) / (2 * h)\nprint(w.grad, estimate)\ntorch.testing.assert_close(w.grad, estimate)",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Automatic differentiation",
         "predict": "What is the sign and magnitude of the derivative at w = 1? Should a small descent step raise or lower w?",
@@ -1323,6 +1403,26 @@
             -1.0,
             0.5
           ]
+        },
+        "application": {
+          "title": "Find the missing path through a calibration curve",
+          "text": "A model uses one learned coefficient w twice. It first converts a raw sensor reading x to a corrected value `u = wx`. A second correction returns `p = u + wu`. The target is ten, and the loss is `(p − 10)²/2`.\n\nUse `x = 2` and `w = 1`. A colleague has accidentally detached u before computing `u + wu`. The prediction stays the same. Your task is to quantify how much of the gradient disappears.",
+          "steps": [
+            {
+              "label": "Full derivative",
+              "question": "What is the derivative of the loss with respect to w with both paths connected? Follow the derivative through u and through the direct use of w in the second correction.",
+              "hint": "The prediction is `x(w + w²)`. Its derivative is `x(1 + 2w)`. Multiply by the prediction error.",
+              "answer": "-36"
+            },
+            {
+              "label": "Detached derivative",
+              "question": "What signed derivative remains if both uses of u in the second correction refer to the same detached value? Treat that value as a constant during differentiation.",
+              "hint": "The derivative of `u + wu` with respect to w is just u when u is held constant.",
+              "answer": "-12"
+            }
+          ],
+          "solution": "**-36** is the full gradient. The forward values are `u = 2` and `p = 4`, making the loss derivative with respect to p equal to −6. Through u the derivative of p with respect to w is `(1 + w)x = 4`. Directly through the multiplication by w it is two. Together the paths contribute `−6 × (4 + 2)`.\n\n**-12** remains after detaching u. The direct route contributes `−6 × 2`. The missing part is −24, two thirds of the full gradient. A test that checks predictions and loss alone would miss this error.\n\nTo test the original model, compare its gradient with a central difference in w. The finite-difference calculation must recompute u at each perturbed value. Holding u fixed would check the altered computation instead.",
+          "code": "x, w = 2, 1\nu = w * x\nresidual = u + w * u - 10\nfirst = residual * (u + (1 + w) * x)\nsecond = residual * u\n\nprint('Full derivative', first)\nprint('Detached derivative', second)"
         }
       },
       {
@@ -1342,7 +1442,7 @@
         "why": "The multiplier is −0.5, so each step crosses the minimum with a smaller error.",
         "code": "import torch\n\nfor rate in (0.25, 0.75, 1.0, 1.1):\n    w = torch.tensor(0.0, requires_grad=True)\n    opt = torch.optim.SGD([w], lr=rate)\n    path = []\n    for _ in range(6):\n        opt.zero_grad()\n        loss = (w - 3).square()\n        loss.backward()\n        opt.step()\n        path.append(round(w.item(), 4))\n    print(rate, path)",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.optim.SGD.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Stochastic gradient descent",
         "predict": "The loss is (w − 3)² and w starts at zero. What are the first two iterates for a learning rate of 0.75?",
@@ -1605,6 +1705,26 @@
             256.0,
             8
           ]
+        },
+        "application": {
+          "title": "Use a line search to avoid an unstable step",
+          "text": "A training run is optimizing `L(w) = 5w²` from `w = 2`. The gradient is `10w`. A trial learning rate of 0.3 makes the loss increase. The optimizer can try a smaller rate without committing to the bad step.\n\nUse a simple backtracking rule. Compute each trial from the same original w. Accept the first rate for which the trial loss is strictly smaller than the original. On rejection halve the learning rate and try again.",
+          "steps": [
+            {
+              "label": "Accepted learning rate",
+              "question": "Which learning rate is accepted? Work through the first trial and its replacement, keeping the original gradient fixed throughout the search.",
+              "hint": "The proposed parameter is `2 − 20η`. The original loss is twenty. Check whether each candidate lies strictly between −2 and two.",
+              "answer": "0.15"
+            },
+            {
+              "label": "Accepted loss",
+              "question": "What loss results from the accepted update? Explain how the sign of the parameter changes even though the loss decreases.",
+              "hint": "Substitute the accepted rate into the trial parameter formula and square the resulting parameter.",
+              "answer": "5"
+            }
+          ],
+          "solution": "**0.15** is the first accepted rate. The initial trial gives `2 − 0.3 × 20 = −4` and loss eighty. Halving the rate gives `2 − 0.15 × 20 = −1`. The second proposal is closer to the minimum at zero.\n\n**5** is the new loss. The parameter crosses the minimum, so its sign changes. Its magnitude halves, bringing the squared loss down to one quarter of its original value.\n\nOn this quadratic the condition for strict contraction is `0 < η < 0.2`. A noisy minibatch can make a line search difficult to interpret if each trial uses different examples. Evaluate all candidate rates on the same batch when isolating step size.",
+          "code": "w, rate = 2., .3\nloss = lambda value: 5 * value**2\nwhile loss(w - rate * 10 * w) >= loss(w):\n    rate /= 2\nfirst = rate\nsecond = loss(w - rate * 10 * w)\n\nprint('Accepted learning rate', first)\nprint('Accepted loss', second)"
         }
       },
       {
@@ -1624,7 +1744,7 @@
         "why": "Clearing inside the accumulation window discards earlier contributions.",
         "code": "import torch\n\nx = torch.arange(1.0, 5.0)\nw = torch.tensor(0.0, requires_grad=True)\n((w * x - 1) ** 2).mean().backward()\nfull = w.grad.clone()\nw.grad = None\nfor chunk in x.split([1, 3]):\n    (((w * chunk - 1) ** 2).sum() / len(x)).backward()\nprint(full, w.grad)\ntorch.testing.assert_close(full, w.grad)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/amp_examples.html#gradient-accumulation",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Gradient accumulation",
         "predict": "How much does the one-row chunk contribute to the full gradient? How much comes from the other three rows?",
@@ -1893,6 +2013,26 @@
             -0.2273,
             -0.2857
           ]
+        },
+        "application": {
+          "title": "Clip one gradient after bringing two workers together",
+          "text": "Two workers contribute gradient sums `[6, 0]` and `[0, 8]`. Each processed two examples. You want the gradient of the mean loss across all four examples, followed by clipping to Euclidean norm two.\n\nThe training system can clip each worker’s gradient before combining them, or combine the gradients and then clip. Clipping is nonlinear, so the order changes the result. Use the rule `g × min(1, 2/‖g‖)`.",
+          "steps": [
+            {
+              "label": "Global gradient norm",
+              "question": "What is the magnitude of the combined mean gradient before clipping? Use the sum of the worker contributions and the total example count.",
+              "hint": "Divide both entries of `[6, 8]` by four. Compute the square root of the sum of their squares.",
+              "answer": "2.5"
+            },
+            {
+              "label": "Second component after clipping",
+              "question": "What is the second entry of the globally clipped gradient? Calculate the common multiplier that reduces its norm to two.",
+              "hint": "Divide the limit by the unclipped norm. Apply that factor to both entries of the combined mean.",
+              "answer": "1.6"
+            }
+          ],
+          "solution": "**2.5** is the norm of `[1.5, 2]`. The squared components sum to `2.25 + 4 = 6.25`. This calculation accounts for all four examples before applying the norm constraint.\n\n**1.6** is the second component after applying the multiplier `2/2.5 = 0.8`. The clipped gradient is `[1.2, 1.6]` and has norm two. Its direction agrees with the direction of the full mean.\n\nClipping each local mean first would give `[2, 0]` and `[0, 2]`. Their average `[1, 1]` points in a different direction and has norm `√2`. When comparing distributed training with a single process, check the ordering of averaging, clipping and the optimizer update.",
+          "code": "from math import hypot\n\nsums = [(6, 0), (0, 8)]\nmean = [sum(component) / 4 for component in zip(*sums)]\nfirst = hypot(*mean)\nsecond = mean[1] * min(1., 2 / first)\n\nprint('Global gradient norm', first)\nprint('Second component after clipping', second)"
         }
       },
       {
@@ -1912,7 +2052,7 @@
         "why": "Softmax depends on score differences. A shared shift cancels algebraically.",
         "code": "import torch\nimport torch.nn.functional as F\n\ns = torch.tensor([[1000.0, 1001.0]])\nstable = (s - s.amax(1, keepdim=True)).exp()\np = stable / stable.sum(1, keepdim=True)\nprint(p, F.cross_entropy(s, torch.tensor([0])))\ntorch.testing.assert_close(p, s.softmax(1))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.log_softmax.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Log-softmax and numerical stability",
         "predict": "After subtracting the maximum of [1000, 1001], what is the probability of class 0? Estimate its cross-entropy.",
@@ -2169,6 +2309,26 @@
             18.421,
             1
           ]
+        },
+        "application": {
+          "title": "Recover a probability from two enormous logits",
+          "text": "A classifier produces scores `[1002, 1000]`. The second class is correct. A naïve implementation exponentiates each score and divides by their sum. Floating-point overflow can make both exponentials infinite before the normalization starts.\n\nA stable calculation subtracts the maximum score from both values. This preserves the ratio of their exponential weights. For the loss, use the logarithm of the sum of the shifted weights and subtract the shifted score of the target.",
+          "steps": [
+            {
+              "label": "Target probability",
+              "question": "What probability does the model assign to the correct class? Give the answer to five decimal places and keep the score difference exact.",
+              "hint": "The shifted scores are zero and minus two. The second class has weight `exp(−2)` out of a total of `1 + exp(−2)`.",
+              "answer": "0.11920"
+            },
+            {
+              "label": "Negative log likelihood",
+              "question": "How many nats of loss does this prediction incur? Compute the loss from the shifted scores without first rounding the target probability.",
+              "hint": "Use `log(1 + exp(−2)) − (−2)`. The target is the lower-scored class.",
+              "answer": "2.12693"
+            }
+          ],
+          "solution": "**0.11920** is the probability `exp(−2)/(1 + exp(−2))`, equivalent to `1/(1 + exp(2))`. The common shift removes a factor of `exp(1002)` from both numerator and denominator.\n\n**2.12693** nats is the loss. The log of the shifted sum is about 0.12693. Subtracting the target’s shifted score adds two. With the first class as the target, the loss would be about 0.12693.\n\nThe two losses differ by exactly two, the gap between the two original logits. This is a useful test for a custom cross-entropy function. Add a large constant to both logits and check that the losses and their difference remain fixed.",
+          "code": "from math import exp, log\n\nscores = [1002, 1000]\nshifted = [score - max(scores) for score in scores]\nnormalizer = sum(exp(s) for s in shifted)\nfirst = exp(shifted[1]) / normalizer\nsecond = log(normalizer) - shifted[1]\n\nprint('Target probability', first)\nprint('Negative log likelihood', second)"
         }
       }
     ],
@@ -2206,7 +2366,7 @@
         "why": "An identifier represents identity. Numeric parsing can erase part of its representation.",
         "code": "from io import BytesIO, StringIO\n\nimport pandas as pd\nimport torch\n\ndf = pd.read_csv(\n    StringIO(\"id,temp,rpm\\n001,18,500\\n002,,700\\n003,22,600\\n\"), dtype={\"id\": \"string\"}\n)\nprint(df.isna().sum())\ndata = BytesIO()\ndf.to_parquet(data, index=False)\nfeatures = pd.read_parquet(data, columns=[\"rpm\"])\nx = torch.from_numpy(features.to_numpy(dtype=\"float32\", copy=True))\nprint(df.id.tolist(), x)\nassert df.id.iloc[0] == \"001\" and x.shape == (3, 1)",
         "ref": "https://pandas.pydata.org/docs/user_guide/io.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "pandas · Reading and writing tabular data",
         "predict": "Which column contains the missing value? After projecting only rpm, how many rows and columns reach PyTorch?",
@@ -2373,6 +2533,26 @@
             12,
             3
           ]
+        },
+        "application": {
+          "title": "Price a join that duplicates invoices",
+          "text": "An order table contains three invoices. The accounting team wants to attach the most recent customer tier to each invoice. A tier history contains two records for customer A and one for B. The amounts belong to the invoices, so a join should preserve their total.\n\n| Invoice | Customer | Amount |\n| --- | --- | --- |\n| 41 | A | 12 |\n| 42 | A | 18 |\n| 43 | B | 30 |\n\nThe pipeline performs an inner join on customer alone. Both A invoices match both A history records. B has one match. There are no missing customers. The team expects the daily revenue report to match the invoice table.",
+          "steps": [
+            {
+              "label": "Joined row count",
+              "question": "How many rows does the joined table contain? Count the number of matches contributed by each invoice separately.",
+              "hint": "Each invoice produces as many rows as there are history records for its customer.",
+              "answer": "5"
+            },
+            {
+              "label": "Revenue overstatement",
+              "question": "By how much does the joined amount exceed the actual invoice total? Calculate the difference in the same units as the amount column.",
+              "hint": "Multiply each invoice amount by its match count. Subtract the sum of the original amounts.",
+              "answer": "30"
+            }
+          ],
+          "solution": "**5** rows appear after the join. Invoices 41 and 42 contribute two rows each. Invoice 43 contributes one. Checking only the set of distinct invoice IDs would still show all three original IDs.\n\n**30** is the overstatement. The joined sum is `2 × 12 + 2 × 18 + 30 = 90`. The original sum is `12 + 18 + 30 = 60`. The two A invoices account for the entire difference.\n\nIf the business rule asks for the most recent tier, sort the history by effective date with a deterministic tie rule and select one record per customer. A many-to-one join validation can then reject duplicate customer keys. If the intended feature is the tier at purchase time, select the record valid at the invoice timestamp.",
+          "code": "orders = [(\"A\", 12), (\"A\", 18), (\"B\", 30)]\nhistory = [\"A\", \"A\", \"B\"]\namounts = [amount for key, amount in orders for match in history if match == key]\nfirst = len(amounts)\nsecond = sum(amounts) - sum(amount for key, amount in orders)\n\nprint('Joined row count', first)\nprint('Revenue overstatement', second)"
         }
       },
       {
@@ -2392,7 +2572,7 @@
         "why": "Each fold must learn its own preprocessing inside the training boundary.",
         "code": "import numpy as np\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\n\ntrain = np.array([[1.0], [np.nan], [3.0]])\npipe = make_pipeline(SimpleImputer(strategy=\"median\"), StandardScaler())\nprint(pipe.fit_transform(train))\nprint(pipe.transform([[100.0]]))\nassert pipe[-1].mean_[0] == 2",
         "ref": "https://scikit-learn.org/stable/common_pitfalls.html#data-leakage",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "scikit-learn · Data leakage and preprocessing",
         "predict": "What median will fill the gap between 1 and 3? Estimate the standardized value of the held-out observation 100.",
@@ -2613,6 +2793,26 @@
             8,
             66.67
           ]
+        },
+        "application": {
+          "title": "Leave enough time for an outcome to become known",
+          "text": "A maintenance model issues a prediction each morning. The target is whether a machine fails during the next three days. A prediction issued on day d uses an outcome window containing days `d + 1` through `d + 3`.\n\nYou have candidate training rows from days one through twelve. Validation begins on day thirteen. At the training cutoff, the last available outcome is from day twelve. A row whose outcome window extends into day thirteen or later cannot be included in the training fit.",
+          "steps": [
+            {
+              "label": "Last usable forecast day",
+              "question": "What is the latest training forecast day for which the complete three-day label is available? Write down that row’s outcome window.",
+              "hint": "The final day in the label must be at most twelve. Solve `d + 3 ≤ 12`.",
+              "answer": "9"
+            },
+            {
+              "label": "Rows removed",
+              "question": "How many of the twelve candidate training rows must be withheld? Assume one row was collected on every day.",
+              "hint": "Count every candidate day later than the last usable forecast day.",
+              "answer": "3"
+            }
+          ],
+          "solution": "**9** is the final forecast day. Its target uses outcomes on days ten, eleven and twelve. Day ten would require the outcome for day thirteen, which is unavailable at training time.\n\n**3** rows must be withheld. These are forecast days ten, eleven and twelve. The validation run can start on day thirteen because its own future labels will be used only for scoring after they become available.\n\nA chronological split based only on the input timestamp would include all twelve training rows. The model would then receive future outcomes through its labels. Apply the same availability check to any feature that is calculated retrospectively.",
+          "code": "candidate_days = range(1, 13)\neligible = [day for day in candidate_days if day + 3 <= 12]\nfirst = max(eligible)\nsecond = len(candidate_days) - len(eligible)\n\nprint('Last usable forecast day', first)\nprint('Rows removed', second)"
         }
       },
       {
@@ -2632,7 +2832,7 @@
         "why": "The collator merges samples after index selection and before the training loop consumes them.",
         "code": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\nfrom torch.utils.data import DataLoader\n\n\ndef collate(rows):\n    ids = pad_sequence(rows, batch_first=True, padding_value=0)\n    return ids, ids.ne(0)\n\n\nrows = [torch.arange(1, n + 1) for n in (1, 2, 3)]\nids, mask = next(iter(DataLoader(rows, batch_size=3, collate_fn=collate)))\nprint(ids, mask, \"waste\", (~mask).sum())\nassert mask.sum() == 6",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pad_sequence.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Padding variable-length sequences",
         "predict": "Three sequences have lengths 1, 2 and 3. How many cells in the padded batch should the mask mark valid?",
@@ -2807,6 +3007,26 @@
             7,
             86.27
           ]
+        },
+        "application": {
+          "title": "Fit an attention batch into a fixed memory budget",
+          "text": "A training system groups six messages with lengths `[2, 4, 5, 7, 8, 10]`. A batch allocates a dense score matrix for each message and each attention head. Two heads use two bytes per score. Ignore all other storage in this exercise.\n\nThe device reserves 1,200 bytes for the score matrices of one batch. A group of b messages padded to length t uses `4bt²` bytes. Compare the single batch with a length-sorted strategy that forms two batches of three messages each.",
+          "steps": [
+            {
+              "label": "Single batch (bytes)",
+              "question": "How many bytes would the score matrices require if all six messages were placed in one padded batch? Use the maximum message length for every row.",
+              "hint": "There are six messages and ten positions in the longest one. Each message needs a square score matrix per head.",
+              "answer": "2400"
+            },
+            {
+              "label": "Two-batch peak (bytes)",
+              "question": "What is the largest allocation made by the two length-sorted batches? The first batch is released before the second is created.",
+              "hint": "The short group pads to five and the long group pads to ten. Take the maximum of the two allocations.",
+              "answer": "1200"
+            }
+          ],
+          "solution": "**2400** bytes are needed by the single batch. Its score tensor has `6 × 2 × 10 × 10 = 1200` entries. At two bytes each, it exceeds the 1,200-byte budget.\n\n**1200** bytes is the two-batch peak. The short group requires `4 × 3 × 5² = 300` bytes. The long group requires `4 × 3 × 10² = 1200` bytes. They fit sequentially and write 1,500 bytes of scores in total.\n\nThe score allocation is only one part of the training footprint. If both batches must contribute to one parameter update, preserve the appropriate gradient weighting across the two passes. The short group has fewer real tokens, even though both groups have three messages.",
+          "code": "lengths = [2, 4, 5, 7, 8, 10]\n\ndef score_bytes(group):\n    return 4 * len(group) * max(group)**2\n\nfirst = score_bytes(lengths)\nsecond = max(score_bytes(lengths[:3]), score_bytes(lengths[3:]))\n\nprint('Single batch (bytes)', first)\nprint('Two-batch peak (bytes)', second)"
         }
       },
       {
@@ -2826,7 +3046,7 @@
         "why": "Assign the worker ID as the initial offset and the worker count as the stride.",
         "code": "from torch.utils.data import DataLoader, IterableDataset, get_worker_info\n\n\nclass Records(IterableDataset):\n    def __iter__(self):\n        info = get_worker_info()\n        start, step = (info.id, info.num_workers) if info else (0, 1)\n        yield from range(start, 11, step)\n\n\nif __name__ == \"__main__\":\n    ids = list(DataLoader(Records(), batch_size=None, num_workers=2))\n    print(ids)\n    assert sorted(ids) == list(range(11))",
         "ref": "https://docs.pytorch.org/docs/stable/utils/data.html#torch.utils.data.IterableDataset",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Iterable datasets and worker replicas",
         "predict": "With two workers reading IDs 0 through 10, which IDs will worker 1 produce? Which worker sees an extra row?",
@@ -3101,6 +3321,26 @@
             5,
             80
           ]
+        },
+        "application": {
+          "title": "Resume a worker from its last committed record",
+          "text": "An append-only stream assigns record IDs starting at zero. Three workers take records in round-robin order. Worker r receives IDs whose remainder after division by three is r. The stream currently contains IDs zero through twenty.\n\nWorker one has durably committed its records through ID ten. It read ID thirteen but crashed before committing it. The restart code needs to select the first uncommitted record and determine the amount of work remaining for that worker.",
+          "steps": [
+            {
+              "label": "First replayed ID",
+              "question": "What is the first ID that worker one must process after recovery? Use the committed cursor and preserve the original worker assignment.",
+              "hint": "The next ID in the same shard is three greater than the last committed ID.",
+              "answer": "13"
+            },
+            {
+              "label": "Remaining records",
+              "question": "How many records from the current stream belong to worker one at or after the restart point? Include the record that was read but never committed.",
+              "hint": "List the worker’s assigned IDs up to twenty. Remove the records at or before ten.",
+              "answer": "3"
+            }
+          ],
+          "solution": "**13** is the first replayed record. The committed sequence for worker one is `[1, 4, 7, 10]`. The previous read of thirteen did not become a durable result.\n\n**3** records remain. They are thirteen, sixteen and nineteen. ID twenty belongs to worker two. Skipping thirteen would create a gap in the output.\n\nIf a worker can write a result and crash before advancing its cursor, replay can also create duplicates. A durable output keyed by the source record ID can make replay safe. Test both crash points before changing the number of workers or the assignment function.",
+          "code": "uncommitted = [i for i in range(21) if i % 3 == 1 and i > 10]\nfirst = uncommitted[0]\nsecond = len(uncommitted)\n\nprint('First replayed ID', first)\nprint('Remaining records', second)"
         }
       }
     ],
@@ -3138,7 +3378,7 @@
         "why": "An [N] target and [N, 1] prediction can broadcast to [N, N].",
         "code": "import torch\n\ntorch.manual_seed(7)\nx = torch.linspace(-1, 1, 32)[:, None]\ny = 2 * x + 1\nmodel = torch.nn.Linear(1, 1)\nopt = torch.optim.SGD(model.parameters(), lr=0.2)\nfor _ in range(100):\n    loss = (model(x) - y).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(model.weight.item(), model.bias.item(), loss.item())\nassert loss.item() < 1e-6",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Fitting a model by minimizing loss",
         "predict": "What slope and intercept can give zero error? What should the fitted model predict at x = −0.5?",
@@ -3402,6 +3642,26 @@
             0.3825,
             7.15
           ]
+        },
+        "application": {
+          "title": "Refit a line when one sensor is less reliable",
+          "text": "Three sensors report a response y at settings `x = 0, 1, 2`. Their readings are `[1, 4, 5]`. The middle reading has higher noise than the other two. Give the observations weights `[2, 1, 2]` and fit a line `y = ax + b` by weighted least squares.\n\nThe weights are symmetric about `x = 1`. This makes the weighted mean setting exactly one. A line with an intercept passes through the weighted means of x and y. Use that property to calculate the intercept after finding the slope.",
+          "steps": [
+            {
+              "label": "Fitted slope",
+              "question": "What is the fitted slope a? Use the centered settings `[−1, 0, 1]` and the weighted sum of products divided by the weighted sum of squared settings.",
+              "hint": "The middle reading contributes zero to the centered numerator. The endpoint contributions are `−2 × 1` and `2 × 5`.",
+              "answer": "2"
+            },
+            {
+              "label": "Prediction at x = 3",
+              "question": "What response does the fitted line predict at setting three? Recover the intercept from the weighted mean response before evaluating the line.",
+              "hint": "The weighted mean response is `(2 × 1 + 4 + 2 × 5)/5`. The setting three is two units above the weighted mean setting.",
+              "answer": "7.2"
+            }
+          ],
+          "solution": "**2** is the slope. With centered settings, the weighted numerator is `−2 + 10 = 8` and the denominator is `2 + 2 = 4`. Centering the response would give the same numerator because the centered settings have weighted sum zero.\n\n**7.2** is the prediction. The weighted mean response is `16/5 = 3.2`. The line passes through `(1, 3.2)`, so the intercept is 1.2. At three the model gives `2 × 3 + 1.2 = 7.2`.\n\nThe extra weight on the endpoints pulls the intercept toward their line. The slope stays fixed because changing the weight of the central observation has no effect on the centered numerator or denominator here. An asymmetric change could move both parameters.",
+          "code": "data = [(0, 1, 2), (1, 4, 1), (2, 5, 2)]\ntotal = sum(w for x, y, w in data)\nmx = sum(w * x for x, y, w in data) / total\nmy = sum(w * y for x, y, w in data) / total\nfirst = sum(w * (x - mx) * (y - my) for x, y, w in data) / sum(w * (x - mx)**2 for x, y, w in data)\nsecond = my + first * (3 - mx)\n\nprint('Fitted slope', first)\nprint('Prediction at x = 3', second)"
         }
       },
       {
@@ -3421,7 +3681,7 @@
         "why": "The sigmoid of zero is one half, so sign gives the decision at this threshold.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(3)\nx = torch.tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])\ny = torch.tensor([[0.0], [1.0], [1.0], [0.0]])\nnet = nn.Sequential(nn.Linear(2, 16), nn.ReLU(), nn.Linear(16, 1))\nopt = torch.optim.Adam(net.parameters(), lr=0.05)\nfor _ in range(200):\n    loss = nn.BCEWithLogitsLoss()(net(x), y)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(net(x).sigmoid().detach().flatten())\nassert ((net(x) > 0) == y.bool()).all()",
         "ref": "https://docs.pytorch.org/tutorials/beginner/basics/buildmodel_tutorial.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Layers and nonlinear activations",
         "predict": "In the listed input order, which of the four probabilities should approach one? What shape should the logits have?",
@@ -3750,6 +4010,26 @@
             1.0,
             0.455
           ]
+        },
+        "application": {
+          "title": "Build a flat operating range with two ReLUs",
+          "text": "A controller should produce zero below a command of two. Between two and five its response should increase by three units per command unit. Above five the response should remain at its maximum.\n\nUse two hidden units `h₁ = ReLU(x − 2)` and `h₂ = ReLU(x − 5)`. The output is `3h₁ + b h₂`. The first unit creates the rising segment. The second must cancel that slope after the command reaches five.",
+          "steps": [
+            {
+              "label": "Second output weight",
+              "question": "What value should the output weight b have? Consider the derivative of the output when both ReLUs are active.",
+              "hint": "Above five, a one-unit increase in x increases both hidden activations by one. The output must stay fixed.",
+              "answer": "-3"
+            },
+            {
+              "label": "Response at command eight",
+              "question": "What does the controller return at `x = 8` with the weight you selected? Compare with its response at five to check that the flat region is continuous.",
+              "hint": "The hidden activations at eight are six and three. Multiply each by its output weight and add.",
+              "answer": "9"
+            }
+          ],
+          "solution": "**-3** is the required second weight. For `x > 5`, both ReLUs have slope one, so the derivative of the output is `3 + b`. Setting it to zero gives `b = −3`.\n\n**9** is the response at eight. The hidden values are `[6, 3]`, so the output is `18 − 9 = 9`. At five the hidden values are `[3, 0]` and the output is also nine.\n\nThe model clips a linear ramp to a specified interval using just two hidden units. A useful test evaluates points immediately below, at and above each switch. That checks continuity and reveals the slopes in the three operating regions.",
+          "code": "first = -3\n\ndef response(x):\n    return 3 * max(x - 2, 0) + first * max(x - 5, 0)\n\nsecond = response(8)\nassert response(5) == second and response(1) == 0\n\nprint('Second output weight', first)\nprint('Response at command eight', second)"
         }
       },
       {
@@ -3769,7 +4049,7 @@
         "why": "Evaluation mode makes the dropout module an identity. Seeding only controls the random sequence.",
         "code": "import torch\n\ntorch.manual_seed(9)\nmodel = torch.nn.Dropout(0.5)\nx = torch.ones(12)\nwith torch.inference_mode():\n    print(model(x), model(x))\n    model.eval()\n    print(model(x))\n    torch.testing.assert_close(model(x), x)",
         "ref": "https://docs.pytorch.org/docs/stable/notes/autograd.html#evaluation-mode-nn-module-eval",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Evaluation mode and gradient recording",
         "predict": "While dropout is in training mode, what two values can an input of one produce? What is its expected output?",
@@ -3974,6 +4254,26 @@
             15.0,
             10.0
           ]
+        },
+        "application": {
+          "title": "Recover a prediction from stale normalization statistics",
+          "text": "A network normalizes a scalar feature using batch normalization. The saved running mean is four and the saved variance is nine. Its learned scale is two and its bias is one. For hand calculation, ignore the small numerical stability constant.\n\nDuring validation a batch containing `[4, 6, 8, 10]` is accidentally processed in training mode. The first example has value four. Compare the prediction in evaluation mode with the prediction made using the current batch statistics.",
+          "steps": [
+            {
+              "label": "Evaluation output",
+              "question": "What normalized and affine-transformed value does the first example receive when the network uses its saved running statistics?",
+              "hint": "Subtract the saved mean, divide by the square root of the saved variance, then apply the scale and bias.",
+              "answer": "1"
+            },
+            {
+              "label": "Training-mode output",
+              "question": "What value does that same example receive using the batch mean and population variance? Give the result to four decimal places.",
+              "hint": "The batch mean is seven. The squared deviations are nine, one, one and nine. Divide their sum by four.",
+              "answer": "-1.6833"
+            }
+          ],
+          "solution": "**1** is the evaluation result. Subtracting the saved mean gives zero, so the normalization and scale both leave the value at zero. Adding the bias gives one.\n\n**-1.6833** is the training-mode result. The batch variance is `20/4 = 5`. The first output is `2 × (4 − 7)/√5 + 1 ≈ −1.68328`. A prediction for the same example changed because the surrounding batch supplied different statistics.\n\nA validation pass left in training mode can also update the running buffers. Switching to evaluation mode afterward may therefore give a different answer from the original one. Compare the saved buffers before and after validation when investigating unexpected drift.",
+          "code": "from statistics import mean, pvariance\n\nbatch = [4, 6, 8, 10]\nfirst = 2 * (batch[0] - 4) / 9**.5 + 1\nsecond = 2 * (batch[0] - mean(batch)) / pvariance(batch)**.5 + 1\n\nprint('Evaluation output', first)\nprint('Training-mode output', second)"
         }
       },
       {
@@ -3993,7 +4293,7 @@
         "why": "Parameter names can match even when a different activation changes the function.",
         "code": "from io import BytesIO\n\nimport torch\n\ntorch.manual_seed(4)\nnet = torch.nn.Linear(2, 1)\nbuf = BytesIO()\ntorch.save(net.state_dict(), buf)\nbuf.seek(0)\nrestored = torch.nn.Linear(2, 1)\nrestored.load_state_dict(torch.load(buf, map_location=\"cpu\", weights_only=True))\nx = torch.tensor([[3.0, 4.0]])\nprint(restored(x))\ntorch.testing.assert_close(net(x), restored(x))",
         "ref": "https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html",
-        "minutes": 60,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Saving and reloading model state",
         "predict": "How many scalar parameters must be restored for a two-input, one-output linear layer? Which output equality should hold?",
@@ -4294,6 +4594,26 @@
             7.5,
             6.0
           ]
+        },
+        "application": {
+          "title": "Restore the next update as well as the weights",
+          "text": "A training run saves a scalar weight of two and a momentum buffer of three. The next gradient is four. The optimizer updates its buffer with `v ← 0.9v + g` and then updates the weight with `w ← w − 0.1v`.\n\nA colleague restores the weight but initializes the optimizer from scratch. The restored prediction before the next step is correct. You need to determine whether the resumed training path will also match the uninterrupted run.",
+          "steps": [
+            {
+              "label": "Restored momentum",
+              "question": "What should the momentum buffer contain immediately after processing the next gradient in the uninterrupted run? Start with the saved buffer.",
+              "hint": "Multiply the old buffer by 0.9 and add the new gradient of four.",
+              "answer": "6.7"
+            },
+            {
+              "label": "Weight discrepancy",
+              "question": "How much larger is the weight after the optimizer is restarted from an empty buffer than after the correct resume? Use the same next gradient in both runs.",
+              "hint": "Compute the next weight in each run. The empty-buffer update uses `v = 4`.",
+              "answer": "0.27"
+            }
+          ],
+          "solution": "**6.7** is the updated momentum buffer. The history contributes `0.9 × 3 = 2.7` and the new gradient contributes four. The correctly resumed weight becomes `2 − 0.1 × 6.7 = 1.33`.\n\n**0.27** is the discrepancy. The restarted optimizer produces weight `2 − 0.1 × 4 = 1.6`. The difference from 1.33 is 0.27. This is exactly the effect of the missing momentum history on the next step.\n\nA checkpoint for inference needs the trained model and the information required to prepare inputs. A checkpoint intended to resume training also needs the optimizer state. For a reproducibility check, compare the next update on a fixed batch and verify the learning-rate schedule and random state.",
+          "code": "weight, saved, gradient = 2., 3., 4.\nfirst = .9 * saved + gradient\nresumed = weight - .1 * first\nrestarted = weight - .1 * gradient\nsecond = restarted - resumed\n\nprint('Restored momentum', first)\nprint('Weight discrepancy', second)"
         }
       }
     ],

@@ -32,12 +32,12 @@
   color: var(--link);
   border-color: var(--accent);
 }
-@container (max-width: 46rem) {
+@container (max-width: 52rem) {
   .lessonMap .sectionLinks a span {
     display: none;
   }
 }
-@container (max-width: 39rem) {
+@container (max-width: 42rem) {
   .sectionLinks {
     display: none;
   }
@@ -437,4 +437,86 @@
 }
 .reader:has(.lessonAudio:not([hidden])) {
   --audio-offset: 50px;
+}
+
+.reader .application {
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 2px solid #c9d9e9;
+}
+.application > .row {
+  justify-content: space-between;
+  color: #28547a;
+}
+#applyPassed {
+  font-size: 15px;
+  font-weight: 640;
+}
+.applyStep {
+  margin: 18px 0;
+  padding: 18px 20px 4px;
+  background: #eff4f9;
+  border-radius: 12px;
+  border: 1px solid #c9d9e9;
+}
+.reader .applyStep h3 {
+  color: #21496c;
+  margin: 0 0 8px;
+  font-size: 20px;
+  letter-spacing: -0.015em;
+}
+.applyStep input {
+  flex: 1 1 155px;
+  max-width: 270px;
+  min-width: 0;
+  height: 45px;
+  padding: 0 12px;
+  font-size: 16px;
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid #9bafbf;
+}
+.applyStep .row {
+  gap: 10px 16px;
+  margin: 12px 0 6px;
+}
+.applyStep small {
+  font-family: inherit;
+  letter-spacing: 0;
+  font-size: 14px;
+  text-transform: none;
+}
+.applyStep [role="status"] {
+  font-size: 15px;
+  font-weight: 600;
+  color: #174e3a;
+}
+.applyStep input[aria-invalid="true"] {
+  border-color: #a14017;
+}
+.applyStep input[aria-invalid="true"] + span {
+  color: #912f0e;
+}
+.reader .applyStep details {
+  border-color: #c9d9e9;
+  margin-top: 12px;
+  padding-block: 12px;
+}
+.application summary {
+  color: #21496c;
+}
+.reader .applicationSolution {
+  margin-top: 24px;
+}
+.applicationSolution .code {
+  overflow: hidden;
+  border-radius: 10px;
+}
+@media (max-width: 580px) {
+  .applyStep {
+    padding-inline: 14px;
+  }
+  .applyStep input {
+    max-width: none;
+  }
 }

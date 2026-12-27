@@ -190,12 +190,14 @@
   font-size: 14px;
   color: var(--muted);
 }
+.progressApplications,
 .progressWorkshops,
 .progressRepairs,
 .progressMath,
 .progressExercises {
   margin: 22px 0 26px;
 }
+.progressApplications a,
 .progressWorkshops a,
 .progressRepairs a,
 .progressMath a,
@@ -203,6 +205,7 @@
 .codingEntry {
   color: var(--link);
 }
+.progressApplications span,
 .progressWorkshops span,
 .progressRepairs span,
 .progressMath span,
