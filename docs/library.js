@@ -43,6 +43,8 @@ export function library(main, activity, { modules, state, icon, esc, mark }) {
   const from = history.state?.shelf;
   if (from) {
     if (tracks.includes(from.track)) track.value = from.track;
+    if (typeof from.query === "string" && from.query.length <= 100)
+      field.value = from.query;
     if (["open", "finished", "saved"].includes(from.progress))
       progress.value = from.progress;
   }
@@ -117,14 +119,20 @@ export function library(main, activity, { modules, state, icon, esc, mark }) {
   }
   function select() {
     history.replaceState(
-      { shelf: { track: track.value, progress: progress.value } },
+      {
+        shelf: {
+          track: track.value,
+          progress: progress.value,
+          query: field.value,
+        },
+      },
       "",
       "#library" + (kind.value === "lessons" ? "" : "/" + kind.value),
     );
     draw();
   }
   kind.onchange = track.onchange = progress.onchange = select;
-  field.oninput = draw;
+  field.oninput = select;
   clear.onclick = () => {
     field.value = track.value = progress.value = "";
     select();

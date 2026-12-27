@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { demos } from "../docs/playground.js";
 import { films } from "../docs/films.js";
+import { projects } from "../docs/projects.js";
 const { server, url: root } = process.env.ATLAS_URL
   ? { url: process.env.ATLAS_URL }
   : await preview();
@@ -104,6 +105,16 @@ try {
     "#lesson/scalar_graph/debug",
   );
   assert(page.url().endsWith("#library/debug"));
+  await page.click(".shelfModule li a");
+  await page.waitForSelector("#chapter-debug:focus");
+  await page.goBack();
+  await page.waitForSelector(".shelfControls");
+  assert.equal(
+    await page.inputValue(".shelfControls input"),
+    "Karpathy micrograd",
+  );
+  assert.equal(await page.inputValue("#shelfTrack"), "From scratch");
+  assert.equal(await page.locator(".shelfModule li").count(), 1);
   await audit();
   await page.click('[data-mark="scalar_graph"]');
   await page.click(".shelfCount button");
@@ -363,6 +374,28 @@ try {
   assert.equal(await page.inputValue("textarea"), "Run <one> & compare");
   assert.match(await page.innerText("#done"), /Completed/);
   assert.equal(await page.isVisible("#quantityPassed"), true);
+  await go("project/calibration", ".investigation");
+  await page.click("#seeMilestones");
+  await page.waitForSelector(".milestones h2:focus");
+  const firstMilestone = page.locator(".milestone").first();
+  const evidence = "Run <one> & compare\nA second row";
+  await firstMilestone.locator("textarea").fill(evidence);
+  await firstMilestone.locator("input").check();
+  await page.fill("#projectAnswer", "0");
+  await page.click("#projectCheck button");
+  assert.match(
+    await page.innerText("#projectCheck [role=status]"),
+    /Try again/,
+  );
+  assert.equal(await page.isVisible("#projectPassed"), false);
+  await page.fill("#projectAnswer", projects[0].check.answer);
+  await page.click("#projectCheck button");
+  await page.waitForSelector("#projectPassed");
+  const reportDownload = page.waitForEvent("download");
+  await page.click("#projectReport");
+  const report = await readFile(await (await reportDownload).path(), "utf8");
+  assert.match(report, /Run <one> & compare\n    A second row/);
+  assert.match(report, /Weeks 1–2/);
   await page.click(".progress");
   await page.waitForSelector("#export");
   await audit();
@@ -377,6 +410,20 @@ try {
   await page.setInputFiles("input[type=file]", backup);
   await page.waitForSelector(".note");
   assert.equal(await page.innerText(".note"), "Run <one> & compare");
+  assert.match(
+    await page.innerText(".progressProjects"),
+    /1 of 6 milestones · Check passed/,
+  );
+  await page.click('.progressProjects a[href="#project/calibration"]');
+  await page.waitForSelector("#projectPassed");
+  assert.equal(await firstMilestone.locator("textarea").inputValue(), evidence);
+  assert.equal(await firstMilestone.locator("input").isChecked(), true);
+  assert.equal(
+    await page.locator(".milestone[open] small").textContent(),
+    "Weeks 3–4",
+  );
+  await page.click(".progress");
+  await page.waitForSelector("#export");
   assert.match(await page.innerText(".progressMath"), /1 \/ 112/);
   assert.match(await page.innerText(".progressRepairs"), /1 \/ 112/);
   assert.match(await page.innerText(".progressWorkshops"), /1 \/ 112/);
@@ -925,7 +972,63 @@ try {
   await page.click("#example summary");
   await page.waitForSelector("#example .curve");
   await go("projects", ".project");
-  assert.equal(await page.locator(".project").count(), 8);
+  assert.equal(await page.locator(".project").count(), projects.length);
+  await page.keyboard.press("/");
+  await page.fill("dialog input", "project vision");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(".investigation");
+  assert.match(page.url(), /#project\/vision$/);
+  for (const p of projects) {
+    await go("project/" + p.id, ".investigation");
+    assert.equal(await page.innerText("h1"), p.title);
+    assert.equal(await page.locator(".milestone").count(), 6);
+    assert.equal(
+      await page.getAttribute(".projectFiles a[download]", "href"),
+      "projects/" + p.id + ".ipynb",
+    );
+    assert.equal(
+      await page.getAttribute(".projectFiles a.outline", "href"),
+      "projects/" + p.id + ".py",
+    );
+    await page.click(".projectSource summary");
+    await page.waitForSelector(".projectSource[data-loaded=true]");
+    assert.equal(
+      await page.textContent(".projectSource pre code"),
+      await readFile("docs/projects/" + p.id + ".py", "utf8"),
+    );
+    await page.click(".projectSource summary");
+    await page.click(".projectResults summary");
+    const table = await page
+      .locator(".projectResults tbody tr")
+      .evaluateAll((rows) =>
+        rows.map((r) => [
+          r.cells[0].textContent,
+          ...[...r.cells].slice(1).map((c) => Number(c.textContent)),
+        ]),
+      );
+    assert.deepEqual(table, p.rows);
+    await page.selectOption("#projectSetting", { index: p.rows.length - 1 });
+    await page.selectOption("#projectReference", "1");
+    const row = p.rows.at(-1);
+    const values = await page.locator(".method b").allTextContents();
+    assert.deepEqual(values.map(Number), row.slice(1));
+    const change = await page
+      .locator(".method .difference")
+      .last()
+      .textContent();
+    assert.equal(Number(change), Number((row[3] - row[2]).toFixed(4)));
+    await page.fill("#projectAnswer", p.check.answer);
+    await page.click("#projectCheck button");
+    assert.match(
+      await page.innerText("#projectCheck [role=status]"),
+      /Correct/,
+    );
+    await fits();
+  }
+  await audit();
+  await go("lesson/forecast", ".projectLink");
+  await page.click('.projectLink[href="#project/forecast"]');
+  await page.waitForSelector(".investigation");
   for (const width of [320, 390, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 860 });
     await go("home", "#catalog");
@@ -937,6 +1040,11 @@ try {
       await page.waitForSelector(".project");
       await fits();
     }
+    await go("project/vision", ".investigation");
+    await page.selectOption("#projectReference", "2");
+    await page.click(".projectResults summary");
+    await fits();
+    if (width === 390) await audit();
     for (const [id, target] of [
       ["language", "#prompt"],
       ["digits", "#preds"],
@@ -1241,7 +1349,7 @@ try {
   assert.match(await page.innerText(".progressWorkshops"), /112 \/ 112/);
   assert.deepEqual(errors, []);
   console.log(
-    `${lessons.length} lessons, workshops and debugging exercises, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, 28 coding exercises, quizzes, spaced review, backups, 5 widths and axe checks passed`,
+    `${lessons.length} lessons, workshops and debugging exercises, ${Object.keys(demos).length} experiments, ${Object.keys(films).length} videos, live models, study paths, 28 coding exercises, 8 semester projects, quizzes, spaced review, backups, 5 widths and axe checks passed`,
   );
 } finally {
   await browser.close();
