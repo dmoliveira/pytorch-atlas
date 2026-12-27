@@ -95,6 +95,9 @@ for i, m in enumerate(course, 1):
                 for row in [*case["rows"], case["probe"]]
             )
             assert 0 < case["target"] < len(case["labels"])
+            if slug == "faiss_search":
+                assert "%%writefile atlas_faiss_workshop.py" in source
+                assert "sys.executable, 'atlas_faiss_workshop.py'" in source
             if "views" in case:
                 assert "axis.imshow(grid" in source
                 assert "views" in case["code"]

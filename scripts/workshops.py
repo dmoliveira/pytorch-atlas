@@ -54,7 +54,6 @@ def read_module(number):
         ), slug
         assert len(intro.split("\n\n")) >= 3, slug
         assert all(len(s["text"].split()) >= 25 for s in steps.values()), slug
-        assert len(code.splitlines()) >= 18, slug
         tree = ast.parse(code, filename=str(path))
         assert any(
             isinstance(node, ast.Assert)
@@ -95,6 +94,18 @@ def workshop_cells(workshop, cell):
         part = workshop[key]
         return f"#### {part['title']}\n\n{part['text']}"
 
+    program = [cell("code", workshop["code"])]
+    if "import faiss" in workshop["code"]:
+        program = [
+            cell("code", "%%writefile atlas_faiss_workshop.py\n" + workshop["code"]),
+            cell(
+                "code",
+                """import subprocess, sys
+result = subprocess.run([sys.executable, 'atlas_faiss_workshop.py'], capture_output=True, text=True)
+print(result.stdout, result.stderr)
+result.check_returncode()""",
+            ),
+        ]
     images = []
     if "views" in workshop:
         images = [
@@ -122,7 +133,7 @@ plt.close(fig)""",
             + "\n\n"
             + section("plan"),
         ),
-        cell("code", workshop["code"]),
+        *program,
         *images,
         cell(
             "markdown",

@@ -6059,7 +6059,7 @@
         "workshop": {
           "title": "Diagnose errors by class and by image",
           "text": "Handwritten digits can be classified with a very small network. Compare how feature width changes the error rate and inspect the images behind one confusion pair.\n\nA classifier can achieve high overall accuracy while confusing two visually similar digits. One common ambiguity comes from a stroke that crosses an open space and changes a loop. A confusion matrix counts which actual labels become which predictions. It locates systematic mistakes, but it cannot explain them without the original images.\n\nThe digits dataset contains 1,797 grayscale images. The intensity range is zero through sixteen. Use a stratified split and convert pixels to the range zero through one. Fit a network with one hidden layer and inspect errors on the same held-out images at several widths.",
-          "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ndata = load_digits()\nx = torch.tensor(data.data, dtype=torch.float32) / 16\ny = torch.tensor(data.target, dtype=torch.long)\ntrain, valid = train_test_split(list(range(len(y))), stratify=y, random_state=21)\nviews = {}\n\ndef measure(width):\n    torch.manual_seed(17)\n    model = nn.Sequential(nn.Linear(64, width), nn.ReLU(), nn.Linear(width, 10))\n    optimizer = torch.optim.Adam(model.parameters(), lr=.025)\n    for _ in range(120):\n        loss = nn.functional.cross_entropy(model(x[train]), y[train])\n        optimizer.zero_grad()\n        loss.backward()\n        optimizer.step()\n    with torch.inference_mode():\n        pred = model(x[valid]).argmax(1)\n    truth = y[valid]\n    cm = torch.bincount(10 * truth + pred, minlength=100).view(10, 10)\n    assert cm.sum() == len(valid)\n    count = sum(p.numel() for p in model.parameters())\n    assert count == 75 * width + 10\n    if width == 16:\n        pair = cm.clone()\n        pair.fill_diagonal_(0)\n        actual, wrong = divmod(int(pair.argmax()), 10)\n        for guess in (actual, wrong):\n            choice = torch.where((truth == actual) & (pred == guess))[0]\n            if len(choice):\n                image = x[valid[int(choice[0])]].view(8, 8)\n                views[f\"{actual} read as {guess}\"] = image.tolist()\n        print(\"Most frequent confusion\", actual, \"read as\", wrong, int(pair.max()))\n    return width, count, int((pred != truth).sum()), int(cm[8].sum() - cm[8, 8])\n\nrows = [measure(w) for w in (4, 8, 16, 32)]\nprobe = measure(12)\n\nprint(*['Hidden units', 'Parameters', 'Validation errors', 'Missed eights'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "code": "import torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ndata = load_digits()\nx = torch.tensor(data.data, dtype=torch.float64) / 16\ny = torch.tensor(data.target, dtype=torch.long)\ntrain, valid = train_test_split(list(range(len(y))), stratify=y, random_state=21)\nviews = {}\n\ndef measure(width):\n    torch.manual_seed(17)\n    model = nn.Sequential(nn.Linear(64, width), nn.ReLU(), nn.Linear(width, 10)).double()\n    optimizer = torch.optim.Adam(model.parameters(), lr=.025)\n    for _ in range(120):\n        loss = nn.functional.cross_entropy(model(x[train]), y[train])\n        optimizer.zero_grad()\n        loss.backward()\n        optimizer.step()\n    with torch.inference_mode():\n        pred = model(x[valid]).argmax(1)\n    truth = y[valid]\n    cm = torch.bincount(10 * truth + pred, minlength=100).view(10, 10)\n    assert cm.sum() == len(valid)\n    count = sum(p.numel() for p in model.parameters())\n    assert count == 75 * width + 10\n    if width == 16:\n        pair = cm.clone()\n        pair.fill_diagonal_(0)\n        actual, wrong = divmod(int(pair.argmax()), 10)\n        for guess in (actual, wrong):\n            choice = torch.where((truth == actual) & (pred == guess))[0]\n            if len(choice):\n                image = x[valid[int(choice[0])]].view(8, 8)\n                views[f\"{actual} read as {guess}\"] = image.tolist()\n        print(\"Most frequent confusion\", actual, \"read as\", wrong, int(pair.max()))\n    return width, count, int((pred != truth).sum()), int(cm[8].sum() - cm[8, 8])\n\nrows = [measure(w) for w in (4, 8, 16, 32)]\nprobe = measure(12)\n\nprint(*['Hidden units', 'Parameters', 'Validation errors', 'Missed eights'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
           "labels": [
             "Hidden units",
             "Parameters",
@@ -6075,7 +6075,7 @@
           },
           "plan": {
             "title": "Train and inspect each model",
-            "text": "Use a fixed random seed for each initialization and 120 full-batch Adam updates. Measure the validation error count and the number of true eights assigned another label. For the width-16 model, identify the most frequent off-diagonal entry and show its first example beside a correctly classified digit of the same class. All 450 images in this split contribute to each model’s score."
+            "text": "Use a fixed seed for each initialization, double precision and 120 full-batch Adam updates. The measured counts are from one CPU run. Small numerical changes can switch a class near a tie. Measure the validation error count and the number of true eights assigned another label. For the width-16 model, identify the most frequent off-diagonal entry and show its first example beside a correctly classified digit of the same class. All 450 images in this split contribute to each model’s score."
           },
           "interpretation": {
             "title": "Read the confusion matrix correctly",
@@ -6939,16 +6939,17 @@
         "workshop": {
           "title": "Reuse a digit encoder for a new classification task",
           "text": "A model trained to identify digits already extracts features from an image. Reuse those features to predict whether a digit is even and test how much labeled target data the new head needs.\n\nA network trained on one task can provide a useful representation for another. Here the source task predicts ten labels. The target task predicts parity. The source classes already contain the information needed for parity, so this is a controlled test of representation reuse. A more demanding transfer study would change the image domain or the target concept.\n\nWe will split the dataset into a source set, a separate pool for training the target head and a final evaluation set. The same image must never appear in the source training and final evaluation. Otherwise the encoder may have seen information about the evaluation examples before the target experiment begins.",
-          "code": "import copy\nimport torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(11)\ndata = load_digits()\nx = torch.tensor(data.data, dtype=torch.float32) / 16\ny = torch.tensor(data.target, dtype=torch.long)\npool, test = train_test_split(list(range(len(y))), test_size=300, stratify=y, random_state=6)\nsource, target = train_test_split(pool, test_size=400, stratify=y[pool], random_state=4)\nassert len(set(source + target + test)) == len(y)\n\nencoder = nn.Sequential(nn.Linear(64, 24), nn.ReLU())\nrandom_encoder = copy.deepcopy(encoder).eval()\nnetwork = nn.Sequential(encoder, nn.Linear(24, 10))\nopt = torch.optim.Adam(network.parameters(), lr=.02)\nfor _ in range(130):\n    loss = nn.functional.cross_entropy(network(x[source]), y[source])\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nencoder.eval().requires_grad_(False)\nwith torch.no_grad():\n    features = [m(x).numpy() for m in (encoder, random_encoder)]\nparity = (y % 2 == 0).numpy()\n\ndef measure(n):\n    subset = target[:n]\n    predictions = []\n    for z in features:\n        clf = LogisticRegression(max_iter=500).fit(z[subset], parity[subset])\n        predictions.append(clf.predict(z[test]))\n    learned, random = predictions\n    assert learned.shape == random.shape == (300,)\n    return n, int((learned == parity[test]).sum()), int((random == parity[test]).sum()), int((learned != random).sum())\n\nrows = [measure(n) for n in (20, 50, 100, 200)]\nprobe = measure(80)\n\nprint(*['Target labels', 'Learned correct', 'Random correct', 'Disagreements'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "code": "import copy\nimport torch\nfrom sklearn.datasets import load_digits\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import train_test_split\nfrom torch import nn\n\ntorch.manual_seed(11)\ndata = load_digits()\nx = torch.tensor(data.data, dtype=torch.float64) / 16\ny = torch.tensor(data.target, dtype=torch.long)\npool, test = train_test_split(list(range(len(y))), test_size=300, stratify=y, random_state=6)\nsource, target = train_test_split(pool, test_size=400, stratify=y[pool], random_state=4)\nassert len(set(source + target + test)) == len(y)\n\nencoder = nn.Sequential(nn.Linear(64, 24), nn.ReLU()).double()\nrandom_encoder = copy.deepcopy(encoder).eval()\nnetwork = nn.Sequential(encoder, nn.Linear(24, 10).double())\nopt = torch.optim.Adam(network.parameters(), lr=.02)\nfor _ in range(130):\n    loss = nn.functional.cross_entropy(network(x[source]), y[source])\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nencoder.eval().requires_grad_(False)\nwith torch.no_grad():\n    features = [m(x).numpy() for m in (encoder, random_encoder)]\nparity = (y % 2 == 0).numpy()\n\ndef measure(n):\n    subset = target[:n]\n    predictions = []\n    for z in features:\n        clf = LogisticRegression(max_iter=500).fit(z[subset], parity[subset])\n        predictions.append(clf.predict(z[test]))\n    learned, random = predictions\n    assert learned.shape == random.shape == (300,)\n    left, right = learned == parity[test], random == parity[test]\n    both = int((left & right).sum())\n    advantage = int((left & ~right).sum())\n    assert advantage == int(left.sum()) - both\n    return n, int(left.sum()), int(right.sum()), int((learned != random).sum()), advantage\n\nrows = [measure(n) for n in (20, 50, 100, 200)]\nprobe = measure(80)\n\nprint(*['Target labels', 'Learned correct', 'Random correct', 'Disagreements', 'Learned only'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
           "labels": [
             "Target labels",
             "Learned correct",
             "Random correct",
-            "Disagreements"
+            "Disagreements",
+            "Learned only"
           ],
-          "target": 1,
-          "hint": "Use the first 80 training indices in the target pool. Divide each correct count by 300. The disagreement count can exceed the difference in correct counts because the models can trade mistakes.",
-          "solution": "The learned encoder gets 277 of 300 correct, or 92.33%. The random encoder gets 195 correct, or 65%. They disagree on 98 images, a rate of 32.67%. The net gain is 82 correct predictions. Every disagreement on this binary task gives exactly one correct prediction. Thus, if `D` predictions differ and the learned model has `G` more correct predictions, `(D + G)/2` cases favor the learned version and `(D − G)/2` favor the random version.\n\nHere `(98 + 82)/2 = 90` images favor the learned features and eight favor the random ones. For a multiclass task the two models could disagree and both be wrong, so the arithmetic would need an additional count. Preserve the individual predictions for that analysis.",
+          "target": 4,
+          "hint": "Each disagreement contributes one correct prediction on this binary task. Write the number of disagreements as the sum of the two kinds of wins. The difference of those wins is the net gain.",
+          "solution": "The learned encoder gets 277 of 300 correct, or 92.33%. The random encoder gets 195 correct, or 65%. They disagree on 98 images, a rate of 32.67%. The net gain is 82 correct predictions. Every disagreement on this binary task gives exactly one correct prediction. Thus, if `D` predictions differ and the learned model has `G` more correct predictions, `(D + G)/2` cases favor the learned version and `(D − G)/2` favor the random version.\n\nHere `(98 + 82)/2 = 90` images favor the learned features and eight favor the random ones. For a multiclass task the two models could disagree and both be wrong, so the arithmetic would need an additional count. Preserve the individual predictions for that analysis. A prediction close to the decision boundary can switch across CPU libraries. Use the recorded counts for this calculation and verify the identity again with the numbers from your own run.",
           "theory": {
             "title": "Separate the cost of feature learning from the new head",
             "text": "An encoder maps 64 pixels to 24 hidden activations. Its first layer has `64 × 24 + 24 = 1560` trainable parameters. The original ten-class head uses `24 × 10 + 10 = 250` parameters. Replacing it with a binary head that outputs two scores gives `24 × 2 + 2 = 50` parameters.\n\nFreezing the encoder reduces how many parameters are updated. It does not remove the cost of computing its features. When preprocessing is deterministic and the encoder remains fixed, extract all features once and cache them. A downstream classifier can then fit on feature rows directly without rerunning the image model every epoch.\n\nOne useful reference is to train exactly the same parity head on a randomly initialized frozen encoder. That checks whether the learned features matter beyond the existence of a random projection and a nonlinearity."
@@ -6963,39 +6964,44 @@
           },
           "task": {
             "title": "Evaluate an intermediate label budget",
-            "text": "With 80 target labels, how many of the 300 evaluation images does the learned encoder classify correctly in this run? Compute the accuracy for both encoders and determine how many predictions change between them."
+            "text": "A recorded run with 80 target labels got 277 images right with the learned encoder and 195 right with the random one. The models disagreed on 98 images. How many images did only the learned encoder classify correctly? Calculate both accuracies and compare with your own run."
           },
           "rows": [
             [
               20,
               258,
               153,
-              129
+              129,
+              117
             ],
             [
               50,
               267,
               196,
-              93
+              93,
+              82
             ],
             [
               100,
               277,
               207,
-              90
+              90,
+              80
             ],
             [
               200,
               275,
               203,
-              90
+              90,
+              81
             ]
           ],
           "probe": [
             80,
             277,
             195,
-            98
+            98,
+            90
           ]
         }
       }
@@ -7034,7 +7040,7 @@
         "why": "The Nyquist frequency is half the sampling rate. Frequencies above it alias without appropriate filtering.",
         "code": "import numpy as np\nimport torch\nfrom scipy.fft import rfft, rfftfreq\nfrom scipy.signal.windows import hann\n\nt = np.arange(256) / 256\nx = np.sin(2 * np.pi * 20 * t) + 0.5 * np.sin(2 * np.pi * 60 * t)\nf = rfftfreq(len(t), d=1 / 256)\nfor window in (np.ones(256), hann(256, sym=False)):\n    amp = abs(rfft(x * window))\n    print(f[amp.argsort()[-5:][::-1]])\n    np.testing.assert_allclose(\n        amp, torch.fft.rfft(torch.from_numpy(x * window)).abs().numpy(), atol=1e-10\n    )",
         "ref": "https://docs.scipy.org/doc/scipy/tutorial/fft.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "SciPy · Fourier transforms",
         "predict": "At 256 samples per second for one second, what is the spacing between DFT bins? Which two bins should contain the tones?",
@@ -7277,6 +7283,74 @@
               "reason": "The helper accepts seconds per sample. Passing eight says that the samples are eight seconds apart. That changes the implied recording period to 64 seconds."
             }
           ]
+        },
+        "workshop": {
+          "title": "Distinguish a true harmonic from a sampling artifact",
+          "text": "A rotating machine emits a periodic vibration. A sensor reports a dominant frequency that changes with its sampling rate. Recover the original frequency and identify which information was lost.\n\nSampling converts a continuous waveform into a sequence of readings. A sinusoid at frequency `f` produces samples `sin(2πfn/F)` at sample rate `F`. Adding `F` to the frequency gives the same samples because the phase changes by a whole number of turns at every integer index. The recorded sequence alone cannot distinguish those frequencies.\n\nReal-valued spectra usually show a single peak in the interval from zero to `F/2`. Frequencies on the other side of that boundary can fold back into the interval. This is aliasing. It can make two machines with different rotation rates appear identical on a dashboard.",
+          "code": "import numpy as np\nfrom scipy.signal import periodogram\n\ndef measure(rate):\n    t = np.arange(rate) / rate\n    x = np.sin(2 * np.pi * 70 * t)\n    f, power = periodogram(x, fs=rate, detrend=False, scaling=\"spectrum\")\n    peak = int(f[power.argmax()])\n    folded = min(70 % rate, rate - (70 % rate))\n    assert peak == folded\n    # The lower-frequency signal can differ by a sign, yet the powers agree.\n    alias = np.sin(2 * np.pi * folded * t)\n    np.testing.assert_allclose(np.abs(alias), np.abs(x), atol=1e-11)\n    np.testing.assert_allclose(power.sum(), np.mean(x**2), atol=1e-12)\n    return rate, peak, int(rate / 2), round(float(power.max()), 4)\n\nrows = [measure(rate) for rate in (80, 100, 120, 160, 200)]\nassert rows[1][1] == 30 and rows[-1][1] == 70\nprobe = measure(96)\n\nprint(*['Sampling rate (Hz)', 'Peak (Hz)', 'Nyquist (Hz)', 'Peak power'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Sampling rate (Hz)",
+            "Peak (Hz)",
+            "Nyquist (Hz)",
+            "Peak power"
+          ],
+          "target": 1,
+          "hint": "Subtract the sampling rate from the original frequency. The magnitude spectrum retains the absolute frequency of the resulting sinusoid.",
+          "solution": "The negative-frequency representative is `70 − 96 = −26` Hz, giving a 26 Hz peak. A 26 Hz signal has the same magnitude spectrum. A 122 Hz signal also folds to 26 Hz. Additional seconds of observation narrow the bin spacing, but the equality of the sampled sequences continues at every index.\n\nA higher sampling rate, a known frequency band or a second sensor with different sampling characteristics can help. If the machine is known to produce frequencies only up to 80 Hz, sampling above 160 Hz with appropriate filtering makes both 26 and 70 individually observable.",
+          "theory": {
+            "title": "Derive the apparent frequency",
+            "text": "For a tone at 70 Hz sampled at 100 Hz, the phase increment is 0.7 turns per sample. Subtract one turn to obtain −0.3 turns. The samples now match a sine at −30 Hz, which is a 30 Hz sine with the opposite sign. A magnitude spectrum cannot tell this phase reversal from the original tone.\n\nTo compute the apparent frequency for any positive rate, take the remainder `r = f mod F` and then `min(r, F − r)`. At 80 Hz the 70 Hz tone appears at 10 Hz. At 160 Hz it appears at 70 Hz because it lies below the 80 Hz Nyquist frequency.\n\nThere is a special case at exactly half the sampling rate. A zero-phase sine sampled at that rate lands at zero every time. A cosine at the same frequency alternates between positive and negative one. A peak detector has no information about the missing sine in the first case."
+          },
+          "plan": {
+            "title": "Check the observed peak against the prediction",
+            "text": "Use one-second windows so every integer-frequency tone lands on a bin. Compute a one-sided power spectrum with SciPy. Compare the measured peak with the folded frequency and verify the total mean square. Avoid the exact Nyquist case during this sweep."
+          },
+          "interpretation": {
+            "title": "Investigate an apparent change in speed",
+            "text": "The peak moves from 10 to 30 and then to 50 Hz even though the generated vibration remains at 70 Hz. In each of those runs the original frequency lies beyond the Nyquist boundary. The spectrum correctly describes the sampled signal. The mistake would be to interpret its peak as the original physical frequency without checking the instrument.\n\nA hardware anti-aliasing filter attenuates frequencies that would fold into the measured band. It acts before sampling. A low-pass filter applied afterward cannot distinguish two tones that already produced the same sequence. For a real machine, confirm the sampling clock and the filter response before interpreting a shift."
+          },
+          "task": {
+            "title": "Predict the peak at 96 Hz",
+            "text": "What frequency will the 70 Hz sine appear to have at a sampling rate of 96 Hz? Give an example of a different physical frequency that produces the same magnitude peak. Explain why collecting twice as many samples at the same rate cannot resolve that ambiguity."
+          },
+          "rows": [
+            [
+              80,
+              10,
+              40,
+              0.5
+            ],
+            [
+              100,
+              30,
+              50,
+              0.5
+            ],
+            [
+              120,
+              50,
+              60,
+              0.5
+            ],
+            [
+              160,
+              70,
+              80,
+              0.5
+            ],
+            [
+              200,
+              70,
+              100,
+              0.5
+            ]
+          ],
+          "probe": [
+            96,
+            26,
+            48,
+            0.5
+          ]
         }
       },
       {
@@ -7296,7 +7370,7 @@
         "why": "Adjacent windows often share almost all readings and a later training window can contain an earlier test target.",
         "code": "import torch\n\ntorch.manual_seed(6)\nseries = torch.sin(torch.arange(160) * 0.22) + 0.05 * torch.randn(160)\nwindows = series.unfold(0, 9, 1)\nx, y = windows[:, :8], windows[:, 8]\ntrain = torch.arange(8, len(series)) < 120\nw = torch.linalg.lstsq(x[train], y[train]).solution\nfor p in (x[~train, -1], x[~train] @ w):\n    print(\"MAE\", (p - y[~train]).abs().mean().item())",
         "ref": "https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "scikit-learn · Time series splits and gaps",
         "predict": "A 160-point series uses eight past values to predict the ninth. How many targets are available before and after the split at time 120?",
@@ -7508,6 +7582,74 @@
               "reason": "This avoids the leak but throws away the most recent known day. It silently changes the forecasting horizon from the end of day three to the end of day two."
             }
           ]
+        },
+        "workshop": {
+          "title": "Backtest a forecast at several horizons",
+          "text": "A factory needs one-, two- and four-step forecasts from the same measurement history. Compare a persistence baseline with a trend estimate without using any future observations to fit the models.\n\nA forecast originates at the last observation available when the decision is made. Its horizon is how far ahead the target lies. A one-step forecast issued every minute differs from a four-step forecast issued now. The first procedure can use three extra measurements by the time it predicts the fourth minute.\n\nWe will use a synthetic signal with a linear drift and a repeating four-step disturbance. Persistence predicts the most recent level. A local trend rule estimates the slope from the most recent four steps, then projects it forward. The repeating component makes the four-step difference particularly informative.",
+          "code": "import numpy as np\n\ncycle = np.array([0, 3, 0, -3])\nx = 2 * np.arange(40) + np.resize(cycle, 40)\norigins = np.arange(8, 28)\n\ndef forecast(history, h):\n    last = history[-1]\n    slope = (last - history[-5]) / 4\n    return last, last + h * slope\n\ndef measure(h):\n    guesses = np.array([forecast(x[:t + 1], h) for t in origins])\n    actual = x[origins + h]\n    error = abs(guesses - actual[:, None])\n    assert error.shape == (20, 2)\n    changed = x.copy()\n    changed[origins[0] + 1:] += 1000\n    assert forecast(changed[:9], h) == forecast(x[:9], h)\n    return h, float(error[:, 0].mean()), float(error[:, 1].mean()), int((error[:, 1] == 0).sum())\n\nrows = [measure(h) for h in (1, 2, 3, 4, 8)]\nassert rows[3] == (4, 8., 0., 20)\nprobe = measure(6)\n\nprint(*['Horizon', 'Persistence MAE', 'Trend MAE', 'Exact forecasts'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Horizon",
+            "Persistence MAE",
+            "Trend MAE",
+            "Exact forecasts"
+          ],
+          "target": 2,
+          "hint": "Six advances the phase by two. The seasonal differences cycle through zero, −6, zero and +6. The phase of the future target was last observed two steps before the origin.",
+          "solution": "Half the origins have zero error and half have absolute error six, giving MAE three. Origins at phases zero and two are exact because both share seasonal value zero. Persistence’s MAE is twelve. The drift dominates the phase disturbance at this horizon.\n\nUse `x[t−2] + 8 × slope`. The earlier reading has the target phase, and eight steps separate it from the target. This produces an exact forecast for the synthetic series. A general implementation can select the latest observed sample with matching phase, then add the estimated trend across the elapsed steps.",
+          "theory": {
+            "title": "Derive a forecast with a seasonal difference",
+            "text": "Take the sequence `x[t] = 2t + s[t mod 4]` with a cycle `[0, 3, 0, −3]`. For any origin at least four steps into the sequence, `x[t] − x[t−4] = 8`. The average slope over the last cycle is two. The trend model predicts `x[t] + 2h` for horizon `h`.\n\nAt time four the latest reading is eight. A one-step forecast of ten misses the true value of thirteen by three. Persistence predicts eight and misses by five. At horizon four the true value is sixteen. The trend rule is exact because the seasonal phase repeats. Persistence still predicts eight.\n\nFor a fair comparison, keep the origin set fixed across horizons. Otherwise a longer horizon might look better because only easier origins remain. Also define whether errors are averaged by origin or by distinct target timestamp when forecast windows overlap."
+          },
+          "plan": {
+            "title": "Evaluate the same origins at different horizons",
+            "text": "Use 20 forecast origins beginning at time eight. Each forecast receives a prefix of the signal and no later values. Verify that changing the suffix cannot change a prediction at that origin. Record the mean absolute error for each rule and the number of origins where the trend gives an exact prediction."
+          },
+          "interpretation": {
+            "title": "See where the trend model fails",
+            "text": "The trend forecast has zero error at horizons four and eight. At horizon two the seasonal disturbance can change by six units. The rule predicts the trend correctly and omits the phase change. The reported mean error averages over origins at all four phases.\n\nFor a time series with a changing seasonal pattern, a seasonal difference can also drift. Compare a seasonal baseline that uses only the same phase in the previous cycle. Make plots of residuals by time of day or phase. A repeated sign pattern reveals information that the current features leave unused."
+          },
+          "task": {
+            "title": "Predict six steps ahead",
+            "text": "Compute the trend MAE at horizon six. Which origins have zero error? Then derive a predictor that combines the estimated slope with the last observed value at the target phase."
+          },
+          "rows": [
+            [
+              1,
+              3.0,
+              3.0,
+              0
+            ],
+            [
+              2,
+              5.0,
+              3.0,
+              10
+            ],
+            [
+              3,
+              6.0,
+              3.0,
+              0
+            ],
+            [
+              4,
+              8.0,
+              0.0,
+              20
+            ],
+            [
+              8,
+              16.0,
+              0.0,
+              20
+            ]
+          ],
+          "probe": [
+            6,
+            12.0,
+            3.0,
+            10
+          ]
         }
       },
       {
@@ -7527,7 +7669,7 @@
         "why": "The batch-first input has dimensions [2, 10, 3]. The hidden state has shape [1, 2, 5].",
         "code": "import torch\n\ntorch.manual_seed(2)\ngru = torch.nn.GRU(3, 5, batch_first=True)\nx = torch.randn(2, 10, 3)\nfull, _ = gru(x)\nleft, h = gru(x[:, :4])\nright, _ = gru(x[:, 4:], h)\nprint(h.shape, (full[:, 4:] - right).abs().max())\ntorch.testing.assert_close(full, torch.cat((left, right), dim=1))",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "PyTorch · Gated recurrent units",
         "predict": "After four time steps, what is the shape of the hidden state? How many outputs from each sequence remain to be computed?",
@@ -7640,6 +7782,68 @@
               "reason": "Negating the old state preserves its influence with the opposite sign. Try changing the first customer’s final event. Neither output for the second customer should move."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure how much state survives a stream boundary",
+          "text": "A live classifier processes one chunk of readings at a time. Test whether carrying the hidden state produces the same predictions as a full sequence and quantify the error when the state is reset.\n\nA recurrent network can compress information about the past into a hidden state. The next prediction depends on this state and the new input. If a deployment system divides a long stream into chunks for transport, the chunk boundaries should have no effect on the mathematical prediction for a single continuous recording.\n\nWe will use a one-dimensional GRU with fixed gates so that the state can be computed by hand. The update gate remains at one half and the candidate state depends only on the current input. This special case behaves like an exponentially weighted average. It gives a clean reference for checking the streaming interface.",
+          "code": "import torch\n\ngru = torch.nn.GRU(1, 1, batch_first=True).double()\nwith torch.no_grad():\n    for parameter in gru.parameters():\n        parameter.zero_()\n    gru.weight_ih_l0[2, 0] = 1.\nx = torch.zeros(1, 8, 1, dtype=torch.float64)\nx[0, 0, 0] = torch.atanh(torch.tensor(.8, dtype=x.dtype))\n\n@torch.no_grad()\ndef measure(size):\n    expected, _ = gru(x)\n    states, fresh = [], []\n    h = None\n    for chunk in x.split(size, dim=1):\n        output, h = gru(chunk, h)\n        states.append(output)\n        fresh.append(gru(chunk)[0])\n    carried = torch.cat(states, dim=1)\n    reset = torch.cat(fresh, dim=1)\n    torch.testing.assert_close(carried, expected)\n    assert abs(expected[0, -1, 0].item() - .4 / 128) < 1e-12\n    return size, len(states), round((carried - expected).abs().max().item(), 5), round((reset - expected).abs().max().item(), 5)\n\nrows = [measure(n) for n in (1, 2, 4, 8)]\nprobe = measure(3)\n\nprint(*['Chunk length', 'Chunks', 'Carried error', 'Reset error'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Chunk length",
+            "Chunks",
+            "Carried error",
+            "Reset error"
+          ],
+          "target": 3,
+          "hint": "Index three begins the second chunk. The reset version receives zeros from there on. The continuous state at index zero is 0.4.",
+          "solution": "At index three the full state is `0.4 / 2³ = 0.05`. The reset model produces zero. Every later state is smaller in magnitude, so the maximum discrepancy is 0.05. The carried state preserves the expected values even for the shorter final chunk.\n\nDetaching a state keeps its numerical value and removes the history used for differentiation. The next chunk receives the same initial data, but the gradient from that chunk cannot flow through previous recurrent steps. That distinction allows truncated backpropagation while preserving continuity in the forward pass.",
+          "theory": {
+            "title": "Derive the recurrence from a GRU",
+            "text": "Set all biases and recurrent weights to zero. Give the candidate input weight a value of one and set the other input weights to zero. Both gate logits are zero, so their sigmoid values are 0.5. The new candidate is `tanh(x[t])`. The GRU update becomes `h[t] = 0.5h[t−1] + 0.5tanh(x[t])`.\n\nGive the network one pulse with `tanh(x[0]) = 0.8` followed by zeros. The first state is 0.4, and the next three are 0.2, 0.1 and 0.05. After a chunk ending at index one, the state at the boundary is 0.2. The next state depends on that information even though the next input is zero.\n\nResetting the state at that boundary loses 0.1 in the next output. The effect decays by a factor of one half at each later step. For slower gates, such a reset can affect many more observations. Measure the error at the boundary rather than relying only on the final output."
+          },
+          "plan": {
+            "title": "Compare continuous, carried and reset versions",
+            "text": "Use one pulse followed by seven zeros. Apply the GRU to the entire signal and to chunks of several sizes. Check the carried version against the full output and record the largest absolute error of the reset version. Use double precision to keep the simple recurrence visible."
+          },
+          "interpretation": {
+            "title": "Decide where a stream actually ends",
+            "text": "The carried output agrees with the full sequence at each chunk length. A reset at every sample loses the 0.2 contribution at the second output. A reset after four samples loses only 0.025 at its first affected position. A size of eight creates a single chunk, so there is no boundary at which to make a mistake.\n\nCarrying state is appropriate across successive pieces of the same series. A service that batches measurements from several devices must associate each state with a stable stream ID. Reordering batch rows without reordering the corresponding states mixes histories. Test with two signals that have different pulses and swap their order between chunks."
+          },
+          "task": {
+            "title": "Predict the cost of a reset",
+            "text": "For chunks of length three, what is the largest absolute difference from the continuous model if the state is reset every time? Identify the first affected index. Then explain why detaching a carried state during training changes the gradient without changing this forward prediction."
+          },
+          "rows": [
+            [
+              1,
+              8,
+              0.0,
+              0.2
+            ],
+            [
+              2,
+              4,
+              0.0,
+              0.1
+            ],
+            [
+              4,
+              2,
+              0.0,
+              0.025
+            ],
+            [
+              8,
+              1,
+              0.0,
+              0.0
+            ]
+          ],
+          "probe": [
+            3,
+            3,
+            0.0,
+            0.05
+          ]
         }
       },
       {
@@ -7659,7 +7863,7 @@
         "why": "The network is optimized to return clean readings from corrupted observations.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(7)\nclean = torch.randn(320, 2) @ torch.randn(2, 8)\nnoisy = clean + 0.3 * torch.randn_like(clean)\nnet = nn.Sequential(nn.Linear(8, 2), nn.Linear(2, 8))\nopt = torch.optim.Adam(net.parameters(), lr=0.04)\nfor _ in range(250):\n    loss = (net(noisy[:256]) - clean[:256]).square().mean()\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nfor pred in (noisy[256:], net(noisy[256:])):\n    print(\"validation MSE\", (pred - clean[256:]).square().mean().item())",
         "ref": "https://www.jmlr.org/papers/v11/vincent10a.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "Vincent et al. · Stacked denoising autoencoders",
         "predict": "How many independent directions can the clean eight-dimensional signal occupy? Why might two bottleneck coordinates be enough?",
@@ -7898,10 +8102,67 @@
               "reason": "This is the noise residual. A model can learn to predict it, but that changes the output convention. Its estimate would then need to be subtracted from the noisy input before evaluation."
             }
           ]
+        },
+        "workshop": {
+          "title": "Choose a reconstruction rank with a clean reference",
+          "text": "A group of sensors records two underlying physical signals and independent noise. Choose how many directions to retain and compare the benefit of reconstruction against the cost of losing a weak signal.\n\nA low-rank denoiser assumes that clean observations occupy a small subspace. It learns directions of substantial variation from a training set and projects each new observation onto them. The projection can remove noise outside the learned subspace. It also removes real structure if the chosen rank is too small.\n\nTo isolate that trade-off, construct a four-channel recording with two signal directions and two weaker nuisance directions. A second set of recordings has known clean targets. In an actual installation, a laboratory reference instrument or repeated observations under controlled conditions could provide such targets.",
+          "code": "import torch\n\nt = torch.arange(8)\nbasis = torch.stack([(-1.)**(t // k) for k in (1, 2, 4)], 1)\nsigns = torch.cat([basis, (basis[:, :1] * basis[:, 1:2])], 1)\nscale = torch.tensor([4., 2., 1., .5])\ntrain = signs * scale\nheld = signs.roll(1, 0) * scale * torch.tensor([-1., 1., -1., 1.])\nclean = held.clone()\nclean[:, 2:] = 0\n_, singular, vh = torch.linalg.svd(train, full_matrices=False)\ntorch.testing.assert_close(singular.square() / len(train), scale.square())\nassert torch.allclose(train.mean(0), torch.zeros(4))\n\ndef measure(rank):\n    axes = vh[:rank]\n    pred = held @ axes.T @ axes\n    torch.testing.assert_close(pred[:, :rank], held[:, :rank])\n    fit_error = (pred - held).square().mean().item()\n    clean_error = (pred - clean).square().mean().item()\n    return rank, round(fit_error, 4), round(clean_error, 4)\n\nrows = [measure(k) for k in (0, 1, 2, 4)]\nassert rows[2][2] == 0\nprobe = measure(3)\n\nprint(*['Rank', 'Noisy-input MSE', 'Clean-target MSE'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Rank",
+            "Noisy-input MSE",
+            "Clean-target MSE"
+          ],
+          "target": 2,
+          "hint": "The third direction is entirely noise. Its variance is one. Increasing its scale above two moves it ahead of the second signal in the ordering of singular values.",
+          "solution": "Rank three adds one unit of noise energy across four channels, giving clean MSE 0.25. It still removes the fourth channel, so the noisy-input MSE is `0.25/4 = 0.0625`. The rank-two projection is better for denoising this construction.\n\nWith a nuisance scale of three, the two strongest directions now have scales four and three. Rank two retains the first signal and the stronger nuisance while dropping the weaker signal. Its clean MSE is `(3² + 2²)/4 = 3.25`. This counterexample shows how an energy criterion can select a physically unimportant direction.",
+          "theory": {
+            "title": "Derive the cost of retaining one more direction",
+            "text": "Suppose the clean signal has squared energy 16 in its first direction and four in its second. Noise contributes one unit of energy in each of the other two directions. These directions are orthogonal and the measured channels have zero mean. A rank-one projection keeps the strongest signal and loses four units of clean energy. A rank-two projection captures both signals.\n\nAdding a third direction retains one nuisance component. Its reconstruction error relative to the noisy input falls, but the error relative to the clean target rises. That distinction is essential. Minimizing error against the noisy observations alone rewards reproducing the noise.\n\nFor the program, use an eight-row orthogonal sign matrix with columns scaled by 4, 2, 1 and 0.5. The mean squared error over all entries divides the energy by four because there are four channels. Keeping only the strongest signal gives a clean MSE of one. Keeping all four gives `(1 + 0.25)/4 = 0.3125`."
+          },
+          "plan": {
+            "title": "Learn a basis on one recording and test on another",
+            "text": "Construct orthogonal columns from alternating signs. Fit right singular vectors to the training matrix and use that basis on a separate matrix with different signs and row ordering. Compare MSE against the noisy input and against a clean reference. The known construction lets us check the projector directly."
+          },
+          "interpretation": {
+            "title": "Explain why the two objectives disagree",
+            "text": "Rank zero reconstructs every column as zero. It has the highest error relative to both references. At rank two the clean error vanishes, while the error against the noisy input is still 0.3125. At rank four the opposite occurs. A zero reconstruction error against the observed input can be a poor denoising result.\n\nThe constructed basis is unusually favorable because the noise lies exactly outside the clean subspace. Real measurements can contain noise along the signal directions as well. A projection onto the correct subspace then retains some corruption. Estimate the improvement on recordings with an independent reference rather than assuming the smallest reconstruction error identifies the right rank."
+          },
+          "task": {
+            "title": "Evaluate the third direction",
+            "text": "What is the clean-target MSE for rank three? Compute the remaining noisy-input error. Then change the scale of the third component from one to three and predict how the rank-two projector will change."
+          },
+          "rows": [
+            [
+              0,
+              5.3125,
+              5.0
+            ],
+            [
+              1,
+              1.3125,
+              1.0
+            ],
+            [
+              2,
+              0.3125,
+              0.0
+            ],
+            [
+              4,
+              0.0,
+              0.3125
+            ]
+          ],
+          "probe": [
+            3,
+            0.0625,
+            0.25
+          ]
         }
       }
     ],
-    "demo": "signals"
+    "demo": "signals",
+    "project": "Diagnose and predict a rotating machine’s signal"
   },
   {
     "title": "Recommender systems",
@@ -7934,7 +8195,7 @@
         "why": "Storage scales with the sum of the two table sizes times the embedding width.",
         "code": "import torch\nfrom torch import nn\n\ntorch.manual_seed(4)\nusers, items = nn.Embedding(3, 2), nn.Embedding(4, 2)\nu = torch.tensor([0, 0, 1, 1, 2, 2])\ni = torch.tensor([0, 1, 1, 2, 2, 3])\nr = torch.tensor([5.0, 2.0, 4.0, 1.0, 5.0, 3.0])\nopt = torch.optim.Adam([users.weight, items.weight], lr=0.05)\nfor _ in range(150):\n    pred = (users(u) * items(i)).sum(1)\n    loss = (pred - r).square().mean() + 0.01 * (\n        users.weight.square().mean() + items.weight.square().mean()\n    )\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\nprint(\"Estimated scores\", (users.weight @ items.weight.T).detach())",
         "ref": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Embedding.html",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "PyTorch · Embedding lookup tables",
         "predict": "How many user–item pairs appear in the loss? How many entries will the full score matrix show?",
@@ -8123,6 +8384,74 @@
               "reason": "Summing down the rows pools different users for each coordinate. The length looks right because the batch size and embedding dimension happen to be equal."
             }
           ]
+        },
+        "workshop": {
+          "title": "Learn a user vector from sparse ratings",
+          "text": "A new reader has rated only three items. Fit a preference vector while keeping item embeddings fixed. Test how regularization changes the predicted score of an unseen item.\n\nA recommender can represent each item by a point in a learned space. Once the catalog vectors are available, a new user needs only a small number of preferences to start making predictions. Rather than retraining the entire model, optimize the user vector against that person’s observations.\n\nUse two coordinates and three rated items with vectors `[1,0]`, `[0,1]` and `[1,1]`. Their centered ratings are two, one and three. An unseen item has vector `[2,−1]`. The coordinates are deliberately interpretable in this example. In a real factorization, changing the basis can leave every dot product unchanged.",
+          "code": "import torch\n\na = torch.tensor([[1., 0.], [0., 1.], [1., 1.]], dtype=torch.float64)\nr = torch.tensor([2., 1., 3.], dtype=a.dtype)\nitem = torch.tensor([2., -1.], dtype=a.dtype)\n\ndef measure(penalty):\n    system = a.T @ a + penalty * torch.eye(2, dtype=a.dtype)\n    u = torch.linalg.solve(system, a.T @ r).requires_grad_()\n    residual = a @ u - r\n    objective = residual.square().sum() + penalty * u.square().sum()\n    (gradient,) = torch.autograd.grad(objective, u)\n    torch.testing.assert_close(gradient, torch.zeros_like(u), atol=1e-12, rtol=0)\n    score = (item @ u).item()\n    return penalty, round(residual.square().mean().item(), 4), round(u.norm().item(), 4), round(score, 4)\n\nrows = [measure(p) for p in (0, .5, 1, 4, 10)]\nassert rows[0][-1] == 3 and rows[2][-1] == 1.875\nprobe = measure(2)\n\nprint(*['Penalty λ', 'Known-item MSE', 'User norm', 'Unseen score'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Penalty λ",
+            "Known-item MSE",
+            "User norm",
+            "Unseen score"
+          ],
+          "target": 3,
+          "hint": "The two diagonal entries of the system become four. Multiply the first equation by four and subtract the second to eliminate `u₂`.",
+          "solution": "The equations are `4u₁ + u₂ = 5` and `u₁ + 4u₂ = 4`. They give `u₁ = 16/15` and `u₂ = 11/15`. The unseen score is `2 × 16/15 − 11/15 = 21/15 = 1.4`.\n\nWith no observations, a positive penalty gives the zero vector. Every item receives the same dot product. A practical fallback can use a catalog prior, such as recent popularity within the requested category, or ask for a small number of explicit preferences. Evaluate that fallback on users who genuinely start without history.",
+          "theory": {
+            "title": "Solve the regularized fit",
+            "text": "Collect rated items as rows of a matrix `A` and ratings as a vector `r`. For user vector `u`, minimize `‖Au − r‖² + λ‖u‖²`. The derivative is `2Aᵀ(Au − r) + 2λu`. A stationary point solves `(AᵀA + λI)u = Aᵀr`. The identity term makes the system invertible for positive λ even when the user has rated too few independent items.\n\nHere `AᵀA` has rows `[2,1]` and `[1,2]`, and `Aᵀr = [5,4]`. With zero regularization the solution is `[2,1]` and the unseen item gets three. At λ equal to one the equations become `3u₁ + u₂ = 5` and `u₁ + 3u₂ = 4`. The solution is `[11/8,7/8]`, giving an unseen score of `15/8`.\n\nRegularization changes the contribution of the two directions differently. A direction already supported by many independent observations is better constrained. A direction the user has never rated reverts toward zero. This is why a scalar rescaling of the unregularized vector generally cannot reproduce the regularized solution."
+          },
+          "plan": {
+            "title": "Compare fit and extrapolation",
+            "text": "Solve the two-dimensional system with `torch.linalg.solve` and verify that the gradient of the original objective vanishes. Record the error on known items, the length of the user vector and the unseen score. Use double precision to avoid confusing a numerical residual with a large gradient."
+          },
+          "interpretation": {
+            "title": "Decide what an unseen score means",
+            "text": "The known-item error rises as the penalty grows. The user vector shrinks and this particular unseen score approaches zero. A held-out rating is needed to establish whether the movement improves prediction. A lack of interaction is ambiguous. The reader may have disliked the item or may never have seen it.\n\nWhen validating this model, hide a later observation from each eligible user. Fit the user vector from only earlier observations and score the hidden event. Report users with no history separately, because they cannot be evaluated with the same procedure."
+          },
+          "task": {
+            "title": "Calculate a new recommendation",
+            "text": "At penalty two, what score does the unseen item receive? Solve for both user coordinates and verify the result by substitution. Then explain how you would initialize a completely new reader with no observations."
+          },
+          "rows": [
+            [
+              0,
+              0.0,
+              2.2361,
+              3.0
+            ],
+            [
+              0.5,
+              0.1104,
+              1.8784,
+              2.2857
+            ],
+            [
+              1,
+              0.3229,
+              1.6298,
+              1.875
+            ],
+            [
+              4,
+              1.5761,
+              0.9201,
+              0.9429
+            ],
+            [
+              10,
+              2.8005,
+              0.4937,
+              0.4825
+            ]
+          ],
+          "probe": [
+            2,
+            0.7941,
+            1.2944,
+            1.4
+          ]
         }
       },
       {
@@ -8142,7 +8471,7 @@
         "why": "When both norms are one, dividing by their product leaves the dot product unchanged.",
         "code": "import torch\nfrom torch.nn.functional import normalize\n\nq = torch.tensor([[1.0, 0.0]])\nx = torch.tensor([[1.0, 0.0], [2.0, 3.0], [-1.0, 0.0]])\nprint(\"dot\", (q @ x.T).argsort(descending=True))\nu, v = normalize(q), normalize(x)\ns = u @ v.T\nprint(\"cosine\", s.argsort(descending=True))\ntorch.testing.assert_close(torch.cdist(u, v).square(), 2 - 2 * s)",
         "ref": "https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "FAISS · Inner product, cosine and L2 distance",
         "predict": "The query is [1, 0]. Which wins by dot product, [1, 0] or [2, 3]? Does normalization change the winner?",
@@ -8295,6 +8624,81 @@
               "reason": "Removing only the item norms recovers the order for this query. Every score still contains the query norm, which breaks a shared threshold across requests."
             }
           ]
+        },
+        "workshop": {
+          "title": "Separate directional similarity from vector magnitude",
+          "text": "Two retrieval systems disagree about the best match for a query. Vary the length of one catalog vector and determine when the ranking changes under dot-product, cosine and Euclidean search.\n\nAn embedding has direction and magnitude. Direction can represent the combination of features the item contains. Magnitude may carry information about confidence, popularity or training frequency. Whether to preserve it is a modeling decision. A similarity rule should match the objective used to train and evaluate the embeddings.\n\nUse query `q = [1,0]`. Catalog item A points directly along the query and has length one. Item B points along `[0.6, 0.8]` and has adjustable length `s`. This arrangement lets us change the norm without changing the direction.",
+          "code": "import torch\nfrom torch.nn.functional import normalize\n\nq = torch.tensor([1., 0.], dtype=torch.float64)\ndirection = torch.tensor([.6, .8], dtype=q.dtype)\n\ndef measure(scale):\n    items = torch.stack([q, scale * direction])\n    dot = items @ q\n    unit = normalize(items, dim=1)\n    cosine = unit @ normalize(q, dim=0)\n    distance = (items - q).square().sum(1)\n    torch.testing.assert_close((unit - q).square().sum(1), 2 - 2 * cosine)\n    torch.testing.assert_close(unit @ normalize(7*q, dim=0), cosine)\n    assert cosine.argmax() == distance.argmin() == 0\n    return scale, round(dot[1].item(), 3), round(cosine[1].item(), 3), round(distance[1].item(), 3), int(dot.argmax())\n\nrows = [measure(s) for s in (.25, .6, 1., 2., 4.)]\nassert rows[3][-1] == 1\nprobe = measure(2.5)\n\nprint(*['B norm', 'B dot product', 'B cosine', 'B squared L2', 'Winner ID'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "B norm",
+            "B dot product",
+            "B cosine",
+            "B squared L2",
+            "Winner ID"
+          ],
+          "target": 1,
+          "hint": "Multiply the direction by 2.5 to obtain the item coordinates. The first coordinate is the dot product because the query selects that axis.",
+          "solution": "B becomes `[1.5,2]`, so the dot product is 1.5. The squared distance is `(1.5 − 1)² + 2² = 4.25`. Tripling the query changes the two dot products to three and 4.5. Their ranking stays fixed. The cosine scores are unchanged, while the original squared distances must be recomputed.\n\nA zero vector has no defined direction. A library’s normalization helper may leave it at zero using a small denominator floor. Decide whether to reject, quarantine or route that item to a separate fallback. Test the policy with an empty profile and record how many catalog rows require it.",
+          "theory": {
+            "title": "Derive the ranking boundaries",
+            "text": "The dot products with A and B are one and `0.6s`. B moves ahead when `s > 5/3`. The cosine values remain one and 0.6 for every positive `s`. Under that rule A wins regardless of how far B moves along its ray.\n\nSquared Euclidean distance to B is `(1 − 0.6s)² + (0.8s)² = 1 − 1.2s + s²`. It reaches a minimum at `s = 0.6`. The result there is 0.64. A has distance zero because it exactly equals the query, so B can never displace it under this measure.\n\nIf we normalize both sides to unit length, squared distance becomes `2 − 2 cosine`. Ordering by increasing distance now gives the same ranking as ordering by decreasing cosine. The equality of rankings depends on normalization and on handling zero vectors consistently."
+          },
+          "plan": {
+            "title": "Vary a single catalog norm",
+            "text": "Keep the query and the angle fixed. Use PyTorch to compute all three measures. Test the normalized distance identity and check that scaling the query by a positive value leaves cosine scores unchanged. Report the measurements for B and the winning item under the dot product."
+          },
+          "interpretation": {
+            "title": "Inspect the first changed ranking",
+            "text": "At length two the dot product for B reaches 1.2 and the winner ID switches from zero to one. Cosine remains 0.6. In a catalog with highly variable norms, switching from one measure to the other can change the candidates returned even when the query and every stored vector are identical.\n\nCompare two sets of nearest neighbors on a sample of real queries before changing the retrieval metric. Inspect agreement by item popularity and norm. A drop in popularity bias can be helpful or harmful depending on how the embedding was trained. Measure the effect against held-out user choices."
+          },
+          "task": {
+            "title": "Test a longer item vector",
+            "text": "At length 2.5, what is the dot product for B? Compute its squared Euclidean distance and predict what happens to both dot products if the query is multiplied by three. Describe a policy for a zero item vector."
+          },
+          "rows": [
+            [
+              0.25,
+              0.15,
+              0.6,
+              0.762,
+              0
+            ],
+            [
+              0.6,
+              0.36,
+              0.6,
+              0.64,
+              0
+            ],
+            [
+              1.0,
+              0.6,
+              0.6,
+              0.8,
+              0
+            ],
+            [
+              2.0,
+              1.2,
+              0.6,
+              2.6,
+              1
+            ],
+            [
+              4.0,
+              2.4,
+              0.6,
+              12.2,
+              1
+            ]
+          ],
+          "probe": [
+            2.5,
+            1.5,
+            0.6,
+            4.25,
+            1
+          ]
         }
       },
       {
@@ -8314,7 +8718,7 @@
         "why": "IndexFlatIP computes inner products, so unit vectors give cosine scores.",
         "code": "import faiss\nimport numpy as np\n\nrng = np.random.default_rng(9)\nx = rng.normal(size=(1000, 16)).astype(\"float32\")\nq = rng.normal(size=(2, 16)).astype(\"float32\")\nfaiss.normalize_L2(x)\nfaiss.normalize_L2(q)\nindex = faiss.IndexFlatIP(16)\nindex.add(x)\nscores, ids = index.search(q, 3)\nprint(ids, scores)\nnp.testing.assert_allclose(scores, np.sort(q @ x.T)[:, -3:][:, ::-1], atol=1e-5)",
         "ref": "https://github.com/facebookresearch/faiss/wiki/Getting-started",
-        "minutes": 45,
+        "minutes": 70,
         "req": "faiss-cpu",
         "credit": "FAISS · Build and search a vector index",
         "predict": "Two queries each ask for three neighbors. What shapes do the ID and score arrays have, and which score should come first?",
@@ -8517,6 +8921,62 @@
               "reason": "Sorting destroys the relation between positions and inserted vectors. The second answer still happens to match. Checking several returned positions reveals the first error."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure recall against an exact index",
+          "text": "A catalog search needs three neighbors. Build an exact reference and a partitioned FAISS index, then measure how searching additional partitions recovers neighbors across a boundary.\n\nExact search scores a query against every stored vector. An inverted file index first identifies nearby regions, then scores just the vectors assigned to those regions. This reduces the number of candidates the search must examine. The nearest vector can still lie just across a boundary in a region that the coarse search skipped.\n\nWe use a one-dimensional catalog because we can see each partition and verify the scores by hand. Four centroids lie at 0, 10, 20 and 30. Assign each item to the nearest centroid. The query is 4.9, slightly closer to centroid zero than to ten.",
+          "code": "import numpy as np\nimport faiss\n\ncatalog = np.array([0, 1, 4, 4.8, 5.1, 5.2, 9, 10, 15.1, 20, 25.1, 30],\n                   dtype=np.float32).reshape(-1, 1)\ncenters = np.array([0, 10, 20, 30], dtype=np.float32).reshape(-1, 1)\nquery = np.array([[4.9]], dtype=np.float32)\nflat = faiss.IndexFlatL2(1)\nflat.add(catalog)\ndist, exact = flat.search(query, 3)\nnp.testing.assert_allclose(dist[0], [.01, .04, .09], atol=1e-6)\n\nquantizer = faiss.IndexFlatL2(1)\nquantizer.add(centers)\nindex = faiss.IndexIVFFlat(quantizer, 1, len(centers), faiss.METRIC_L2)\nindex.is_trained = True\nindex.add(catalog)\n\ndef measure(probes):\n    index.nprobe = probes\n    _, found = index.search(query, 3)\n    _, selected = quantizer.search(query, probes)\n    candidates = sum(index.invlists.list_size(int(i)) for i in selected[0])\n    matches = len(set(exact[0]) & set(found[0]))\n    assert matches <= 3 and candidates <= len(catalog)\n    return probes, int(candidates), matches, round(matches / 3, 4)\n\nrows = [measure(n) for n in (1, 2, 4)]\nassert rows[0][2] == 1 and rows[-1][2] == 3\nprobe = measure(3)\n\nprint(*['Probed lists', 'Candidates', 'Exact matches', 'Recall@3'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Probed lists",
+            "Candidates",
+            "Exact matches",
+            "Recall@3"
+          ],
+          "target": 1,
+          "hint": "The third closest centroid to 4.9 is 20. Its list contains 15.1 and 20. At 14.9 the nearest centroid is ten.",
+          "solution": "Three probes examine `4 + 4 + 2 = 10` candidates. None of the two new candidates is close enough to replace a previous neighbor, so recall remains one. The extra probe spends work without improving the result for this query.\n\nAt 14.9, the centroid distances in increasing order are 4.9 to ten, 5.1 to twenty, 14.9 to zero and 15.1 to thirty. A one-probe search would miss the very close item at 15.1. This is a useful stress test for a partitioned index because the query lies just on the other side of a boundary.",
+          "theory": {
+            "title": "Recover the exact neighbors",
+            "text": "The catalog contains `[0, 1, 4, 4.8, 5.1, 5.2, 9, 10, 15.1, 20, 25.1, 30]`. Its nearest three values to 4.9 are 4.8, 5.1 and 5.2. Their squared distances are 0.01, 0.04 and 0.09. The first belongs to the zero partition and the other two to the ten partition.\n\nSearching just the zero partition returns 4.8, 4 and 1. Only one of the three exact neighbors survives. Recall at three is `1/3`. Searching both nearest partitions restores the full set. The number of examined vectors doubles, but the search still ignores the two most distant groups.\n\nThis example uses deliberately fixed centroids to isolate candidate selection. A trained index would estimate centroids from a reference sample. Its quality depends on training representativeness, the distribution of item assignments and how often queries arrive near boundaries."
+          },
+          "plan": {
+            "title": "Compare search breadth against the flat reference",
+            "text": "Use a flat L2 index for the exact set and an `IndexIVFFlat` with four known centroids. Mark the coarse quantizer as trained after adding those centroids. Record the total candidate count from the probed lists and the fraction of the exact neighbors recovered. FAISS reports squared L2 distances in this configuration."
+          },
+          "interpretation": {
+            "title": "Read candidate count as a cost estimate",
+            "text": "One probe scans four items and recovers one exact neighbor. Two probes scan eight items and recover all three. Additional probes increase the candidate count without changing the result for this query. The index uses full vectors, so the approximate step here is choosing the lists.\n\nActual latency includes locating the coarse centroids and reading the selected lists. A tiny catalog may be faster with a flat index. On a large catalog, report the query distribution, index size, batch size and latency percentiles together with recall. Search quality is a distribution over queries, not a property of a single favorable example."
+          },
+          "task": {
+            "title": "Audit a third partition",
+            "text": "How many candidates will three probes examine? Identify which neighbors change relative to the two-probe result. Then move the query to 14.9 and explain how that changes the list order."
+          },
+          "rows": [
+            [
+              1,
+              4,
+              1,
+              0.3333
+            ],
+            [
+              2,
+              8,
+              3,
+              1.0
+            ],
+            [
+              4,
+              12,
+              3,
+              1.0
+            ]
+          ],
+          "probe": [
+            3,
+            10,
+            3,
+            1.0
+          ]
         }
       },
       {
@@ -8536,7 +8996,7 @@
         "why": "Eligibility must reflect the product objective. Repeat-consumption products may need a different evaluation.",
         "code": "ranked = [1, 3, 5, 4, 2, 6]\nseen = {1}\nrelevant = {5, 4, 6}\nk = 3\ntop = [i for i in ranked if i not in seen][:k]\nhits = [j for j, i in enumerate(top, 1) if i in relevant]\nprint(\"precision\", len(hits) / k, \"recall\", len(hits) / len(relevant))\nprint(\"reciprocal rank\", 1 / hits[0] if hits else 0)\nassert top == [3, 5, 4]",
         "ref": "https://lightning.ai/docs/torchmetrics/stable/retrieval/precision.html",
-        "minutes": 45,
+        "minutes": 70,
         "req": null,
         "credit": "TorchMetrics · Retrieval precision at k",
         "predict": "Remove the previously seen item before taking three results. Which IDs remain and at what rank does the first relevant item appear?",
@@ -8639,10 +9099,73 @@
               "reason": "Retrieving one extra item assumes at most one exclusion. Two items were purchased, so this still underfills the list and changes any metric that uses a fixed denominator."
             }
           ]
+        },
+        "workshop": {
+          "title": "Evaluate a recommendation list when relevance is graded",
+          "text": "A reader saves one book and finishes another. Compare two ranking policies using a metric that rewards placing the most useful item near the top.\n\nA binary relevance label records whether an item is useful. A graded label can express a stronger preference. Suppose a reader finishes one book, saves a second for later and ignores the rest. We assign grades two, one and zero to those outcomes. This is an illustrative reward convention. A real application should justify it before evaluating a ranking.\n\nPrecision counts useful items in the first `k` slots. It gives the same result if the two useful items exchange positions. Discounted cumulative gain, or DCG, weights items according to both their position and their grade. Normalizing by the best possible DCG for the same query makes lists easier to compare.",
+          "code": "from math import log2\nimport numpy as np\nfrom sklearn.metrics import ndcg_score\n\na, b = [1, 0, 2, 0, 0], [2, 0, 1, 0, 0]\n\ndef dcg(grades, k):\n    return sum((2**g - 1) / log2(i + 2) for i, g in enumerate(grades[:k]))\n\ndef score(grades, k):\n    ideal = dcg(sorted(grades, reverse=True), k)\n    result = dcg(grades, k) / ideal\n    gain = 2 ** np.array([grades]) - 1\n    rank_scores = np.array([[5., 4., 3., 2., 1.]])\n    np.testing.assert_allclose(result, ndcg_score(gain, rank_scores, k=k))\n    return round(result, 4)\n\ndef measure(k):\n    precision = sum(g > 0 for g in a[:k]) / k\n    assert sum(g > 0 for g in b[:k]) / k == precision\n    return k, round(precision, 4), score(a, k), score(b, k)\n\nrows = [measure(k) for k in (1, 2, 3, 5)]\nassert rows[0][-1] == 1\nprobe = measure(4)\n\nprint(*['Cutoff k', 'Precision', 'A NDCG', 'B NDCG'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Cutoff k",
+            "Precision",
+            "A NDCG",
+            "B NDCG"
+          ],
+          "target": 2,
+          "hint": "The fourth grade is zero in both the observed and ideal rankings. The numerator and denominator of NDCG are unchanged. Precision divides two relevant items by four slots.",
+          "solution": "Policy A retains DCG 2.5. Its ideal DCG remains `3 + 1/log₂(3)`. The ratio is 0.6885 to four decimal places. Precision falls from two thirds to one half because the extra slot does not add a relevant item.\n\nIf the product displays four items, that cutoff has a concrete interpretation. If it displays an infinite scroll, inspect several cutoffs and report a distribution of actual reading depths. A fixed metric can overlook a ranking change that matters only far beyond the first screen.",
+          "theory": {
+            "title": "Calculate the gain at each position",
+            "text": "Use gain `2^grade − 1` and discount `1/log₂(rank + 1)`, with ranks starting at one. The finished book has gain three and the saved book has gain one. If the finished book is first, its entire gain counts. At rank three the discount is one half, so it contributes 1.5.\n\nCompare policy A with grades `[1,0,2,0,0]` and B with grades `[2,0,1,0,0]`. At cutoff three, both lists contain exactly two relevant items. Their DCGs are 2.5 and 3.5. The ideal list has grades `[2,1,0]` and DCG `3 + 1/log₂(3) ≈ 3.6309`. Dividing gives normalized gains of roughly 0.689 and 0.964.\n\nThe normalization must use the best order of all relevant items known for that query. Computing the ideal from just the retrieved prefix would reward a system for leaving useful items out of that prefix. Establish the eligible candidates before computing a score."
+          },
+          "plan": {
+            "title": "Compare the two rankings at different cutoffs",
+            "text": "Compute precision and normalized discounted cumulative gain, abbreviated NDCG. Validate the result against scikit-learn using explicit gain values, since the library accepts relevance scores directly. The score inputs to the library specify the order without ties."
+          },
+          "interpretation": {
+            "title": "Identify what the metric rewards",
+            "text": "At cutoff one the two lists both have precision one. A receives only one third of the available gain because the saved book occupies the first slot. B puts the finished book first and receives the full gain. At cutoff three the second relevant book enters each list and the difference narrows.\n\nA ranking metric depends on the available labels. A book never shown to a reader may have no recorded grade. Treating it as ignored can reward an earlier policy’s exposure decisions. Track what was eligible and visible, distinguish unlabeled from negative, and compare policies using a common candidate set."
+          },
+          "task": {
+            "title": "Choose a cutoff of four",
+            "text": "Compute policy A’s NDCG at four to four decimal places. Explain why precision changes while the normalized gain stays fixed when we extend the list from three to four."
+          },
+          "rows": [
+            [
+              1,
+              1.0,
+              0.3333,
+              1.0
+            ],
+            [
+              2,
+              0.5,
+              0.2754,
+              0.8262
+            ],
+            [
+              3,
+              0.6667,
+              0.6885,
+              0.9639
+            ],
+            [
+              5,
+              0.4,
+              0.6885,
+              0.9639
+            ]
+          ],
+          "probe": [
+            4,
+            0.5,
+            0.6885,
+            0.9639
+          ]
         }
       }
     ],
-    "demo": "cosine"
+    "demo": "cosine",
+    "project": "Build a recommendation pipeline from scores to ranked results"
   },
   {
     "title": "Transformers",
