@@ -28643,7 +28643,7 @@
         "why": "A lucky first success may keep a weaker arm in use. Paired opportunities and repeated trials help separate this variation from differences between policies.",
         "code": "import numpy as np\n\nmeans = np.array([0.4, 0.55, 0.7])\ntrials, rounds = 300, 300\nrng = np.random.default_rng(4)\noutcomes = rng.random((rounds, trials, 3)) < means\nrandom_arm = rng.integers(3, size=(rounds, trials))\ncoin = rng.random((rounds, trials))\nrows = np.arange(trials)\nfor eps in (0.0, 0.1, 1.0):\n    estimate = np.zeros((trials, 3))\n    counts = np.zeros_like(estimate)\n    regret = np.zeros(trials)\n    for t in range(rounds):\n        action = (\n            np.full(trials, t)\n            if t < 3\n            else np.where(coin[t] < eps, random_arm[t], estimate.argmax(1))\n        )\n        reward = outcomes[t, rows, action]\n        counts[rows, action] += 1\n        estimate[rows, action] += (reward - estimate[rows, action]) / counts[\n            rows, action\n        ]\n        regret += means.max() - means[action]\n    print(\n        f\"epsilon {eps:.1f}   mean regret {regret.mean():.2f}   standard error {regret.std(ddof=1) / trials**0.5:.2f}\"\n    )\n    assert np.all(counts.sum(1) == rounds)",
         "ref": "https://www.stat.cmu.edu/~brian/peem/brainstorming%20talk%20I%20gave%20in%20networkshop/Reinforcement%20Learning/RLbook2018.pdf",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Sutton & Barto · Reinforcement Learning, An Introduction (2nd ed., 2018)",
         "predict": "For true means 0.4, 0.55 and 0.7, what is the one-step pseudo-regret of choosing the first route if it succeeds?",
@@ -28904,6 +28904,80 @@
               "reason": "This uses the number of earlier observations. The third sample receives half the weight instead of one third. On the first pull the same rule would divide by zero."
             }
           ]
+        },
+        "workshop": {
+          "title": "Adapt when the better action changes",
+          "text": "A routing system chooses between two links. For a long period the first link is reliable. After a change in network traffic the second becomes better. How many new observations does an estimate need before it notices the change?\n\nA sample mean gives equal weight to every past reward. This is a sensible estimate when the reward distribution is stable. In a changing environment, a long history can delay the response to new evidence.\n\nAn alternative uses a constant step size. Each new observation shifts the estimate by a fixed fraction of the difference between that observation and the old estimate. We can measure its response to an abrupt change without confounding it with the difficulty of exploring both links.",
+          "code": "import numpy as np\n\ndef measure(alpha):\n    estimate = 1.\n    trace = []\n    for t in range(1, 101):\n        estimate += alpha * (0 - estimate)\n        trace.append(estimate)\n    history = 60 / (60 + np.arange(1, 101))\n    np.testing.assert_allclose(trace, (1 - alpha)**np.arange(1, 101), atol=1e-12)\n    first = next(i for i, value in enumerate(trace, 1) if value < .5)\n    mean_first = int(np.flatnonzero(history < .5)[0]) + 1\n    return alpha, round(trace[4], 5), first, mean_first\n\nrows = [measure(a) for a in (.01, .05, .1, .25, .5, .8)]\nprobe = measure(.2)\n\nprint(*['Step size', 'After 5 zeros', 'Switch time', 'Mean switch'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Step size",
+            "After 5 zeros",
+            "Switch time",
+            "Mean switch"
+          ],
+          "target": 2,
+          "hint": "Test successive powers of 0.8 against 0.5. A tie would keep the old preference under the strict comparison.",
+          "solution": "After three zero rewards the estimate is `0.8³ = 0.512`. After four it is `0.8⁴ = 0.4096`. The first switch occurs at observation four. The running mean is still `60/64 = 0.9375` at that time and needs 61 new observations to switch.\n\nTo examine the price of faster adaptation, replace the constant zeros with independent rewards having mean 0.2. Compare the variation in the estimates after a long stable period. A larger step gives more influence to each noisy observation.",
+          "theory": {
+            "title": "Derive the adaptation time",
+            "text": "Suppose link A pays one for its first sixty observations and zero thereafter. Link B always pays 0.5. After t new zero rewards, A’s running mean is `60/(60 + t)`. It first falls strictly below 0.5 at observation 61 after the change.\n\nStart the constant-step estimate at one. With step size α, the first zero reward gives `1 − α`. Each subsequent zero multiplies the estimate by the same factor, giving `(1 − α)^t` after t observations.\n\nAt `α = 0.25` the first three estimates are 0.75, 0.5625 and 0.421875. The preference switches after three observations if both link estimates are maintained. A larger step size can adapt more quickly, but a single unusual reward also has more influence."
+          },
+          "plan": {
+            "title": "Compare estimates on the same observations",
+            "text": "Feed both estimators the same deterministic rewards for A. Keep the reference estimate for B at 0.5. Record the estimates after five new observations and the first time each estimator strictly prefers B. This is a controlled observation experiment with both links available for inspection."
+          },
+          "interpretation": {
+            "title": "Distinguish observation time from elapsed time",
+            "text": "The step size determines how many observations of the changed link are needed. A bandit policy sees only the reward of its chosen action. If it stops sampling a link, its estimate of that link can remain stale. The measured delay therefore counts observations and can underestimate the number of rounds required.\n\nAdd occasional random exploration to revisit links. Record how often the policy samples each link after the change. Compare time to recovery with the cost of exploring when the environment is stable."
+          },
+          "task": {
+            "title": "Count the observations needed to switch",
+            "text": "Set `α = 0.2`. How many new zero rewards must arrive before the estimate strictly prefers link B? Calculate the estimate immediately before and immediately after the switch. Compare with the running mean."
+          },
+          "rows": [
+            [
+              0.01,
+              0.95099,
+              69,
+              61
+            ],
+            [
+              0.05,
+              0.77378,
+              14,
+              61
+            ],
+            [
+              0.1,
+              0.59049,
+              7,
+              61
+            ],
+            [
+              0.25,
+              0.2373,
+              3,
+              61
+            ],
+            [
+              0.5,
+              0.03125,
+              2,
+              61
+            ],
+            [
+              0.8,
+              0.00032,
+              1,
+              61
+            ]
+          ],
+          "probe": [
+            0.2,
+            0.32768,
+            4,
+            61
+          ]
         }
       },
       {
@@ -28923,7 +28997,7 @@
         "why": "A terminal state has no future return. Including another unit of value there would count the goal twice.",
         "code": "import numpy as np\n\nwall, goal, gamma = 4, 8, 0.9\n\n\ndef neighbors(i):\n    row, col = divmod(i, 3)\n    for r, c in [(row - 1, col), (row + 1, col), (row, col - 1), (row, col + 1)]:\n        if 0 <= r < 3 and 0 <= c < 3 and 3 * r + c != wall:\n            yield 3 * r + c\n\n\nvalue = np.zeros(9)\nfor step in range(1, 6):\n    new = value.copy()\n    for i in range(9):\n        if i not in (wall, goal):\n            new[i] = max(float(j == goal) + gamma * value[j] for j in neighbors(i))\n    print(step, \"start\", round(new[0], 4), \"changed\", np.count_nonzero(new != value))\n    value = new\nprint(value.reshape(3, 3))\nnp.testing.assert_allclose(value[0], gamma**3)",
         "ref": "https://www.davidsilver.uk/teaching/",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "David Silver · Reinforcement Learning, Planning by Dynamic Programming",
         "predict": "At discount 0.9, what value reaches the upper-left corner after four sweeps?",
@@ -29081,6 +29155,88 @@
               "reason": "This handles the goal but throws away the continuation of every ordinary transition. The agent can then learn only from immediate rewards, even on a long path."
             }
           ]
+        },
+        "workshop": {
+          "title": "Value a shortcut that can send you back to the start",
+          "text": "A robot can take a safe route with a known payoff or attempt a shortcut. A successful shortcut pays immediately. A failure costs one step and sends the robot back to the same decision. Should it keep trying?\n\nA Bellman equation relates a state’s value to its immediate reward and the discounted value of the next state. When a transition can return to the current state, the unknown value appears on both sides of the equation.\n\nThis small problem has one nonterminal state. It lets us solve the recursion exactly, then use value iteration to check how the estimate and the selected policy evolve.",
+          "code": "from math import isclose\n\ndiscount = .8\n\ndef measure(p):\n    retry = 6 * p / (1 - discount * (1 - p))\n    v = 0.\n    for step in range(1, 501):\n        updated = max(3., 6 * p + discount * (1 - p) * v)\n        if step == 1:\n            first = updated\n        if abs(updated - v) < 1e-12:\n            break\n        v = updated\n    assert isclose(updated, max(3., retry), abs_tol=1e-10)\n    return p, round(first, 4), round(retry, 4), round(updated, 4), int(retry > 3)\n\nrows = [measure(p) for p in (.05, .1, .2, .5, .8, 1.)]\nprobe = measure(.25)\n\nprint(*['Success chance', 'First backup', 'Retry value', 'Optimal value', 'Try shortcut'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Success chance",
+            "First backup",
+            "Retry value",
+            "Optimal value",
+            "Try shortcut"
+          ],
+          "target": 3,
+          "hint": "The first backup compares three with 1.5. For the second backup, a failure returns to a state whose current estimate is three.",
+          "solution": "The first backup gives three and chooses the safe route. The second gives `max(3, 1.5 + 0.8 × 0.75 × 3) = 3.3`. The next backups converge to `1.5/(1 − 0.6) = 3.75`, so retrying is optimal.\n\nAt the fixed point the risky action’s value includes the value of the state reached after failure. Substitution gives `1.5 + 0.6 × 3.75 = 3.75`. The immediate expected payoff of 1.5 alone would underestimate the shortcut.",
+          "theory": {
+            "title": "Solve the retry equation",
+            "text": "The safe action ends the episode with reward three. The risky action succeeds with probability p and pays six. A failure pays zero and leaves the robot at the same state. Use discount `γ = 0.8`.\n\nIf the robot always retries, its value V satisfies `V = 6p + 0.8(1 − p)V`. Solving gives `V = 6p/(1 − 0.8(1 − p))`. At `p = 0.25` this is `1.5/0.4 = 3.75`.\n\nThe optimal equation also allows the safe choice. It is `V = max(3, 6p + 0.8(1 − p)V)`. The risky action becomes preferable when its retry value exceeds three. Solving the inequality gives `p > 1/6`."
+          },
+          "plan": {
+            "title": "Compare the fixed point with repeated backups",
+            "text": "Start with value zero and apply the Bellman update until the change is below a small tolerance. Compare with the closed-form solution, including the policy decision. Keep the first backup visible so you can see how delayed value changes the answer."
+          },
+          "interpretation": {
+            "title": "Explain the policy change",
+            "text": "The first backup considers only immediate rewards because the initial continuation value is zero. At success probability 0.2 it assigns the safe action a value of three and the risky action a value of 1.2. Later backups account for the option to try again.\n\nAn undiscounted robot with unlimited retries would eventually succeed with probability one whenever p is positive. Discounting makes an uncertain delay costly. A fixed deadline would change the state as well. The robot would need to know how many attempts remained before choosing an action."
+          },
+          "task": {
+            "title": "Decide at a one-in-four success rate",
+            "text": "The shortcut succeeds one time in four. What is the optimal value? Calculate the first and second backups from zero and explain how the preferred action changes between them."
+          },
+          "rows": [
+            [
+              0.05,
+              3.0,
+              1.25,
+              3.0,
+              0
+            ],
+            [
+              0.1,
+              3.0,
+              2.1429,
+              3.0,
+              0
+            ],
+            [
+              0.2,
+              3.0,
+              3.3333,
+              3.3333,
+              1
+            ],
+            [
+              0.5,
+              3.0,
+              5.0,
+              5.0,
+              1
+            ],
+            [
+              0.8,
+              4.8,
+              5.7143,
+              5.7143,
+              1
+            ],
+            [
+              1.0,
+              6.0,
+              6.0,
+              6.0,
+              1
+            ]
+          ],
+          "probe": [
+            0.25,
+            3.0,
+            3.75,
+            3.75,
+            1
+          ]
         }
       },
       {
@@ -29100,7 +29256,7 @@
         "why": "The update adds the learning rate times target minus current estimate. A small rate retains more of the old estimate.",
         "code": "import numpy as np\n\nrng = np.random.default_rng(5)\nq = np.zeros((5, 2))\ngamma = 0.9\nfor _ in range(500):\n    s = 0\n    for _ in range(40):\n        best = np.flatnonzero(q[s] == q[s].max())\n        a = rng.integers(2) if rng.random() < 0.2 else rng.choice(best)\n        nxt = max(0, s + 2 * a - 1)\n        done = nxt == 4\n        target = 1.0 if done else gamma * q[nxt].max()\n        q[s, a] += 0.3 * (target - q[s, a])\n        if done:\n            break\n        s = nxt\nprint(\"left and right values\", q[:4].round(3))\nprint(\"greedy moves\", q[:4].argmax(1))\nnp.testing.assert_allclose(q[:4, 1], gamma ** np.arange(3, -1, -1), atol=1e-4)",
         "ref": "https://www.gatsby.ucl.ac.uk/~dayan/papers/cjch.pdf",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Watkins & Dayan · Q-learning (1992)",
         "predict": "A walker at square three goes right. Should the target include a discounted estimate of a next action?",
@@ -29483,6 +29639,81 @@
               "reason": "Averaging assumes a uniform policy over the two actions. That is a meaningful expected target for that policy, but it changes the update requested by this Q-learning exercise."
             }
           ]
+        },
+        "workshop": {
+          "title": "Compare learning from a chosen action with learning from the best one",
+          "text": "A learner arrives at an intersection where one action looks excellent and another looks dangerous. Its behavior policy sometimes explores the dangerous action. Should the previous state be valued as if the learner will act optimally or as if it will continue exploring?\n\nQ-learning uses the largest estimated action value at the next state. A SARSA update uses the value of the action actually taken there. Expected SARSA averages over the action probabilities of the next policy. These different targets can change the value of approaching the intersection.\n\nHold the estimated action values fixed so that the target calculation can be studied independently of learning. Compare the three updates on the same transition, including the effect of exploration on the variance of the sampled target.",
+          "code": "import numpy as np\n\nnext_q = np.array([8., -4.])\ntargets = 1 + .5 * next_q\nold, rate = 2., .25\n\ndef measure(eps):\n    policy = np.array([1 - eps / 2, eps / 2])\n    expected = policy @ targets\n    updates = old + rate * (targets - old)\n    mean = policy @ updates\n    variance = policy @ (updates - mean)**2\n    assert np.isclose(mean, old + rate * (expected - old))\n    assert np.isclose(expected, 5 - 3 * eps)\n    return (eps, round(float(updates.max()), 4), round(float(expected), 4),\n            round(float(mean), 4), round(float(variance), 5))\n\nrows = [measure(e) for e in (0., .1, .2, .6, 1.)]\nprobe = measure(.4)\n\nprint(*['Exploration', 'Q-learning update', 'Expected target', 'Mean update', 'Update variance'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Exploration",
+            "Q-learning update",
+            "Expected target",
+            "Mean update",
+            "Update variance"
+          ],
+          "target": 3,
+          "hint": "The risky action has probability 0.2. Move the old value of two one quarter of the way toward each possible target.",
+          "solution": "With probability 0.8 the target is five and the updated value is `2 + 0.25 × 3 = 2.75`. With probability 0.2 the target is minus one and the updated value is `2 − 0.25 × 3 = 1.25`. The mean is `0.8 × 2.75 + 0.2 × 1.25 = 2.45`.\n\nQ-learning uses 2.75. The expected update uses 2.45 because it includes the possibility of the risky choice. Both rules would agree on a terminal transition where no future action is available.",
+          "theory": {
+            "title": "Compute the two possible targets",
+            "text": "Suppose the current transition pays one and leads to action values `[8, −4]`. Use discount 0.5. The best continuation gives target `1 + 0.5 × 8 = 5`. The risky action gives target `1 + 0.5 × (−4) = −1`.\n\nWith an epsilon-greedy policy, exploration selects uniformly among both actions. The risky action is therefore chosen with probability `ε/2`. The expected target is `(1 − ε/2) × 5 + (ε/2) × (−1) = 5 − 3ε`.\n\nAt `ε = 0.2` the expected target is 4.4. A single sampled update still uses either five or minus one. The expected backup removes the sampling noise from this action choice while keeping the policy’s exploration cost."
+          },
+          "plan": {
+            "title": "Compare backups for a fixed transition",
+            "text": "Start the previous action value at two and use learning rate 0.25. Compute the Q-learning update and the expected value of a sampled SARSA update. Verify that averaging the two possible updated values gives the same result as updating toward the expected target."
+          },
+          "interpretation": {
+            "title": "Decide which policy the value should describe",
+            "text": "The Q-learning column stays fixed because the target uses the greedy action. The expected update falls as exploration becomes more frequent. With sufficiently frequent exploration, the value of approaching a dangerous intersection can be lower than the value of a longer but safer route.\n\nBoth methods still depend on the accuracy of the next-state estimates. The comparison assumes those values are fixed. In a full control problem, the actions actually selected also determine which values receive new evidence and how often."
+          },
+          "task": {
+            "title": "Compute the update under exploration",
+            "text": "Use `ε = 0.4`. What is the expected updated value of the previous action? Find the two possible sampled updates and their probabilities. Compare the result with Q-learning on the same transition."
+          },
+          "rows": [
+            [
+              0.0,
+              2.75,
+              5.0,
+              2.75,
+              0.0
+            ],
+            [
+              0.1,
+              2.75,
+              4.7,
+              2.675,
+              0.10688
+            ],
+            [
+              0.2,
+              2.75,
+              4.4,
+              2.6,
+              0.2025
+            ],
+            [
+              0.6,
+              2.75,
+              3.2,
+              2.3,
+              0.4725
+            ],
+            [
+              1.0,
+              2.75,
+              2.0,
+              2.0,
+              0.5625
+            ]
+          ],
+          "probe": [
+            0.4,
+            2.75,
+            3.8,
+            2.45,
+            0.36
+          ]
         }
       },
       {
@@ -29502,7 +29733,7 @@
         "why": "Gather indexes the action actually stored in replay. The detached target uses the best estimated next action for bootstrapping.",
         "code": "import copy\n\nimport torch\nfrom torch import nn\n\ntorch.manual_seed(5)\ntorch.set_num_threads(1)\nx = torch.eye(5)\ns = torch.arange(4).repeat_interleave(2)\na = torch.tensor([0, 1] * 4)\nnxt = (s + 2 * a - 1).clamp_min(0)\ndone = nxt == 4\nonline = nn.Sequential(nn.Linear(5, 16), nn.ReLU(), nn.Linear(16, 2))\nfrozen = copy.deepcopy(online).requires_grad_(False)\nopt = torch.optim.Adam(online.parameters(), lr=0.01)\nfor step in range(600):\n    i = torch.randint(8, (24,))\n    estimate = online(x[s[i]]).gather(1, a[i, None]).squeeze(1)\n    future = frozen(x[nxt[i]]).max(1).values\n    target = torch.where(done[i], 1.0, 0.9 * future)\n    loss = nn.functional.smooth_l1_loss(estimate, target)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n    if (step + 1) % 30 == 0:\n        frozen.load_state_dict(online.state_dict())\npred = online(x[:4]).detach()\nprint(\"greedy actions\", pred.argmax(1).tolist())\nprint(\"right values\", [round(v, 3) for v in pred[:, 1].tolist()])\nassert (pred.argmax(1) == 1).all() and not target.requires_grad",
         "ref": "https://arxiv.org/abs/1312.5602",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Mnih et al. · Playing Atari with Deep Reinforcement Learning (2013)",
         "predict": "If a sample enters square four, can arbitrary network predictions for square four change its target?",
@@ -29773,6 +30004,81 @@
               "reason": "This selects the same list of columns for every row. It creates a square matrix of cross-pairings, which may silently broadcast against a vector of targets."
             }
           ]
+        },
+        "workshop": {
+          "title": "Measure how a maximum amplifies noisy action values",
+          "text": "An agent has several actions with identical true values. Its network estimates each value with some error. Even if each estimate is unbiased, selecting the largest estimate can make the target systematically too high.\n\nThe effect appears in the bootstrap term of a replay update. The largest predicted action value is likely to include a favorable estimation error. The more actions there are to choose from, the more chances there are to find such an error.\n\nUse a controlled model where every true action value is zero. Each prediction independently takes the value plus one or minus one with equal probability. This allows an exact calculation of the selection bias and a comparison with an independent evaluator.",
+          "code": "from itertools import product\nimport numpy as np\n\ndef measure(actions):\n    estimates = np.array(list(product((-1, 1), repeat=actions)))\n    chosen = estimates.argmax(axis=1)\n    highest = estimates.max(axis=1)\n    independent = estimates[:, chosen]\n    expected = float(highest.mean())\n    assert expected == 1 - 2**(1 - actions)\n    assert independent.mean() == 0\n    return actions, len(estimates), expected, float(independent.mean()), round(.9 * expected, 6)\n\nrows = [measure(n) for n in (1, 2, 3, 5, 8)]\nprobe = measure(4)\n\nprint(*['Actions', 'Configurations', 'Mean maximum', 'Independent mean', 'Mean target'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Actions",
+            "Configurations",
+            "Mean maximum",
+            "Independent mean",
+            "Mean target"
+          ],
+          "target": 4,
+          "hint": "The maximum is minus one in one of the sixteen sign configurations and plus one in all the others. Multiply the expected maximum by 0.9.",
+          "solution": "The all-negative probability is `1/16`. The expected maximum is `15/16 − 1/16 = 14/16 = 0.875`. With zero immediate reward and discount 0.9, the expected target is `0.9 × 0.875 = 0.7875`.\n\nThe independent evaluator has expected target zero. To model a correlated evaluator, reuse the selection vector with probability one half and draw an independent vector otherwise. The expected target then lies halfway between these answers at 0.39375.",
+          "theory": {
+            "title": "Derive the bias of the maximum",
+            "text": "For a single action, the expected prediction is zero. With two actions, the four equally likely pairs are `[−1,−1]`, `[−1,1]`, `[1,−1]` and `[1,1]`. The maximum is negative only for the first pair. Its expected value is one half.\n\nWith n actions, the probability that all estimates are negative is `2⁻ⁿ`. The expected maximum is therefore `1 − 2 × 2⁻ⁿ = 1 − 2^(1−n)`. This approaches one even though every individual estimate has mean zero.\n\nNow choose the largest action using the first network and evaluate that action with independent estimates from a second network. The selected action is fixed once the first network’s estimates are known. The second network’s estimate for it still has mean zero."
+          },
+          "plan": {
+            "title": "Enumerate every noisy action vector",
+            "text": "Use all possible sign configurations for the selection network. For the evaluator, pair each selection vector with every possible independent evaluation vector. Compare the mean maximum with the mean independent evaluation and compute the expected bootstrap target with discount 0.9 and zero immediate reward."
+          },
+          "interpretation": {
+            "title": "Identify the assumption behind the correction",
+            "text": "The independent evaluator is unbiased in this example because its errors are unrelated to the selection errors. A target network periodically copied from the online network can have strongly correlated errors. Separating selection and evaluation can reduce overestimation without eliminating it entirely.\n\nThe enumeration contains `2ⁿ` possible vectors for each network. Its pairwise comparison grows as `4ⁿ`. For larger action spaces, use the analytical expectation or sample paired estimates instead of allocating the entire table."
+          },
+          "task": {
+            "title": "Compute the target with four actions",
+            "text": "There are four equally valuable actions. What is the expected discounted target when the update uses the largest estimate? Give the probability of an all-negative prediction vector and compare the result with an independent evaluator."
+          },
+          "rows": [
+            [
+              1,
+              2,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              2,
+              4,
+              0.5,
+              0.0,
+              0.45
+            ],
+            [
+              3,
+              8,
+              0.75,
+              0.0,
+              0.675
+            ],
+            [
+              5,
+              32,
+              0.9375,
+              0.0,
+              0.84375
+            ],
+            [
+              8,
+              256,
+              0.9921875,
+              0.0,
+              0.892969
+            ]
+          ],
+          "probe": [
+            4,
+            16,
+            0.875,
+            0.0,
+            0.7875
+          ]
         }
       }
     ],
@@ -29781,7 +30087,8 @@
       "summary": "Explore decision-making and generative modeling in tiny worlds. Then make inference cheaper and check which results survive.",
       "art": "frontier",
       "prerequisite": "attention"
-    }
+    },
+    "project": "Study how a learner adapts to delayed and changing rewards"
   },
   {
     "title": "Latent generators",
@@ -29814,7 +30121,7 @@
         "why": "The standard deviation is the square root of the variance. Taking a square root multiplies its logarithm by one half.",
         "code": "import torch\n\ntorch.manual_seed(4)\nmu = torch.tensor(0.7, requires_grad=True)\nlogvar = torch.tensor(0.0, requires_grad=True)\nnoise = torch.randn(100000)\nz = mu + (logvar / 2).exp() * noise\nsample = torch.autograd.grad(z.square().mean(), (mu, logvar))\nexact = torch.stack((2 * mu, logvar.exp())).detach()\nkl = 0.5 * (mu.square() + logvar.exp() - 1 - logvar)\nprint(\"sample gradient\", torch.stack(sample))\nprint(\"population\", exact, \"KL\", round(kl.item(), 4))\ntorch.testing.assert_close(torch.stack(sample), exact, rtol=0, atol=0.03)",
         "ref": "https://arxiv.org/abs/1312.6114",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)",
         "predict": "At mean 0.7 and log variance zero, what are the two population derivatives?",
@@ -30053,6 +30360,74 @@
               "reason": "This always produces unit conditional variance, ignoring the scale predicted by the encoder. Examples with different uncertainty would receive noise of identical magnitude."
             }
           ]
+        },
+        "workshop": {
+          "title": "Hold the random draw fixed while checking a gradient",
+          "text": "A student checks a gradient with finite differences. Making the perturbation smaller causes the estimate to jump around more. The model is sampling new random noise for every function evaluation. Can we make the check reliable?\n\nFor a deterministic smooth function, a central difference often improves as the perturbation shrinks. With independent random draws, the two evaluations can differ substantially even when the parameters are nearly identical. Dividing by a small step amplifies that difference.\n\nReparameterization lets us reuse the same underlying random variable in both evaluations. This creates a pair of observations whose noise largely cancels. We can compute the variance of each estimator exactly for a quadratic cost.",
+          "code": "import numpy as np\nimport torch\n\nrng = np.random.default_rng(27)\na, b = rng.standard_normal((2, 100000))\nnoise = torch.from_numpy(a)\nmu = torch.ones_like(noise, requires_grad=True)\npathwise, = torch.autograd.grad((mu + noise).square().sum(), mu)\nassert abs(pathwise.mean().item() - 2) < .03\n\ndef measure(h):\n    upper = (1 + a + h)**2\n    paired = (upper - (1 + a - h)**2) / (2 * h)\n    independent = (upper - (1 + b - h)**2) / (2 * h)\n    np.testing.assert_allclose(paired, pathwise.numpy(), atol=1e-10)\n    variance = 3 / h**2 + 2\n    assert abs(independent.var() / variance - 1) < .04\n    return h, round(float(paired.var()), 3), round(float(independent.var()), 3), round(variance, 3)\n\nrows = [measure(h) for h in (1., .5, .1, .05, .01)]\nprobe = measure(.2)\n\nprint(*['Step', 'Paired variance', 'Independent variance', 'Expected independent'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Step",
+            "Paired variance",
+            "Independent variance",
+            "Expected independent"
+          ],
+          "target": 3,
+          "hint": "The independent variance is `3/h² + 2`. Divide an individual estimate’s variance by the number of independent repetitions when averaging.",
+          "solution": "The variance is `3/0.04 + 2 = 77`, compared with four for the paired estimator. Averaging one hundred paired differences gives variance `4/100 = 0.04`. Matching that variance with independent draws takes `77/0.04 = 1925` pairs.\n\nThe comparison concerns precision under the stated Gaussian model. In this quadratic example even a large step can recover the exact derivative of the expected cost. More complicated functions can require smaller steps to keep the finite-difference bias under control.",
+          "theory": {
+            "title": "Derive both gradient estimates",
+            "text": "Let the cost be `(μ + ε)²`, with standard normal noise and `μ = 1`. The expected cost is `μ² + 1`, so the desired derivative is two. Use a perturbation h on either side of the mean.\n\nWith a common draw, the difference of squares is `(1 + ε + h)² − (1 + ε − h)² = 4h(1 + ε)`. Dividing by `2h` gives `2(1 + ε)`. Its variance is four for any positive h. This also equals the pathwise derivative for that draw.\n\nFor independent evaluations, the variance of `(a + ε)²` is `2 + 4a²`. This follows from the standard normal’s second and fourth moments, one and three, with a vanishing third moment. Adding the two independent variances and dividing by `4h²` gives `3/h² + 2`."
+          },
+          "plan": {
+            "title": "Compare Monte Carlo estimates with the theory",
+            "text": "Generate two independent arrays of noise. Reuse the first array on both sides for the paired estimator and use the second array for the lower evaluation in the independent estimator. Verify the paired differences against automatic differentiation for every sample."
+          },
+          "interpretation": {
+            "title": "Read the variance before trusting the gradient",
+            "text": "The paired variance stays fixed in this example. The independent variance grows by roughly a factor of one hundred when a sufficiently small step is divided by ten. Both estimators have the same expected value for the quadratic cost.\n\nAveraging more draws reduces the variance of either estimate. Reusing the noise can give a much larger improvement for this particular check. For a nonlinear cost, the paired finite difference can also have a truncation error. Compare a sequence of step sizes with the pathwise derivative on the same fixed draws."
+          },
+          "task": {
+            "title": "Choose a step of 0.2",
+            "text": "What is the theoretical variance of the independent estimator at step 0.2? Compare it with the paired estimator. How many independent pairs would you need to match the variance of the mean of one hundred paired differences?"
+          },
+          "rows": [
+            [
+              1.0,
+              3.991,
+              4.994,
+              5.0
+            ],
+            [
+              0.5,
+              3.991,
+              13.977,
+              14.0
+            ],
+            [
+              0.1,
+              3.991,
+              301.308,
+              302.0
+            ],
+            [
+              0.05,
+              3.991,
+              1199.134,
+              1202.0
+            ],
+            [
+              0.01,
+              3.991,
+              29928.244,
+              30002.0
+            ]
+          ],
+          "probe": [
+            0.2,
+            3.991,
+            76.838,
+            77.0
+          ]
         }
       },
       {
@@ -30072,7 +30447,7 @@
         "why": "At generation time there is no input to encode. The learned decoder consumes a draw from the prior.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(7)\ntorch.set_num_threads(1)\npatterns = torch.tensor([[1.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 1.0]])\nx = patterns.repeat(32, 1)\nencoder = nn.Linear(4, 2)\ndecoder = nn.Sequential(nn.Linear(1, 12), nn.Tanh(), nn.Linear(12, 4))\nopt = torch.optim.Adam([*encoder.parameters(), *decoder.parameters()], lr=0.02)\nfor step in range(401):\n    mu, logvar = encoder(x).chunk(2, 1)\n    z = mu + (logvar / 2).exp() * torch.randn_like(mu)\n    reconstruction = F.binary_cross_entropy_with_logits(\n        decoder(z), x, reduction=\"sum\"\n    ) / len(x)\n    kl = 0.5 * (mu.square() + logvar.exp() - 1 - logvar).mean()\n    loss = reconstruction + kl\n    opt.zero_grad()\n    loss.backward()\n    opt.step()\n    if step in (0, 200, 400):\n        print(step, f\"reconstruction {reconstruction.item():.3f}   KL {kl.item():.3f}\")\nwith torch.no_grad():\n    sample = torch.bernoulli(decoder(torch.randn(1000, 1)).sigmoid())\n    count = (sample[:, None, :] == patterns).all(-1).sum(0)\n    print(\"pattern counts\", count.tolist(), \"valid\", count.sum().item(), \"/ 1000\")\n    assert torch.isfinite(loss) and 0 <= count.sum() <= 1000",
         "ref": "https://arxiv.org/abs/1312.6114",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Kingma & Welling · Auto-Encoding Variational Bayes (2013)",
         "predict": "If four independent fair bits were generated without using the data, what fraction of the 16 possible strings would be valid?",
@@ -30311,6 +30686,81 @@
               "reason": "Averaging every element divides by the latent width as well. With three coordinates the KL penalty becomes three times smaller, silently changing the relative weight of the two losses."
             }
           ]
+        },
+        "workshop": {
+          "title": "Solve a reconstruction and compression trade-off exactly",
+          "text": "A variational autoencoder can reconstruct an observation accurately by storing a great deal of information about it in its latent code. A penalty encourages the code distribution to stay near the prior. What does that penalty do to the mean and variance of the code?\n\nStudy a single latent coordinate with a fixed decoder. The prior is standard normal. Given z, the decoder assigns an observation x a Gaussian distribution with mean z and unit variance. The encoder supplies a Gaussian distribution with mean m and variance v.\n\nThe decoder is deliberately simple so we can solve the encoder’s optimization problem. A trained neural model adds shared parameters and more complex likelihoods. This small example gives us a reference against which to check each term of the training objective.",
+          "code": "import torch\n\ntorch.set_num_threads(1)\ndtype = torch.float64\nnoise = torch.randn(50000, generator=torch.Generator().manual_seed(7), dtype=dtype)\n\ndef measure(beta):\n    m = torch.zeros((), dtype=dtype, requires_grad=True)\n    log_v = torch.zeros((), dtype=dtype, requires_grad=True)\n    opt = torch.optim.LBFGS([m, log_v], tolerance_grad=1e-12,\n                            tolerance_change=1e-15, line_search_fn=\"strong_wolfe\")\n\n    def objective():\n        opt.zero_grad()\n        v = log_v.exp()\n        fit = ((2 - m).square() + v) / 2\n        kl = (m.square() + v - 1 - log_v) / 2\n        total = fit + beta * kl\n        total.backward()\n        return total\n\n    opt.step(objective)\n    mean, var = m.item(), log_v.exp().item()\n    assert abs(mean - 2 / (1 + beta)) < 1e-6\n    assert abs(var - beta / (1 + beta)) < 1e-6\n    mse = (2 - mean)**2 + var\n    kl = (mean**2 + var - 1 - log_v.item()) / 2\n    sampled = (2 - mean - var**.5 * noise).square().mean().item()\n    assert abs(sampled - mse) < .05\n    return beta, round(mean, 5), round(var, 5), round(mse, 5), round(kl, 5)\n\nrows = [measure(b) for b in (.1, .5, 1., 2., 8.)]\nprobe = measure(3.)\n\nprint(*['KL weight', 'Mean', 'Variance', 'Expected MSE', 'KL in nats'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "KL weight",
+            "Mean",
+            "Variance",
+            "Expected MSE",
+            "KL in nats"
+          ],
+          "target": 2,
+          "hint": "Substitute three into both optimum formulas. The reconstruction error is the squared difference between x and the fitted mean plus the fitted variance.",
+          "solution": "The variance is `3/4 = 0.75` and the mean is `2/4 = 0.5`. The squared difference from the observation is `(2 − 0.5)² = 2.25`. Adding the variance gives expected MSE three.\n\nThree quarters of this error comes from the mean difference. The remaining quarter comes from random variation in the code. Setting the KL weight to one would instead give mean one, variance one half and expected MSE 1.5.",
+          "theory": {
+            "title": "Minimize the two parts of the objective",
+            "text": "Use observation `x = 2`. The expected negative log likelihood, dropping a constant, is `[(2 − m)² + v]/2`. The KL divergence to the unit normal is `[m² + v − 1 − log v]/2`.\n\nMultiply the KL term by β. The derivative with respect to m is `m − 2 + βm`. The derivative with respect to v is `[1 + β(1 − 1/v)]/2`. Setting both to zero gives `m = 2/(1 + β)` and `v = β/(1 + β)` for positive β.\n\nAt `β = 1` the mean is one and the variance is one half. This is the exact Gaussian posterior for the chosen prior and decoder. At larger β the mean moves closer to zero and the variance approaches one, making the code more similar to the prior."
+          },
+          "plan": {
+            "title": "Fit the encoder parameters",
+            "text": "Optimize a scalar mean and log variance with PyTorch. Compare the fitted parameters with the analytic solution. Check the expected squared reconstruction error directly against samples from the fitted distribution, using the same base noise for every β."
+          },
+          "interpretation": {
+            "title": "Interpret the cost of a stronger prior",
+            "text": "With small β the code concentrates near the observation. The expected reconstruction error is small and the KL cost is large. With large β, the code increasingly resembles a draw from the prior. This makes it less informative about the observation, so reconstruction suffers.\n\nThe expected MSE column includes uncertainty in the latent draw. Reconstructing only from the mean would omit the variance term. In a neural VAE, report the likelihood-based reconstruction objective, the KL contribution and the sampling procedure together when comparing different training configurations."
+          },
+          "task": {
+            "title": "Solve the encoder at β equal to three",
+            "text": "Find the optimal variance when the KL weight is three. Compute the mean and expected squared reconstruction error. How much of that error comes from the bias of the mean reconstruction?"
+          },
+          "rows": [
+            [
+              0.1,
+              1.81818,
+              0.09091,
+              0.12397,
+              2.39729
+            ],
+            [
+              0.5,
+              1.33333,
+              0.33333,
+              0.77778,
+              1.10486
+            ],
+            [
+              1.0,
+              1.0,
+              0.5,
+              1.5,
+              0.59657
+            ],
+            [
+              2.0,
+              0.66667,
+              0.66667,
+              2.44444,
+              0.25829
+            ],
+            [
+              8.0,
+              0.22222,
+              0.88889,
+              4.04938,
+              0.02803
+            ]
+          ],
+          "probe": [
+            3.0,
+            0.5,
+            0.75,
+            3.0,
+            0.14384
+          ]
         }
       },
       {
@@ -30330,7 +30780,7 @@
         "why": "The derivative of negative log sigmoid approaches −1 as the score becomes very negative.",
         "code": "import torch\nfrom torch.nn.functional import softplus\n\ns = torch.tensor([-10.0, -3.0, 0.0, 3.0, 10.0], requires_grad=True)\nminimax = -softplus(s)\nnon_saturating = softplus(-s)\n(g1,) = torch.autograd.grad(minimax.sum(), s)\n(g2,) = torch.autograd.grad(non_saturating.sum(), s)\nfor score, a, b in zip(s.tolist(), g1.tolist(), g2.tolist()):\n    print(f\"logit {score:4.0f}   minimax {a:.5f}   non-saturating {b:.5f}\")\ntorch.testing.assert_close(g1, -s.sigmoid())\ntorch.testing.assert_close(g2, s.sigmoid() - 1)",
         "ref": "https://arxiv.org/abs/1406.2661",
-        "minutes": 50,
+        "minutes": 75,
         "req": null,
         "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)",
         "predict": "At a fake logit of −10, which objective gives a derivative with magnitude close to one?",
@@ -30569,6 +31019,74 @@
               "reason": "This is the discriminator’s loss for a fake target. Its derivative is positive, so minimizing it would lower the score of an already rejected sample."
             }
           ]
+        },
+        "workshop": {
+          "title": "Predict what smoothed labels do to the discriminator",
+          "text": "A discriminator trains on equal numbers of real and generated examples. It receives target 0.9 for real examples and zero for generated ones. Once the two distributions match, should the discriminator still predict one half?\n\nBinary cross-entropy accepts a soft target between zero and one. The optimum depends on the average target among examples that the classifier cannot distinguish. Changing the target on one side therefore changes the calibration of the output.\n\nThis matters when a training dashboard uses a discriminator’s average probability to diagnose a generator. An expected value of one half assumes a particular choice of class weights and label targets.",
+          "code": "import torch\nfrom torch.nn.functional import binary_cross_entropy_with_logits\n\ntorch.set_num_threads(1)\n\ndef optimum(real, fake, label):\n    targets = torch.tensor([label] * real + [0.] * fake, dtype=torch.float64)\n    z = torch.zeros((), dtype=targets.dtype, requires_grad=True)\n    for _ in range(100):\n        loss = binary_cross_entropy_with_logits(z.expand_as(targets), targets)\n        grad, = torch.autograd.grad(loss, z)\n        with torch.no_grad():\n            z -= 2 * grad\n    prob = z.sigmoid().item()\n    assert abs(prob - label * real / (real + fake)) < 1e-8\n    return prob\n\ndef measure(label):\n    equal = optimum(1, 1, label)\n    common = optimum(3, 1, label)\n    return label, round(equal, 4), round(common, 4), round(equal - 1, 4)\n\nrows = [measure(a) for a in (.5, .6, .7, .9, 1.)]\nprobe = measure(.8)\n\nprint(*['Real target', 'Equal counts', 'Three real to one fake', 'Generator slope'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Real target",
+            "Equal counts",
+            "Three real to one fake",
+            "Generator slope"
+          ],
+          "target": 1,
+          "hint": "The average target is the real target times the fraction of real occurrences. In both cases the generated examples still carry target zero.",
+          "solution": "At equal counts the optimum is `0.8 × 1/2 = 0.4`. At three real occurrences and one fake, it is `0.8 × 3/4 = 0.6`. The two predictions lie on opposite sides of 0.5.\n\nFor this one-sided smoothing rule, a score of 0.4 represents equal evidence for the two classes. Dividing by 0.8 recovers the unsmoothed class fraction at the optimum. This conversion assumes the discriminator has fitted the local target frequencies accurately.",
+          "theory": {
+            "title": "Solve the local classification problem",
+            "text": "Suppose a particular observation occurs r times in the real data and f times in the generated data. The real target is `a` and the generated target is zero. If the discriminator predicts D, the total loss is `−ra log D − [r(1 − a) + f] log(1 − D)`.\n\nDifferentiating gives the optimum `D = ra/(r + f)`. With equal counts and a hard real label, this is one half. With `a = 0.9` and equal counts it becomes 0.45. Even a completely indistinguishable observation now receives a probability below one half.\n\nFor three real occurrences and one generated occurrence, the optimum is `3a/4`. This combines evidence from the observed frequencies with the choice of target label. Smoothing changes the output without changing the number of examples."
+          },
+          "plan": {
+            "title": "Fit the discriminator at two frequencies",
+            "text": "Use a single trainable logit for each situation. Train with binary cross-entropy and compare its sigmoid with the expected soft target. Record the non-saturating generator’s score gradient at equal counts to see how the changed discriminator affects the generator’s objective."
+          },
+          "interpretation": {
+            "title": "Read a discriminator score in context",
+            "text": "The equal-count prediction declines as the real target is softened. The non-saturating generator’s derivative with respect to this logit is `D − 1`. At the optimum for equal counts its magnitude increases as the real label decreases.\n\nA large score derivative does not guarantee an equally large gradient reaching the generator. It must still pass through the discriminator’s dependence on its input. A constant optimal discriminator on matched distributions can have zero input derivative even when the generator’s score derivative is substantial."
+          },
+          "task": {
+            "title": "Interpret a softened prediction",
+            "text": "Set the real target to 0.8. What discriminator probability is optimal for equal counts? Compute the optimum for three real occurrences and one generated occurrence. Would a fixed threshold of 0.5 classify the two situations differently?"
+          },
+          "rows": [
+            [
+              0.5,
+              0.25,
+              0.375,
+              -0.75
+            ],
+            [
+              0.6,
+              0.3,
+              0.45,
+              -0.7
+            ],
+            [
+              0.7,
+              0.35,
+              0.525,
+              -0.65
+            ],
+            [
+              0.9,
+              0.45,
+              0.675,
+              -0.55
+            ],
+            [
+              1.0,
+              0.5,
+              0.75,
+              -0.5
+            ]
+          ],
+          "probe": [
+            0.8,
+            0.4,
+            0.6,
+            -0.6
+          ]
         }
       },
       {
@@ -30588,7 +31106,7 @@
         "why": "Disabling gradients for the discriminator’s parameters preserves its input derivative. Disabling graph recording for the whole forward pass removes that derivative.",
         "code": "import torch\nfrom torch import nn\nfrom torch.nn.functional import softplus\n\ntorch.manual_seed(8)\ntorch.set_num_threads(1)\nshift = nn.Parameter(torch.tensor(0.0))\njudge = nn.Linear(1, 1)\ng_opt = torch.optim.Adam([shift], lr=0.02, betas=(0.5, 0.99))\nd_opt = torch.optim.Adam(judge.parameters(), lr=0.03, betas=(0.5, 0.99))\nfor step in range(501):\n    real = 2 + torch.randn(128, 1)\n    fake = shift + torch.randn(128, 1)\n    judge.requires_grad_(True)\n    d_loss = (softplus(-judge(real)) + softplus(judge(fake.detach()))).mean()\n    d_opt.zero_grad()\n    d_loss.backward()\n    d_opt.step()\n\n    judge.requires_grad_(False)\n    g_loss = softplus(-judge(fake)).mean()\n    g_opt.zero_grad()\n    g_loss.backward()\n    g_opt.step()\n    if step in (0, 100, 250, 500):\n        print(\n            f\"{step}   shift {shift.item():.3f}   D loss {d_loss.item():.3f}   G loss {g_loss.item():.3f}\"\n        )\nassert torch.isfinite(shift) and shift.grad is not None",
         "ref": "https://arxiv.org/abs/1406.2661",
-        "minutes": 55,
+        "minutes": 80,
         "req": null,
         "credit": "Goodfellow et al. · Generative Adversarial Nets (2014)",
         "predict": "If both distributions have the same unit variance, which shift would make them identical?",
@@ -30813,6 +31331,126 @@
               "reason": "Detaching the entire score severs both paths. The auxiliary zero term keeps backward callable for the diagnostic, revealing that no useful learning signal reaches the generator."
             }
           ]
+        },
+        "workshop": {
+          "title": "Follow two learners around an equilibrium",
+          "text": "A generator and a discriminator each take small gradient steps. The distance from their equilibrium grows even though both move in directions that improve their own objective locally. A two-variable game lets us see the cause.\n\nLet one player minimize `xy` with respect to x while the other maximizes it with respect to y. At `x = y = 0` neither player can improve by changing its own coordinate alone. The gradients are y and x respectively.\n\nThis bilinear game isolates a rotational interaction that can occur in adversarial optimization. It is a mathematical model of the update dynamics. Its behavior alone cannot establish how a particular image generator will train.",
+          "code": "import numpy as np\n\ndef direction(point):\n    x, y = point\n    return np.array([-y, x])\n\ndef path(rate, extra):\n    points = [np.array([1., 0.])]\n    for _ in range(4):\n        current = points[-1]\n        at = current + rate * direction(current) if extra else current\n        points.append(current + rate * direction(at))\n    return np.stack(points)\n\ndef measure(rate):\n    plain = float(np.square(path(rate, False)[-1]).sum())\n    extra = float(np.square(path(rate, True)[-1]).sum())\n    assert np.isclose(plain, (1 + rate**2)**4)\n    assert np.isclose(extra, (1 - rate**2 + rate**4)**4)\n    return rate, round(plain, 5), round(extra, 5), round(1 - rate**2 + rate**4, 5)\n\nrows = [measure(r) for r in (0., .1, .25, .75, 1., 1.25)]\nprobe = measure(.5)\nviews = {\"Simultaneous x, y\": path(.5, False).round(4).tolist(),\n         \"Extra-gradient x, y\": path(.5, True).round(4).tolist()}\n\nprint(*['Step size', 'Simultaneous distance²', 'Extra distance²', 'Extra factor'], sep=' | ')\nfor row in rows:\n    print(*row, sep=' | ')\nprint('New case', *probe, sep=' | ')",
+          "labels": [
+            "Step size",
+            "Simultaneous distance²",
+            "Extra distance²",
+            "Extra factor"
+          ],
+          "target": 1,
+          "hint": "The starting squared distance is one. The simultaneous multiplier is `1.25`. The extra-gradient multiplier is `1 − 0.25 + 0.0625`.",
+          "solution": "Four simultaneous updates give `1.25⁴ = 2.44140625`, or 2.44141. The extra-gradient update uses multiplier `0.8125`, giving `0.8125⁴ ≈ 0.43581`. The provisional step introduces a component pointing toward the origin, which shrinks the distance in this range.\n\nAt a step size of 1.25, the extra-gradient factor is greater than one. The same method then diverges on this game. A stable update rule still requires a suitable step size.",
+          "theory": {
+            "title": "Compute the change in squared distance",
+            "text": "Write the learning rate as η. A simultaneous update gives `x′ = x − ηy` and `y′ = y + ηx`. Squaring and adding cancels the cross terms, leaving `x′² + y′² = (1 + η²)(x² + y²)`.\n\nEvery positive step size increases the squared distance under this update. With a starting position `[1,0]` and learning rate 0.5, the first update reaches `[1,0.5]`. The squared distance has grown from one to 1.25.\n\nAn extra-gradient update first takes a provisional step and then evaluates both gradients at that provisional point. It applies those new gradients to the original point. The resulting map is `x′ = (1 − η²)x − ηy` and `y′ = (1 − η²)y + ηx`. Its squared-distance multiplier is `1 − η² + η⁴`."
+          },
+          "plan": {
+            "title": "Run the two update rules side by side",
+            "text": "Start both games at the same coordinates. Track squared distance for four steps. Compare the final values with the analytical multipliers. The small matrices display the coordinates at each step for a learning rate of one half."
+          },
+          "interpretation": {
+            "title": "Examine the stability range",
+            "text": "Both updates rotate the point. For the simultaneous method the turns take it farther from zero. For the extra-gradient method, step sizes strictly between zero and one shrink the distance. At one, the multiplier equals one and the trajectory keeps circling.\n\nThe extra-gradient method costs another gradient evaluation per step. If the goal is to compare compute efficiency, match the total number of gradient evaluations. Compare two simultaneous steps with one extra-gradient step and inspect the distances achieved under that budget."
+          },
+          "task": {
+            "title": "Predict the distance after four steps",
+            "text": "Use a step size of 0.5. Calculate the squared distance after four simultaneous updates, rounded to five decimal places. Compare it with the extra-gradient result and explain how the provisional point changes the outcome."
+          },
+          "rows": [
+            [
+              0.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            [
+              0.1,
+              1.0406,
+              0.96098,
+              0.9901
+            ],
+            [
+              0.25,
+              1.27443,
+              0.78543,
+              0.94141
+            ],
+            [
+              0.75,
+              5.96046,
+              0.32305,
+              0.75391
+            ],
+            [
+              1.0,
+              16.0,
+              1.0,
+              1.0
+            ],
+            [
+              1.25,
+              43.11769,
+              12.46294,
+              1.87891
+            ]
+          ],
+          "probe": [
+            0.5,
+            2.44141,
+            0.43581,
+            0.8125
+          ],
+          "views": {
+            "Simultaneous x, y": [
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.5
+              ],
+              [
+                0.75,
+                1.0
+              ],
+              [
+                0.25,
+                1.375
+              ],
+              [
+                -0.4375,
+                1.5
+              ]
+            ],
+            "Extra-gradient x, y": [
+              [
+                1.0,
+                0.0
+              ],
+              [
+                0.75,
+                0.5
+              ],
+              [
+                0.3125,
+                0.75
+              ],
+              [
+                -0.1406,
+                0.7188
+              ],
+              [
+                -0.4648,
+                0.4688
+              ]
+            ]
+          }
         }
       }
     ],
@@ -30821,7 +31459,8 @@
       "summary": "Explore decision-making and generative modeling in tiny worlds. Then make inference cheaper and check which results survive.",
       "art": "frontier",
       "prerequisite": "attention"
-    }
+    },
+    "project": "Understand what a generative model learns from its objective"
   },
   {
     "title": "Diffusion models",
