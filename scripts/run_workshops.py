@@ -6,17 +6,23 @@ import os
 import subprocess
 import sys
 from math import isclose, isfinite
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from workshops import DIRECTORY, read_module
+from workshops import DIRECTORY, ISOLATED, read_module
 
 
 def run_program(slug, code):
-    # Isolate FAISS from an already-loaded PyTorch OpenMP runtime on macOS.
-    if slug == "faiss_search":
+    # FAISS needs an isolated OpenMP runtime. DDP needs a real script for spawn.
+    if slug in ISOLATED:
         command = (
-            code + "\nimport json\nprint(json.dumps(dict(rows=rows, probe=probe)))"
+            code
+            + "\nif __name__ == '__main__':\n    import json\n    print(json.dumps(dict(rows=rows, probe=probe)))"
         )
-        output = subprocess.check_output([sys.executable, "-c", command], text=True)
+        with TemporaryDirectory() as directory:
+            script = Path(directory) / f"{slug}_workshop.py"
+            script.write_text(command)
+            output = subprocess.check_output([sys.executable, str(script)], text=True)
         *lines, result = output.strip().splitlines()
         print("\n".join(lines))
         return json.loads(result)
@@ -85,6 +91,7 @@ def main():
         "--record", type=str, help="Write measured rows to a new file for review"
     )
     args = parser.parse_args()
+    os.environ.setdefault("MPLBACKEND", "Agg")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     programs = {}

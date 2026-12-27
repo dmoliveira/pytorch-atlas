@@ -368,7 +368,7 @@ def build():
             cells.extend(after_lab(chapter, cell))
             cells.extend(repair_cells(repairs[slug], cell))
             if slug in workshops:
-                cells.extend(workshop_cells(workshops[slug], cell))
+                cells.extend(workshop_cells(slug, workshops[slug], cell))
             cells.extend(
                 [
                     cell(

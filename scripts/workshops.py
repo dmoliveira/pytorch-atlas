@@ -3,9 +3,11 @@
 import ast
 import re
 from pathlib import Path
+from textwrap import indent
 
 ROOT = Path(__file__).resolve().parents[1]
 DIRECTORY = ROOT / "workshops"
+ISOLATED = {"faiss_search", "parallel"}
 
 
 def read_module(number):
@@ -65,16 +67,16 @@ def read_module(number):
             for node in ast.walk(tree)
         ), slug
         # A standalone file and notebook cell share the identical calculation.
-        program = (
-            code
-            + "\n\n"
-            + f"print(*{labels!r}, sep=' | ')\n"
-            + (
-                "for row in rows:\n"
-                "    print(*row, sep=' | ')\n"
-                "print('New case', *probe, sep=' | ')"
-            )
+        report = (
+            f"print(*{labels!r}, sep=' | ')\n"
+            "for row in rows:\n"
+            "    print(*row, sep=' | ')\n"
+            "print('New case', *probe, sep=' | ')"
         )
+        # Spawned workers import this file. Only the parent prints results.
+        if slug == "parallel":
+            report = indent(report, "    ")
+        program = code + "\n\n" + report
         compile(program, slug, "exec")
         workshops[slug] = dict(
             title=heading,
@@ -89,19 +91,20 @@ def read_module(number):
     return title, workshops
 
 
-def workshop_cells(workshop, cell):
+def workshop_cells(slug, workshop, cell):
     def section(key):
         part = workshop[key]
         return f"#### {part['title']}\n\n{part['text']}"
 
     program = [cell("code", workshop["code"])]
-    if "import faiss" in workshop["code"]:
+    if slug in ISOLATED:
+        filename = f"atlas_{slug}_workshop.py"
         program = [
-            cell("code", "%%writefile atlas_faiss_workshop.py\n" + workshop["code"]),
+            cell("code", f"%%writefile {filename}\n" + workshop["code"]),
             cell(
                 "code",
-                """import subprocess, sys
-result = subprocess.run([sys.executable, 'atlas_faiss_workshop.py'], capture_output=True, text=True)
+                f"""import subprocess, sys
+result = subprocess.run([sys.executable, '{filename}'], capture_output=True, text=True)
 print(result.stdout, result.stderr)
 result.check_returncode()""",
             ),
