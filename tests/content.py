@@ -32,6 +32,8 @@ assert len({m["challenge"]["name"] for m in course}) == len(course)
 programs = set()
 cases = set()
 questions = set()
+variants = set()
+hints = set()
 repairs = set()
 workshops = set()
 applications = set()
@@ -83,6 +85,17 @@ for i, m in enumerate(course, 1):
         question = chapter["worked"]["question"]
         assert question not in questions, slug
         questions.add(question)
+        review = lab["review"]
+        variant = review["variant"]
+        assert variant["question"] not in variants, slug
+        variants.add(variant["question"])
+        assert review["setup"] in workbook and lab["question"] in workbook, slug
+        for card, cues in ((lab, review["hints"]), (variant, variant["hints"])):
+            assert len(card["choices"]) == 3 and len(cues) == 2, slug
+            assert all(c in workbook for c in card["choices"]), slug
+            assert card["question"] in workbook and card["why"] in workbook, slug
+            assert all(c in workbook for c in cues), slug
+            hints.update(cues)
         repair = lab["repair"]
         assert repair["title"] not in repairs and repair["title"] in workbook, slug
         repairs.add(repair["title"])
@@ -166,6 +179,8 @@ for i, m in enumerate(course, 1):
         ), slug
 assert len(programs) == len(cases) == len(questions) == len(workshops) == len(ids)
 assert len(applications) == len(ids)
+assert len(variants) == len(ids) and len(hints) == 4 * len(ids)
+print(f"{2 * len(variants)} review questions and {len(hints)} targeted hints checked")
 print(f"{len(applications)} application problems checked against the notebooks")
 print(f"{len(workshops)} workshops checked against the notebooks")
 print(f"{len(repairs)} debugging starters and their proposed repairs checked")
@@ -266,6 +281,7 @@ routes = {
             "experiment",
             "debug",
             "challenge",
+            "quiz",
         )
     ),
     "play",
@@ -294,6 +310,7 @@ routes = {
             "walkthrough",
             "experiment",
             "challenge",
+            "quiz",
             "debug",
         )
     ),

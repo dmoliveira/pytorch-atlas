@@ -14,6 +14,8 @@ from repair_cases import read_repairs, repair_cells
 from applications import DIRECTORY as APPLICATIONS
 from applications import application_cells, read_applications
 from projects import publish_projects
+from reviews import DIRECTORY as REVIEWS
+from reviews import read_reviews, review_cells
 from workshops import DIRECTORY, read_module, workshop_cells
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -261,6 +263,8 @@ def build():
         extra["project"] = project
         repairs = read_repairs(i + 1)
         assert list(repairs) == ids.split()
+        reviews = read_reviews(i + 1)
+        assert list(reviews) == ids.split()
         lessons = []
         cells = [
             cell(
@@ -297,6 +301,7 @@ def build():
             context["chapter"] = chapter
             context["figure"] = figures[slug]
             context["repair"] = repairs[slug]
+            context["review"] = reviews[slug]
             workshop = workshops[slug]
             workshop.update(measurements.pop(slug))
             context["workshop"] = workshop
@@ -384,7 +389,7 @@ def build():
                 [
                     cell(
                         "markdown",
-                        f"### Try it yourself\n\n{exercise}\n\n**Check** — {question}",
+                        f"### Try it yourself\n\n{exercise}",
                     ),
                     cell(
                         "code",
@@ -392,11 +397,12 @@ def build():
                     ),
                     cell(
                         "markdown",
-                        f"<details><summary>Worked answer</summary>\n\n{answer}\n\n{correct}. {why}\n</details>",
+                        f"<details><summary>Worked answer</summary>\n\n{answer}\n</details>",
                     ),
                 ]
             )
             cells.extend(practice(chapter, cell))
+            cells.extend(review_cells(lessons[-1], len(used) - 1, cell))
         problem, final_cells = challenge(ROOT, i + 1, cell, emit)
         cells.extend(final_cells)
         course.append(
@@ -416,7 +422,7 @@ def build():
     assert len(files) == len(used) and files == {
         p.name for p in (DOCS / "labs").glob("*.py")
     }
-    for directory in (ROOT / "repairs", DIRECTORY, APPLICATIONS):
+    for directory in (ROOT / "repairs", DIRECTORY, APPLICATIONS, REVIEWS):
         assert {p.stem for p in directory.glob("*.md")} == {
             f"{i + 1:02}" for i in range(len(course))
         }, directory

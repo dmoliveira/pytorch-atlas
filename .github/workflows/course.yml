@@ -2,7 +2,7 @@ name: Course checks
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'chapters/**', 'repairs/**', 'workshops/**', 'applications/**', 'projects/**', 'examples/**', 'solutions/**', 'scripts/**', 'tests/**', '*.txt', '*.md', 'package*.json', '.github/workflows/course.yml']
+    paths: ['docs/**', 'chapters/**', 'repairs/**', 'workshops/**', 'applications/**', 'projects/**', 'reviews/**', 'examples/**', 'solutions/**', 'scripts/**', 'tests/**', '*.txt', '*.md', 'package*.json', '.github/workflows/course.yml']
   pull_request:
   workflow_dispatch:
 permissions:
